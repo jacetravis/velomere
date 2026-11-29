@@ -359,7 +359,7 @@ function fresh(): JournalData {
     deckLooks: {},
     deckOrder: [],
     shuffleLocked: true,
-    includeReversals: false,
+    includeReversals: true,
     activeDeckId: null,
     ...DEFAULT_LOOK,
   };

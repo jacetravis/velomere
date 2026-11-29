@@ -1,11 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import { CircleHelp } from "lucide-react";
 import { GROK_PROVIDERS, signIn } from "@/lib/auth/client";
+
+const TutorialPlayer = lazy(() => import("@/components/tutorials/tutorial-player").then((mod) => ({ default: mod.TutorialPlayer })));
 
 export function SignInScreen() {
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [guide, setGuide] = useState(false);
 
   const start = (providerId: string) => {
     if (pending) return;
@@ -18,7 +22,15 @@ export function SignInScreen() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-bg px-6 text-fg">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center bg-bg px-6 text-fg">
+      <button
+        type="button"
+        aria-label="Page Tutorial"
+        className="absolute right-4 top-4 grid size-8 place-items-center rounded-full text-muted hover:text-fg"
+        onClick={() => setGuide(true)}
+      >
+        <CircleHelp className="size-5" />
+      </button>
       <img src="/emblem.jpg" alt="" className="size-14 rounded-full" />
       <h1 className="mt-6 max-w-[16rem] text-center font-display text-4xl leading-tight tracking-tight">
         The Threshold of Solace
@@ -44,6 +56,11 @@ export function SignInScreen() {
         Gmail uses your Google account. Grok uses the X account you sign in to Grok with.
       </p>
       {error ? <p className="mt-4 max-w-sm text-center text-sm text-fg">{error}</p> : null}
+      {guide ? (
+        <Suspense fallback={null}>
+          <TutorialPlayer id="arrival" onClose={() => setGuide(false)} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

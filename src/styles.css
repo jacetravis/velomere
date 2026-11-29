@@ -1495,3 +1495,313 @@ html[data-theme="numen"] .marble-slab {
     transform: translateY(-10px);
   }
 }
+
+.tutorial-sheet {
+  touch-action: none;
+}
+
+.tutorial-viewport {
+  height: min(26.5rem, calc(92dvh - 8.75rem));
+  overflow: hidden;
+  margin-top: 0.35rem;
+  touch-action: none;
+}
+
+.tutorial-track {
+  display: flex;
+  height: 100%;
+  will-change: transform;
+  touch-action: none;
+}
+
+.tutorial-pane {
+  box-sizing: border-box;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0 1rem 0.25rem;
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+
+.tutorial-pane + .tutorial-pane {
+  box-shadow: -18px 0 28px -22px rgb(0 0 0 / 0.65);
+}
+
+.tutorial-stage {
+  position: relative;
+  height: 11.5rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background:
+    radial-gradient(ellipse at 50% 42%, color-mix(in oklab, var(--color-accent) 32%, transparent), transparent 68%),
+    linear-gradient(180deg, var(--color-raised), var(--color-bg) 72%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-fg) 10%, transparent);
+}
+
+.tutorial-stage-note {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.45rem;
+  left: 0.6rem;
+  margin: 0;
+  font-size: 0.62rem;
+  line-height: 1.3;
+  color: color-mix(in oklab, var(--color-fg) 55%, transparent);
+}
+
+.tutorial-card {
+  position: absolute;
+  left: 50%;
+  top: 2.1rem;
+  width: 3.15rem;
+  height: 5rem;
+  margin-left: -1.55rem;
+  border-radius: 0.35rem;
+  background:
+    linear-gradient(90deg, transparent 72%, color-mix(in oklab, var(--color-ink) 28%, transparent) 100%),
+    var(--color-raised) url("/backs/fresh.jpg") center/cover;
+  box-shadow:
+    3px 4px 0 var(--color-accent),
+    0 10px 16px color-mix(in oklab, var(--color-bg) 45%, transparent);
+}
+
+.tutorial-card.base { z-index: 1; }
+.tutorial-card.lift,
+.tutorial-card.quiet {
+  z-index: 2;
+  animation: tutorial-cut 4.8s cubic-bezier(0.22, 0.7, 0.2, 1) infinite;
+}
+.tutorial-card.packet {
+  z-index: 2;
+  animation: tutorial-shuffle 4.6s cubic-bezier(0.22, 0.7, 0.2, 1) infinite;
+}
+.tutorial-card.late { animation-delay: 0.28s; z-index: 3; }
+.tutorial-card.left,
+.tutorial-card.right {
+  top: 2.4rem;
+  animation: tutorial-meet 5s cubic-bezier(0.22, 0.7, 0.2, 1) infinite;
+}
+.tutorial-card.left { margin-left: -4.2rem; }
+.tutorial-card.right { margin-left: 1rem; animation-delay: 0.15s; }
+
+.tutorial-chip {
+  position: absolute;
+  left: 50%;
+  bottom: 1.7rem;
+  transform: translateX(-50%);
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-bg) 62%, transparent);
+  color: color-mix(in oklab, var(--color-fg) 88%, transparent);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+}
+
+.tutorial-face {
+  position: absolute;
+  left: 58%;
+  top: 1.55rem;
+  display: grid;
+  width: 3.4rem;
+  height: 5.2rem;
+  place-content: center;
+  gap: 0.2rem;
+  border-radius: 0.35rem;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  text-align: center;
+  box-shadow: 0 10px 16px color-mix(in oklab, var(--color-bg) 45%, transparent);
+  animation: tutorial-turn 4.8s cubic-bezier(0.22, 0.7, 0.2, 1) infinite;
+}
+.tutorial-face b { font-family: var(--font-display); font-size: 0.72rem; font-weight: 500; }
+.tutorial-face span { font-size: 0.52rem; letter-spacing: 0.02em; }
+.tutorial-face.second { animation-name: tutorial-aside; }
+
+.tutorial-spark {
+  position: absolute;
+  left: 50%;
+  top: 4.3rem;
+  width: 2.2rem;
+  height: 1px;
+  margin-left: -1.1rem;
+  background: color-mix(in oklab, var(--color-fg) 80%, transparent);
+  transform-origin: center;
+  animation: tutorial-spark 5s ease infinite;
+}
+.tutorial-born {
+  position: absolute;
+  left: 50%;
+  top: 1.15rem;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  color: color-mix(in oklab, var(--color-fg) 90%, transparent);
+  opacity: 0;
+  transform: translateX(-50%);
+  animation: tutorial-born 5s ease infinite;
+}
+
+.tutorial-page,
+.tutorial-talk,
+.tutorial-index {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 0.85rem;
+  bottom: 1.8rem;
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.6rem;
+  background: color-mix(in oklab, var(--color-paper) 94%, transparent);
+  color: var(--color-ink);
+}
+.tutorial-page b,
+.tutorial-index { font-family: var(--font-display); }
+.tutorial-page span,
+.tutorial-page em {
+  display: block;
+  height: 0.35rem;
+  margin-top: 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-ink) 18%, transparent);
+  font-style: normal;
+}
+.tutorial-page em {
+  height: auto;
+  margin-top: 0.7rem;
+  background: none;
+  font-size: 0.68rem;
+  color: color-mix(in oklab, var(--color-ink) 62%, transparent);
+}
+.tutorial-page span { animation: tutorial-line 4.4s ease infinite; }
+.tutorial-page span:nth-child(3) { width: 80%; animation-delay: 0.2s; }
+.tutorial-page span:nth-child(4) { width: 62%; animation-delay: 0.4s; }
+
+.tutorial-talk p {
+  margin: 0 0 0.45rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.tutorial-talk .reply {
+  margin-left: 1rem;
+  color: color-mix(in oklab, var(--color-ink) 70%, transparent);
+  animation: tutorial-line 4.4s ease infinite;
+}
+
+.tutorial-cloth {
+  position: absolute;
+  inset: 0.8rem 12% 2rem;
+}
+.tutorial-cloth.is-live { pointer-events: auto; }
+.tutorial-cloth.is-live i { animation: none; }
+.tutorial-cloth i.is-picked { border-color: color-mix(in oklab, var(--color-fg) 95%, transparent); background: color-mix(in oklab, var(--color-fg) 16%, transparent); }
+.tutorial-mini {
+  position: absolute;
+  bottom: 0.15rem;
+  left: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-fg) 14%, transparent);
+  color: color-mix(in oklab, var(--color-fg) 90%, transparent);
+  font-size: 0.68rem;
+  padding: 0.15rem 0.5rem;
+}
+.tutorial-mini.turn { left: 3.2rem; }
+.tutorial-cloth i {
+  position: absolute;
+  display: grid;
+  width: 2.1rem;
+  height: 3.3rem;
+  place-items: center;
+  border-radius: 0.25rem;
+  border: 1px solid color-mix(in oklab, var(--color-fg) 45%, transparent);
+  background: color-mix(in oklab, var(--color-bg) 35%, transparent);
+  color: color-mix(in oklab, var(--color-fg) 85%, transparent);
+  font-family: var(--font-display);
+  font-style: normal;
+}
+.tutorial-cloth i:nth-child(1) { left: 8%; top: 18%; animation: tutorial-place 4.6s ease infinite; }
+.tutorial-cloth i:nth-child(2) { left: 40%; top: 34%; animation: tutorial-place 4.6s ease 0.25s infinite; }
+.tutorial-cloth i:nth-child(3) { left: 66%; top: 16%; animation: tutorial-turn-mark 4.6s ease infinite; }
+
+.tutorial-index { list-style: none; display: grid; align-content: center; gap: 0.2rem; }
+.tutorial-index li { font-size: 0.85rem; opacity: 0; animation: tutorial-line 4.8s ease infinite; }
+.tutorial-index li:nth-child(2) { animation-delay: 0.15s; }
+.tutorial-index li:nth-child(3) { animation-delay: 0.3s; }
+.tutorial-index li:nth-child(4) { animation-delay: 0.45s; }
+.tutorial-index li:nth-child(5) { animation-delay: 0.6s; }
+
+.tutorial-stage.is-still .tutorial-card.lift,
+.tutorial-stage.is-still .tutorial-card.packet,
+.tutorial-stage.is-still .tutorial-card.left,
+.tutorial-stage.is-still .tutorial-card.right,
+.tutorial-stage.is-still .tutorial-face,
+.tutorial-stage.is-still .tutorial-spark,
+.tutorial-stage.is-still .tutorial-born,
+.tutorial-stage.is-still .tutorial-page span,
+.tutorial-stage.is-still .tutorial-talk .reply,
+.tutorial-stage.is-still .tutorial-cloth i,
+.tutorial-stage.is-still .tutorial-index li {
+  animation: none;
+  opacity: 1;
+}
+.tutorial-stage.is-still .tutorial-card.lift { transform: translate(-34px, -8px) rotate(-7deg); }
+.tutorial-stage.is-still .tutorial-face { transform: none; }
+.tutorial-stage.is-still .tutorial-born { opacity: 1; }
+
+@keyframes tutorial-cut {
+  0%, 18% { transform: translate(0, 0) rotate(0); }
+  42% { transform: translate(-36px, -14px) rotate(-8deg); }
+  62% { transform: translate(-58px, 6px) rotate(0); }
+  78%, 100% { transform: translate(-2px, 5px) rotate(0); }
+}
+@keyframes tutorial-shuffle {
+  0%, 15% { transform: translate(0, 0); }
+  40% { transform: translate(-32px, -18px) rotate(-6deg); }
+  68% { transform: translate(26px, 8px) rotate(4deg); }
+  100% { transform: translate(0, 2px); }
+}
+@keyframes tutorial-meet {
+  0%, 20% { transform: translateY(8px); }
+  55%, 100% { transform: translateY(0); }
+}
+@keyframes tutorial-turn {
+  0%, 30% { transform: translateY(8px) rotateY(70deg); opacity: 0; }
+  48%, 80% { transform: none; opacity: 1; }
+  100% { opacity: 1; }
+}
+@keyframes tutorial-aside {
+  0%, 40% { transform: translate(12px, 10px); opacity: 0; }
+  60%, 100% { transform: none; opacity: 1; }
+}
+@keyframes tutorial-spark {
+  0%, 30% { transform: scaleX(0.2); opacity: 0; }
+  55%, 100% { transform: scaleX(1); opacity: 1; }
+}
+@keyframes tutorial-born {
+  0%, 50% { opacity: 0; transform: translate(-50%, 6px); }
+  70%, 100% { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes tutorial-line {
+  0%, 20% { opacity: 0; }
+  45%, 100% { opacity: 1; }
+}
+@keyframes tutorial-place {
+  0%, 25% { transform: translateY(10px); opacity: 0; }
+  50%, 100% { transform: none; opacity: 1; }
+}
+@keyframes tutorial-turn-mark {
+  0%, 40% { transform: rotate(0deg); opacity: 0.4; }
+  70%, 100% { transform: rotate(90deg); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-stage * { animation: none !important; }
+  .tutorial-stage .tutorial-card.lift { transform: translate(-34px, -8px) rotate(-7deg); }
+  .tutorial-born,
+  .tutorial-index li,
+  .tutorial-page span,
+  .tutorial-talk .reply,
+  .tutorial-face { opacity: 1; }
+}
+

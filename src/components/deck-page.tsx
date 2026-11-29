@@ -923,7 +923,6 @@ export function DeckPage({ deckId, focusCardId }: any) {
       queryClient.invalidateQueries({
         queryKey: ["cards"],
       });
-      toast("This is the active deck");
     },
     onError: (err: any) => toast(err.message),
   });

@@ -190,6 +190,7 @@ export function PhysicalShuffleMotion({
   edgeColor,
   radius,
   thickness = 75,
+  rate = 1,
   onSettled,
 }: {
   scene: PicturedScene;
@@ -201,6 +202,7 @@ export function PhysicalShuffleMotion({
   edgeColor: string;
   radius: number;
   thickness?: number;
+  rate?: number;
   onSettled: (generation: number) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -208,9 +210,15 @@ export function PhysicalShuffleMotion({
   settled.current = onSettled;
   const paint = useRef({ backSrc, backStyle, edgeColor, radius });
   paint.current = { backSrc, backStyle, edgeColor, radius };
+  const runningRef = useRef<Animation[]>([]);
+  const finishTimer = useRef<number | null>(null);
+  const finishRef = useRef<() => void>(() => {});
+  const rateRef = useRef(rate);
+  rateRef.current = rate;
   const dir = hand === "left" ? -1 : 1;
   const style = scene.kind === "motion" ? scene.style : "cut";
   const operationId = scene.identity?.operationId ?? null;
+  const paceOf = (value: number) => Math.min(5.8, Math.max(1, value));
 
   useLayoutEffect(() => {
     const node = root.current;
@@ -222,7 +230,13 @@ export function PhysicalShuffleMotion({
     node.dataset.motionDriver = show.driver;
     node.dataset.fluidMs = String(show.duration);
     node.dataset.proxyCount = String(show.actors.length);
-    const running = show.actors.map((actor) => paintActor(actor, node, src, face, edge, dir, corner));
+    const pace = paceOf(rateRef.current);
+    const running = show.actors.map((actor) => {
+      const animation = paintActor(actor, node, src, face, edge, dir, corner);
+      animation.playbackRate = pace;
+      return animation;
+    });
+    runningRef.current = running;
     const first = show.actors[0];
     const operation = scene.identity?.operationId ?? null;
     publish({
@@ -242,14 +256,33 @@ export function PhysicalShuffleMotion({
       closed = true;
       settled.current(generation);
     };
-    const timer = window.setTimeout(finish, show.duration + 32);
+    finishRef.current = finish;
+    if (finishTimer.current != null) window.clearTimeout(finishTimer.current);
+    finishTimer.current = window.setTimeout(finish, show.duration / pace + 32);
     return () => {
       closed = true;
-      window.clearTimeout(timer);
+      if (finishTimer.current != null) window.clearTimeout(finishTimer.current);
+      finishTimer.current = null;
+      runningRef.current = [];
       for (const animation of running) animation.cancel();
       node.replaceChildren();
     };
   }, [scene, generation, reduced, dir, thickness]);
+
+  useLayoutEffect(() => {
+    const pace = paceOf(rate);
+    let remaining = 0;
+    for (const animation of runningRef.current) {
+      animation.playbackRate = pace;
+      const timing = animation.effect?.getComputedTiming();
+      const end = Number(timing?.endTime ?? 0);
+      const now = Number(animation.currentTime ?? 0);
+      remaining = Math.max(remaining, Math.max(0, end - now) / pace);
+    }
+    if (runningRef.current.length === 0) return;
+    if (finishTimer.current != null) window.clearTimeout(finishTimer.current);
+    finishTimer.current = window.setTimeout(() => finishRef.current(), remaining + 32);
+  }, [rate]);
 
   return (
     <div

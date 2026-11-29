@@ -200,12 +200,13 @@ test("painted proxies are one card back, never a stack of edges", () => {
   const table = readFileSync(new URL("../../../components/reading-table.tsx", import.meta.url), "utf8");
   assert.equal(motion.includes("data-lip"), false);
   assert.match(motion, /\[scene, generation, reduced, dir, thickness\]/);
+  assert.match(motion, /playbackRate/);
   assert.equal(motion.includes("trace-proxy"), true);
   assert.equal(motion.includes("dataset.groupSize"), false);
   assert.match(table, /activePointer/);
   assert.match(table, /visibilitychange/);
   assert.match(table, /event\.isPrimary/);
-  assert.match(table, /Hold to shuffle/);
+  assert.match(table, /Shuffle\. Drag to scroll/);
   const before = deck(78);
   const wash = compileFluid(compileVisualPass(before, planPhysicalShuffle({ style: "table_wash", before, thickness: 1, seed: 3, ratio: 0.5 })), 1, false);
   assert.equal(wash.actors.length, 12);

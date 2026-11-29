@@ -46,7 +46,7 @@ import {
 import { compileVisualPass } from "@/lib/physical-deck/visual/compile";
 import { compileCutVisual } from "@/lib/physical-deck/visual/cut";
 import { prefersReducedMotion } from "@/lib/physical-deck/visual/playback";
-import { interruptThickness, sampleThickness, THICKNESS_INSET, thicknessFromPointer, type ThumbInterrupt } from "@/lib/physical-deck/motion/thickness";
+import { interruptThickness, sampleThickness, thicknessFromPointer, type ThumbInterrupt } from "@/lib/physical-deck/motion/thickness";
 import { captureSpread } from "@/lib/physical-deck/spread-record";
 import { displayedTableReading, resumeTableReading, tableLaysReading } from "@/lib/physical-deck/table-reading";
 import { waitingSheets } from "@/lib/physical-deck/waiting-stack";
@@ -133,8 +133,88 @@ function healOpenSpread(next: PhysicalState, cards: readonly Card[], deckName: s
   return true;
 }
 
-const HOLD_ARM_MS = 170;
-const HOLD_MOVE_SLOP = 14;
+const HOLD_ARM_MS = 420;
+
+/** Playback rate across a shuffle. Later passes, and a longer hold, get faster quickly. */
+function shufflePlaybackRate(progress: number) {
+  const climbed = Math.min(1, Math.max(0, progress));
+  return 1 + 2.1 * climbed ** 0.72;
+}
+
+function holdPlaybackRate(elapsedMs: number, untilFlyMs: number) {
+  const base = shufflePlaybackRate(elapsedMs / 7000);
+  if (untilFlyMs > 1100) return base;
+  const panic = Math.min(1, (1100 - Math.max(0, untilFlyMs)) / 1100);
+  return base + (5.6 - base) * panic ** 0.55;
+}
+
+const PACKET_GROUPS = [
+  [1, 1, 1, 1, 1, 1],
+  [1, 1, 1, 1, 2],
+  [2, 2, 2],
+  [3, 3],
+  [2, 4],
+  [6],
+] as const;
+
+function packetMarkIndex(thickness: number) {
+  return Math.round(Math.min(1, Math.max(0, thickness)) * (PACKET_GROUPS.length - 1));
+}
+
+function PacketGlyph({ groups, active }: { groups: readonly number[]; active: boolean }) {
+  const width = 22;
+  const height = 10;
+  const gap = groups.length > 1 ? 1.15 : 0;
+  const inner = width - gap * (groups.length - 1);
+  const total = groups.reduce((sum, count) => sum + count, 0);
+  let x = 0;
+  const packets = groups.map((count) => {
+    const packetWidth = (count / total) * inner;
+    const packet = { x, width: packetWidth, count };
+    x += packetWidth + gap;
+    return packet;
+  });
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      aria-hidden
+      className={active ? "text-accent" : "text-fg/45"}
+    >
+      {packets.map((packet) => (
+        <rect
+          key={packet.x}
+          x={packet.x + 0.4}
+          y={1.2}
+          width={Math.max(0.8, packet.width - 0.8)}
+          height={height - 2.4}
+          rx={0.8}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={active ? 0.9 : 0.7}
+        />
+      ))}
+      {packets.map((packet) =>
+        Array.from({ length: Math.max(0, packet.count - 1) }, (_, card) => {
+          const seam = packet.x + (packet.width * (card + 1)) / packet.count;
+          return (
+            <line
+              key={`${packet.x}-${card}`}
+              x1={seam}
+              x2={seam}
+              y1={2.1}
+              y2={height - 2.1}
+              stroke="currentColor"
+              strokeOpacity={0.55}
+              strokeWidth={0.45}
+            />
+          );
+        }),
+      )}
+    </svg>
+  );
+}
 
 export function ReadingTable() {
   const navigate = useNavigate();
@@ -253,18 +333,20 @@ export function ReadingTable() {
   const activePointer = useRef<number | null>(null);
   const pendingHold = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const holdWait = useRef<number | null>(null);
+  const scrollHold = useRef<{ html: string; body: string } | null>(null);
   const lockedThickness = useRef<number | undefined>(undefined);
   const countThickness = useRef<number | undefined>(undefined);
   const springToken = useRef(0);
   const parkRef = useRef<(reason?: ThumbInterrupt) => void>(() => {});
   const thicknessTrack = useRef<HTMLDivElement>(null);
   const [packetThickness, setPacketThickness] = useState(0.5);
-  const [thicknessReturn, setThicknessReturn] = useState(false);
+  const [aim, setAim] = useState<number | null>(null);
+  const [, setThicknessReturn] = useState(false);
   const runKind = useRef<"count" | "hold" | null>(null);
   const [held, setHeld] = useState(false);
   const [worked, setWorked] = useState(false);
   const [cutMotion, setCutMotion] = useState<number | null>(null);
-  const [playback, setPlayback] = useState<null | { generation: number; scene: PicturedScene; reduced: boolean }>(null);
+  const [playback, setPlayback] = useState<null | { generation: number; scene: PicturedScene; reduced: boolean; rate: number }>(null);
   const [motionStatus, setMotionStatus] = useState("");
   const motionGen = useRef(0);
   const playbackRef = useRef(playback);
@@ -302,6 +384,7 @@ export function ReadingTable() {
         holdWait.current = null;
       }
       pendingHold.current = null;
+      setAim(null);
       if (!holding.current && !thicknessDrag.current) return;
       parkRef.current("blur");
     };
@@ -314,6 +397,23 @@ export function ReadingTable() {
       stop();
       window.removeEventListener("blur", stop);
       document.removeEventListener("visibilitychange", hide);
+    };
+  }, []);
+  useEffect(() => {
+    const block = (event: TouchEvent) => {
+      if (!holding.current) return;
+      if (event.cancelable) event.preventDefault();
+    };
+    const lift = (event: PointerEvent) => {
+      if (activePointer.current == null || event.pointerId !== activePointer.current) return;
+      if (!holding.current && !thicknessDrag.current) return;
+      parkRef.current("release");
+    };
+    document.addEventListener("touchmove", block, { passive: false });
+    window.addEventListener("pointerup", lift);
+    return () => {
+      document.removeEventListener("touchmove", block);
+      window.removeEventListener("pointerup", lift);
     };
   }, []);
   const [pendingSpread, setPendingSpread] = useState<string | null>(null);
@@ -330,6 +430,9 @@ export function ReadingTable() {
   const phaseRef = useRef<Phase>("still");
   const appliedReturn = useRef<string | null>(null);
   const flyTimer = useRef<number | null>(null);
+  const surgeTimer = useRef<number | null>(null);
+  const flyAt = useRef(0);
+  const holdStarted = useRef(0);
   const collectLock = useRef(false);
   const pileRef = useRef<HTMLButtonElement>(null);
   const flyRef = useRef<HTMLDivElement>(null);
@@ -630,10 +733,10 @@ export function ReadingTable() {
   const gripUsesThickness = (style: string) =>
     style === "overhand" || style === "hindu" || style === "riffle_bridge" || style === "table_wash";
 
-  const showScene = (scene: PicturedScene, label: "Shuffling" | "Cutting") => {
+  const showScene = (scene: PicturedScene, label: "Shuffling" | "Cutting", rate = 1) => {
     const generation = motionGen.current + 1;
     motionGen.current = generation;
-    setPlayback({ generation, scene, reduced: prefersReducedMotion() });
+    setPlayback({ generation, scene, reduced: prefersReducedMotion(), rate });
     setMotionStatus(label);
     return generation;
   };
@@ -645,9 +748,14 @@ export function ReadingTable() {
     passRef.current = null;
     countPlan.current = null;
     holding.current = false;
+    flyAt.current = 0;
     if (flyTimer.current != null) {
       window.clearTimeout(flyTimer.current);
       flyTimer.current = null;
+    }
+    if (surgeTimer.current != null) {
+      window.clearTimeout(surgeTimer.current);
+      surgeTimer.current = null;
     }
     setHeld(false);
     setPlayback(null);
@@ -729,7 +837,8 @@ export function ReadingTable() {
       passRef.current = { token, mode: "count", index, total };
       setShuffleStep(index + 1);
       setShufflingTimes(total);
-      showScene(scene, "Shuffling");
+      const rate = prefersReducedMotion() || total <= 1 ? 1 : shufflePlaybackRate(index / (total - 1));
+      showScene(scene, "Shuffling", rate);
     } catch (err) {
       shuffleRun.current += 1;
       setPlayback(null);
@@ -744,76 +853,6 @@ export function ReadingTable() {
       settleShuffle();
       return;
     }
-    if (count >= 14 && flyTimer.current == null) {
-      flyTimer.current = window.setTimeout(() => {
-        if (shuffleRun.current !== token || !holding.current) return;
-        const current = orderRef.current;
-        if (current.length === 0) return;
-        holding.current = false;
-        shuffleRun.current += 1;
-        passRef.current = null;
-        motionGen.current += 1;
-        clearShuffle();
-        setPlayback(null);
-        const index = Math.floor(Math.random() * current.length);
-        const card = current[index];
-        if (!card) return;
-        try {
-          applyEject(index);
-        } catch (err) {
-          notePhysical(err);
-          return;
-        }
-        showPile();
-        setOrigin(0);
-        setCutPreview(null);
-        setCutBeat(null);
-        setCutMotion(null);
-        cutLock.current = false;
-        setHeld(false);
-        setPhase("ready");
-        const deckBox = tableBand.current?.querySelector("[data-deck]")?.getBoundingClientRect();
-        const pileNode = pileRef.current;
-        const pileBox = pileNode && getComputedStyle(pileNode).visibility !== "hidden" ? pileNode.getBoundingClientRect() : null;
-        const cardW = (deckBox?.width || 140) * 0.46;
-        const cardH = cardW / Math.max(0.35, frame.aspect);
-        const scrollX = window.scrollX;
-        const scrollY = window.scrollY;
-        const pageW = document.documentElement.clientWidth;
-        const pageH = Math.max(document.documentElement.scrollHeight, window.innerHeight);
-        const toPage = (box: DOMRect) => ({
-          left: box.left + scrollX,
-          right: box.right + scrollX,
-          top: box.top + scrollY,
-          bottom: box.bottom + scrollY,
-          width: box.width,
-          height: box.height,
-        });
-        const deckPage = deckBox ? toPage(deckBox) : null;
-        const pilePage = pileBox ? toPage(pileBox) : null;
-        const hits = (cx: number, cy: number, box: { left: number; right: number; top: number; bottom: number; width: number } | null) => {
-          if (!box || box.width < 8) return false;
-          return cx + cardW / 2 > box.left - 16 && cx - cardW / 2 < box.right + 16 && cy + cardH / 2 > box.top - 16 && cy - cardH / 2 < box.bottom + 16;
-        };
-        let landX = pageW / 2;
-        let landY = scrollY + 56;
-        for (let attempt = 0; attempt < 28; attempt += 1) {
-          const cx = cardW / 2 + 8 + Math.random() * Math.max(8, pageW - cardW - 16);
-          const cy = cardH / 2 + 8 + Math.random() * Math.max(8, pageH - cardH - 16);
-          if (!hits(cx, cy, deckPage) && !hits(cx, cy, pilePage)) {
-            landX = cx;
-            landY = cy;
-            break;
-          }
-        }
-        const startX = (deckPage?.left ?? scrollX + pageW / 2) + (deckBox?.width ?? cardW) / 2;
-        const startY = (deckPage?.top ?? scrollY + pageH * 0.4) + (deckBox?.height ?? cardH) / 2;
-        const rot = Math.round((Math.random() * 36 - 18) * 10) / 10;
-        const spin = rot + (Math.random() < 0.5 ? -1 : 1) * (64 + Math.random() * 80);
-        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        setSlip({ card, left: startX, top: startY, x: landX - startX, y: landY - startY, rot, spin, width: cardW, landed: reduce });
-      }, 2600 + Math.random() * 3200);
-    }
     const sampled = lockedThickness.current;
     const ratio = ((count - 1) % 7 + 1) / 7;
     try {
@@ -825,7 +864,9 @@ export function ReadingTable() {
       passRef.current = { token, mode: "hold", index: count, total: count };
       setShuffleStep(count);
       setShufflingTimes(count);
-      showScene(scene, "Shuffling");
+      const until = flyAt.current > 0 ? flyAt.current - performance.now() : 8000;
+      const rate = prefersReducedMotion() ? 1 : holdPlaybackRate(performance.now() - holdStarted.current, until);
+      showScene(scene, "Shuffling", rate);
     } catch (err) {
       shuffleRun.current += 1;
       setPlayback(null);
@@ -897,6 +938,7 @@ export function ReadingTable() {
     lockedThickness.current = gripUsesThickness(animationChoice) ? sampleThickness(thicknessRef.current) : undefined;
     runKind.current = "hold";
     holding.current = true;
+    holdStarted.current = performance.now();
     setHeld(true);
     setWorked(true);
     clearShuffle();
@@ -907,6 +949,84 @@ export function ReadingTable() {
     setCutBeat(null);
     setPhase("shuffling");
     setOrigin(0);
+    if (flyTimer.current != null) window.clearTimeout(flyTimer.current);
+    if (surgeTimer.current != null) window.clearTimeout(surgeTimer.current);
+    const delay = 7400 + Math.random() * 2200;
+    flyAt.current = performance.now() + delay;
+    surgeTimer.current = window.setTimeout(() => {
+      surgeTimer.current = null;
+      if (shuffleRun.current !== token || !holding.current) return;
+      setPlayback((current) => (current ? { ...current, rate: 5.6 } : current));
+    }, Math.max(500, delay - 1100));
+    flyTimer.current = window.setTimeout(() => {
+      flyTimer.current = null;
+      if (shuffleRun.current !== token || !holding.current) return;
+      const current = orderRef.current;
+      if (current.length === 0) return;
+      holding.current = false;
+      shuffleRun.current += 1;
+      passRef.current = null;
+      motionGen.current += 1;
+      clearShuffle();
+      setPlayback(null);
+      const index = Math.floor(Math.random() * current.length);
+      const card = current[index];
+      if (!card) return;
+      try {
+        applyEject(index);
+      } catch (err) {
+        notePhysical(err);
+        return;
+      }
+      showPile();
+      setOrigin(0);
+      setCutPreview(null);
+      setCutBeat(null);
+      setCutMotion(null);
+      cutLock.current = false;
+      setHeld(false);
+      setPhase("ready");
+      const deckBox = tableBand.current?.querySelector("[data-deck]")?.getBoundingClientRect();
+      const pileNode = pileRef.current;
+      const pileBox = pileNode && getComputedStyle(pileNode).visibility !== "hidden" ? pileNode.getBoundingClientRect() : null;
+      const cardW = (deckBox?.width || 140) * 0.46;
+      const cardH = cardW / Math.max(0.35, frame.aspect);
+      const scrollX = window.scrollX;
+      const scrollY = window.scrollY;
+      const pageW = document.documentElement.clientWidth;
+      const pageH = Math.max(document.documentElement.scrollHeight, window.innerHeight);
+      const toPage = (box: DOMRect) => ({
+        left: box.left + scrollX,
+        right: box.right + scrollX,
+        top: box.top + scrollY,
+        bottom: box.bottom + scrollY,
+        width: box.width,
+        height: box.height,
+      });
+      const deckPage = deckBox ? toPage(deckBox) : null;
+      const pilePage = pileBox ? toPage(pileBox) : null;
+      const hits = (cx: number, cy: number, box: { left: number; right: number; top: number; bottom: number; width: number } | null) => {
+        if (!box || box.width < 8) return false;
+        return cx + cardW / 2 > box.left - 16 && cx - cardW / 2 < box.right + 16 && cy + cardH / 2 > box.top - 16 && cy - cardH / 2 < box.bottom + 16;
+      };
+      let landX = pageW / 2;
+      let landY = scrollY + 56;
+      for (let attempt = 0; attempt < 28; attempt += 1) {
+        const cx = cardW / 2 + 8 + Math.random() * Math.max(8, pageW - cardW - 16);
+        const cy = cardH / 2 + 8 + Math.random() * Math.max(8, pageH - cardH - 16);
+        if (!hits(cx, cy, deckPage) && !hits(cx, cy, pilePage)) {
+          landX = cx;
+          landY = cy;
+          break;
+        }
+      }
+      const startX = (deckPage?.left ?? scrollX + pageW / 2) + (deckBox?.width ?? cardW) / 2;
+      const startY = (deckPage?.top ?? scrollY + pageH * 0.4) + (deckBox?.height ?? cardH) / 2;
+      const rot = Math.round((Math.random() * 36 - 18) * 10) / 10;
+      const spin = rot + (Math.random() < 0.5 ? -1 : 1) * (64 + Math.random() * 80);
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setSlip({ card, left: startX, top: startY, x: landX - startX, y: landY - startY, rot, spin, width: cardW, landed: reduce });
+    }, delay);
     runHoldPass(1, token);
   };
 
@@ -916,17 +1036,33 @@ export function ReadingTable() {
       holdWait.current = null;
     }
     pendingHold.current = null;
+    setAim(null);
+    flyAt.current = 0;
     holding.current = false;
+    const previous = scrollHold.current;
+    scrollHold.current = null;
+    if (previous) {
+      document.documentElement.style.overflow = previous.html;
+      document.body.style.overflow = previous.body;
+    }
+    const track = thicknessTrack.current;
+    if (track) track.style.touchAction = "";
     if (flyTimer.current != null) {
       window.clearTimeout(flyTimer.current);
       flyTimer.current = null;
     }
+    if (surgeTimer.current != null) {
+      window.clearTimeout(surgeTimer.current);
+      surgeTimer.current = null;
+    }
   };
 
   const parkThickness = (reason: ThumbInterrupt = "release") => {
+    const active = thicknessDrag.current || holding.current;
     thicknessDrag.current = false;
     activePointer.current = null;
     endHold();
+    if (!active) return;
     const token = springToken.current + 1;
     springToken.current = token;
     setThicknessReturn(true);
@@ -943,7 +1079,7 @@ export function ReadingTable() {
     const track = thicknessTrack.current;
     if (!track) return;
     const box = track.getBoundingClientRect();
-    const next = thicknessFromPointer(clientX, box.left, box.width);
+    const next = thicknessFromPointer(clientX, box.left, box.width, 0);
     thicknessRef.current = next;
     setPacketThickness(next);
   };
@@ -1317,79 +1453,6 @@ export function ReadingTable() {
   return (
     <AppShell>
       <div className="stagger-in flex w-full flex-col items-center">
-        <div className="w-full max-w-md">
-          {handoff || spreadLaid ? null : (
-          <>
-          <div className="flex items-start gap-2 rounded-lg bg-surface px-3 py-2 shadow-border">
-            <label htmlFor="draw-question" className="shrink-0 pt-2 text-sm text-fg">Reason for pull</label>
-            <textarea
-              id="draw-question"
-              ref={reasonField}
-              rows={1}
-              value={question}
-              maxLength={2000}
-              placeholder="Optional text"
-              className={cn(
-                "min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-2 text-sm leading-6 text-fg placeholder:text-fg/30 focus:outline-none",
-                reasonOpen ? "min-h-28" : "min-h-10",
-              )}
-              onChange={(event) => {
-                setQuestion(event.target.value);
-                const node = event.currentTarget;
-                node.style.height = "0px";
-                node.style.height = `${node.scrollHeight}px`;
-              }}
-            />
-            <button
-              type="button"
-              className="mt-1 grid size-9 shrink-0 place-items-center rounded-full text-muted hover:text-fg"
-              aria-expanded={reasonOpen}
-              aria-label={reasonOpen ? "Collapse reason" : "Expand reason"}
-              onClick={() => setReasonOpen((open) => !open)}
-            >
-              <ChevronDown className={cn("size-4 transition-transform", reasonOpen && "rotate-180")} />
-            </button>
-          </div>
-          {reasonOpen ? (
-            <div className="mt-3 flex flex-col gap-3">
-              {labels.length === 0 ? (
-                <p className="text-sm text-muted">Add labels in Journals, then they can be checked here.</p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {labels.map((label) => {
-                    const on = pullLabels.includes(label.id);
-                    return (
-                      <label key={label.id} className="flex items-center gap-2 text-sm text-fg">
-                        <input
-                          type="checkbox"
-                          className="size-4 accent-fg"
-                          checked={on}
-                          onChange={() =>
-                            setPullLabels((current) =>
-                              on ? current.filter((id) => id !== label.id) : [...current, label.id],
-                            )
-                          }
-                        />
-                        <span className="size-2.5 rounded-full" style={{ backgroundColor: label.color }} />
-                        {label.name}
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-              <button
-                type="button"
-                className="self-end text-xs text-subtle underline-offset-2 hover:underline"
-                onClick={() => setQuestion("")}
-              >
-                Clear
-              </button>
-            </div>
-          ) : null}
-          </>
-          )}
-        </div>
-
         <div
           ref={tableBand}
           className={cn("marble-slab relative mt-6", (handoff || spreadLaid) && "is-opening")}
@@ -1609,7 +1672,7 @@ export function ReadingTable() {
             <div
               ref={thicknessTrack}
               role="slider"
-              aria-label="Hold to shuffle. Drag to scroll the page. Touch location selects packet size. Release to stop."
+              aria-label="Hold to Shuffle. Drag to scroll the page. Touch location selects packet size. Release to stop."
               aria-orientation="horizontal"
               aria-valuemin={0}
               aria-valuemax={1}
@@ -1621,7 +1684,7 @@ export function ReadingTable() {
               data-holding={held ? "true" : "false"}
               data-thickness-locked={held ? "true" : "false"}
               className={cn(
-                "relative h-[5.25rem] w-full touch-pan-y rounded-2xl border border-border bg-raised select-none outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                "relative w-full touch-pan-y rounded-2xl border border-border bg-raised select-none outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                 held && "touch-none",
                 (order.length < 2 || !!slip || !!physicalNote || phase === "cutting") && "pointer-events-none opacity-40",
               )}
@@ -1634,6 +1697,11 @@ export function ReadingTable() {
                 const x = event.clientX;
                 const y = event.clientY;
                 pendingHold.current = { pointerId, x, y };
+                const trackNow = thicknessTrack.current;
+                if (trackNow) {
+                  const box = trackNow.getBoundingClientRect();
+                  setAim(thicknessFromPointer(x, box.left, box.width, 0));
+                }
                 holdWait.current = window.setTimeout(() => {
                   const pending = pendingHold.current;
                   if (!pending || pending.pointerId !== pointerId) return;
@@ -1649,10 +1717,20 @@ export function ReadingTable() {
                   if (!holding.current) {
                     thicknessRef.current = previous;
                     setPacketThickness(previous);
+                    setAim(null);
                     return;
                   }
                   activePointer.current = pointerId;
                   thicknessDrag.current = true;
+                  if (!scrollHold.current) {
+                    scrollHold.current = {
+                      html: document.documentElement.style.overflow,
+                      body: document.body.style.overflow,
+                    };
+                    document.documentElement.style.overflow = "hidden";
+                    document.body.style.overflow = "hidden";
+                  }
+                  track.style.touchAction = "none";
                   try {
                     track.setPointerCapture(pointerId);
                   } catch {
@@ -1665,14 +1743,19 @@ export function ReadingTable() {
                 if (pending && event.pointerId === pending.pointerId) {
                   const dx = event.clientX - pending.x;
                   const dy = event.clientY - pending.y;
-                  if (dx * dx + dy * dy > HOLD_MOVE_SLOP * HOLD_MOVE_SLOP) {
+                  if (Math.abs(dy) > 10 || Math.abs(dx) > 22) {
                     if (holdWait.current != null) window.clearTimeout(holdWait.current);
                     holdWait.current = null;
                     pendingHold.current = null;
+                    setAim(null);
                   }
                   return;
                 }
                 if (activePointer.current != null && event.pointerId !== activePointer.current) return;
+                if (holding.current) {
+                  event.preventDefault();
+                  return;
+                }
                 if (!thicknessDrag.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
                 event.preventDefault();
               }}
@@ -1682,6 +1765,7 @@ export function ReadingTable() {
                   if (holdWait.current != null) window.clearTimeout(holdWait.current);
                   holdWait.current = null;
                   pendingHold.current = null;
+                  setAim(null);
                   return;
                 }
                 if (activePointer.current != null && event.pointerId !== activePointer.current) return;
@@ -1694,8 +1778,10 @@ export function ReadingTable() {
                   if (holdWait.current != null) window.clearTimeout(holdWait.current);
                   holdWait.current = null;
                   pendingHold.current = null;
+                  setAim(null);
                   return;
                 }
+                if (holding.current) return;
                 if (activePointer.current != null && event.pointerId !== activePointer.current) return;
                 if (!thicknessDrag.current) return;
                 parkThickness("cancel");
@@ -1706,8 +1792,10 @@ export function ReadingTable() {
                 if (holdWait.current != null) window.clearTimeout(holdWait.current);
                 holdWait.current = null;
                 pendingHold.current = null;
+                setAim(null);
               }}
               onLostPointerCapture={() => {
+                if (holding.current) return;
                 if (!thicknessDrag.current) return;
                 parkThickness("lost-capture");
               }}
@@ -1736,41 +1824,31 @@ export function ReadingTable() {
                 parkThickness("blur");
               }}
             >
-              <div className="pointer-events-none flex items-baseline justify-between gap-3 px-5 pt-3">
-                <span className="w-14 shrink-0 text-[10px] tracking-[0.22em] text-subtle uppercase">Thin</span>
-                <span
-                  className={cn(
-                    "text-center font-display text-[1.65rem] leading-none font-medium tracking-wide",
-                    held ? "text-accent" : "text-fg",
-                  )}
-                >
-                  {held ? "Shuffling" : "Hold"}
+              <div className="pointer-events-none flex items-center gap-1.5 px-3 py-2">
+                <span className="flex min-w-0 flex-1 items-center justify-between">
+                  {PACKET_GROUPS.slice(0, 3).map((groups, index) => (
+                    <PacketGlyph key={groups.join("-")} groups={groups} active={aim != null && packetMarkIndex(aim) === index} />
+                  ))}
                 </span>
-                <span className="w-14 shrink-0 text-right text-[10px] tracking-[0.22em] text-subtle uppercase">Thick</span>
+                <span className="relative grid shrink-0 place-items-center px-2">
+                  <span className="invisible col-start-1 row-start-1 font-display text-sm leading-none font-medium tracking-wide">
+                    Hold to Shuffle
+                  </span>
+                  <span
+                    className={cn(
+                      "col-start-1 row-start-1 text-center font-display text-sm leading-none font-medium tracking-wide",
+                      held ? "text-accent" : "text-fg",
+                    )}
+                  >
+                    {held ? "Shuffling" : "Hold to Shuffle"}
+                  </span>
+                </span>
+                <span className="flex min-w-0 flex-1 items-center justify-between">
+                  {PACKET_GROUPS.slice(3).map((groups, index) => (
+                    <PacketGlyph key={groups.join("-")} groups={groups} active={aim != null && packetMarkIndex(aim) === index + 3} />
+                  ))}
+                </span>
               </div>
-              <span
-                className="pointer-events-none absolute h-[2px] rounded-full bg-fg/20"
-                style={{ left: THICKNESS_INSET, right: THICKNESS_INSET, bottom: 22 }}
-              />
-              <span
-                className="pointer-events-none absolute h-[2px] rounded-full bg-accent"
-                style={{ left: THICKNESS_INSET, width: `calc((100% - ${THICKNESS_INSET * 2}px) * ${packetThickness})`, bottom: 22 }}
-              />
-              <span
-                className={cn(
-                  "absolute size-[22px] -translate-x-1/2 rounded-full border bg-paper motion-reduce:transition-none",
-                  held ? "border-accent ring-4 ring-accent/25" : "border-accent/75",
-                  thicknessReturn ? "transition-[left,box-shadow] duration-500 ease-[cubic-bezier(0.22,1.35,0.36,1)]" : "transition-none",
-                )}
-                data-thickness-thumb=""
-                style={{
-                  left: `calc(${THICKNESS_INSET}px + (100% - ${THICKNESS_INSET * 2}px) * ${packetThickness})`,
-                  bottom: 12,
-                  boxShadow: "0 1px 2px rgb(0 0 0 / 0.45), 0 8px 16px -10px rgb(0 0 0 / 0.8)",
-                }}
-              >
-                <span className="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" />
-              </span>
             </div>
             {animationChoice === "original" || animationChoice === "three_packet_cut" ? (
               <p className="px-6 text-center text-[10px] leading-relaxed tracking-wide text-subtle">
@@ -1793,100 +1871,6 @@ export function ReadingTable() {
           </div>
         ) : null}
 
-        <section className="mt-3 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-surface">
-          <button
-            type="button"
-            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
-            aria-expanded={prefsOpen}
-            onClick={() => setPrefsOpen((open) => !open)}
-          >
-            <span>
-              <span className="block text-sm">Table Preferences</span>
-              <span className="block text-xs text-subtle">
-                {hand === "left" ? "Left hand" : "Right hand"} · {spreadChoices.find((item) => item.id === spreadId)?.name ?? "One Card"} · {CUT_STYLES.find((item) => item.id === cutChoice)?.label ?? "Turned lift"}
-              </span>
-            </span>
-            <ChevronDown className={cn("size-4 text-muted transition-transform", prefsOpen && "rotate-180")} />
-          </button>
-          {prefsOpen ? (
-            <div className="grid gap-4 border-t border-border px-4 py-4">
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="reading-hand" className="text-sm text-fg">Shuffle hand</Label>
-                <div className="flex shrink-0 items-center gap-2 text-xs tracking-wide text-subtle">
-                  <span className={hand === "right" ? "text-fg" : undefined}>Right</span>
-                  <Switch
-                    id="reading-hand"
-                    checked={hand === "left"}
-                    onCheckedChange={(on) => setReadingHand(on ? "left" : "right")}
-                    aria-label="Shuffle hand"
-                  />
-                  <span className={hand === "left" ? "text-fg" : undefined}>Left</span>
-                </div>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="reversals" className="text-sm text-fg">Allow reversed cards</Label>
-                <Switch
-                  id="reversals"
-                  checked={includeReversals}
-                  onCheckedChange={setIncludeReversals}
-                />
-              </div>
-              <div>
-                <label htmlFor="shuffle-animation" className="text-xs text-subtle">Shuffle style</label>
-                <select
-                  id="shuffle-animation"
-                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
-                  value={animationChoice}
-                  disabled={phase === "shuffling" || phase === "cutting"}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    if (next === "original" || next === "overhand" || next === "riffle_bridge" || next === "hindu" || next === "table_wash" || next === "three_packet_cut") {
-                      setShuffleAnimation(next);
-                    }
-                  }}
-                >
-                  <option value="original">Original</option>
-                  <option value="overhand">Overhand</option>
-                  <option value="riffle_bridge">Riffle & Bridge</option>
-                  <option value="hindu">Hindu</option>
-                  <option value="table_wash">Table Wash (Default)</option>
-                  <option value="three_packet_cut">Three-Packet Cut</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="cut-style" className="text-xs text-subtle">Cut style</label>
-                <select
-                  id="cut-style"
-                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
-                  value={cutChoice}
-                  disabled={phase === "cutting"}
-                  onChange={(event) => {
-                    if (isCutStyle(event.target.value)) setCutStyle(event.target.value);
-                  }}
-                >
-                  {CUT_STYLES.map((item) => (
-                    <option key={item.id} value={item.id}>{item.label}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="spread-choice" className="text-xs text-subtle">Spread</label>
-                <select
-                  id="spread-choice"
-                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
-                  value={spreadId}
-                  onChange={(event) => chooseSpread(event.target.value)}
-                >
-                  {spreadChoices.map((spread) => (
-                    <option key={spread.id} value={spread.id}>
-                      {spread.name} · {spread.positions.length} {spread.positions.length === 1 ? "card" : "cards"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          ) : null}
-        </section>
 
         {spreadSize > 1 ? (
           <div className="mt-3 flex w-full max-w-md items-center gap-2">
@@ -2112,6 +2096,172 @@ export function ReadingTable() {
             </p>
           </div>
         ) : null}
+
+        {handoff || spreadLaid ? null : (
+        <div className="mt-6 w-full max-w-md">
+          <div className="flex items-start gap-2 rounded-lg bg-surface px-3 py-2 shadow-border">
+            <label htmlFor="draw-question" className="shrink-0 pt-2 text-sm text-fg">Reason for pull</label>
+            <textarea
+              id="draw-question"
+              ref={reasonField}
+              rows={1}
+              value={question}
+              maxLength={2000}
+              placeholder="Optional text"
+              className={cn(
+                "min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-2 text-sm leading-6 text-fg placeholder:text-fg/30 focus:outline-none",
+                reasonOpen ? "min-h-28" : "min-h-10",
+              )}
+              onChange={(event) => {
+                setQuestion(event.target.value);
+                const node = event.currentTarget;
+                node.style.height = "0px";
+                node.style.height = `${node.scrollHeight}px`;
+              }}
+            />
+            <button
+              type="button"
+              className="mt-1 grid size-9 shrink-0 place-items-center rounded-full text-muted hover:text-fg"
+              aria-expanded={reasonOpen}
+              aria-label={reasonOpen ? "Collapse reason" : "Expand reason"}
+              onClick={() => setReasonOpen((open) => !open)}
+            >
+              <ChevronDown className={cn("size-4 transition-transform", reasonOpen && "rotate-180")} />
+            </button>
+          </div>
+          {reasonOpen ? (
+            <div className="mt-3 flex flex-col gap-3">
+              {labels.length === 0 ? (
+                <p className="text-sm text-muted">Add labels in Journals, then they can be checked here.</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {labels.map((label) => {
+                    const on = pullLabels.includes(label.id);
+                    return (
+                      <label key={label.id} className="flex items-center gap-2 text-sm text-fg">
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-fg"
+                          checked={on}
+                          onChange={() =>
+                            setPullLabels((current) =>
+                              on ? current.filter((id) => id !== label.id) : [...current, label.id],
+                            )
+                          }
+                        />
+                        <span className="size-2.5 rounded-full" style={{ backgroundColor: label.color }} />
+                        {label.name}
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              <button
+                type="button"
+                className="self-end text-xs text-subtle underline-offset-2 hover:underline"
+                onClick={() => setQuestion("")}
+              >
+                Clear
+              </button>
+            </div>
+          ) : null}
+        </div>
+        )}
+
+        <section className="mt-3 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-surface">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+            aria-expanded={prefsOpen}
+            onClick={() => setPrefsOpen((open) => !open)}
+          >
+            <span>
+              <span className="block text-sm">Table Preferences</span>
+              <span className="block text-xs text-subtle">
+                {hand === "left" ? "Left hand" : "Right hand"} · {spreadChoices.find((item) => item.id === spreadId)?.name ?? "One Card"} · {CUT_STYLES.find((item) => item.id === cutChoice)?.label ?? "Turned lift"}
+              </span>
+            </span>
+            <ChevronDown className={cn("size-4 text-muted transition-transform", prefsOpen && "rotate-180")} />
+          </button>
+          {prefsOpen ? (
+            <div className="grid gap-4 border-t border-border px-4 py-4">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="reading-hand" className="text-sm text-fg">Shuffle hand</Label>
+                <div className="flex shrink-0 items-center gap-2 text-xs tracking-wide text-subtle">
+                  <span className={hand === "right" ? "text-fg" : undefined}>Right</span>
+                  <Switch
+                    id="reading-hand"
+                    checked={hand === "left"}
+                    onCheckedChange={(on) => setReadingHand(on ? "left" : "right")}
+                    aria-label="Shuffle hand"
+                  />
+                  <span className={hand === "left" ? "text-fg" : undefined}>Left</span>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="reversals" className="text-sm text-fg">Allow reversed cards</Label>
+                <Switch
+                  id="reversals"
+                  checked={includeReversals}
+                  onCheckedChange={setIncludeReversals}
+                />
+              </div>
+              <div>
+                <label htmlFor="shuffle-animation" className="text-xs text-subtle">Shuffle style</label>
+                <select
+                  id="shuffle-animation"
+                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
+                  value={animationChoice}
+                  disabled={phase === "shuffling" || phase === "cutting"}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    if (next === "original" || next === "overhand" || next === "riffle_bridge" || next === "hindu" || next === "table_wash" || next === "three_packet_cut") {
+                      setShuffleAnimation(next);
+                    }
+                  }}
+                >
+                  <option value="original">Original</option>
+                  <option value="overhand">Overhand</option>
+                  <option value="riffle_bridge">Riffle & Bridge</option>
+                  <option value="hindu">Hindu</option>
+                  <option value="table_wash">Table Wash</option>
+                  <option value="three_packet_cut">Three-Packet Cut</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="cut-style" className="text-xs text-subtle">Cut style</label>
+                <select
+                  id="cut-style"
+                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
+                  value={cutChoice}
+                  disabled={phase === "cutting"}
+                  onChange={(event) => {
+                    if (isCutStyle(event.target.value)) setCutStyle(event.target.value);
+                  }}
+                >
+                  {CUT_STYLES.map((item) => (
+                    <option key={item.id} value={item.id}>{item.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="spread-choice" className="text-xs text-subtle">Spread</label>
+                <select
+                  id="spread-choice"
+                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
+                  value={spreadId}
+                  onChange={(event) => chooseSpread(event.target.value)}
+                >
+                  {spreadChoices.map((spread) => (
+                    <option key={spread.id} value={spread.id}>
+                      {spread.name} · {spread.positions.length} {spread.positions.length === 1 ? "card" : "cards"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : null}
+        </section>
 
         <Separator className="my-10" />
       </div>
@@ -2356,7 +2506,7 @@ export function DeckStack({
   hand: "right" | "left";
   shuffleStyle?: string;
   cutStyle?: CutStyleId;
-  playback?: { generation: number; scene: PicturedScene; reduced: boolean } | null;
+  playback?: { generation: number; scene: PicturedScene; reduced: boolean; rate?: number } | null;
   onPlaybackDone?: (generation: number) => void;
   onPreview: (ratio: number | null) => void;
   onCut: (ratio: number) => void;
@@ -2415,6 +2565,7 @@ export function DeckStack({
             edgeColor={edgePaint}
             radius={radius}
             thickness={thickness}
+            rate={playback.rate ?? 1}
             onSettled={onPlaybackDone ?? (() => {})}
           />
         ) : aiming ? (

@@ -11,12 +11,12 @@ export const SHUFFLE_ANIMATIONS: { id: ShuffleAnimationId; label: string }[] = [
   { id: "overhand", label: "Overhand" },
   { id: "riffle_bridge", label: "Riffle & Bridge" },
   { id: "hindu", label: "Hindu" },
-  { id: "table_wash", label: "Table Wash (Default)" },
+  { id: "table_wash", label: "Table Wash" },
   { id: "three_packet_cut", label: "Three-Packet Cut" },
 ];
 
 const KEY = "solace-shuffle-style";
-export const DEFAULT_SHUFFLE_ANIMATION: ShuffleAnimationId = "table_wash";
+export const DEFAULT_SHUFFLE_ANIMATION: ShuffleAnimationId = "riffle_bridge";
 const listeners = new Set<() => void>();
 
 export function isShuffleAnimation(value: string | null | undefined): value is ShuffleAnimationId {

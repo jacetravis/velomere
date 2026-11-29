@@ -293,7 +293,6 @@ export function DeckSections({
     await setActiveDeck({ data: { id } });
     setActiveDeckId(id);
     void queryClient.invalidateQueries({ queryKey: ["decks"] });
-    toast("This is the active deck");
   };
 
   const openTable = async (id: number | null, where: "reading" | "velomere") => {

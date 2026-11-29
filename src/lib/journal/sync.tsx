@@ -96,7 +96,7 @@ function blankLibrary(): LibraryData {
     deckConsents: {},
     cardConsents: {},
     shuffleLocked: true,
-    includeReversals: false,
+    includeReversals: true,
     activeDeckId: null,
     ...DEFAULT_LOOK,
     lookVersion: 1,

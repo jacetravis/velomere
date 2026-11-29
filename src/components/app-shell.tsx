@@ -20,6 +20,7 @@ import { SignInGate } from "@/lib/auth/gates";
 import { useCurrentUser, useCurrentUserState } from "@/lib/auth/use-current-user";
 import { UploadConsentHost } from "@/components/upload-consent";
 import { FlipSaveHost } from "@/components/flip-save";
+import { TutorialChrome } from "@/components/tutorials/tutorial-layer";
 import { buildArchive } from "@/lib/archive";
 import { useLibraryReady } from "@/lib/journal/sync";
 import { cn } from "@/lib/utils";
@@ -75,6 +76,7 @@ function PrivateShell({ children }: { children: ReactNode }) {
             />
             <span className="truncate font-display text-lg tracking-tight">The Threshold of Solace</span>
           </Link>
+          <TutorialChrome />
           <Link
             to="/settings"
             aria-label="Settings"

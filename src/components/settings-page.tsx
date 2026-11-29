@@ -6,6 +6,7 @@ import { ChevronDown, Lock } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { AccountSignOut, AppShell } from "@/components/app-shell";
+import { TutorialSettings } from "@/components/tutorials/tutorial-layer";
 import { ArchiveSettings } from "@/components/archive-settings";
 import { ArtPreferences } from "@/components/art-preferences";
 import { FilePicker } from "@/components/file-picker";
@@ -519,6 +520,12 @@ export function SettingsPage() {
           summary="The whole app, and the table under the cards. A deck with its own table picture keeps that picture."
         >
           <RoomThemes />
+        </Section>
+        <Section
+          title="Tutorials"
+          summary="The welcome, and a guide for each page. Resetting them forgets only the guides."
+        >
+          <TutorialSettings />
         </Section>
         <AccountSignOut />
         <Section
