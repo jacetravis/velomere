@@ -5,6 +5,8 @@ import type { CutScene } from "@/lib/physical-deck/visual/cut";
 import { compileFluid, FLUID_EASE, type FluidActor } from "@/lib/physical-deck/visual/choreography";
 import type { ZoneMap } from "@/lib/physical-deck/visual/compile";
 import type { PicturedScene } from "@/lib/physical-deck/visual/playback";
+import { EDGE_SLIP } from "@/lib/cut-style";
+import { paperTone } from "@/lib/cards/edge";
 
 const LIPS = 16;
 
@@ -42,19 +44,65 @@ function paintActor(actor: FluidActor, host: HTMLElement, backSrc: string, backS
   node.dataset.proxyDisplay = "single-card";
   node.style.zIndex = String(actor.zIndex);
   node.style.borderRadius = `${radius}px`;
-  const edges = Math.max(1, Math.min(8, actor.edges ?? 1));
+  if (actor.edgeGap != null) {
+    host.style.transformStyle = "flat";
+    node.style.isolation = "isolate";
+    node.style.transformStyle = "flat";
+  }
+  if (actor.slab != null) {
+    node.style.overflow = "visible";
+    node.style.transformOrigin = "50% 50%";
+    const thick = actor.slab;
+    const stock = `color-mix(in srgb, ${edgeColor} 32%, #e4d9c6)`;
+    const stockDeep = `color-mix(in srgb, ${edgeColor} 42%, #d3c7b3)`;
+    const face = document.createElement("div");
+    face.className = "trace-proxy-face";
+    face.style.zIndex = "2";
+    face.style.borderRadius = `${radius}px`;
+    face.style.background = edgeColor;
+    const img = document.createElement("img");
+    img.src = backSrc;
+    img.alt = "";
+    img.draggable = false;
+    Object.assign(img.style, backStyle, { width: "100%", height: "100%", objectFit: "cover", borderRadius: "inherit", pointerEvents: "none" });
+    face.append(img);
+    const side = document.createElement("div");
+    side.className = "deck-packet-side";
+    side.style.width = `${thick}%`;
+    side.style.bottom = `-${thick * 0.72}%`;
+    side.style.background = `linear-gradient(${dir > 0 ? 90 : 270}deg, ${stock}, ${stockDeep})`;
+    const bottom = document.createElement("div");
+    bottom.className = "deck-packet-bottom";
+    bottom.style.height = `${thick * 0.72}%`;
+    bottom.style[dir > 0 ? "right" : "left"] = `-${thick}%`;
+    bottom.style.background = `linear-gradient(180deg, ${stock}, ${stockDeep})`;
+    node.append(face, side, bottom);
+  } else {
+  const cap = actor.edgeGap != null ? 120 : 8;
+  const edges = Math.max(1, Math.min(cap, actor.edges ?? 1));
   if (edges > 1) node.style.overflow = "visible";
-  const gap = 2.8;
+  if (actor.edgeGap != null) node.style.transformOrigin = "50% 50%";
+  const gap = actor.edgeGap ?? 2.8;
+  const slip = gap < 1.4 ? EDGE_SLIP : 0.35;
   for (let step = 0; step < edges; step += 1) {
     const depth = edges - 1 - step;
     const face = step === edges - 1;
+    const paper = gap < 1.4 ? paperTone(edgeColor, depth) : edgeColor;
     const lip = document.createElement("div");
     lip.className = face ? "trace-proxy-face" : "trace-proxy-edge";
     lip.style.zIndex = String(step + 1);
     lip.style.borderRadius = `${radius}px`;
-    lip.style.transform = edges === 1 ? "" : `translate(${dir * depth * gap * 0.35}px, ${depth * gap}px)`;
-    lip.style.background = face ? "" : edgeColor;
-    lip.style.boxShadow = face ? `0 16px 28px rgb(20 14 10 / 0.32), inset 0 0 0 1px ${edgeColor}` : `inset 0 0 0 1px ${edgeColor}`;
+    const fanX = edges === 1 ? 0 : dir * depth * gap * slip;
+    const fanY = edges === 1 ? 0 : depth * gap;
+    lip.style.transform = fanX || fanY ? `translate(${fanX}px, ${fanY}px)` : "";
+    lip.style.background = face ? "" : paper;
+    lip.style.boxShadow = face
+      ? gap < 1.4
+        ? "0 6px 8px rgb(20 14 10 / 0.16)"
+        : `0 ${gap < 2 ? 8 : 16}px ${gap < 2 ? 14 : 28}px rgb(20 14 10 / ${gap < 2 ? 0.2 : 0.32}), inset 0 0 0 1px ${edgeColor}`
+      : gap < 1.4
+        ? "none"
+        : `inset 0 0 0 1px ${edgeColor}`;
     if (face) {
       const img = document.createElement("img");
       img.src = backSrc;
@@ -65,16 +113,30 @@ function paintActor(actor: FluidActor, host: HTMLElement, backSrc: string, backS
     }
     node.append(lip);
   }
+  }
   host.append(node);
-  return node.animate(
+  const manual = actor.edgeGap != null;
+  const stepped = manual && actor.frames.some((frame) => (frame.zIndex ?? 0) >= 8) && actor.frames.some((frame) => (frame.zIndex ?? 0) < 8);
+  if (manual) {
+    const above = actor.frames.find((frame) => (frame.zIndex ?? 0) >= 8);
+    node.style.zIndex = String(above?.zIndex ?? actor.frames[0]?.zIndex ?? actor.zIndex);
+  }
+  const animation = node.animate(
     actor.frames.map((frame) => ({
       transform: frame.transform,
       opacity: frame.opacity ?? 1,
-      zIndex: frame.zIndex ?? actor.zIndex,
+      zIndex: manual ? undefined : frame.zIndex ?? actor.zIndex,
       offset: frame.offset,
     })),
     { delay: actor.delay, duration: actor.duration, easing: actor.ease ?? FLUID_EASE, fill: "both" },
   );
+  if (stepped) {
+    const tuck = actor.frames.find((frame) => (frame.zIndex ?? 0) < 8);
+    window.setTimeout(() => {
+      node.style.zIndex = String(tuck?.zIndex ?? 2);
+    }, actor.delay + actor.duration * (tuck?.offset ?? 0.5));
+  }
+  return animation;
 }
 
 export function PacketFace({

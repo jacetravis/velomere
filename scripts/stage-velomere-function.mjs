@@ -4,16 +4,28 @@
  * function directory or the published app reports "Cannot find module".
  * Create is Node-only. The old Python runtime is not extracted.
  */
-import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { access, cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const func = path.join(root, ".vercel/output/functions/__server.func");
+
+function resolvePackage(name) {
+  const candidates = [
+    path.join(root, "node_modules", name),
+    path.join(root, "node_modules", "sharp", "node_modules", name),
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (existsSync(candidate)) return candidate;
+    } catch {
+      /* keep looking */
+    }
+  }
+  return null;
+}
 
 async function exists(file) {
   try {
@@ -43,23 +55,27 @@ await rm(path.join(func, "velomere-crystal", "PHOTO_WORK"), { recursive: true, f
 await rm(path.join(func, "velomere-crystal", "pyruntime"), { recursive: true, force: true });
 await rm(path.join(func, "velomere-crystal", "DATA", "photo_sources.json"), { force: true });
 
-const modules = [
-  "sharp",
-  "detect-libc",
-  "semver",
-  "fflate",
-  "@img/colour",
-  "@img/sharp-linux-x64",
-  "@img/sharp-libvips-linux-x64",
-];
+const modules = ["sharp", "detect-libc", "fflate", "@img/colour"];
 for (const name of modules) {
-  const from = path.join(root, "node_modules", name);
-  if (!(await exists(from))) {
+  const from = resolvePackage(name);
+  if (!from) {
     console.error(`[velomere] missing dependency ${name}`);
     process.exit(1);
   }
   await copy(from, path.join(func, "node_modules", name));
 }
+const sharpNative = await readdir(path.join(root, "node_modules", "@img")).catch(() => []);
+const nativeNames = sharpNative.filter((name) => name.startsWith("sharp-"));
+if (nativeNames.length === 0) {
+  console.error("[velomere] sharp has no platform binary; card images will not render");
+} else {
+  for (const name of nativeNames) {
+    await copy(path.join(root, "node_modules", "@img", name), path.join(func, "node_modules", "@img", name));
+  }
+}
+const nestedSemver = path.join(root, "node_modules", "sharp", "node_modules", "semver");
+const semverFrom = (await exists(nestedSemver)) ? nestedSemver : resolvePackage("semver");
+if (semverFrom) await copy(semverFrom, path.join(func, "node_modules", "sharp", "node_modules", "semver"));
 
 // PGLite fallback resolves these next to the bundled module. Nitro emitted the
 // wasm into static assets, which this script does not ship.
@@ -153,6 +169,23 @@ await writeFile(path.join(root, "public", "velomere-bench", "null_on_purpose.txt
 await writeFile(path.join(staticRoot, "velomere-bench", "null_on_purpose.txt"), placeholder);
 console.log(`[velomere] table downloads and workbench are placeholders (${identity.VERSION})`);
 
+async function directoryBytes(dir) {
+  let total = 0;
+  let entries = [];
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isSymbolicLink()) continue;
+    if (entry.isDirectory()) total += await directoryBytes(full);
+    else if (entry.isFile()) total += (await stat(full)).size;
+  }
+  return total;
+}
+
 const limit = 95 * 1024 * 1024;
 const tooBig = [];
 async function walk(dir) {
@@ -174,8 +207,7 @@ if (tooBig.length) {
   for (const file of tooBig) console.error(file);
   process.exit(1);
 }
-const { stdout: sized } = await execFileAsync("du", ["-sb", func]);
-const funcBytes = Number(String(sized).trim().split(/\s+/)[0]);
+const funcBytes = await directoryBytes(func);
 if (!Number.isFinite(funcBytes) || funcBytes > 240 * 1024 * 1024) {
   console.error(`[velomere] published function is over 240MB (${funcBytes} bytes)`);
   process.exit(1);

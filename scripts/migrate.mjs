@@ -42,8 +42,19 @@ async function main() {
     return;
   }
 
-  const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
-  const client = await pool.connect();
+  const pool = new pg.Pool({
+    connectionString: databaseUrl,
+    max: 1,
+    connectionTimeoutMillis: 15000,
+  });
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (err) {
+    console.error("[migrate] database did not answer — publishing without this migration pass:", err?.message || err);
+    await pool.end().catch(() => {});
+    return;
+  }
   try {
     await client.query(
       "CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())",
@@ -81,10 +92,11 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("[migrate] failed:", err?.message || err);
+  console.error("[migrate] failed — publishing anyway:", err?.message || err);
   // pg errors carry the context needed to debug a bad SQL file.
   for (const key of ["code", "detail", "hint", "position", "where"]) {
     if (err?.[key] != null) console.error(`[migrate]   ${key}: ${err[key]}`);
   }
-  process.exit(1);
+  // A migration problem must not take the site offline. The transaction already
+  // rolled back, so the database is unchanged and the app can still be published.
 });

@@ -1,3 +1,4 @@
+import { DEFAULT_CUT_STYLE, type CutStyleId } from "@/lib/cut-style";
 import type { VisualFrame, ZoneMap } from "./compile";
 
 export type CutIdentity = {
@@ -14,6 +15,7 @@ export type CutScene = {
   index: number;
   frames: VisualFrame[];
   identity: CutIdentity | null;
+  cutStyle: CutStyleId;
 };
 
 function zones(partial: ZoneMap): ZoneMap {
@@ -26,7 +28,12 @@ function zones(partial: ZoneMap): ZoneMap {
  * Picture a cut that was already committed at `index`.
  * This does not cut the deck again. Top `index` cards finish underneath the rest.
  */
-export function compileCutVisual(before: readonly number[], index: number, identity: CutIdentity | null = null): CutScene {
+export function compileCutVisual(
+  before: readonly number[],
+  index: number,
+  identity: CutIdentity | null = null,
+  cutStyle: CutStyleId = DEFAULT_CUT_STYLE,
+): CutScene {
   if (!Number.isInteger(index) || index <= 0 || index >= before.length) throw new Error("Invalid physical cut");
   const lifted = before.slice(0, index);
   const rest = before.slice(index);
@@ -83,5 +90,5 @@ export function compileCutVisual(before: readonly number[], index: number, ident
       positions: {},
     },
   ];
-  return { kind: "cut", before: [...before], after, index, frames, identity };
+  return { kind: "cut", before: [...before], after, index, frames, identity, cutStyle };
 }

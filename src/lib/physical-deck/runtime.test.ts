@@ -650,4 +650,61 @@ test("a failed account lookup retries without inventing an empty account or a se
   assert.deepEqual(physicalOutbox().map((item) => item.operation.id), keptIds);
   assert.match(physicalPause() ?? "", /somewhere else/);
 });
+
+test("a cut whose saved fingerprint disagrees is resent when the cards still match", async () => {
+  memory.delete("solace-physical-v1:reader-rebase:150");
+  resetPhysicalForTests();
+  let remote: PhysicalState | null = null;
+  let cutAttempts = 0;
+  setPhysicalLookupForTests(async () => (
+    remote
+      ? { status: "found", snapshot: remote, spread: null }
+      : { status: "absent", snapshot: null, spread: null }
+  ));
+  setPhysicalTransportForTests(async (input) => {
+    if (input.operation.kind === "cut" && cutAttempts++ === 0) {
+      return { status: "conflict", revision: input.expectedRevision, reason: "The previous deck does not match this operation." };
+    }
+    remote = input.snapshot;
+    return { status: "saved", revision: input.operation.revisionTo };
+  });
+  assert.equal(bootPhysical("reader-rebase", 150, [4, 8, 15, 16, 23, 42]), null);
+  await settlePhysicalForTests();
+  assert.equal(physicalPause(), null);
+  assert.equal(physicalState()?.revision, 1);
+  const cutState = applyCut(physicalState()?.drawPile ?? [], 0.5);
+  await settlePhysicalForTests();
+  assert.equal(cutAttempts, 2);
+  assert.equal(physicalPause(), null);
+  assert.equal(physicalOutbox().length, 0);
+  assert.deepEqual(physicalState()?.drawPile, cutState.drawPile);
+
+  memory.delete("solace-physical-v1:reader-rebase:151");
+  resetPhysicalForTests();
+  remote = null;
+  cutAttempts = 0;
+  setPhysicalLookupForTests(async () => {
+    if (!remote) return { status: "absent", snapshot: null, spread: null };
+    return {
+      status: "found",
+      spread: null,
+      snapshot: { ...remote, drawPile: [...remote.drawPile].reverse() },
+    };
+  });
+  setPhysicalTransportForTests(async (input) => {
+    if (input.operation.kind === "cut") {
+      cutAttempts += 1;
+      return { status: "conflict", revision: input.expectedRevision, reason: "The previous deck does not match this operation." };
+    }
+    remote = input.snapshot;
+    return { status: "saved", revision: input.operation.revisionTo };
+  });
+  assert.equal(bootPhysical("reader-rebase", 151, [4, 8, 15, 16, 23, 42]), null);
+  await settlePhysicalForTests();
+  const kept = applyCut(physicalState()?.drawPile ?? [], 0.4);
+  await settlePhysicalForTests();
+  assert.equal(cutAttempts, 1);
+  assert.match(physicalPause() ?? "", /does not match/);
+  assert.deepEqual(physicalState()?.drawPile, kept.drawPile);
+});
 });

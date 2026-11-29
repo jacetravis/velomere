@@ -80,6 +80,8 @@ type Scope = {
   lookupTimerPending: boolean;
   flushChain: Promise<void>;
   reconcileTask: Promise<void> | null;
+  /** Operation ids already rewritten after a hash mismatch. One attempt each. */
+  rebased: Set<string>;
 };
 
 let epoch = 0;
@@ -114,6 +116,7 @@ function blankScope(ownerId: string, deckId: number, id: string): Scope {
     lookupTimerPending: false,
     flushChain: Promise.resolve(),
     reconcileTask: null,
+    rebased: new Set(),
   };
 }
 
@@ -488,6 +491,62 @@ function queueReconcile(scope: Scope, cardIds: readonly CardId[], allowCreate: b
   return task;
 }
 
+function baselineFor(item: OutboxItem, account: AccountLookup): PhysicalState | null {
+  const remote = account.status === "found" ? account.snapshot : null;
+  if (remote && remote.sessionId === item.snapshot.sessionId && remote.revision === item.operation.revisionFrom) {
+    return remote;
+  }
+  if (item.operation.revisionFrom !== 0) return null;
+  if (remote && remote.sessionId === item.snapshot.sessionId) return null;
+  const ids = [...item.snapshot.inventory].sort((a, b) => a - b);
+  try {
+    return newState(item.snapshot.deckId, item.snapshot.sessionId, ids);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The account rejected the hash, but the cards may still be the same deck.
+ * Replay the move from the saved order and, when it lands on the same cards,
+ * stamp the hashes this device and the account both compute.
+ */
+async function rebaseOutboxHead(scope: Scope, item: OutboxItem) {
+  scope.rebased ??= new Set();
+  scope.rebased.add(item.operation.id);
+  let account: AccountLookup;
+  try {
+    account = await loadAccount(scope.deckId);
+  } catch {
+    return false;
+  }
+  const baseline = baselineFor(item, account);
+  if (!baseline) return false;
+  let replayed: PhysicalState;
+  try {
+    replayed = replayOperation(baseline, item.operation);
+  } catch {
+    return false;
+  }
+  const produced = replayed.operations.at(-1);
+  if (!produced || produced.id !== item.operation.id || produced.kind !== item.operation.kind) return false;
+  if (sampleHash(replayed) !== sampleHash(item.snapshot)) return false;
+  const saved = checkpoint(replayed);
+  const operation = saved.operations.at(-1);
+  if (!operation) return false;
+  item.operation = operation;
+  item.snapshot = saved;
+  if (scope.state && scope.state.sessionId === saved.sessionId && scope.state.revision === saved.revision) {
+    scope.state = saved;
+  }
+  try {
+    if (!writeJournal(scope, scope.state ?? saved, scope.outbox)) return false;
+  } catch {
+    return false;
+  }
+  return true;
+}
+
 async function drain(scope: Scope, generation: number, seen: number) {
   if (generation !== scope.generation || seen !== epoch || scope.paused || scope.sync !== "ready") return;
   const transport = transportOverride ?? defaultTransport;
@@ -502,7 +561,19 @@ async function drain(scope: Scope, generation: number, seen: number) {
     }
     if (scope.generation !== generation || epoch !== seen) return;
     if (result.status === "conflict") {
-      scope.paused = result.reason || "This deck was handled somewhere else. Handling is paused so nothing is overwritten.";
+      if (
+        result.reason === "The previous deck does not match this operation."
+        && !scope.rebased?.has(item.operation.id)
+        && await rebaseOutboxHead(scope, item)
+        && scope.generation === generation
+        && epoch === seen
+        && !scope.paused
+      ) {
+        continue;
+      }
+      if (!scope.paused) {
+        scope.paused = result.reason || "This deck was handled somewhere else. Handling is paused so nothing is overwritten.";
+      }
       emit(scope);
       return;
     }

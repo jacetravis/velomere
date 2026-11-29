@@ -83,6 +83,30 @@ function hideSolaceSeedPlugin(): Plugin {
   };
 }
 
+function serverOnlyPackages(): Plugin {
+  const blocked = (id: string) =>
+    id === "pg" ||
+    id === "sharp" ||
+    id === "@electric-sql/pglite" ||
+    id.startsWith("pg/") ||
+    id.startsWith("@img/") ||
+    id.startsWith("@electric-sql/pglite/");
+  return {
+    name: "app-builder:server-only-packages",
+    enforce: "pre",
+    resolveId(id) {
+      if (!blocked(id)) return null;
+      // Sharp and the database drivers are native or multi‑megabyte. The
+      // browser must not bundle them, and the server build must not load the
+      // native binding just to package the app.
+      if (id === "sharp" || id.startsWith("@img/") || this.environment?.name === "client") {
+        return { id, external: true };
+      }
+      return null;
+    },
+  };
+}
+
 /**
  * Finish PGLite bootstrap during dev-server setup (before traffic). Vite awaits
  * async `configureServer` hooks. Production: `src/lib/db` kicks `ensureDbReady`
@@ -227,6 +251,7 @@ export default defineConfig(({ command, isPreview }) => ({
     authPopupPlugin(),
     // Dev-only /__app-env, read by scripts/check-auth-invariant.mjs.
     appEnvPlugin(),
+    serverOnlyPackages(),
     // PWA head + ?install=1 tutorial page; runs before Start/Nitro.
     grokPwaPlugin(),
     tailwindcss(),

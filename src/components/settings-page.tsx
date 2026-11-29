@@ -617,15 +617,15 @@ export function SettingsPage() {
           <div className="grid gap-4 text-sm">
             <p className="text-subtle">The Velomere, The Null, and Narrow Question. Original geometry is on the left of each row in the files below. Codex paintings keep the same engraved register at freedom 20, 60, and 95. Veiled Luminescence is the comparison, not the new style. Explain Symbols on a card reads the same register from that card’s stored score.</p>
             {[
-              ["The Velomere · geometry", "/codex-review/velomere-geometry.png"],
-              ["The Velomere · Codex · freedom 20", "/codex-review/velomere-codex-20.png"],
-              ["The Velomere · Codex · freedom 60", "/codex-review/velomere-codex-60.png"],
-              ["The Velomere · Codex · freedom 95", "/codex-review/velomere-codex-95.png"],
-              ["The Velomere · Veiled Luminescence · freedom 60", "/codex-review/velomere-veiled-60.png"],
-              ["The Null · geometry", "/codex-review/null-geometry.png"],
-              ["The Null · Codex · freedom 60", "/codex-review/null-codex-60.png"],
-              ["Narrow Question · geometry", "/codex-review/question-geometry.png"],
-              ["Narrow Question · Codex · freedom 60", "/codex-review/question-codex-60.png"],
+              ["The Velomere · geometry", "/codex-review/velomere-geometry.jpg"],
+              ["The Velomere · Codex · freedom 20", "/codex-review/velomere-codex-20.jpg"],
+              ["The Velomere · Codex · freedom 60", "/codex-review/velomere-codex-60.jpg"],
+              ["The Velomere · Codex · freedom 95", "/codex-review/velomere-codex-95.jpg"],
+              ["The Velomere · Veiled Luminescence · freedom 60", "/codex-review/velomere-veiled-60.jpg"],
+              ["The Null · geometry", "/codex-review/null-geometry.jpg"],
+              ["The Null · Codex · freedom 60", "/codex-review/null-codex-60.jpg"],
+              ["Narrow Question · geometry", "/codex-review/question-geometry.jpg"],
+              ["Narrow Question · Codex · freedom 60", "/codex-review/question-codex-60.jpg"],
             ].map(([label, src]) => (
               <figure key={src}>
                 <img src={src} alt="" className="w-full max-w-xs rounded-xl" />

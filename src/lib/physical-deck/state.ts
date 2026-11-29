@@ -56,6 +56,10 @@ function requireThat(ok: unknown, why: string): asserts ok {
 function unique(values: CardId[]) {
   return new Set(values).size === values.length;
 }
+function byCodeUnit(a: string, b: string) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function canonical(state: PhysicalState) {
   return JSON.stringify({
     deckId: state.deckId,
@@ -65,8 +69,8 @@ function canonical(state: PhysicalState) {
     drawPile: state.drawPile,
     waitingStack: state.waitingStack,
     slippedCard: state.slippedCard,
-    table: Object.entries(state.table).sort(([a], [b]) => a.localeCompare(b)),
-    orientations: Object.entries(state.orientations).sort(([a], [b]) => a.localeCompare(b)),
+    table: Object.entries(state.table).sort(([a], [b]) => byCodeUnit(a, b)),
+    orientations: Object.entries(state.orientations).sort(([a], [b]) => byCodeUnit(a, b)),
     drawHistory: state.drawHistory,
     mode: state.mode,
   });

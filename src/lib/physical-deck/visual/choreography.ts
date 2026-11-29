@@ -1,4 +1,5 @@
 import type { CutScene } from "./cut";
+import { CUT_HOLD, EDGE_SLIP, cutStyleSpec, packetEdgeStep, type CutStyleId } from "@/lib/cut-style";
 import type { VisualFrame, VisualScene } from "./compile";
 
 export type FluidFrame = {
@@ -24,6 +25,10 @@ export type FluidActor = {
   zIndex: number;
   /** Visible paper edges for a cut packet. Other grips stay one card. */
   edges?: number;
+  /** Space between those edges, in pixels. Cuts stay thinner than a shuffle packet. */
+  edgeGap?: number;
+  /** Same side thickness the choosing preview uses, as a percent of the card. */
+  slab?: number;
   ease?: string;
 };
 
@@ -74,7 +79,81 @@ export function cutEdgeCounts(counts: number[]) {
   return edges;
 }
 
-/** A three-packet pile should read as a short stack, not one card and not a thick deck. */
+/** Every card in a hand-cut packet stays visible, packed thin so the stack does not grow into a brick. */
+function manualEdges(counts: number[]) {
+  return counts.map((count) => (count <= 1 ? 1 : Math.min(count, 120)));
+}
+
+/** Leave the choosing pose, clear the deck on that same side, then slide back underneath. */
+function manualCutFrames(dir: number): FluidFrame[] {
+  const points = [
+    { t: 0, x: CUT_HOLD.x, y: CUT_HOLD.y, r: 0, z: 18 },
+    { t: 0.18, x: -56, y: -6, r: 0, z: 18 },
+    { t: 0.34, x: -92, y: -2, r: 0, z: 18 },
+    { t: 0.46, x: -118, y: 0, r: 0, z: 18 },
+    { t: 0.52, x: -118, y: 0, r: 0, z: 2 },
+    { t: 0.66, x: -74, y: 0, r: 0, z: 2 },
+    { t: 0.78, x: -40, y: 0, r: 0, z: 2 },
+    { t: 0.88, x: -16, y: 0, r: 0, z: 2 },
+    { t: 0.95, x: -4, y: 0, r: 0, z: 2 },
+    { t: 1, x: 0, y: 0, r: 0, z: 2 },
+  ];
+  return points.map((point) => ({
+    offset: point.t,
+    transform: pose(point.x * dir, point.y, point.r * dir),
+    zIndex: point.z,
+  }));
+}
+function styledCutFrames(dir: number, id: CutStyleId): FluidFrame[] {
+  const poses = cutStyleSpec(id).poses ?? [];
+  const paint = (point: { t: number; x: number; y: number; r: number; under?: boolean }): FluidFrame => ({
+    offset: point.t,
+    transform: pose(point.x * dir, point.y, point.r * dir),
+    zIndex: point.under ? 2 : 18,
+  });
+  const framesOut: FluidFrame[] = [];
+  for (let index = 0; index < poses.length; index += 1) {
+    const point = poses[index]!;
+    framesOut.push(paint(point));
+    const next = poses[index + 1];
+    if (!next || Boolean(point.under) !== Boolean(next.under)) continue;
+    framesOut.push(paint({
+      t: (point.t + next.t) / 2,
+      x: (point.x + next.x) / 2,
+      y: (point.y + next.y) / 2,
+      r: (point.r + next.r) / 2,
+      under: point.under,
+    }));
+  }
+  return framesOut;
+}
+
+/** Slide the lifted packet into the stock's edge so the two halves are already one deck. */
+function seatUnder(frame: FluidFrame, depth: number, dir: number): FluidFrame {
+  const x = Number(/translate3d\(([-\d.]+)%/.exec(frame.transform)?.[1] ?? "0");
+  const under = (frame.zIndex ?? 18) < 8;
+  if (!under || depth <= 0) return frame;
+  const near = 1 - Math.min(1, Math.abs(x) / 118);
+  const px = dir * depth * EDGE_SLIP * near;
+  const py = depth * near;
+  return {
+    ...frame,
+    transform: frame.transform.replace("rotate(", `translate(${px.toFixed(2)}px, ${py.toFixed(2)}px) rotate(`),
+  };
+}
+
+/** The stock travels with the returning half and sets down where the squared deck ends. */
+function stockFollow(upper: FluidFrame[]): FluidFrame[] {
+  const travel = Math.max(118, ...upper.map((frame) => Math.abs(Number(/translate3d\(([-\d.]+)%/.exec(frame.transform)?.[1] ?? "0"))));
+  return upper.map((frame) => {
+    const x = Number(/translate3d\(([-\d.]+)%/.exec(frame.transform)?.[1] ?? "0");
+    const y = Number(/translate3d\([-\d.]+%,\s*([-\d.]+)%/.exec(frame.transform)?.[1] ?? "0");
+    const under = (frame.zIndex ?? 18) < 8;
+    const near = under ? 1 - Math.min(1, Math.abs(x) / travel) : 0;
+    return { offset: frame.offset, transform: pose(x * 0.55 * near, y * 0.35 * near, 0), zIndex: 8 };
+  });
+}
+
 function shortStackEdges(counts: number[]) {
   const deck = counts.reduce((sum, count) => sum + count, 0);
   return counts.map((count) => {
@@ -162,7 +241,8 @@ function packetShow(
   packets: { ids: number[]; from: string; key: string; seqs: number[] }[],
   dir: number,
   reduced: boolean,
-  path: "overhand" | "hindu" | "riffle" | "cut" | "three",
+  path: "overhand" | "hindu" | "riffle" | "cut" | "manual" | "three",
+  cutStyle: CutStyleId = "soft",
 ): FluidShow {
   if (reduced) {
     const actors = packets.map((packet, index) => ({
@@ -183,13 +263,22 @@ function packetShow(
     return { actors, duration: 180, driver: "reduced" };
   }
   const stagger = Math.round(Math.min(160, Math.max(42, 1100 / Math.max(1, packets.length))));
-  const move = path === "cut" ? 1050 : path === "three" ? 1580 : 680;
-  const cutEdges = path === "cut"
-    ? cutEdgeCounts(packets.map((packet) => packet.ids.length))
-    : path === "three"
-      ? shortStackEdges(packets.map((packet) => packet.ids.length))
-      : [];
+  const move = path === "cut" || path === "manual" ? 1050 : path === "three" ? 1580 : 680;
+  const cutEdges = path === "manual"
+    ? manualEdges(packets.map((packet) => packet.ids.length))
+    : path === "cut"
+      ? cutEdgeCounts(packets.map((packet) => packet.ids.length))
+      : path === "three"
+        ? shortStackEdges(packets.map((packet) => packet.ids.length))
+        : [];
   const threeFrames = path === "three" ? threeCutFrames(packets, dir) : [];
+  const deckCount = packets.reduce((sum, packet) => sum + packet.ids.length, 0);
+  const manualUpper = path === "manual"
+    ? (cutStyle === "soft" ? manualCutFrames(dir) : styledCutFrames(dir, cutStyle)).map((frame) =>
+        seatUnder(frame, Math.max(0, (packets[1]?.ids.length ?? 1)) * packetEdgeStep(deckCount), dir),
+      )
+    : null;
+  const manualStock = manualUpper ? stockFollow(manualUpper) : null;
   const actors: FluidActor[] = packets.map((packet, index) => {
     const side = packet.from === "right" || packet.from === "packet2" ? 1 : packet.from === "packet1" ? 0 : -1;
     let points: FluidFrame[];
@@ -246,6 +335,9 @@ function packetShow(
       ];
     } else if (path === "three") {
       points = threeFrames[index] ?? [{ offset: 0, transform: pose(0, 0, 0) }, { offset: 1, transform: pose(0, 0, 0) }];
+    } else if (path === "manual") {
+      const upper = packet.from === "upper" || index === 0;
+      points = upper ? manualUpper! : manualStock!;
     } else {
       const upper = packet.from === "upper" || index === 0;
       // Clear the deck completely, then slide back underneath. The halves never share a face.
@@ -261,9 +353,9 @@ function packetShow(
             { offset: 1, transform: pose(0, 0, 0), zIndex: 8 },
           ];
     }
-    const delay = path === "cut" || path === "overhand" || path === "riffle" || path === "hindu" || path === "three" ? 0 : stagger * index;
-    const duration = path === "riffle" ? 1680 : path === "hindu" ? 1500 : path === "three" ? 1580 : path === "overhand" ? Math.min(2000, 1200 + packets.length * 36) : move;
-    const upperCut = path === "cut" && (packet.from === "upper" || index === 0);
+    const delay = path === "cut" || path === "manual" || path === "overhand" || path === "riffle" || path === "hindu" || path === "three" ? 0 : stagger * index;
+    const duration = path === "riffle" ? 1680 : path === "hindu" ? 1500 : path === "three" ? 1580 : path === "overhand" ? Math.min(2000, 1200 + packets.length * 36) : path === "manual" ? cutStyleSpec(cutStyle).duration : move;
+    const upperCut = (path === "cut" || path === "manual") && (packet.from === "upper" || index === 0);
     return {
       key: packet.key,
       ids: packet.ids,
@@ -275,7 +367,8 @@ function packetShow(
       duration,
       zIndex: upperCut ? 1 : index + 2,
       edges: cutEdges[index],
-      ease: path === "cut" || path === "riffle" || path === "hindu" || path === "three" ? "cubic-bezier(0.37, 0.01, 0.2, 1)" : undefined,
+      edgeGap: path === "manual" ? packetEdgeStep(deckCount) : undefined,
+      ease: path === "manual" ? "linear" : path === "cut" || path === "riffle" || path === "hindu" || path === "three" ? "cubic-bezier(0.37, 0.01, 0.2, 1)" : undefined,
       frames: frames(points),
     };
   });
@@ -417,7 +510,8 @@ export function compileFluid(scene: VisualScene | CutScene, dir: number, reduced
       ].filter((packet) => packet.ids.length),
       dir,
       reduced,
-      "cut",
+      "manual",
+      scene.cutStyle ?? "soft",
     );
     return show;
   }

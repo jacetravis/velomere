@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Separator } from "@/components/ui/separator";
 import { listCards, listDecks, updateCardMeaning } from "@/lib/cards/server";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { PacketFace, PhysicalShuffleMotion, type PicturedScene } from "@/components/physical-shuffle-motion";
+import { PhysicalShuffleMotion, type PicturedScene } from "@/components/physical-shuffle-motion";
 import {
   applyAcceptSlip,
   applyCut,
@@ -54,6 +54,7 @@ import { edgeLook, paperTone, sheetLean } from "@/lib/cards/edge";
 import { cardFrame } from "@/lib/cards/shape";
 import { cutSections, latchShuffleCount, SHUFFLE_MAX, SHUFFLE_MIN } from "@/lib/cards/shuffle-count";
 import { DEFAULT_SHUFFLE_ANIMATION, setShuffleAnimation, shuffleAnimation, subscribeShuffleAnimation } from "@/lib/shuffle-animation";
+import { CUT_HOLD, CUT_STYLES, DEFAULT_CUT_STYLE, EDGE_SLIP, cutStyle, isCutStyle, packetEdgeStep, setCutStyle, subscribeCutStyle, type CutStyleId } from "@/lib/cut-style";
 import { cutIndex, type PhysicalState } from "@/lib/physical-deck/state";
 import { suitLabel, type Card } from "@/lib/cards/types";
 import labels from "@/lib/cards/d3-labels.json";
@@ -88,18 +89,11 @@ export type Phase = "still" | "shuffling" | "cutting" | "ready" | "drawn";
 export type CutBeat = "aside" | "drop" | "tuck";
 
 function cutRatio(event: ReactPointerEvent<HTMLButtonElement>) {
-  const button = event.currentTarget;
-  const face = button.parentElement?.querySelector(".deck-top");
-  const localY = event.nativeEvent.offsetY;
-  if (face instanceof HTMLElement && face.offsetHeight > 0) {
-    const faceTop = face.offsetTop - button.offsetTop;
-    const y = (localY - faceTop) / face.offsetHeight;
-    const clamped = Math.min(1, Math.max(0, y));
-    if (clamped <= 0.03) return 0;
-    if (clamped >= 0.9) return 1;
-    return clamped;
-  }
-  return Math.min(1, Math.max(0, localY / Math.max(button.offsetHeight, 1)));
+  const pile = event.currentTarget.parentElement;
+  if (!(pile instanceof HTMLElement)) return 0.5;
+  const box = pile.getBoundingClientRect();
+  if (box.height < 1) return 0.5;
+  return Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
 }
 
 function storyNumber(name: string) {
@@ -138,6 +132,9 @@ function healOpenSpread(next: PhysicalState, cards: readonly Card[], deckName: s
   }
   return true;
 }
+
+const HOLD_ARM_MS = 170;
+const HOLD_MOVE_SLOP = 14;
 
 export function ReadingTable() {
   const navigate = useNavigate();
@@ -254,6 +251,8 @@ export function ReadingTable() {
   const thicknessRef = useRef(0.5);
   const thicknessDrag = useRef(false);
   const activePointer = useRef<number | null>(null);
+  const pendingHold = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const holdWait = useRef<number | null>(null);
   const lockedThickness = useRef<number | undefined>(undefined);
   const countThickness = useRef<number | undefined>(undefined);
   const springToken = useRef(0);
@@ -282,9 +281,6 @@ export function ReadingTable() {
     reading: Reading | null;
   } | null>(null);
   const [meetWith, setMeetWith] = useState<{ number: number; name: string } | null>(null);
-  const [shuffleCount, setShuffleCount] = useState(3);
-  const shuffleLocked = useJournal((s) => s.shuffleLocked);
-  const setShuffleLocked = useJournal((s) => s.setShuffleLocked);
   const hand = useSyncExternalStore(subscribeHands, readingHand, () => "right" as const);
   const [shufflingTimes, setShufflingTimes] = useState(1);
   const [, setShuffleStep] = useState(0);
@@ -301,6 +297,11 @@ export function ReadingTable() {
   }, [spreadGuides]);
   useEffect(() => {
     const stop = () => {
+      if (holdWait.current != null) {
+        window.clearTimeout(holdWait.current);
+        holdWait.current = null;
+      }
+      pendingHold.current = null;
       if (!holding.current && !thicknessDrag.current) return;
       parkRef.current("blur");
     };
@@ -310,6 +311,7 @@ export function ReadingTable() {
     };
     document.addEventListener("visibilitychange", hide);
     return () => {
+      stop();
       window.removeEventListener("blur", stop);
       document.removeEventListener("visibilitychange", hide);
     };
@@ -328,13 +330,13 @@ export function ReadingTable() {
   const phaseRef = useRef<Phase>("still");
   const appliedReturn = useRef<string | null>(null);
   const flyTimer = useRef<number | null>(null);
-  const holdWait = useRef<number | null>(null);
   const collectLock = useRef(false);
   const pileRef = useRef<HTMLButtonElement>(null);
   const flyRef = useRef<HTMLDivElement>(null);
   const [flight, setFlight] = useState(0);
   const [returns, setReturns] = useState<{ id: number; x: number; y: number; left: number; top: number }[]>([]);
   const animationChoice = useSyncExternalStore(subscribeShuffleAnimation, shuffleAnimation, () => DEFAULT_SHUFFLE_ANIMATION);
+  const cutChoice = useSyncExternalStore(subscribeCutStyle, cutStyle, () => DEFAULT_CUT_STYLE);
   const returnSeq = useRef(0);
   const [handoff, setHandoff] = useState(false);
   const handing = useRef(false);
@@ -486,9 +488,11 @@ export function ReadingTable() {
         motionGen.current += 1;
         passRef.current = null;
         setPlayback(null);
-        orderRef.current = [];
-        setOrder([]);
-        if (phaseRef.current !== "drawn") setPhase("still");
+        const live = physicalState();
+        const cards = live ? cardsIn(live.drawPile, deckRef.current) : [];
+        orderRef.current = cards;
+        setOrder(cards);
+        if (phaseRef.current !== "drawn") setPhase(cards.length ? "ready" : "still");
         return;
       }
       const next = physicalState();
@@ -859,7 +863,7 @@ export function ReadingTable() {
     settleShuffle();
   };
 
-  const shuffle = (times = shuffleCount) => {
+  const shuffle = (times = 3) => {
     if (handlingBlocked() || order.length < 2 || phase === "shuffling" || phase === "cutting" || playback) return;
     const mode = physicalState()?.mode;
     if (mode !== "ready" && mode !== "collecting") return;
@@ -911,6 +915,7 @@ export function ReadingTable() {
       window.clearTimeout(holdWait.current);
       holdWait.current = null;
     }
+    pendingHold.current = null;
     holding.current = false;
     if (flyTimer.current != null) {
       window.clearTimeout(flyTimer.current);
@@ -975,7 +980,7 @@ export function ReadingTable() {
         revisionFrom: operation.revisionFrom,
         revisionTo: operation.revisionTo,
         index,
-      });
+      }, cutChoice);
     } catch (err) {
       notePhysical(err);
       setPhase(orderRef.current.length ? "ready" : "still");
@@ -1496,6 +1501,7 @@ export function ReadingTable() {
               backStyle={backStyle}
               hand={hand}
               shuffleStyle={animationChoice}
+              cutStyle={cutChoice}
               playback={playback}
               onPlaybackDone={finishScene}
               onPreview={previewCut}
@@ -1603,7 +1609,7 @@ export function ReadingTable() {
             <div
               ref={thicknessTrack}
               role="slider"
-              aria-label="Hold to shuffle. Touch location selects packet size. Release to stop."
+              aria-label="Hold to shuffle. Drag to scroll the page. Touch location selects packet size. Release to stop."
               aria-orientation="horizontal"
               aria-valuemin={0}
               aria-valuemax={1}
@@ -1615,41 +1621,91 @@ export function ReadingTable() {
               data-holding={held ? "true" : "false"}
               data-thickness-locked={held ? "true" : "false"}
               className={cn(
-                "relative h-14 w-full touch-none rounded-full border border-border bg-raised select-none outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                "relative h-[5.25rem] w-full touch-pan-y rounded-2xl border border-border bg-raised select-none outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                held && "touch-none",
                 (order.length < 2 || !!slip || !!physicalNote || phase === "cutting") && "pointer-events-none opacity-40",
               )}
               onContextMenu={(event) => event.preventDefault()}
               onPointerDown={(event) => {
                 if (event.button !== 0 || !event.isPrimary) return;
-                if (activePointer.current != null) return;
+                if (activePointer.current != null || pendingHold.current) return;
                 if (order.length < 2 || !!slip || !!physicalNote || phase === "cutting" || phase === "shuffling") return;
-                event.preventDefault();
-                springToken.current += 1;
-                setThicknessReturn(false);
-                moveThickness(event.clientX);
-                activePointer.current = event.pointerId;
-                try {
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                } catch {
-                  /* The pointer already ended. */
-                }
-                thicknessDrag.current = true;
-                beginHold();
+                const pointerId = event.pointerId;
+                const x = event.clientX;
+                const y = event.clientY;
+                pendingHold.current = { pointerId, x, y };
+                holdWait.current = window.setTimeout(() => {
+                  const pending = pendingHold.current;
+                  if (!pending || pending.pointerId !== pointerId) return;
+                  pendingHold.current = null;
+                  holdWait.current = null;
+                  const track = thicknessTrack.current;
+                  if (!track) return;
+                  const previous = thicknessRef.current;
+                  springToken.current += 1;
+                  setThicknessReturn(false);
+                  moveThickness(x);
+                  beginHold();
+                  if (!holding.current) {
+                    thicknessRef.current = previous;
+                    setPacketThickness(previous);
+                    return;
+                  }
+                  activePointer.current = pointerId;
+                  thicknessDrag.current = true;
+                  try {
+                    track.setPointerCapture(pointerId);
+                  } catch {
+                    /* The pointer already ended. */
+                  }
+                }, HOLD_ARM_MS);
               }}
               onPointerMove={(event) => {
+                const pending = pendingHold.current;
+                if (pending && event.pointerId === pending.pointerId) {
+                  const dx = event.clientX - pending.x;
+                  const dy = event.clientY - pending.y;
+                  if (dx * dx + dy * dy > HOLD_MOVE_SLOP * HOLD_MOVE_SLOP) {
+                    if (holdWait.current != null) window.clearTimeout(holdWait.current);
+                    holdWait.current = null;
+                    pendingHold.current = null;
+                  }
+                  return;
+                }
                 if (activePointer.current != null && event.pointerId !== activePointer.current) return;
                 if (!thicknessDrag.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
                 event.preventDefault();
               }}
               onPointerUp={(event) => {
+                const pending = pendingHold.current;
+                if (pending && event.pointerId === pending.pointerId) {
+                  if (holdWait.current != null) window.clearTimeout(holdWait.current);
+                  holdWait.current = null;
+                  pendingHold.current = null;
+                  return;
+                }
                 if (activePointer.current != null && event.pointerId !== activePointer.current) return;
                 if (!thicknessDrag.current) return;
                 parkThickness("release");
               }}
               onPointerCancel={(event) => {
+                const pending = pendingHold.current;
+                if (pending && event.pointerId === pending.pointerId) {
+                  if (holdWait.current != null) window.clearTimeout(holdWait.current);
+                  holdWait.current = null;
+                  pendingHold.current = null;
+                  return;
+                }
                 if (activePointer.current != null && event.pointerId !== activePointer.current) return;
                 if (!thicknessDrag.current) return;
                 parkThickness("cancel");
+              }}
+              onPointerLeave={(event) => {
+                const pending = pendingHold.current;
+                if (!pending || event.pointerId !== pending.pointerId) return;
+                if (holdWait.current != null) window.clearTimeout(holdWait.current);
+                holdWait.current = null;
+                pendingHold.current = null;
               }}
               onLostPointerCapture={() => {
                 if (!thicknessDrag.current) return;
@@ -1680,34 +1736,47 @@ export function ReadingTable() {
                 parkThickness("blur");
               }}
             >
-              <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[10px] tracking-[0.16em] text-subtle uppercase">Thin</span>
-              <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-[10px] tracking-[0.16em] text-subtle uppercase">Thick</span>
-              <span className="pointer-events-none absolute top-1/2 left-1/2 h-3 w-px -translate-x-1/2 -translate-y-1/2 bg-border" />
-              <span className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 translate-y-3 text-[10px] tracking-[0.14em] text-subtle uppercase">
-                {held ? "Shuffling" : "Hold"}
-              </span>
+              <div className="pointer-events-none flex items-baseline justify-between gap-3 px-5 pt-3">
+                <span className="w-14 shrink-0 text-[10px] tracking-[0.22em] text-subtle uppercase">Thin</span>
+                <span
+                  className={cn(
+                    "text-center font-display text-[1.65rem] leading-none font-medium tracking-wide",
+                    held ? "text-accent" : "text-fg",
+                  )}
+                >
+                  {held ? "Shuffling" : "Hold"}
+                </span>
+                <span className="w-14 shrink-0 text-right text-[10px] tracking-[0.22em] text-subtle uppercase">Thick</span>
+              </div>
+              <span
+                className="pointer-events-none absolute h-[2px] rounded-full bg-fg/20"
+                style={{ left: THICKNESS_INSET, right: THICKNESS_INSET, bottom: 22 }}
+              />
+              <span
+                className="pointer-events-none absolute h-[2px] rounded-full bg-accent"
+                style={{ left: THICKNESS_INSET, width: `calc((100% - ${THICKNESS_INSET * 2}px) * ${packetThickness})`, bottom: 22 }}
+              />
               <span
                 className={cn(
-                  "absolute top-1/2 size-11 -translate-x-1/2 -translate-y-1/2 rounded-full border border-fg/20 bg-paper shadow-card motion-reduce:transition-none",
-                  thicknessReturn ? "transition-[left] duration-500 ease-[cubic-bezier(0.22,1.35,0.36,1)]" : "transition-none",
+                  "absolute size-[22px] -translate-x-1/2 rounded-full border bg-paper motion-reduce:transition-none",
+                  held ? "border-accent ring-4 ring-accent/25" : "border-accent/75",
+                  thicknessReturn ? "transition-[left,box-shadow] duration-500 ease-[cubic-bezier(0.22,1.35,0.36,1)]" : "transition-none",
                 )}
                 data-thickness-thumb=""
-                style={{ left: `calc(${THICKNESS_INSET}px + (100% - ${THICKNESS_INSET * 2}px) * ${packetThickness})` }}
-              />
+                style={{
+                  left: `calc(${THICKNESS_INSET}px + (100% - ${THICKNESS_INSET * 2}px) * ${packetThickness})`,
+                  bottom: 12,
+                  boxShadow: "0 1px 2px rgb(0 0 0 / 0.45), 0 8px 16px -10px rgb(0 0 0 / 0.8)",
+                }}
+              >
+                <span className="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" />
+              </span>
             </div>
             {animationChoice === "original" || animationChoice === "three_packet_cut" ? (
               <p className="px-6 text-center text-[10px] leading-relaxed tracking-wide text-subtle">
                 Thickness does not move this cut. Depth stays on the deck.
               </p>
             ) : null}
-            <ShuffleSlider
-              value={shuffleCount}
-              disabled={order.length < 2 || !!slip || !!physicalNote || phase === "cutting" || phase === "shuffling"}
-              locked={shuffleLocked}
-              onToggleLock={() => setShuffleLocked(!shuffleLocked)}
-              onChange={setShuffleCount}
-              onCommit={(count) => shuffle(count)}
-            />
             {slip?.landed ? (
               <p className="text-center text-xs text-subtle">A card slipped out. Tap it.</p>
             ) : null}
@@ -1734,7 +1803,7 @@ export function ReadingTable() {
             <span>
               <span className="block text-sm">Table Preferences</span>
               <span className="block text-xs text-subtle">
-                {hand === "left" ? "Left hand" : "Right hand"} · {spreadChoices.find((item) => item.id === spreadId)?.name ?? "One Card"}
+                {hand === "left" ? "Left hand" : "Right hand"} · {spreadChoices.find((item) => item.id === spreadId)?.name ?? "One Card"} · {CUT_STYLES.find((item) => item.id === cutChoice)?.label ?? "Current"}
               </span>
             </span>
             <ChevronDown className={cn("size-4 text-muted transition-transform", prefsOpen && "rotate-180")} />
@@ -1782,6 +1851,22 @@ export function ReadingTable() {
                   <option value="hindu">Hindu</option>
                   <option value="table_wash">Table Wash (Default)</option>
                   <option value="three_packet_cut">Three-Packet Cut</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="cut-style" className="text-xs text-subtle">Cut style</label>
+                <select
+                  id="cut-style"
+                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
+                  value={cutChoice}
+                  disabled={phase === "cutting"}
+                  onChange={(event) => {
+                    if (isCutStyle(event.target.value)) setCutStyle(event.target.value);
+                  }}
+                >
+                  {CUT_STYLES.map((item) => (
+                    <option key={item.id} value={item.id}>{item.label}</option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -2243,6 +2328,7 @@ export function DeckStack({
   backStyle,
   hand,
   shuffleStyle = "original",
+  cutStyle = "soft",
   playback = null,
   onPlaybackDone,
   onPreview,
@@ -2269,6 +2355,7 @@ export function DeckStack({
   backStyle: CSSProperties;
   hand: "right" | "left";
   shuffleStyle?: string;
+  cutStyle?: CutStyleId;
   playback?: { generation: number; scene: PicturedScene; reduced: boolean } | null;
   onPlaybackDone?: (generation: number) => void;
   onPreview: (ratio: number | null) => void;
@@ -2289,11 +2376,22 @@ export function DeckStack({
   const step = (0.62 * (thickness / 75)) / 0.25;
   const edgePaint = edgeLook(edge, edgeColor, edgeSat, edgeLight).color;
   const gesture = useRef<{ x: number; y: number; dragged: boolean } | null>(null);
-  const aimIndex = aiming && count >= 2 ? cutIndex(count, preview ?? 0.5) : null;
+  const [opened, setOpened] = useState(false);
+  useLayoutEffect(() => {
+    if (!aiming) {
+      setOpened(false);
+      return;
+    }
+    const id = requestAnimationFrame(() => setOpened(true));
+    return () => cancelAnimationFrame(id);
+  }, [aiming]);
+  const depth = Math.min(0.9, Math.max(0.1, preview ?? 0.5));
+  const cards = Math.max(count, 1);
+  const split = count < 2 ? 1 : cutIndex(count, preview ?? depth);
 
   return (
     <div
-      className={cn("deck-table", approach && "is-approach", approach && (shuffling || cutting || aiming) && "is-lifted", departing && "is-departing")}
+      className={cn("deck-table", approach && "is-approach", approach && shuffling && "is-lifted", departing && "is-departing")}
       data-hand={hand}
       data-deck=""
       data-shuffle-style={shuffleStyle}
@@ -2301,7 +2399,7 @@ export function DeckStack({
     >
       <div className={cn("deck-ground", (aiming || playback) && "is-split")} style={{ aspectRatio: frame.aspect }} aria-hidden />
       <div
-        className={cn("deck-pile", drawn && "has-drawn", aiming && "is-aiming", approach && (shuffling || cutting || aiming) && "is-lifted", working && "is-working")}
+        className={cn("deck-pile", drawn && "has-drawn", aiming && "is-aiming", approach && shuffling && "is-lifted", working && "is-working")}
         data-cut={beat ?? undefined}
         data-pace={motion ?? undefined}
         style={{ aspectRatio: frame.aspect } as CSSProperties}
@@ -2318,19 +2416,38 @@ export function DeckStack({
             radius={radius}
             onSettled={onPlaybackDone ?? (() => {})}
           />
-        ) : aimIndex != null ? (
-          <>
-            <div className="trace-packet" data-count={count - aimIndex} style={{ transform: "translate(0px, 8px)" }}>
-              <PacketFace count={count - aimIndex} backSrc={backSrc} backStyle={backStyle} edgeColor={edgePaint} dir={dir} radius={radius} />
-            </div>
-            <div
-              className="trace-packet"
-              data-count={aimIndex}
-              style={{ transform: `translate(${dir * -42}%, -8%) rotate(${dir * -8}deg)`, zIndex: 4 }}
-            >
-              <PacketFace count={aimIndex} backSrc={backSrc} backStyle={backStyle} edgeColor={edgePaint} dir={dir} radius={radius} />
-            </div>
-          </>
+        ) : aiming ? (
+          Array.from({ length: cards }, (_, index) => {
+            const upper = opened && index < split;
+            const rank = opened ? (upper ? index : index - split) : index;
+            const lip = rank * packetEdgeStep(cards);
+            const x = opened && upper ? dir * CUT_HOLD.x : 0;
+            const y = opened && upper ? CUT_HOLD.y : 0;
+            const showBack = rank === 0;
+            return (
+              <div
+                key={index}
+                className={cn("deck-aim", upper && rank === 0 && "is-held")}
+                style={{
+                  zIndex: upper ? cards * 3 - index : cards - index,
+                  transitionProperty: "transform",
+                  transitionDuration: opened ? "280ms" : "240ms",
+                  transitionTimingFunction: "cubic-bezier(0.22, 0.7, 0.2, 1)",
+                  transform: `translate(${x}%, ${y}%) translate(${dir * lip * EDGE_SLIP}px, ${lip}px)`,
+                }}
+              >
+                <div
+                  className={cn("deck-card", !showBack && "is-edge")}
+                  style={{
+                    backgroundColor: paperTone(edgePaint, index),
+                    zIndex: 1,
+                  }}
+                >
+                  {showBack ? <img src={backSrc} alt="" decoding="sync" fetchPriority="high" style={backStyle} /> : null}
+                </div>
+              </div>
+            );
+          })
         ) : (
           Array.from({ length: sheets }, (_, index) => {
             const v = (index - visualOrigin + sheets) % sheets;
@@ -2392,9 +2509,7 @@ export function DeckStack({
           onClick={(event) => {
             if (event.detail === 0) onTap();
           }}
-        >
-          {preview != null && !cutting && !shuffling && !drawn ? <span className="deck-cut-line" style={{ top: `${preview * 100}%` }} /> : null}
-        </button>
+        />
       </div>
     </div>
   );
