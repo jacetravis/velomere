@@ -1803,7 +1803,7 @@ export function ReadingTable() {
             <span>
               <span className="block text-sm">Table Preferences</span>
               <span className="block text-xs text-subtle">
-                {hand === "left" ? "Left hand" : "Right hand"} · {spreadChoices.find((item) => item.id === spreadId)?.name ?? "One Card"} · {CUT_STYLES.find((item) => item.id === cutChoice)?.label ?? "Current"}
+                {hand === "left" ? "Left hand" : "Right hand"} · {spreadChoices.find((item) => item.id === spreadId)?.name ?? "One Card"} · {CUT_STYLES.find((item) => item.id === cutChoice)?.label ?? "Turned lift"}
               </span>
             </span>
             <ChevronDown className={cn("size-4 text-muted transition-transform", prefsOpen && "rotate-180")} />
@@ -2328,7 +2328,7 @@ export function DeckStack({
   backStyle,
   hand,
   shuffleStyle = "original",
-  cutStyle = "soft",
+  cutStyle = "turn",
   playback = null,
   onPlaybackDone,
   onPreview,

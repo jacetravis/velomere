@@ -1,5 +1,5 @@
 import type { CutScene } from "./cut";
-import { CUT_HOLD, EDGE_SLIP, cutStyleSpec, restSheetStep, type CutStyleId } from "@/lib/cut-style";
+import { EDGE_SLIP, cutStyleSpec, restSheetStep, type CutStyleId } from "@/lib/cut-style";
 import type { VisualFrame, VisualScene } from "./compile";
 
 export type FluidFrame = {
@@ -95,25 +95,6 @@ function manualEdges(counts: number[]) {
 }
 
 /** Leave the choosing pose, clear the deck on that same side, then slide back underneath. */
-function manualCutFrames(dir: number): FluidFrame[] {
-  const points = [
-    { t: 0, x: CUT_HOLD.x, y: CUT_HOLD.y, r: 0, z: 18 },
-    { t: 0.18, x: -56, y: -6, r: 0, z: 18 },
-    { t: 0.34, x: -92, y: -2, r: 0, z: 18 },
-    { t: 0.46, x: -118, y: 0, r: 0, z: 18 },
-    { t: 0.52, x: -118, y: 0, r: 0, z: 2 },
-    { t: 0.66, x: -74, y: 0, r: 0, z: 2 },
-    { t: 0.78, x: -40, y: 0, r: 0, z: 2 },
-    { t: 0.88, x: -16, y: 0, r: 0, z: 2 },
-    { t: 0.95, x: -4, y: 0, r: 0, z: 2 },
-    { t: 1, x: 0, y: 0, r: 0, z: 2 },
-  ];
-  return points.map((point) => ({
-    offset: point.t,
-    transform: pose(point.x * dir, point.y, point.r * dir),
-    zIndex: point.z,
-  }));
-}
 function styledCutFrames(dir: number, id: CutStyleId): FluidFrame[] {
   const poses = cutStyleSpec(id).poses ?? [];
   const paint = (point: { t: number; x: number; y: number; r: number; under?: boolean }): FluidFrame => ({
@@ -252,7 +233,7 @@ function packetShow(
   dir: number,
   reduced: boolean,
   path: "overhand" | "hindu" | "riffle" | "cut" | "manual" | "three",
-  cutStyle: CutStyleId = "soft",
+  cutStyle: CutStyleId = "turn",
   thickness = 75,
 ): FluidShow {
   if (reduced) {
@@ -285,7 +266,7 @@ function packetShow(
   const threeFrames = path === "three" ? threeCutFrames(packets, dir) : [];
   const sheetGap = restSheetStep(thickness);
   const manualUpper = path === "manual"
-    ? (cutStyle === "soft" ? manualCutFrames(dir) : styledCutFrames(dir, cutStyle)).map((frame) =>
+    ? styledCutFrames(dir, cutStyle).map((frame) =>
         seatUnder(frame, Math.max(0, ((cutEdges[1] ?? 1) - 1) * sheetGap), dir),
       )
     : null;
@@ -522,7 +503,7 @@ export function compileFluid(scene: VisualScene | CutScene, dir: number, reduced
       dir,
       reduced,
       "manual",
-      scene.cutStyle ?? "soft",
+      scene.cutStyle ?? "turn",
       thickness,
     );
     return show;
