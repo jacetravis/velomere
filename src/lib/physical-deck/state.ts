@@ -69,7 +69,9 @@ function canonical(state: PhysicalState) {
     drawPile: state.drawPile,
     waitingStack: state.waitingStack,
     slippedCard: state.slippedCard,
-    table: Object.entries(state.table).sort(([a], [b]) => byCodeUnit(a, b)),
+    table: Object.entries(state.table)
+      .sort(([a], [b]) => byCodeUnit(a, b))
+      .map(([key, card]) => [key, { cardId: card.cardId, drawIndex: card.drawIndex, face: card.face }]),
     orientations: Object.entries(state.orientations).sort(([a], [b]) => byCodeUnit(a, b)),
     drawHistory: state.drawHistory,
     mode: state.mode,

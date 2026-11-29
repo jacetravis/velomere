@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { applyPhysicalCommit, type PhysicalCommit } from "./commit.ts";
-import { checkpoint, cut, drawSingle, legacyShuffleEndpoint, newState, replayOperation, sampleHash, verify, type PhysicalState } from "./state.ts";
+import { checkpoint, cut, drawSingle, drawWaiting, flipFirst, legacyShuffleEndpoint, newState, replayOperation, sampleHash, stageFirst, verify, type PhysicalState } from "./state.ts";
 
 function adapter(pg: PGlite) {
   return {
@@ -206,5 +206,27 @@ test("an unconfirmed session cannot replace the account deck", async () => {
     ["account"],
   );
   assert.equal(retired[0]?.active, false);
+  await pg.close();
+});
+
+test("a spread can be staged and flipped after the checkpoint is stored", async () => {
+  const { pg, sql } = await database();
+  const ids = [1, 2, 3, 4, 5];
+  let state = newState(8, "session-spread", ids);
+  const save = async (next: PhysicalState) => {
+    const result = await applyPhysicalCommit(sql, "user-a", commitOf(next));
+    assert.equal(result.status, "saved", result.status === "conflict" ? result.reason : "");
+  };
+  await save(state = drawWaiting(state, "wait-1"));
+  await save(state = drawWaiting(state, "wait-2"));
+  await save(state = stageFirst(state, "stage-1", 2));
+  const stored = await sql.query<{ snapshot_json: PhysicalState }>(
+    "select snapshot_json from physical_deck_sessions where session_id = $1",
+    ["session-spread"],
+  );
+  const previous = stored[0]!.snapshot_json;
+  assert.equal(sampleHash(previous), sampleHash(state));
+  await save(state = flipFirst(state, "flip-1"));
+  assert.equal(state.table["spread:1"]?.face, "up");
   await pg.close();
 });
