@@ -217,6 +217,12 @@ export function packetEdgeStep(deck: number) {
   return 7 / (deck - 1);
 }
 
+/** Vertical pixels between sheets of the deck sitting still, at this thickness. */
+export function restSheetStep(thickness = 75) {
+  const scale = Number.isFinite(thickness) && thickness > 0 ? thickness / 75 : 1;
+  return ((0.62 * scale) / 0.25) * 0.18;
+}
+
 export const EDGE_SLIP = 0.25 / 0.18;
 
 /** Where the lifted packet sits while a finger is choosing. The cut animation starts here. */

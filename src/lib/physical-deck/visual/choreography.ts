@@ -1,5 +1,5 @@
 import type { CutScene } from "./cut";
-import { CUT_HOLD, EDGE_SLIP, cutStyleSpec, packetEdgeStep, type CutStyleId } from "@/lib/cut-style";
+import { CUT_HOLD, EDGE_SLIP, cutStyleSpec, restSheetStep, type CutStyleId } from "@/lib/cut-style";
 import type { VisualFrame, VisualScene } from "./compile";
 
 export type FluidFrame = {
@@ -79,9 +79,19 @@ export function cutEdgeCounts(counts: number[]) {
   return edges;
 }
 
-/** Every card in a hand-cut packet stays visible, packed thin so the stack does not grow into a brick. */
+/** The same sixteen sheets the deck uses at rest, split across the packets. */
 function manualEdges(counts: number[]) {
-  return counts.map((count) => (count <= 1 ? 1 : Math.min(count, 120)));
+  const sheets = 16;
+  const deck = counts.reduce((sum, count) => sum + count, 0);
+  if (counts.length < 2 || deck <= 1) return counts.map((count) => (count <= 1 ? 1 : Math.min(sheets, Math.max(1, count))));
+  const budget = Math.min(sheets, deck);
+  const edges = counts.map((count) => (count <= 0 ? 0 : count === 1 ? 1 : Math.max(1, Math.round((count / deck) * budget))));
+  const extra = edges.reduce((sum, count) => sum + count, 0) - budget;
+  if (extra !== 0) {
+    const index = edges.findIndex((count, i) => counts[i]! > 1 && count - extra >= 1);
+    if (index >= 0) edges[index] = Math.max(1, edges[index]! - extra);
+  }
+  return edges;
 }
 
 /** Leave the choosing pose, clear the deck on that same side, then slide back underneath. */
@@ -243,6 +253,7 @@ function packetShow(
   reduced: boolean,
   path: "overhand" | "hindu" | "riffle" | "cut" | "manual" | "three",
   cutStyle: CutStyleId = "soft",
+  thickness = 75,
 ): FluidShow {
   if (reduced) {
     const actors = packets.map((packet, index) => ({
@@ -272,10 +283,10 @@ function packetShow(
         ? shortStackEdges(packets.map((packet) => packet.ids.length))
         : [];
   const threeFrames = path === "three" ? threeCutFrames(packets, dir) : [];
-  const deckCount = packets.reduce((sum, packet) => sum + packet.ids.length, 0);
+  const sheetGap = restSheetStep(thickness);
   const manualUpper = path === "manual"
     ? (cutStyle === "soft" ? manualCutFrames(dir) : styledCutFrames(dir, cutStyle)).map((frame) =>
-        seatUnder(frame, Math.max(0, (packets[1]?.ids.length ?? 1)) * packetEdgeStep(deckCount), dir),
+        seatUnder(frame, Math.max(0, ((cutEdges[1] ?? 1) - 1) * sheetGap), dir),
       )
     : null;
   const manualStock = manualUpper ? stockFollow(manualUpper) : null;
@@ -367,7 +378,7 @@ function packetShow(
       duration,
       zIndex: upperCut ? 1 : index + 2,
       edges: cutEdges[index],
-      edgeGap: path === "manual" ? packetEdgeStep(deckCount) : undefined,
+      edgeGap: path === "manual" ? sheetGap : undefined,
       ease: path === "manual" ? "linear" : path === "cut" || path === "riffle" || path === "hindu" || path === "three" ? "cubic-bezier(0.37, 0.01, 0.2, 1)" : undefined,
       frames: frames(points),
     };
@@ -499,7 +510,7 @@ function washShow(scene: VisualScene, dir: number, reduced: boolean): FluidShow 
 }
 
 /** Precompiled movement. Every actor is a recorded set of card ids. Timing is not one tick per event. */
-export function compileFluid(scene: VisualScene | CutScene, dir: number, reduced: boolean): FluidShow {
+export function compileFluid(scene: VisualScene | CutScene, dir: number, reduced: boolean, thickness = 75): FluidShow {
   if (scene.kind === "cut") {
     const lifted = scene.frames[0]?.packetIds ?? [];
     const rest = scene.before.filter((id) => !lifted.includes(id));
@@ -512,6 +523,7 @@ export function compileFluid(scene: VisualScene | CutScene, dir: number, reduced
       reduced,
       "manual",
       scene.cutStyle ?? "soft",
+      thickness,
     );
     return show;
   }

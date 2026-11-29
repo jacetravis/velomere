@@ -54,7 +54,7 @@ import { edgeLook, paperTone, sheetLean } from "@/lib/cards/edge";
 import { cardFrame } from "@/lib/cards/shape";
 import { cutSections, latchShuffleCount, SHUFFLE_MAX, SHUFFLE_MIN } from "@/lib/cards/shuffle-count";
 import { DEFAULT_SHUFFLE_ANIMATION, setShuffleAnimation, shuffleAnimation, subscribeShuffleAnimation } from "@/lib/shuffle-animation";
-import { CUT_HOLD, CUT_STYLES, DEFAULT_CUT_STYLE, EDGE_SLIP, cutStyle, isCutStyle, packetEdgeStep, setCutStyle, subscribeCutStyle, type CutStyleId } from "@/lib/cut-style";
+import { CUT_HOLD, CUT_STYLES, DEFAULT_CUT_STYLE, EDGE_SLIP, cutStyle, isCutStyle, restSheetStep, setCutStyle, subscribeCutStyle, type CutStyleId } from "@/lib/cut-style";
 import { cutIndex, type PhysicalState } from "@/lib/physical-deck/state";
 import { suitLabel, type Card } from "@/lib/cards/types";
 import labels from "@/lib/cards/d3-labels.json";
@@ -2397,7 +2397,7 @@ export function DeckStack({
       data-shuffle-style={shuffleStyle}
       style={{ width: frame.width, ["--radius-lg" as string]: `${radius}px` }}
     >
-      <div className={cn("deck-ground", (aiming || playback) && "is-split")} style={{ aspectRatio: frame.aspect }} aria-hidden />
+      <div className="deck-ground" style={{ aspectRatio: frame.aspect }} aria-hidden />
       <div
         className={cn("deck-pile", drawn && "has-drawn", aiming && "is-aiming", approach && shuffling && "is-lifted", working && "is-working")}
         data-cut={beat ?? undefined}
@@ -2414,36 +2414,46 @@ export function DeckStack({
             backStyle={backStyle}
             edgeColor={edgePaint}
             radius={radius}
+            thickness={thickness}
             onSettled={onPlaybackDone ?? (() => {})}
           />
         ) : aiming ? (
           Array.from({ length: cards }, (_, index) => {
             const upper = opened && index < split;
-            const rank = opened ? (upper ? index : index - split) : index;
-            const lip = rank * packetEdgeStep(cards);
+            const packetStart = opened ? (upper ? 0 : split) : 0;
+            const packetCount = opened ? (upper ? split : cards - split) : cards;
+            const rank = index - packetStart;
+            const fromBottom = packetCount - 1 - rank;
+            const edgeBudget = Math.min(15, Math.max(0, cards - 1));
+            const upperCards = opened ? split : cards;
+            const upperLip = upperCards <= 1 ? 0 : Math.max(1, Math.round((upperCards / cards) * edgeBudget));
+            const lip = !opened ? edgeBudget : upper ? upperLip : Math.max(packetCount <= 1 ? 0 : 1, edgeBudget - upperLip);
+            const face = rank === 0;
+            const underFace = rank === 1 && packetCount > 1;
+            const onLip = !face && fromBottom < Math.max(0, lip - (underFace ? 1 : 0));
+            const shown = face || underFace || onLip;
+            const visualRank = !shown || face ? (face ? 0 : 1) : underFace ? 1 : Math.max(1, lip - fromBottom);
+            const shift = visualRank * restSheetStep(thickness);
             const x = opened && upper ? dir * CUT_HOLD.x : 0;
             const y = opened && upper ? CUT_HOLD.y : 0;
-            const showBack = rank === 0;
             return (
               <div
                 key={index}
-                className={cn("deck-aim", upper && rank === 0 && "is-held")}
+                className={cn("deck-aim", face && upper && "is-held")}
                 style={{
-                  zIndex: upper ? cards * 3 - index : cards - index,
-                  transitionProperty: "transform",
+                  zIndex: (upper ? 400 : 120) - visualRank,
+                  opacity: shown ? 1 : 0,
+                  transitionProperty: "transform, opacity",
                   transitionDuration: opened ? "280ms" : "240ms",
                   transitionTimingFunction: "cubic-bezier(0.22, 0.7, 0.2, 1)",
-                  transform: `translate(${x}%, ${y}%) translate(${dir * lip * EDGE_SLIP}px, ${lip}px)`,
+                  transform: `translate(${x}%, ${y}%) translate(${dir * shift * EDGE_SLIP}px, ${shift}px)`,
                 }}
               >
                 <div
-                  className={cn("deck-card", !showBack && "is-edge")}
-                  style={{
-                    backgroundColor: paperTone(edgePaint, index),
-                    zIndex: 1,
-                  }}
+                  className={cn("deck-card", !face && "is-edge", !shown && "is-buried")}
+                  style={{ backgroundColor: paperTone(edgePaint, index), zIndex: 1 }}
                 >
-                  {showBack ? <img src={backSrc} alt="" decoding="sync" fetchPriority="high" style={backStyle} /> : null}
+                  {face ? <img src={backSrc} alt="" decoding="sync" fetchPriority="high" style={backStyle} /> : null}
                 </div>
               </div>
             );

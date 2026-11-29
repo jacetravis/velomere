@@ -46,7 +46,6 @@ function paintActor(actor: FluidActor, host: HTMLElement, backSrc: string, backS
   node.style.borderRadius = `${radius}px`;
   if (actor.edgeGap != null) {
     host.style.transformStyle = "flat";
-    node.style.isolation = "isolate";
     node.style.transformStyle = "flat";
   }
   if (actor.slab != null) {
@@ -95,14 +94,14 @@ function paintActor(actor: FluidActor, host: HTMLElement, backSrc: string, backS
     const fanX = edges === 1 ? 0 : dir * depth * gap * slip;
     const fanY = edges === 1 ? 0 : depth * gap;
     lip.style.transform = fanX || fanY ? `translate(${fanX}px, ${fanY}px)` : "";
-    lip.style.background = face ? "" : paper;
-    lip.style.boxShadow = face
-      ? gap < 1.4
-        ? "0 6px 8px rgb(20 14 10 / 0.16)"
-        : `0 ${gap < 2 ? 8 : 16}px ${gap < 2 ? 14 : 28}px rgb(20 14 10 / ${gap < 2 ? 0.2 : 0.32}), inset 0 0 0 1px ${edgeColor}`
-      : gap < 1.4
-        ? "none"
-        : `inset 0 0 0 1px ${edgeColor}`;
+    lip.style.backgroundColor = face ? "" : paper;
+    if (face) {
+      if (gap >= 1.4) {
+        lip.style.boxShadow = `0 ${gap < 2 ? 8 : 16}px ${gap < 2 ? 14 : 28}px rgb(20 14 10 / ${gap < 2 ? 0.2 : 0.32}), inset 0 0 0 1px ${edgeColor}`;
+      }
+    } else if (gap >= 1.4) {
+      lip.style.boxShadow = `inset 0 0 0 1px ${edgeColor}`;
+    }
     if (face) {
       const img = document.createElement("img");
       img.src = backSrc;
@@ -190,6 +189,7 @@ export function PhysicalShuffleMotion({
   backStyle,
   edgeColor,
   radius,
+  thickness = 75,
   onSettled,
 }: {
   scene: PicturedScene;
@@ -200,6 +200,7 @@ export function PhysicalShuffleMotion({
   backStyle: CSSProperties;
   edgeColor: string;
   radius: number;
+  thickness?: number;
   onSettled: (generation: number) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -216,7 +217,7 @@ export function PhysicalShuffleMotion({
     if (!node) return;
     let closed = false;
     const { backSrc: src, backStyle: face, edgeColor: edge, radius: corner } = paint.current;
-    const show = compileFluid(scene, dir, reduced);
+    const show = compileFluid(scene, dir, reduced, thickness);
     node.replaceChildren();
     node.dataset.motionDriver = show.driver;
     node.dataset.fluidMs = String(show.duration);
@@ -248,7 +249,7 @@ export function PhysicalShuffleMotion({
       for (const animation of running) animation.cancel();
       node.replaceChildren();
     };
-  }, [scene, generation, reduced, dir]);
+  }, [scene, generation, reduced, dir, thickness]);
 
   return (
     <div

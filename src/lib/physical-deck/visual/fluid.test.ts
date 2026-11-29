@@ -199,7 +199,7 @@ test("painted proxies are one card back, never a stack of edges", () => {
   const motion = readFileSync(new URL("../../../components/physical-shuffle-motion.tsx", import.meta.url), "utf8");
   const table = readFileSync(new URL("../../../components/reading-table.tsx", import.meta.url), "utf8");
   assert.equal(motion.includes("data-lip"), false);
-  assert.match(motion, /\[scene, generation, reduced, dir\]/);
+  assert.match(motion, /\[scene, generation, reduced, dir, thickness\]/);
   assert.equal(motion.includes("trace-proxy"), true);
   assert.equal(motion.includes("dataset.groupSize"), false);
   assert.match(table, /activePointer/);
