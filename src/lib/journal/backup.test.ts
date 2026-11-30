@@ -74,6 +74,8 @@ test("a spread reading keeps the spread it came from", () => {
     spreadSessionId: "session-1",
     spreadCover: "/spreads/celtic-cross.svg",
     spreadName: "Celtic Cross",
+    spreadJournal: "The whole reading.",
+    cardJournals: { "1": "A note on the first card." },
   };
   assert.deepEqual(readingFromBackup(readingToBackup(reading)), reading);
 });

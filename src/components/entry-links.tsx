@@ -97,10 +97,12 @@ export function ChatWithSolace({
   sitting,
   source,
   className,
+  beforeOpen,
 }: {
   sitting: Sitting;
   source?: ConversationOrigin | null;
   className?: string;
+  beforeOpen?: (next: () => void) => void;
 }) {
   const navigate = useNavigate();
   const [confirm, setConfirm] = useState(false);
@@ -125,7 +127,7 @@ export function ChatWithSolace({
   };
   return (
     <>
-      <Button type="button" variant="secondary" className={cn("w-full", className)} onClick={open}>
+      <Button type="button" variant="secondary" className={cn("w-full", className)} onClick={() => (beforeOpen ? beforeOpen(open) : open())}>
         Chat with Solace
       </Button>
       <UnsavedChatDialog

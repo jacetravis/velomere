@@ -1093,7 +1093,7 @@ export function ReadingTable() {
     if (handlingBlocked() || order.length < 2 || phase === "shuffling" || phase === "cutting" || phase === "drawn" || playback) {
       return;
     }
-    if (physicalState()?.mode !== "ready") return;
+    if (physicalState()?.mode !== "ready" && physicalState()?.mode !== "collecting") return;
     const before = orderRef.current.map((card) => card.id);
     let next;
     ownCommit.current = true;
@@ -2185,6 +2185,21 @@ export function ReadingTable() {
           </button>
           {prefsOpen ? (
             <div className="grid gap-4 border-t border-border px-4 py-4">
+              <div>
+                <label htmlFor="spread-choice" className="text-xs text-subtle">Spread</label>
+                <select
+                  id="spread-choice"
+                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
+                  value={spreadId}
+                  onChange={(event) => chooseSpread(event.target.value)}
+                >
+                  {spreadChoices.map((spread) => (
+                    <option key={spread.id} value={spread.id}>
+                      {spread.name} · {spread.positions.length} {spread.positions.length === 1 ? "card" : "cards"}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="reading-hand" className="text-sm text-fg">Shuffle hand</Label>
                 <div className="flex shrink-0 items-center gap-2 text-xs tracking-wide text-subtle">
@@ -2241,21 +2256,6 @@ export function ReadingTable() {
                 >
                   {CUT_STYLES.map((item) => (
                     <option key={item.id} value={item.id}>{item.label}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="spread-choice" className="text-xs text-subtle">Spread</label>
-                <select
-                  id="spread-choice"
-                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
-                  value={spreadId}
-                  onChange={(event) => chooseSpread(event.target.value)}
-                >
-                  {spreadChoices.map((spread) => (
-                    <option key={spread.id} value={spread.id}>
-                      {spread.name} · {spread.positions.length} {spread.positions.length === 1 ? "card" : "cards"}
-                    </option>
                   ))}
                 </select>
               </div>

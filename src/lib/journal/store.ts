@@ -63,6 +63,8 @@ export type Reading = {
   spreadSessionId?: string;
   spreadCover?: string;
   spreadName?: string;
+  spreadJournal?: string;
+  cardJournals?: Record<string, string>;
 };
 
 export type Dream = {
@@ -250,6 +252,8 @@ type ReadingDraft = {
   spreadSessionId?: string;
   spreadCover?: string;
   spreadName?: string;
+  spreadJournal?: string;
+  cardJournals?: Record<string, string>;
 };
 
 type JournalData = {
@@ -435,7 +439,13 @@ export const useJournal = create<JournalState>()(
           ...(draft.videoUrl ? { videoUrl: draft.videoUrl } : {}),
           ...(draft.consent ? { consent: draft.consent } : {}),
           ...(draft.spreadSessionId
-            ? { spreadSessionId: draft.spreadSessionId, spreadCover: draft.spreadCover, spreadName: draft.spreadName }
+            ? {
+                spreadSessionId: draft.spreadSessionId,
+                spreadCover: draft.spreadCover,
+                spreadName: draft.spreadName,
+                ...(draft.spreadJournal?.trim() ? { spreadJournal: draft.spreadJournal } : {}),
+                ...(draft.cardJournals && Object.keys(draft.cardJournals).length ? { cardJournals: draft.cardJournals } : {}),
+              }
             : {}),
         };
         set((state) => ({ readings: [reading, ...state.readings] }));

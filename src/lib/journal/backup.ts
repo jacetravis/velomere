@@ -42,7 +42,19 @@ export function labelFromBackup(value: unknown): JournalLabel | null {
   return { id: raw.id, name, color: raw.color };
 }
 
+function cardJournals(value: unknown) {
+  if (!value || typeof value !== "object") return undefined;
+  const next: Record<string, string> = {};
+  for (const [key, text] of Object.entries(value)) {
+    if (!/^\d{1,3}$/.test(key) || typeof text !== "string") continue;
+    const note = text.slice(0, 4000);
+    if (note.trim()) next[key] = note;
+  }
+  return Object.keys(next).length ? next : undefined;
+}
+
 export function readingToBackup(reading: Reading) {
+  const journals = cardJournals(reading.cardJournals);
   return {
     id: reading.id,
     cardId: reading.cardId,
@@ -67,6 +79,8 @@ export function readingToBackup(reading: Reading) {
           spreadSessionId: reading.spreadSessionId,
           ...(reading.spreadCover ? { spreadCover: reading.spreadCover } : {}),
           ...(reading.spreadName ? { spreadName: reading.spreadName } : {}),
+          ...(reading.spreadJournal ? { spreadJournal: reading.spreadJournal.slice(0, 4000) } : {}),
+          ...(journals ? { cardJournals: journals } : {}),
         }
       : {}),
   };
@@ -106,6 +120,10 @@ export function readingFromBackup(value: unknown): Reading | null {
           spreadSessionId: raw.spreadSessionId.slice(0, 80),
           ...(typeof raw.spreadCover === "string" ? { spreadCover: raw.spreadCover.slice(0, 240) } : {}),
           ...(typeof raw.spreadName === "string" ? { spreadName: raw.spreadName.slice(0, 80) } : {}),
+          ...(typeof raw.spreadJournal === "string" && raw.spreadJournal.trim()
+            ? { spreadJournal: raw.spreadJournal.slice(0, 4000) }
+            : {}),
+          ...(cardJournals(raw.cardJournals) ? { cardJournals: cardJournals(raw.cardJournals) } : {}),
         }
       : {}),
   };

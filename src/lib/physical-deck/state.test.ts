@@ -46,6 +46,17 @@ for (const n of [1, 2, 3, 7, 22, 52, 78, 91]) {
   });
 }
 
+test("a cut during a spread only reorders the cards still in the deck", () => {
+  let state = newState(9, "spread-cut", [11, 22, 33, 44, 55]);
+  state = drawWaiting(state, "d1");
+  state = cut(state, "cut-while-collecting", 2);
+  assert.equal(state.mode, "collecting");
+  assert.deepEqual(state.waitingStack, [11]);
+  assert.deepEqual(state.drawHistory, [11]);
+  assert.deepEqual(state.drawPile, [44, 55, 22, 33]);
+  assert.equal(verify(state), true);
+});
+
 test("cut is exact and one operation ID cannot be committed twice", () => {
   const state = newState(7, "fixed", [5, 12, 28, 40, 60]);
   const next = cut(state, "op-cut", 2);

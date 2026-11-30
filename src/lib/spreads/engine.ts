@@ -73,6 +73,7 @@ export type Session = {
   assignments: Assignment[];
   requests: Record<string, number>;
   pullReason?: string;
+  cardNotes?: Record<string, string>;
 };
 
 export class SpreadCommandError extends Error {}

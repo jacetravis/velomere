@@ -129,6 +129,7 @@ export function repairSpreadSession(
       assignments,
       requests: {},
       pullReason: session?.pullReason,
+      cardNotes: session?.cardNotes,
     },
   };
 }

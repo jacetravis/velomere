@@ -7,6 +7,7 @@ import { Info } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { ChatWithSolace } from "@/components/entry-links";
 import { MeaningText } from "@/components/meaning-text";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -54,6 +55,62 @@ function alignSpread() {
     adopt: (session) => store.adopt(session),
   });
   if (plan.action === "pause") pausePhysical(plan.reason);
+}
+
+function keptCardNotes(notes: Record<string, string> | undefined) {
+  if (!notes) return undefined;
+  const next: Record<string, string> = {};
+  for (const [key, value] of Object.entries(notes)) {
+    if (value.trim()) next[key] = value;
+  }
+  return Object.keys(next).length ? next : undefined;
+}
+
+function sameCardNotes(saved: Record<string, string> | undefined, current: Record<string, string> | undefined) {
+  const left = keptCardNotes(saved) ?? {};
+  const right = keptCardNotes(current) ?? {};
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  for (const key of keys) {
+    if ((left[key] ?? "") !== (right[key] ?? "")) return false;
+  }
+  return true;
+}
+
+function CardPullNote({
+  order,
+  label,
+  meaning,
+  value,
+}: {
+  order: number;
+  label: string;
+  meaning: string;
+  value: string;
+}) {
+  const noteCard = useSpreads((s) => s.noteCard);
+  const [text, setText] = useState(value);
+  return (
+    <div className="grid gap-3 text-sm">
+      <p>{label}</p>
+      <p className="leading-relaxed">{meaning}</p>
+      <div>
+        <label htmlFor={`spread-card-note-${order}`} className="text-xs tracking-[0.16em] text-subtle uppercase">
+          Notes
+        </label>
+        <Textarea
+          id={`spread-card-note-${order}`}
+          value={text}
+          placeholder="Notes on this card"
+          className="mt-2 min-h-24"
+          onChange={(event) => {
+            const next = event.target.value;
+            setText(next);
+            noteCard(order, next);
+          }}
+        />
+      </div>
+    </div>
+  );
 }
 
 function CardOverview({
@@ -175,11 +232,12 @@ export function SpreadTable() {
   const discard = useSpreads((s) => s.discard);
   const [infoOrder, setInfoOrder] = useState<number | null>(null);
   const [detailOrder, setDetailOrder] = useState<number | null>(null);
-  const [kept, setKept] = useState(false);
   const [busy, setBusy] = useState(false);
   const deck = decks?.find((item) => item.id === activeDeckId) ?? decks?.find((item) => item.active);
   const view = useMemo(() => project(displayed.session, spread?.positions.length ?? 1), [displayed.session, spread]);
   const live = displayed.session;
+  const updateReading = useJournal((s) => s.updateReading);
+  const savedSpread = useJournal((s) => (live ? s.readings.find((item) => item.spreadSessionId === live.id) : undefined));
   const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const take = (current: Session) => {
@@ -212,7 +270,6 @@ export function SpreadTable() {
       return;
     }
     discard();
-    setKept(false);
   };
 
   const run = (work: () => void) => {
@@ -229,10 +286,15 @@ export function SpreadTable() {
   };
 
   const journal = () => {
-    if (!live || live.status !== "complete" || kept) return;
-    const already = (useJournal.getState().readings ?? []).some((item) => item.spreadSessionId === live.id);
-    if (already) {
-      setKept(true);
+    if (!live || live.status !== "complete") return;
+    const existing = useJournal.getState().readings.find((item) => item.spreadSessionId === live.id);
+    if (existing) {
+      if (!sameCardNotes(existing.cardJournals, live.cardNotes)) {
+        updateReading(existing.id, { cardJournals: keptCardNotes(live.cardNotes) ?? {} });
+        toast("The journal entry was updated.");
+        return;
+      }
+      void navigate({ to: "/journal", search: { reading: existing.id } });
       return;
     }
     const lines = live.assignments
@@ -261,8 +323,8 @@ export function SpreadTable() {
       spreadSessionId: live.id,
       spreadCover: live.spread.tile,
       spreadName: live.spread.name,
+      ...(keptCardNotes(live.cardNotes) ? { cardJournals: keptCardNotes(live.cardNotes) } : {}),
     });
-    setKept(true);
     toast("The spread was kept.");
   };
 
@@ -373,7 +435,9 @@ export function SpreadTable() {
           </div>
           {view.nextAction === "journal_or_solace" ? (
             <div className="mt-4 grid gap-2">
-              <Button type="button" variant="secondary" onClick={journal}>{kept ? "Kept in the journal" : "Add Journal Entry"}</Button>
+              <Button type="button" variant="secondary" onClick={journal}>
+                {!savedSpread ? "Add Journal Entry" : sameCardNotes(savedSpread.cardJournals, live?.cardNotes) ? "Go to journal entry" : "Update Journal Entry"}
+              </Button>
               <Button type="button" variant="secondary" onClick={talk}>Chat with Solace</Button>
               <Button type="button" variant="ghost" onClick={releaseReading}>Clear the table</Button>
             </div>
@@ -383,7 +447,7 @@ export function SpreadTable() {
         </div>
       )}
       <Dialog open={info != null} onOpenChange={(open) => !open && setInfoOrder(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{info ? `${info.order}. ${info.name}` : "Position"}</DialogTitle>
           </DialogHeader>
@@ -399,16 +463,18 @@ export function SpreadTable() {
         </DialogContent>
       </Dialog>
       <Dialog open={revealed != null} onOpenChange={(open) => !open && setDetailOrder(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{revealed?.cardName}</DialogTitle>
           </DialogHeader>
           {revealed && live ? (
-            <div className="grid gap-2 text-sm">
-              {revealed.imageUrl ? <img src={revealed.imageUrl} alt="" className="mx-auto h-48 w-32 rounded-md object-cover" /> : null}
-              <p>{live.spread.positions.find((item) => item.id === revealed.positionId)?.name} · {revealed.physicalAngle}°</p>
-              <p>{meaningFor(revealed.physicalAngle, revealed.upright, revealed.reversed)}</p>
-            </div>
+            <CardPullNote
+              key={revealed.positionOrder}
+              order={revealed.positionOrder}
+              label={`${live.spread.positions.find((item) => item.id === revealed.positionId)?.name ?? "Position"} · ${revealed.physicalAngle}°`}
+              meaning={meaningFor(revealed.physicalAngle, revealed.upright, revealed.reversed)}
+              value={live.cardNotes?.[String(revealed.positionOrder)] ?? ""}
+            />
           ) : null}
         </DialogContent>
       </Dialog>
@@ -744,15 +810,23 @@ export function SpreadLay({
         </div>
       ) : null}
       <Dialog open={info != null} onOpenChange={(open) => !open && setInfoOrder(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{info ? `${info.order}. ${info.name}` : "Position"}</DialogTitle></DialogHeader>
           {info ? <div className="grid gap-2 text-sm"><p>{session.spread.description}</p><p>{info.question}</p><p className="text-subtle">{info.meaningApplication}</p><p className="text-subtle">{info.rotationDeg}°. {info.angleNotes[String(info.rotationDeg) as "0" | "90" | "180" | "270"]}</p></div> : null}
         </DialogContent>
       </Dialog>
       <Dialog open={revealed != null} onOpenChange={(open) => !open && setDetailOrder(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{revealed?.cardName}</DialogTitle></DialogHeader>
-          {revealed ? <div className="grid gap-2 text-sm"><p>{session.spread.positions.find((item) => item.id === revealed.positionId)?.name} · {revealed.physicalAngle}°</p><p>{meaningFor(revealed.physicalAngle, revealed.upright, revealed.reversed)}</p></div> : null}
+          {revealed ? (
+            <CardPullNote
+              key={revealed.positionOrder}
+              order={revealed.positionOrder}
+              label={`${session.spread.positions.find((item) => item.id === revealed.positionId)?.name ?? "Position"} · ${revealed.physicalAngle}°`}
+              meaning={meaningFor(revealed.physicalAngle, revealed.upright, revealed.reversed)}
+              value={session.cardNotes?.[String(revealed.positionOrder)] ?? ""}
+            />
+          ) : null}
         </DialogContent>
       </Dialog>
       {overview ? (
@@ -768,12 +842,20 @@ export function SpreadLay({
 
 export function SpreadReadingBar({ session }: { session: Session }) {
   const addReading = useJournal((s) => s.addReading);
-  const [kept, setKept] = useState(false);
+  const updateReading = useJournal((s) => s.updateReading);
+  const saved = useJournal((s) => s.readings.find((item) => item.spreadSessionId === session.id));
   const navigate = useNavigate();
   if (session.status !== "complete") return null;
+  const current = sameCardNotes(saved?.cardJournals, session.cardNotes);
   const journal = () => {
-    if (kept || (useJournal.getState().readings ?? []).some((item) => item.spreadSessionId === session.id)) {
-      setKept(true);
+    const existing = useJournal.getState().readings.find((item) => item.spreadSessionId === session.id);
+    if (existing) {
+      if (!sameCardNotes(existing.cardJournals, session.cardNotes)) {
+        updateReading(existing.id, { cardJournals: keptCardNotes(session.cardNotes) ?? {} });
+        toast("The journal entry was updated.");
+        return;
+      }
+      void navigate({ to: "/journal", search: { reading: existing.id } });
       return;
     }
     const lines = session.assignments
@@ -801,8 +883,8 @@ export function SpreadReadingBar({ session }: { session: Session }) {
       spreadSessionId: session.id,
       spreadCover: session.spread.tile,
       spreadName: session.spread.name,
+      ...(keptCardNotes(session.cardNotes) ? { cardJournals: keptCardNotes(session.cardNotes) } : {}),
     });
-    setKept(true);
     toast("The spread was kept.");
   };
   const talk = () => {
@@ -826,7 +908,7 @@ export function SpreadReadingBar({ session }: { session: Session }) {
   };
   return (
     <div className="mt-4 grid w-full max-w-md gap-2">
-      <Button type="button" variant="secondary" onClick={journal}>{kept ? "Kept in the journal" : "Add Journal Entry"}</Button>
+      <Button type="button" variant="secondary" onClick={journal}>{!saved ? "Add Journal Entry" : current ? "Go to journal entry" : "Update Journal Entry"}</Button>
       <Button type="button" variant="secondary" onClick={talk}>Chat with Solace</Button>
     </div>
   );

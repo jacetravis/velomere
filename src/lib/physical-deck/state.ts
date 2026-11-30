@@ -170,7 +170,7 @@ export function cutIndex(length: number, ratio: number) {
 
 export function cut(state: PhysicalState, op: string, index: number): PhysicalState {
   return change(state, op, "cut", (next) => {
-    requireThat(next.mode === "ready", "Deck not ready");
+    requireThat(next.mode === "ready" || next.mode === "collecting", "Deck not ready");
     requireThat(Number.isInteger(index) && index > 0 && index < next.drawPile.length, "Invalid physical cut");
     next.drawPile = [...next.drawPile.slice(index), ...next.drawPile.slice(0, index)];
   }, { index });

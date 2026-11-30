@@ -1,17 +1,17 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { ArrowDownUp, ChevronDown, Download, Flame, MessageCircle, Moon, RectangleVertical, ScrollText, Trash2, Upload } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, createContext, useCallback, useContext, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { ArtZoom } from "@/components/art-zoom";
 import { ChatWithSolace, ConsentLine, EntryMedia, LinkFields } from "@/components/entry-links";
 import { FilePicker } from "@/components/file-picker";
 import { MeaningText } from "@/components/meaning-text";
-import { MiniCard, VelomereBorder } from "@/components/tarot-card";
+import { MiniCard, VelomereBorder, cardImageSrc } from "@/components/tarot-card";
 import { requestUploadConsent } from "@/components/upload-consent";
 import { UnsavedChatDialog } from "@/components/unsaved-chat";
 import { Button } from "@/components/ui/button";
@@ -48,9 +48,75 @@ import { cardSitting, dreamSitting, ritualSitting, sittingFromOrigin } from "@/l
 import { saveCurrentThread, threadNeedsSave } from "@/lib/solace/thread";
 import { useSolace } from "@/lib/solace/store";
 import type { CardOrigin } from "@/lib/solace/origin";
+import { factorySpreads } from "@/lib/spreads/store";
 import { cn } from "@/lib/utils";
 
 const LABEL_COLORS = ["#c4a574", "#8f4d4d", "#4f6f64", "#6a5a8f", "#3d6f8f", "#8f6a4d", "#d4574e", "#8a8f99"];
+
+type LeaveGuard = {
+  dirty: () => boolean;
+  save: () => boolean;
+  discard: () => void;
+};
+
+const JournalLeave = createContext<{
+  register: (id: string, guard: LeaveGuard | null) => void;
+  protect: (action: () => void) => void;
+} | null>(null);
+
+function useJournalLeave() {
+  return useContext(JournalLeave);
+}
+
+function sameList(left: string[] | undefined, right: string[] | undefined) {
+  const a = [...(left ?? [])].sort();
+  const b = [...(right ?? [])].sort();
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
+function sameJournals(saved: Record<string, string> | undefined, current: Record<string, string>) {
+  const left: Record<string, string> = {};
+  const right: Record<string, string> = {};
+  for (const [key, value] of Object.entries(saved ?? {})) if (value.trim()) left[key] = value;
+  for (const [key, value] of Object.entries(current)) if (value.trim()) right[key] = value;
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  for (const key of keys) if ((left[key] ?? "") !== (right[key] ?? "")) return false;
+  return true;
+}
+
+function keptJournals(notes: Record<string, string>) {
+  const next: Record<string, string> = {};
+  for (const [key, value] of Object.entries(notes)) if (value.trim()) next[key] = value;
+  return next;
+}
+
+function useLeaveGuard(id: string, dirty: boolean, save: () => boolean, discard: () => void) {
+  const leave = useJournalLeave();
+  const dirtyRef = useRef(dirty);
+  const saveRef = useRef(save);
+  const discardRef = useRef(discard);
+  const forced = useRef(false);
+  dirtyRef.current = dirty;
+  saveRef.current = save;
+  discardRef.current = discard;
+  if (!dirty) forced.current = false;
+  useEffect(() => {
+    leave?.register(id, {
+      dirty: () => !forced.current && dirtyRef.current,
+      save: () => {
+        const ok = saveRef.current();
+        if (ok) forced.current = true;
+        return ok;
+      },
+      discard: () => {
+        discardRef.current();
+        forced.current = true;
+      },
+    });
+    return () => leave?.register(id, null);
+  }, [id, leave]);
+  return (action: () => void) => (leave ? leave.protect(action) : action());
+}
 
 type JournalTab = "draw" | "dream" | "ritual" | "solace";
 
@@ -107,6 +173,28 @@ export function JournalPage({
   const conversations = useJournal((s) => s.conversations);
   const navigate = useNavigate();
   const [tab, setTab] = useState<JournalTab>("draw");
+  const guards = useRef(new Map<string, LeaveGuard>());
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  const register = useCallback((id: string, guard: LeaveGuard | null) => {
+    if (guard) guards.current.set(id, guard);
+    else guards.current.delete(id);
+  }, []);
+  const protect = useCallback((action: () => void) => {
+    const dirty = [...guards.current.values()].some((guard) => guard.dirty());
+    if (!dirty) action();
+    else setPending(() => action);
+  }, []);
+  const leaveApi = useMemo(() => ({ register, protect }), [register, protect]);
+  const bypass = useRef(false);
+  const shouldBlockFn = useCallback(() => {
+    if (bypass.current) return false;
+    return [...guards.current.values()].some((guard) => guard.dirty());
+  }, []);
+  const blocker = useBlocker({
+    shouldBlockFn,
+    withResolver: true,
+    enableBeforeUnload: shouldBlockFn,
+  });
 
   useEffect(() => {
     if (chatId) setTab("solace");
@@ -116,8 +204,30 @@ export function JournalPage({
   }, [deckId, cardId, dreamId, ritualId, chatId]);
 
   const page = JOURNAL_PAGES[tab];
+  const stay = () => {
+    setPending(null);
+    if (blocker.status === "blocked") blocker.reset?.();
+  };
+  const leaveWith = (commit: "save" | "discard") => {
+    if (commit === "save") {
+      for (const guard of guards.current.values()) {
+        if (guard.dirty() && !guard.save()) return;
+      }
+    } else {
+      for (const guard of guards.current.values()) if (guard.dirty()) guard.discard();
+    }
+    bypass.current = true;
+    const next = pending;
+    setPending(null);
+    if (blocker.status === "blocked") blocker.proceed?.();
+    next?.();
+    window.setTimeout(() => {
+      bypass.current = false;
+    }, 500);
+  };
 
   return (
+    <JournalLeave.Provider value={leaveApi}>
     <AppShell>
       <h1 className="font-display text-4xl font-medium tracking-tight">{page.title}</h1>
       <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted">{page.blurb}</p>
@@ -134,7 +244,7 @@ export function JournalPage({
             key={id}
             type="button"
             className={cn("flex h-11 items-center justify-center gap-1.5 rounded-md px-1 text-sm", tab === id ? "bg-fg text-bg" : "bg-surface text-muted")}
-            onClick={() => setTab(id)}
+            onClick={() => protect(() => setTab(id))}
           >
             <Icon className="size-3.5 shrink-0" aria-hidden />
             {label}
@@ -159,6 +269,24 @@ export function JournalPage({
         <SolaceJournal conversations={conversations ?? []} focusId={chatId} />
       )}
     </AppShell>
+    <Dialog open={pending != null || blocker.status === "blocked"} onOpenChange={(open) => !open && stay()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Save these changes?</DialogTitle>
+          <DialogDescription>This journal entry has changes that are not saved.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="flex-col sm:flex-row">
+          <Button type="button" variant="ghost" onClick={stay}>Keep editing</Button>
+          <Button type="button" variant="secondary" onClick={() => leaveWith("discard")}>
+            Discard changes
+          </Button>
+          <Button type="button" onClick={() => leaveWith("save")}>
+            Update
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </JournalLeave.Provider>
   );
 }
 
@@ -178,6 +306,7 @@ function DrawJournal({
   const addReading = useJournal((s) => s.addReading);
   const importReadings = useJournal((s) => s.importReadings);
   const labels = useJournal((s) => s.labels);
+  const leave = useJournalLeave();
   const { user } = useCurrentUserState();
   const pinned = deckId != null && cardId != null;
   const { data: decks } = useQuery({
@@ -304,9 +433,13 @@ function DrawJournal({
           variant="secondary"
           className="h-auto min-h-11 whitespace-normal px-2 text-center text-xs leading-tight"
           onClick={() => {
-            if (logging || appCard) {
+            const close = () => {
               setLogging(false);
               setAppCard(null);
+            };
+            if (logging || appCard) {
+              if (leave) leave.protect(close);
+              else close();
               return;
             }
             setPickStep("source");
@@ -610,8 +743,10 @@ function ManualDrawForm({
   }) => void;
 }) {
   const [deckName, setDeckName] = useState("");
-  const [drawnOn, setDrawnOn] = useState(todayKey());
-  const [drawnAt, setDrawnAt] = useState(timeKey(new Date().toISOString()));
+  const startOn = useRef(todayKey());
+  const startAt = useRef(timeKey(new Date().toISOString()));
+  const [drawnOn, setDrawnOn] = useState(startOn.current);
+  const [drawnAt, setDrawnAt] = useState(startAt.current);
   const [cardName, setCardName] = useState("");
   const [notes, setNotes] = useState("");
   const [website, setWebsite] = useState("");
@@ -644,18 +779,45 @@ function ManualDrawForm({
     }
   };
 
+  const dirty =
+    deckName.trim() !== "" ||
+    cardName.trim() !== "" ||
+    notes.trim() !== "" ||
+    website.trim() !== "" ||
+    video.trim() !== "" ||
+    image != null ||
+    drawnOn !== startOn.current ||
+    drawnAt !== startAt.current;
+  const discard = () => {
+    const day = todayKey();
+    const time = timeKey(new Date().toISOString());
+    startOn.current = day;
+    startAt.current = time;
+    setDeckName("");
+    setCardName("");
+    setNotes("");
+    setWebsite("");
+    setVideo("");
+    setImage(null);
+    setConsent(null);
+    setDrawnOn(day);
+    setDrawnAt(time);
+  };
   const save = () => {
     const name = deckName.trim();
     const title = cardName.trim();
-    if (!name || !drawnOn) return;
+    if (!name || !drawnOn) {
+      toast("Name the physical deck before saving.");
+      return false;
+    }
     if (!title && !image) {
       toast("Name the card or the spread, or add a picture.");
-      return;
+      return false;
     }
     const links = readLinks(website, video);
     if (!links.ok) {
       toast(links.message);
-      return;
+      return false;
     }
     onSave({
       cardId: 0,
@@ -676,7 +838,9 @@ function ManualDrawForm({
       videoUrl: links.videoUrl,
       ...(consent ? { consent } : {}),
     });
+    return true;
   };
+  const protect = useLeaveGuard("physical-draw", dirty, save, discard);
 
   return (
     <form
@@ -784,8 +948,11 @@ function ManualDrawForm({
         />
       </div>
       <LinkFields id="physical" website={website} video={video} onWebsite={setWebsite} onVideo={setVideo} />
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onCancel}>
+      <div className="flex flex-wrap justify-end gap-2">
+        {dirty ? (
+          <Button type="button" variant="ghost" onClick={discard}>Discard changes</Button>
+        ) : null}
+        <Button type="button" variant="ghost" onClick={() => protect(onCancel)}>
           Cancel
         </Button>
         <Button type="submit" disabled={!deckName.trim() || !drawnOn || readingImage}>
@@ -824,20 +991,46 @@ function AppDrawForm({
     videoUrl?: string;
   }) => void;
 }) {
-  const [drawnOn, setDrawnOn] = useState(todayKey());
-  const [drawnAt, setDrawnAt] = useState(timeKey(new Date().toISOString()));
+  const startOn = useRef(todayKey());
+  const startAt = useRef(timeKey(new Date().toISOString()));
+  const [drawnOn, setDrawnOn] = useState(startOn.current);
+  const [drawnAt, setDrawnAt] = useState(startAt.current);
   const [orientation, setOrientation] = useState<"upright" | "reversed">("upright");
   const [notes, setNotes] = useState("");
   const [question, setQuestion] = useState("");
   const [website, setWebsite] = useState("");
   const [video, setVideo] = useState("");
 
+  const dirty =
+    notes.trim() !== "" ||
+    question.trim() !== "" ||
+    website.trim() !== "" ||
+    video.trim() !== "" ||
+    orientation !== "upright" ||
+    drawnOn !== startOn.current ||
+    drawnAt !== startAt.current;
+  const discard = () => {
+    const day = todayKey();
+    const time = timeKey(new Date().toISOString());
+    startOn.current = day;
+    startAt.current = time;
+    setDrawnOn(day);
+    setDrawnAt(time);
+    setOrientation("upright");
+    setNotes("");
+    setQuestion("");
+    setWebsite("");
+    setVideo("");
+  };
   const save = () => {
-    if (!drawnOn) return;
+    if (!drawnOn) {
+      toast("Choose a date before saving.");
+      return false;
+    }
     const links = readLinks(website, video);
     if (!links.ok) {
       toast(links.message);
-      return;
+      return false;
     }
     onSave({
       cardId: card.id,
@@ -857,7 +1050,9 @@ function AppDrawForm({
       websiteUrl: links.websiteUrl,
       videoUrl: links.videoUrl,
     });
+    return true;
   };
+  const protect = useLeaveGuard("app-draw", dirty, save, discard);
 
   return (
     <form
@@ -900,8 +1095,11 @@ function AppDrawForm({
         <Textarea id="app-notes" value={notes} className="min-h-24" placeholder="Optional" onChange={(event) => setNotes(event.target.value)} />
       </div>
       <LinkFields id="app-entry" website={website} video={video} onWebsite={setWebsite} onVideo={setVideo} />
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+      <div className="flex flex-wrap justify-end gap-2">
+        {dirty ? (
+          <Button type="button" variant="ghost" onClick={discard}>Discard changes</Button>
+        ) : null}
+        <Button type="button" variant="ghost" onClick={() => protect(onCancel)}>Cancel</Button>
         <Button type="submit" disabled={!drawnOn}>Keep this entry</Button>
       </div>
     </form>
@@ -921,11 +1119,14 @@ function DreamJournal({ dreams, focusId }: { dreams: Dream[]; focusId?: string }
   const [to, setTo] = useState("");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [dreamedOn, setDreamedOn] = useState(todayKey());
-  const [dreamedTime, setDreamedTime] = useState(nowTime());
+  const startOn = useRef(todayKey());
+  const startTime = useRef(nowTime());
+  const [dreamedOn, setDreamedOn] = useState(startOn.current);
+  const [dreamedTime, setDreamedTime] = useState(startTime.current);
   const [website, setWebsite] = useState("");
   const [video, setVideo] = useState("");
   const [composing, setComposing] = useState(false);
+  const leave = useJournalLeave();
 
   const filtered = useMemo(
     () =>
@@ -948,11 +1149,14 @@ function DreamJournal({ dreams, focusId }: { dreams: Dream[]; focusId?: string }
   }, [focusId]);
 
   const save = () => {
-    if (!body.trim() || !dreamedOn) return;
+    if (!body.trim() || !dreamedOn) {
+      toast("Write the dream before saving.");
+      return false;
+    }
     const links = readLinks(website, video);
     if (!links.ok) {
       toast(links.message);
-      return;
+      return false;
     }
     const dream = addDream({
       title,
@@ -962,21 +1166,45 @@ function DreamJournal({ dreams, focusId }: { dreams: Dream[]; focusId?: string }
       websiteUrl: links.websiteUrl,
       videoUrl: links.videoUrl,
     });
+    resetCompose();
+    setOpenId(dream.id);
+    setComposing(false);
+    toast("Dream kept");
+    return true;
+  };
+  const resetCompose = () => {
+    const day = todayKey();
+    const time = nowTime();
+    startOn.current = day;
+    startTime.current = time;
     setTitle("");
     setBody("");
     setWebsite("");
     setVideo("");
-    setDreamedOn(todayKey());
-    setDreamedTime(nowTime());
-    setOpenId(dream.id);
-    setComposing(false);
-    toast("Dream kept");
+    setDreamedOn(day);
+    setDreamedTime(time);
   };
+  const composeDirty =
+    composing &&
+    (title.trim() !== "" ||
+      body.trim() !== "" ||
+      website.trim() !== "" ||
+      video.trim() !== "" ||
+      dreamedOn !== startOn.current ||
+      dreamedTime !== startTime.current);
+  const protectCompose = useLeaveGuard("dream-compose", composeDirty, save, resetCompose);
 
   return (
     <>
       <div className="mt-8 grid grid-cols-2 gap-2">
-        <Button type="button" className="w-full" onClick={() => setComposing((open) => !open)}>
+        <Button
+          type="button"
+          className="w-full"
+          onClick={() => {
+            if (composing) protectCompose(() => setComposing(false));
+            else setComposing(true);
+          }}
+        >
           {composing ? "Close" : "New Journal Entry"}
         </Button>
         <BackupButtons
@@ -1044,7 +1272,10 @@ function DreamJournal({ dreams, focusId }: { dreams: Dream[]; focusId?: string }
           <Button type="submit" disabled={!body.trim() || !dreamedOn}>
             Keep this dream
           </Button>
-          <Button type="button" variant="ghost" onClick={() => setComposing(false)}>
+          {composeDirty ? (
+            <Button type="button" variant="ghost" onClick={resetCompose}>Discard changes</Button>
+          ) : null}
+          <Button type="button" variant="ghost" onClick={() => protectCompose(() => setComposing(false))}>
             Close
           </Button>
         </div>
@@ -1091,7 +1322,11 @@ function DreamJournal({ dreams, focusId }: { dreams: Dream[]; focusId?: string }
               <DreamRow
                 dream={dream}
                 open={openId === dream.id}
-                onToggle={() => setOpenId((id) => (id === dream.id ? null : dream.id))}
+                onToggle={() => {
+                  const next = () => setOpenId((id) => (id === dream.id ? null : dream.id));
+                  if (leave) leave.protect(next);
+                  else next();
+                }}
                 onSave={(patch) => updateDream(dream.id, patch)}
                 onLabels={(ids) => setDreamLabels(dream.id, ids)}
                 onDelete={() => deleteDream(dream.id)}
@@ -1117,14 +1352,17 @@ function RitualJournal({ rituals, focusId }: { rituals: Ritual[]; focusId?: stri
   const [to, setTo] = useState("");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [heldOn, setHeldOn] = useState(todayKey());
-  const [heldTime, setHeldTime] = useState(nowTime());
+  const startOn = useRef(todayKey());
+  const startTime = useRef(nowTime());
+  const [heldOn, setHeldOn] = useState(startOn.current);
+  const [heldTime, setHeldTime] = useState(startTime.current);
   const [image, setImage] = useState<string | null>(null);
   const [consent, setConsent] = useState<UploadConsent | null>(null);
   const [website, setWebsite] = useState("");
   const [video, setVideo] = useState("");
   const [composing, setComposing] = useState(false);
   const [readingImage, setReadingImage] = useState(false);
+  const leave = useJournalLeave();
 
   const filtered = useMemo(
     () =>
@@ -1166,12 +1404,30 @@ function RitualJournal({ rituals, focusId }: { rituals: Ritual[]; focusId?: stri
     }
   };
 
+  const resetCompose = () => {
+    const day = todayKey();
+    const time = nowTime();
+    startOn.current = day;
+    startTime.current = time;
+    setTitle("");
+    setBody("");
+    setHeldOn(day);
+    setHeldTime(time);
+    setImage(null);
+    setConsent(null);
+    setWebsite("");
+    setVideo("");
+  };
   const save = () => {
-    if (!body.trim() || !heldOn) return;
+    if (readingImage) return false;
+    if (!body.trim() || !heldOn) {
+      toast("Write the ritual before saving.");
+      return false;
+    }
     const links = readLinks(website, video);
     if (!links.ok) {
       toast(links.message);
-      return;
+      return false;
     }
     const ritual = addRitual({
       title,
@@ -1183,23 +1439,34 @@ function RitualJournal({ rituals, focusId }: { rituals: Ritual[]; focusId?: stri
       videoUrl: links.videoUrl,
       ...(consent ? { consent } : {}),
     });
-    setTitle("");
-    setBody("");
-    setHeldOn(todayKey());
-    setHeldTime(nowTime());
-    setImage(null);
-    setConsent(null);
-    setWebsite("");
-    setVideo("");
+    resetCompose();
     setOpenId(ritual.id);
     setComposing(false);
     toast("Ritual kept");
+    return true;
   };
+  const composeDirty =
+    composing &&
+    (title.trim() !== "" ||
+      body.trim() !== "" ||
+      website.trim() !== "" ||
+      video.trim() !== "" ||
+      image != null ||
+      heldOn !== startOn.current ||
+      heldTime !== startTime.current);
+  const protectCompose = useLeaveGuard("ritual-compose", composeDirty, save, resetCompose);
 
   return (
     <>
       <div className="mt-8 grid grid-cols-2 gap-2">
-        <Button type="button" className="w-full" onClick={() => setComposing((open) => !open)}>
+        <Button
+          type="button"
+          className="w-full"
+          onClick={() => {
+            if (composing) protectCompose(() => setComposing(false));
+            else setComposing(true);
+          }}
+        >
           {composing ? "Close" : "New Journal Entry"}
         </Button>
         <BackupButtons
@@ -1277,7 +1544,10 @@ function RitualJournal({ rituals, focusId }: { rituals: Ritual[]; focusId?: stri
           <Button type="submit" disabled={!body.trim() || !heldOn || readingImage}>
             Keep this ritual
           </Button>
-          <Button type="button" variant="ghost" onClick={() => setComposing(false)}>
+          {composeDirty ? (
+            <Button type="button" variant="ghost" onClick={resetCompose}>Discard changes</Button>
+          ) : null}
+          <Button type="button" variant="ghost" onClick={() => protectCompose(() => setComposing(false))}>
             Close
           </Button>
         </div>
@@ -1324,7 +1594,11 @@ function RitualJournal({ rituals, focusId }: { rituals: Ritual[]; focusId?: stri
               <RitualRow
                 ritual={ritual}
                 open={openId === ritual.id}
-                onToggle={() => setOpenId((id) => (id === ritual.id ? null : ritual.id))}
+                onToggle={() => {
+                  const next = () => setOpenId((id) => (id === ritual.id ? null : ritual.id));
+                  if (leave) leave.protect(next);
+                  else next();
+                }}
                 onSave={(patch) => updateRitual(ritual.id, patch)}
                 onLabels={(ids) => setRitualLabels(ritual.id, ids)}
                 onDelete={() => deleteRitual(ritual.id)}
@@ -1610,7 +1884,161 @@ function ReadingRow({ reading, onOpen }: { reading: Reading; onOpen: () => void 
   );
 }
 
-function EntryArt({ reading }: { reading: Reading }) {
+const SPREAD_HEAD = /^(\d+)\.\s+(.+?)\s+[—–-]\s+(.+?)\s+\((\d+)°\)\s*$/;
+
+type SpreadNote =
+  | { kind: "card"; order: string; position: string; cardName: string; angle: number; body: string }
+  | { kind: "text"; body: string };
+
+function spreadNotes(text: string): SpreadNote[] | null {
+  const chunks = text.replace(/\\n/g, "\n").trim().split(/\n\n+/).filter(Boolean);
+  if (!chunks.length) return null;
+  const notes: SpreadNote[] = [];
+  let cards = 0;
+  for (const chunk of chunks) {
+    const [head, ...rest] = chunk.split("\n");
+    const match = SPREAD_HEAD.exec((head ?? "").trim());
+    if (!match) {
+      notes.push({ kind: "text", body: chunk.trim() });
+      continue;
+    }
+    cards += 1;
+    notes.push({
+      kind: "card",
+      order: match[1] ?? "",
+      position: (match[2] ?? "").trim(),
+      cardName: (match[3] ?? "").trim(),
+      angle: Number(match[4]),
+      body: rest.join("\n").trim(),
+    });
+  }
+  return cards ? notes : null;
+}
+
+function spreadCoverSrc(reading: Reading) {
+  if (!reading.spreadSessionId && !reading.spreadName) return null;
+  if (reading.spreadCover?.startsWith("/spreads/")) return reading.spreadCover;
+  const name = (reading.spreadName || reading.cardName || "").trim().toLowerCase();
+  return factorySpreads().find((spread) => spread.name.trim().toLowerCase() === name)?.tile ?? null;
+}
+
+function SpreadCardNote({
+  note,
+  cards,
+  journal,
+  onJournal,
+}: {
+  note: Extract<SpreadNote, { kind: "card" }>;
+  cards: Card[] | undefined;
+  journal: string;
+  onJournal: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const card = cards?.find((item) => item.name.trim().toLowerCase() === note.cardName.toLowerCase());
+  return (
+    <div className="rounded-lg bg-raised">
+      <button
+        type="button"
+        className="flex w-full items-center gap-3 px-3 py-3 text-left"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className={cn("relative inline-block h-16 w-11 shrink-0 overflow-hidden rounded-md", note.angle === 90 && "rotate-90", note.angle === 270 && "-rotate-90")}>
+          {card?.imageUrl ? (
+            <>
+              <img
+                src={cardImageSrc(card.imageUrl)}
+                alt=""
+                className={cn("h-full w-full object-cover", note.angle === 180 && "rotate-180")}
+              />
+              <VelomereBorder src={card.imageUrl} suit={card.suit} className="rounded-md" />
+            </>
+          ) : (
+            <span className="flex h-full w-full items-center justify-center bg-[#1c1917] px-0.5 text-center text-[8px] leading-tight text-subtle">
+              {note.cardName}
+            </span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs tracking-[0.14em] text-subtle uppercase">
+            {note.order}. {note.position}
+          </span>
+          <span className="mt-0.5 block truncate text-sm text-fg">{note.cardName}</span>
+        </span>
+        <ChevronDown className={cn("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} />
+      </button>
+      {open ? (
+        <div className="px-3 pb-3">
+          <p className="text-xs text-subtle">{note.angle}°</p>
+          {note.body ? <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={note.body} /> : null}
+          <Label htmlFor={`card-journal-${note.order}`} className="mt-3">Notes</Label>
+          <Textarea
+            id={`card-journal-${note.order}`}
+            value={journal}
+            placeholder="Notes on this card"
+            className="mt-1.5 min-h-20"
+            onChange={(event) => onJournal(event.target.value)}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SpreadNotes({
+  text,
+  cards,
+  journals,
+  onCardNote,
+}: {
+  text: string;
+  cards: Card[] | undefined;
+  journals: Record<string, string>;
+  onCardNote: (order: string, value: string) => void;
+}) {
+  const notes = spreadNotes(text);
+  if (!notes) return <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={text} />;
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      {notes.map((note, index) => {
+        if (note.kind === "text") {
+          return <MeaningText key={index} className="text-sm leading-relaxed text-fg" text={note.body} />;
+        }
+        return (
+          <SpreadCardNote
+            key={`${note.order}-${note.cardName}`}
+            note={note}
+            cards={cards}
+            journal={journals[note.order] ?? ""}
+            onJournal={(value) => onCardNote(note.order, value)}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function SpreadJournal({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <div>
+      <p className="text-xs tracking-[0.16em] text-subtle uppercase">Journal</p>
+      <Textarea
+        value={value}
+        placeholder="Notes on this spread"
+        className="mt-2 min-h-24"
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  );
+}
+
+function spreadJournalText(reading: Reading) {
+  if (typeof reading.spreadJournal === "string") return reading.spreadJournal;
+  const generated = reading.notes.trim() === reading.meaningSnapshot.trim() || spreadNotes(reading.notes) != null;
+  return generated ? "" : reading.notes;
+}
+
+function EntryArt({ reading, large = false }: { reading: Reading; large?: boolean }) {
   const { user } = useCurrentUserState();
   const { data } = useQuery({
     queryKey: ["cards", reading.deckId],
@@ -1618,6 +2046,14 @@ function EntryArt({ reading }: { reading: Reading }) {
     enabled: user !== null && !reading.image && reading.deckId != null && reading.cardId > 0,
     staleTime: 60_000,
   });
+  const cover = spreadCoverSrc(reading);
+  if (cover) {
+    return (
+      <span className={cn("relative inline-block shrink-0 overflow-hidden rounded-md", large ? "h-28 w-48" : "h-16 w-28")}>
+        <img src={cover} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+      </span>
+    );
+  }
   const found = data?.find((card) => card.id === reading.cardId);
   const photo = reading.image;
   const src = photo || found?.imageUrl || null;
@@ -1673,6 +2109,9 @@ function ReadingDialog({
   const [video, setVideo] = useState("");
   const [cardOpen, setCardOpen] = useState(false);
   const [zoomed, setZoomed] = useState(false);
+  const [cardDraft, setCardDraft] = useState<Record<string, string>>({});
+  const [journalDraft, setJournalDraft] = useState("");
+  const [draftReading, setDraftReading] = useState(reading?.id);
   const { user } = useCurrentUserState();
   const { data: deckCards } = useQuery({
     queryKey: ["cards", reading?.deckId],
@@ -1697,8 +2136,37 @@ function ReadingDialog({
     setZoomed(false);
   }, [reading?.id]);
 
-  if (!reading) return null;
-  const shown = stored ?? reading;
+  if (reading?.id !== draftReading) {
+    setDraftReading(reading?.id);
+    setCardDraft({ ...(reading?.cardJournals ?? {}) });
+    setJournalDraft(reading ? spreadJournalText(reading) : "");
+  }
+
+  const shown = reading ? (stored ?? reading) : null;
+  const savedJournal = shown ? spreadJournalText(shown) : "";
+  const editDirty = Boolean(
+    shown &&
+      editing &&
+      (notes !== (shown.notes ?? "") ||
+        question !== (shown.question ?? "") ||
+        day !== dayKey(shown.pulledAt) ||
+        time !== timeKey(shown.pulledAt) ||
+        meaning !== (shown.meaningSnapshot ?? "") ||
+        website !== (shown.websiteUrl ?? "") ||
+        video !== (shown.videoUrl ?? "") ||
+        !sameList(labelIds, shown.labelIds)),
+  );
+  const dirty = Boolean(shown && (editDirty || journalDraft !== savedJournal || !sameJournals(shown.cardJournals, cardDraft)));
+  const saveRef = useRef<() => boolean>(() => false);
+  const discardRef = useRef<() => void>(() => undefined);
+  const protect = useLeaveGuard(
+    reading?.id ?? "closed-reading",
+    dirty,
+    () => saveRef.current(),
+    () => discardRef.current(),
+  );
+
+  if (!reading || !shown) return null;
   const found = resolveDeck(decks, shown);
   const missing = !shown.manual && decks.length > 0 && found == null;
   const sameKey = cardKeyFor(shown);
@@ -1718,29 +2186,46 @@ function ReadingDialog({
     setVideo(source.videoUrl ?? "");
   };
   const save = () => {
-    const links = readLinks(website, video);
-    if (!links.ok) {
-      toast(links.message);
-      return;
+    const cardText = spreadNotes(shown.meaningSnapshot) ? shown.meaningSnapshot : shown.notes;
+    const isSpread = spreadNotes(cardText) != null;
+    const spreadPatch = isSpread ? { spreadJournal: journalDraft, cardJournals: keptJournals(cardDraft) } : {};
+    if (editing) {
+      const links = readLinks(website, video);
+      if (!links.ok) {
+        toast(links.message);
+        return false;
+      }
+      updateReading(shown.id, {
+        notes,
+        question: question.trim(),
+        pulledAt: stampFrom(day, time),
+        meaningSnapshot: meaning,
+        labelIds,
+        websiteUrl: links.websiteUrl,
+        videoUrl: links.videoUrl,
+        ...spreadPatch,
+      });
+      setEditing(false);
+    } else if (isSpread) {
+      updateReading(shown.id, spreadPatch);
     }
-    updateReading(shown.id, {
-      notes,
-      question: question.trim(),
-      pulledAt: stampFrom(day, time),
-      meaningSnapshot: meaning,
-      labelIds,
-      websiteUrl: links.websiteUrl,
-      videoUrl: links.videoUrl,
-    });
-    setEditing(false);
-    toast("Entry saved");
+    toast("Journal entry updated");
+    return true;
   };
+  const discardDrafts = () => {
+    fill(shown);
+    setCardDraft({ ...(shown.cardJournals ?? {}) });
+    setJournalDraft(spreadJournalText(shown));
+    setEditing(false);
+  };
+  saveRef.current = save;
+  discardRef.current = discardDrafts;
   const site = editing ? (cleanWebsite(website) ?? undefined) : shown.websiteUrl;
   const clip = editing ? (cleanYoutube(video) ?? undefined) : shown.videoUrl;
 
   return (
     <>
-    <Dialog open={reading != null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={reading != null} onOpenChange={(open) => !open && protect(onClose)}>
       <DialogContent
         className="max-h-[90dvh] overflow-y-auto"
         onPointerDownOutside={(event) => {
@@ -1750,10 +2235,15 @@ function ReadingDialog({
           if (cardOpen || zoomed) event.preventDefault();
         }}
         onEscapeKeyDown={(event) => {
-          if (!cardOpen && !zoomed) return;
+          if (cardOpen || zoomed) {
+            event.preventDefault();
+            if (zoomed) setZoomed(false);
+            else setCardOpen(false);
+            return;
+          }
+          if (!dirty) return;
           event.preventDefault();
-          if (zoomed) setZoomed(false);
-          else setCardOpen(false);
+          protect(onClose);
         }}
       >
         <DialogHeader>
@@ -1764,14 +2254,20 @@ function ReadingDialog({
             {shown.deckName ? ` · ${shown.deckName}` : ""}
           </DialogDescription>
         </DialogHeader>
-        <PressImage
-          label={shown.cardName}
-          onOpen={() => setCardOpen(true)}
-          onHold={() => setZoomed(true)}
-        >
-          <EntryArt reading={shown} />
-        </PressImage>
-        <p className="mt-2 text-xs text-subtle">Tap the card to open it. Hold it to fill the screen.</p>
+        {spreadCoverSrc(shown) ? (
+          <EntryArt reading={shown} large />
+        ) : (
+          <>
+            <PressImage
+              label={shown.cardName}
+              onOpen={() => setCardOpen(true)}
+              onHold={() => setZoomed(true)}
+            >
+              <EntryArt reading={shown} />
+            </PressImage>
+            <p className="mt-2 text-xs text-subtle">Tap the card to open it. Hold it to fill the screen.</p>
+          </>
+        )}
         {editing ? (
           <div className="mt-4 flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-3">
@@ -1815,23 +2311,43 @@ function ReadingDialog({
                 <p className="mt-2 text-sm leading-relaxed text-fg">{shown.question}</p>
               </div>
             ) : null}
-            {shown.notes ? (
-              <div>
-                <p className="text-xs tracking-[0.16em] text-subtle uppercase">Notes</p>
-                <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={shown.notes} />
-              </div>
-            ) : (
-              <p className="text-sm text-subtle">No notes yet</p>
-            )}
-            <LabelDots ids={shown.labelIds} />
-            <Disclosure open={meaningOpen} onToggle={() => setMeaningOpen((open) => !open)} label="Standard meaning">
-              <MeaningText
-                className="text-sm leading-relaxed text-fg"
-                text={shown.meaningSnapshot || "No standard meaning was kept."}
-              />
-            </Disclosure>
+            {(() => {
+              const cardText = spreadNotes(shown.meaningSnapshot) ? shown.meaningSnapshot : shown.notes;
+              const isSpread = spreadNotes(cardText) != null;
+              return (
+                <>
+                  {isSpread ? (
+                    <div>
+                      <p className="text-xs tracking-[0.16em] text-subtle uppercase">Notes</p>
+                      <SpreadNotes
+                        key={shown.id}
+                        text={cardText}
+                        cards={deckCards}
+                        journals={cardDraft}
+                        onCardNote={(order, value) => setCardDraft((current) => ({ ...current, [order]: value }))}
+                      />
+                    </div>
+                  ) : shown.notes ? (
+                    <div>
+                      <p className="text-xs tracking-[0.16em] text-subtle uppercase">Notes</p>
+                      <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={shown.notes} />
+                    </div>
+                  ) : (
+                    <p className="text-sm text-subtle">No notes yet</p>
+                  )}
+                  <LabelDots ids={shown.labelIds} />
+                  {isSpread ? (
+                    <SpreadJournal value={journalDraft} onChange={setJournalDraft} />
+                  ) : (
+                    <Disclosure open={meaningOpen} onToggle={() => setMeaningOpen((open) => !open)} label="Standard meaning">
+                      <MeaningText className="text-sm leading-relaxed text-fg" text={shown.meaningSnapshot || "No standard meaning was kept."} />
+                    </Disclosure>
+                  )}
+                </>
+              );
+            })()}
             {others > 0 ? (
-              <Button type="button" variant="secondary" className="w-full" onClick={() => onShowCard(shown)}>
+              <Button type="button" variant="secondary" className="w-full" onClick={() => protect(() => onShowCard(shown))}>
                 Other entries for this card
               </Button>
             ) : null}
@@ -1839,6 +2355,7 @@ function ReadingDialog({
         )}
         <div className="mt-4">
           <ChatWithSolace
+            beforeOpen={(next) => protect(next)}
             sitting={cardSitting({
               name: shown.cardName,
               deckName: shown.deckName,
@@ -1872,22 +2389,22 @@ function ReadingDialog({
           />
         </div>
         <DialogFooter className="mt-4">
-          {editing ? (
+          {dirty ? (
             <>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  fill(shown);
-                  setEditing(false);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button type="button" onClick={save}>
-                Save
-              </Button>
+              <Button type="button" variant="ghost" className="w-full" onClick={discardDrafts}>Discard changes</Button>
+              <Button type="button" className="w-full" onClick={save}>Update</Button>
             </>
+          ) : editing ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                fill(shown);
+                setEditing(false);
+              }}
+            >
+              Cancel
+            </Button>
           ) : (
             <>
               <Button type="button" variant="ghost" onClick={() => {
@@ -1902,11 +2419,13 @@ function ReadingDialog({
                   type="button"
                   variant="secondary"
                   onClick={() =>
-                    void navigate({
-                      to: "/deck/$deckId",
-                      params: { deckId: String(found.id) },
-                      search: { card: shown.cardId },
-                    })
+                    protect(() =>
+                      void navigate({
+                        to: "/deck/$deckId",
+                        params: { deckId: String(found.id) },
+                        search: { card: shown.cardId },
+                      }),
+                    )
                   }
                 >
                   View deck
@@ -2109,8 +2628,60 @@ function DreamRow({
   const [dreamedTime, setDreamedTime] = useState(dream.dreamedTime ?? "");
   const [website, setWebsite] = useState(dream.websiteUrl ?? "");
   const [video, setVideo] = useState(dream.videoUrl ?? "");
+  const [labelIds, setLabelIds] = useState(dream.labelIds ?? []);
+  const [seen, setSeen] = useState(dream.id);
+  if (dream.id !== seen) {
+    setSeen(dream.id);
+    setTitle(dream.title);
+    setBody(dream.body);
+    setDreamedOn(dream.dreamedOn);
+    setDreamedTime(dream.dreamedTime ?? "");
+    setWebsite(dream.websiteUrl ?? "");
+    setVideo(dream.videoUrl ?? "");
+    setLabelIds(dream.labelIds ?? []);
+  }
   const site = cleanWebsite(website) ?? undefined;
   const clip = cleanYoutube(video) ?? undefined;
+  const dirty =
+    title !== dream.title ||
+    body !== dream.body ||
+    dreamedOn !== dream.dreamedOn ||
+    dreamedTime !== (dream.dreamedTime ?? "") ||
+    website !== (dream.websiteUrl ?? "") ||
+    video !== (dream.videoUrl ?? "") ||
+    !sameList(labelIds, dream.labelIds);
+  const discard = () => {
+    setTitle(dream.title);
+    setBody(dream.body);
+    setDreamedOn(dream.dreamedOn);
+    setDreamedTime(dream.dreamedTime ?? "");
+    setWebsite(dream.websiteUrl ?? "");
+    setVideo(dream.videoUrl ?? "");
+    setLabelIds(dream.labelIds ?? []);
+  };
+  const save = () => {
+    if (!body.trim() || !dreamedOn) {
+      toast("Write the dream before saving.");
+      return false;
+    }
+    const links = readLinks(website, video);
+    if (!links.ok) {
+      toast(links.message);
+      return false;
+    }
+    onSave({
+      title,
+      body,
+      dreamedOn,
+      dreamedTime,
+      websiteUrl: links.websiteUrl,
+      videoUrl: links.videoUrl,
+    });
+    onLabels(labelIds);
+    toast("Journal entry updated");
+    return true;
+  };
+  const protect = useLeaveGuard(dream.id, dirty, save, discard);
   return (
     <article className="rounded-xl bg-surface p-3 shadow-border sm:p-4">
       <button type="button" onClick={onToggle} className="w-full text-left">
@@ -2130,7 +2701,7 @@ function DreamRow({
           <Input value={title} maxLength={80} placeholder="Title" onChange={(event) => setTitle(event.target.value)} />
           <Textarea value={body} onChange={(event) => setBody(event.target.value)} />
           <LinkFields id={`dream-${dream.id}`} website={website} video={video} onWebsite={setWebsite} onVideo={setVideo} />
-          <LabelPicker ids={dream.labelIds} onChange={onLabels} />
+          <LabelPicker ids={labelIds} onChange={setLabelIds} />
           <ChatWithSolace
             sitting={dreamSitting({
               title,
@@ -2141,33 +2712,19 @@ function DreamRow({
               videoUrl: clip,
             })}
             source={{ kind: "dream", entryId: dream.id, title: title.trim() || "A dream" }}
+            beforeOpen={(next) => protect(next)}
           />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={onDelete}>
               <Trash2 />
               Remove
             </Button>
-            <Button
-              size="sm"
-              disabled={!body.trim() || !dreamedOn}
-              onClick={() => {
-                const links = readLinks(website, video);
-                if (!links.ok) {
-                  toast(links.message);
-                  return;
-                }
-                onSave({
-                  title,
-                  body,
-                  dreamedOn,
-                  dreamedTime,
-                  websiteUrl: links.websiteUrl,
-                  videoUrl: links.videoUrl,
-                });
-              }}
-            >
-              Save
-            </Button>
+            {dirty ? (
+              <>
+                <Button type="button" variant="ghost" size="sm" onClick={discard}>Discard changes</Button>
+                <Button type="button" size="sm" disabled={!body.trim() || !dreamedOn} onClick={save}>Update</Button>
+              </>
+            ) : null}
           </div>
           <EntryMedia websiteUrl={site} videoUrl={clip} />
           <ConsentLine consent={dream.consent} />
@@ -2209,11 +2766,72 @@ function RitualRow({
   const [consent, setConsent] = useState<UploadConsent | null>(null);
   const [website, setWebsite] = useState(ritual.websiteUrl ?? "");
   const [video, setVideo] = useState(ritual.videoUrl ?? "");
+  const [labelIds, setLabelIds] = useState(ritual.labelIds ?? []);
+  const [seen, setSeen] = useState(ritual.id);
   const [pictureOpen, setPictureOpen] = useState(false);
   const [pictureZoom, setPictureZoom] = useState(false);
   const [readingImage, setReadingImage] = useState(false);
+  if (ritual.id !== seen) {
+    setSeen(ritual.id);
+    setTitle(ritual.title);
+    setBody(ritual.body);
+    setHeldOn(ritual.heldOn);
+    setHeldTime(ritual.heldTime ?? "");
+    setImage(ritual.image);
+    setWebsite(ritual.websiteUrl ?? "");
+    setVideo(ritual.videoUrl ?? "");
+    setLabelIds(ritual.labelIds ?? []);
+    setConsent(null);
+  }
   const site = cleanWebsite(website) ?? undefined;
   const clip = cleanYoutube(video) ?? undefined;
+  const dirty =
+    title !== ritual.title ||
+    body !== ritual.body ||
+    heldOn !== ritual.heldOn ||
+    heldTime !== (ritual.heldTime ?? "") ||
+    image !== ritual.image ||
+    website !== (ritual.websiteUrl ?? "") ||
+    video !== (ritual.videoUrl ?? "") ||
+    !sameList(labelIds, ritual.labelIds);
+  const discard = () => {
+    setTitle(ritual.title);
+    setBody(ritual.body);
+    setHeldOn(ritual.heldOn);
+    setHeldTime(ritual.heldTime ?? "");
+    setImage(ritual.image);
+    setWebsite(ritual.websiteUrl ?? "");
+    setVideo(ritual.videoUrl ?? "");
+    setLabelIds(ritual.labelIds ?? []);
+    setConsent(null);
+  };
+  const save = () => {
+    if (readingImage) return false;
+    if (!body.trim() || !heldOn) {
+      toast("Write the ritual before saving.");
+      return false;
+    }
+    const links = readLinks(website, video);
+    if (!links.ok) {
+      toast(links.message);
+      return false;
+    }
+    onSave({
+      title,
+      body,
+      heldOn,
+      heldTime,
+      image,
+      websiteUrl: links.websiteUrl,
+      videoUrl: links.videoUrl,
+      ...(consent ? { consent } : {}),
+    });
+    onLabels(labelIds);
+    setConsent(null);
+    toast("Journal entry updated");
+    return true;
+  };
+  const protect = useLeaveGuard(ritual.id, dirty, save, discard);
 
   const onPicture = async (file: File | undefined) => {
     if (!file) return;
@@ -2271,7 +2889,7 @@ function RitualRow({
             onHold={image ? () => setPictureZoom(true) : undefined}
           />
           <LinkFields id={`ritual-${ritual.id}`} website={website} video={video} onWebsite={setWebsite} onVideo={setVideo} />
-          <LabelPicker ids={ritual.labelIds} onChange={onLabels} />
+          <LabelPicker ids={labelIds} onChange={setLabelIds} />
           <ChatWithSolace
             sitting={ritualSitting({
               title,
@@ -2282,35 +2900,19 @@ function RitualRow({
               videoUrl: clip,
             })}
             source={{ kind: "ritual", entryId: ritual.id, title: title.trim() || "A ritual" }}
+            beforeOpen={(next) => protect(next)}
           />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={onDelete}>
               <Trash2 />
               Remove
             </Button>
-            <Button
-              size="sm"
-              disabled={!body.trim() || !heldOn || readingImage}
-              onClick={() => {
-                const links = readLinks(website, video);
-                if (!links.ok) {
-                  toast(links.message);
-                  return;
-                }
-                onSave({
-                  title,
-                  body,
-                  heldOn,
-                  heldTime,
-                  image,
-                  websiteUrl: links.websiteUrl,
-                  videoUrl: links.videoUrl,
-                  ...(consent ? { consent } : {}),
-                });
-              }}
-            >
-              Save
-            </Button>
+            {dirty ? (
+              <>
+                <Button type="button" variant="ghost" size="sm" onClick={discard}>Discard changes</Button>
+                <Button type="button" size="sm" disabled={!body.trim() || !heldOn || readingImage} onClick={save}>Update</Button>
+              </>
+            ) : null}
           </div>
           <EntryMedia websiteUrl={site} videoUrl={clip} />
           <ConsentLine consent={consent ?? ritual.consent} />

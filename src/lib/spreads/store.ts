@@ -80,6 +80,7 @@ type SpreadState = {
   discard: () => void;
   adopt: (session: Session | null) => void;
   remember: (pullReason: string) => void;
+  noteCard: (order: number, text: string) => void;
 };
 
 function blankPosition(order: number): SpreadPosition {
@@ -214,6 +215,15 @@ export const useSpreads = create<SpreadState>()(
         const current = get().session;
         if (!current || !pullReason.trim()) return;
         set({ session: { ...current, pullReason: pullReason.trim() } });
+      },
+      noteCard: (order, text) => {
+        const current = get().session;
+        if (!current || !Number.isInteger(order) || order < 1) return;
+        const cardNotes = { ...(current.cardNotes ?? {}) };
+        const note = text.slice(0, 4000);
+        if (note.trim()) cardNotes[String(order)] = note;
+        else delete cardNotes[String(order)];
+        set({ session: { ...current, cardNotes } });
       },
     }),
     {
