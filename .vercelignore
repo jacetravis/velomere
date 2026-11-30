@@ -10,6 +10,7 @@ artifacts
 screenshots
 public/cards/owned
 public/velomere-photo/*.zip
+public/downloads/velomere-pencil-cards.zip
 data/cards/owned
 archive
 vendor

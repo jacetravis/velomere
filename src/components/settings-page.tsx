@@ -560,7 +560,7 @@ export function SettingsPage() {
               <p className="mt-2 text-sm text-subtle">
                 Two full Velomere decks in the pencil line: Vectari and The Dance. 156 pictures. This does not replace a deck on the table.
               </p>
-              <DownloadLink href="/downloads/velomere-pencil-cards.zip" download="Pencil Art Deck.zip">Download Pencil Art Deck</DownloadLink>
+              <DownloadLink href="https://raw.githubusercontent.com/jacetravis/velomere/main/public/downloads/velomere-pencil-cards.zip" download="Pencil Art Deck.zip">Download Pencil Art Deck</DownloadLink>
             </div>
             <Link to="/guide" className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-border px-4 py-4">
               <span className="min-w-0">

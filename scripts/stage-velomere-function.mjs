@@ -167,6 +167,8 @@ await mkdir(path.join(root, "public", "velomere-bench"), { recursive: true });
 await mkdir(path.join(staticRoot, "velomere-bench"), { recursive: true });
 await writeFile(path.join(root, "public", "velomere-bench", "null_on_purpose.txt"), placeholder);
 await writeFile(path.join(staticRoot, "velomere-bench", "null_on_purpose.txt"), placeholder);
+await rm(path.join(staticRoot, "downloads", "velomere-pencil-cards.zip"), { force: true });
+await rm(path.join(func, "public", "downloads", "velomere-pencil-cards.zip"), { force: true });
 console.log(`[velomere] table downloads and workbench are placeholders (${identity.VERSION})`);
 
 async function directoryBytes(dir) {
