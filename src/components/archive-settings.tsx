@@ -16,6 +16,9 @@ import { listCards, listDecks } from "@/lib/cards/server";
 import { STANDARD_EXPORT_LIMIT } from "@/lib/encounters/archive-shared.mjs";
 import { useJournal } from "@/lib/journal/store";
 import { readingHand, setReadingHand, setVelomereHand, velomereHand } from "@/lib/table-hands";
+import { cutStyle, isCutStyle, setCutStyle } from "@/lib/cut-style";
+import { isShuffleAnimation, setShuffleAnimation, shuffleAnimation } from "@/lib/shuffle-animation";
+import { isThemeId, setThemeId, themeId } from "@/lib/themes";
 
 type Manifest = {
   label?: string;
@@ -152,6 +155,10 @@ export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
                 shuffleLocked: useJournal.getState().shuffleLocked,
                 readingHand: readingHand(),
                 velomereHand: velomereHand(),
+                cutStyle: cutStyle(),
+                theme: themeId(),
+                shuffleAnimation: shuffleAnimation(),
+                spreadOverlay: window.localStorage.getItem("solace-spread-overlay") === "off" ? "off" : "on",
               },
             },
           });
@@ -250,12 +257,23 @@ export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
           shuffleLocked?: boolean | null;
           readingHand?: string | null;
           velomereHand?: string | null;
+          cutStyle?: string | null;
+          theme?: string | null;
+          shuffleAnimation?: string | null;
+          spreadOverlay?: string | null;
         };
         const store = useJournal.getState();
         if (typeof local.includeReversals === "boolean") store.setIncludeReversals(local.includeReversals);
         if (typeof local.shuffleLocked === "boolean") store.setShuffleLocked(local.shuffleLocked);
         if (local.readingHand === "left" || local.readingHand === "right") setReadingHand(local.readingHand);
         if (local.velomereHand === "left" || local.velomereHand === "right") setVelomereHand(local.velomereHand);
+        if (isCutStyle(local.cutStyle)) setCutStyle(local.cutStyle);
+        const theme = local.theme ?? null;
+        if (isThemeId(theme)) setThemeId(theme);
+        if (isShuffleAnimation(local.shuffleAnimation)) setShuffleAnimation(local.shuffleAnimation);
+        if ((local.spreadOverlay === "on" || local.spreadOverlay === "off") && typeof window !== "undefined") {
+          window.localStorage.setItem("solace-spread-overlay", local.spreadOverlay);
+        }
       }
       toast(result.created.cards ? "Restored." : "Already restored. Nothing was duplicated.");
       setExportReport({
@@ -303,7 +321,7 @@ export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
         </details>
         <details className="rounded-2xl border border-border p-4">
           <summary className="cursor-pointer font-display text-xl">Complete Velomere archive</summary>
-          <p className="mt-3 text-sm text-subtle">Included: every Encounter deck, the Landing Zone, committed cards even if they are not in a deck, ancestry, geometry, companion pictures, and saved art defaults. Reading cards keep their picture placement. Reversals, the shuffle lock, and which hand lifts each table are included. The current approved reading is kept. Older wording is not stored, so it cannot be invented.</p>
+          <p className="mt-3 text-sm text-subtle">Included: every Encounter deck, the Landing Zone, committed cards even if they are not in a deck, ancestry, geometry, companion pictures, and saved art defaults. Reading cards keep their picture placement. Reversals, the shuffle lock, the cut, the shuffle grip, the room theme, the spread overlay, and which hand lifts each table are included. The current approved reading is kept. Older wording is not stored, so it cannot be invented.</p>
           <p className="mt-2 text-sm text-subtle">Left out unless you ask: journals, saved conversations, and drafts. Always left out: the live table, unfinished style jobs, and Solace’s private configuration.</p>
           <label className="mt-3 flex items-start gap-2 text-sm">
             <input type="checkbox" checked={includeJournals} onChange={(event) => setIncludeJournals(event.target.checked)} />
@@ -348,7 +366,7 @@ export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
               </label>
               <label className="mt-3 flex items-start gap-2">
                 <input type="checkbox" checked={applyPreferences} onChange={(event) => setApplyPreferences(event.target.checked)} />
-                Replace this installation’s saved style, freedom, reversals, and shuffle lock with the archive. Off by default.
+                Replace this installation’s saved style, freedom, reversals, shuffle lock, cut, grip, theme, and overlay with the archive. Off by default.
               </label>
               <label className="mt-2 flex items-start gap-2">
                 <input type="checkbox" checked={applyJournals} onChange={(event) => setApplyJournals(event.target.checked)} />

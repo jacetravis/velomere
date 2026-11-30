@@ -24,6 +24,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { buildArchive, restoreArchive } from "@/lib/archive";
+import { isDeveloperEmail } from "@/lib/auth/developer";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import {
   canSpeakAloud,
   deviceVoices,
@@ -59,9 +61,6 @@ import {
 } from "@/lib/install-app";
 import { GRAMMAR_VERSION, VERSION } from "../../velomere-crystal/engine/export-identity.mjs";
 
-/** Built-in tools stay closed until an app update sets this to true. */
-const SHOW_BUILT_TOOLS = false;
-
 function Section({
   title,
   summary,
@@ -90,7 +89,40 @@ function Section({
         </span>
         <ChevronDown className="mt-1 size-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
       </summary>
-      <div className="mt-4">{children}</div>
+      <div className="mt-4 grid gap-3">{children}</div>
+    </details>
+  );
+}
+
+function SettingsGroup({
+  title,
+  summary,
+  startOpen,
+  children,
+}: {
+  title: string;
+  summary: string;
+  startOpen: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(startOpen);
+  useEffect(() => {
+    if (startOpen) setOpen(true);
+  }, [startOpen]);
+  return (
+    <details
+      className="group rounded-2xl border border-border p-4"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="block font-display text-xl">{title}</span>
+          <span className="mt-1 block text-sm font-normal text-subtle">{summary}</span>
+        </span>
+        <ChevronDown className="mt-1 size-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="mt-4 grid gap-3">{children}</div>
     </details>
   );
 }
@@ -208,7 +240,7 @@ function LibraryBackup() {
     <div className="rounded-2xl bg-surface p-3">
       <h2 className="font-display text-lg">Reading Table library</h2>
       <p className="mt-2 text-sm text-subtle">
-        This is the table backup: journals, reading decks, spreads, the room theme, the overlay, and table settings. It is not a Velomere Archive and it does not replace Encounter history.
+        This is the table backup: journals, reading decks, spreads, the room theme, the cut, the overlay, and table settings. It is not a Velomere Archive and it does not replace Encounter history.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button type="button" variant="secondary" disabled={archiving} onClick={() => setChoose(true)}>
@@ -509,159 +541,147 @@ function InstallApp() {
 }
 
 export function SettingsPage() {
+  const { user, isPending } = useCurrentUserState();
+  const showBuiltTools = !isPending && isDeveloperEmail(user?.primaryEmail);
   return (
     <AppShell>
       <h1 className="font-display text-4xl">Settings</h1>
       <p className="mt-2 text-sm text-subtle">Configuration and the tools that built the tables. Open a section when you need it.</p>
       <div className="mt-6 grid gap-3">
-        <InstallApp />
-        <Section
-          title="Room"
-          summary="The whole app, and the table under the cards. A deck with its own table picture keeps that picture."
-        >
-          <RoomThemes />
-        </Section>
-        <Section
-          title="Tutorials"
-          summary="The welcome, and a guide for each page. Resetting them forgets only the guides."
-        >
-          <TutorialSettings />
-        </Section>
-        <AccountSignOut />
-        <Section
-          title="Table Preferences"
-          summary="The Velomere Table keeps its own hand. The Reading Table hand and reversals are on the table."
-        >
-          <TablePreferences />
-        </Section>
-        <Section
-          title="Solace Voice"
-          summary="How Solace sounds when she reads a reply, and how fast she speaks."
-        >
-          <SolaceVoice />
-        </Section>
-        <Section
-          title="Import & Export"
-          summary="A deck zip or spreadsheet is imported on that deck’s page, up to 100 MB. A Velomere Archive is a different file. The Reading Table backup is a third file, and it overwrites."
-        >
-          <div className="grid gap-4">
-            <LibraryBackup />
-            <ArchiveSettings embedded />
-          </div>
-        </Section>
-        {SHOW_BUILT_TOOLS ? (
-          <Link to="/guide" className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-border px-4 py-4">
-            <span className="min-w-0">
-              <span className="block font-display text-xl">Guide</span>
-              <span className="mt-1 block text-sm text-subtle">Living meanings for the Velomere cards.</span>
-            </span>
-            <ChevronDown className="size-4 shrink-0 -rotate-90 text-muted" />
-          </Link>
-        ) : (
-          <Section title="Guide" summary="Living meanings for the Velomere cards." locked />
-        )}
-        {SHOW_BUILT_TOOLS ? (
-          <Section
-            title="Velomere Art Preferences"
-            summary="Default artistic style and interpretive freedom. Veiled Luminescence and Balanced stay the defaults until you save something else. Approved pictures are not restyled."
+        {showBuiltTools ? (
+          <SettingsGroup
+            title="Developer's Workbench"
+            summary="Downloads and the tools that built the tables. New settings go here, at the top."
+            startOpen={false}
           >
-            <ArtPreferences embedded />
-          </Section>
-        ) : (
-          <Section
-            title="Velomere Art Preferences"
-            summary="Default artistic style and interpretive freedom. Veiled Luminescence and Balanced stay the defaults until you save something else. Approved pictures are not restyled."
-            locked
-          />
-        )}
-        {SHOW_BUILT_TOOLS ? (
-        <Section
-          title="Deck Creation & Processing"
-          summary="The published build, the deck process, and the dialogic reference decks. These files do not replace a deck you already saved."
-        >
-          <div className="grid gap-6">
-            <div>
-              <h2 className="font-display text-lg">Full build</h2>
-              <p className="mt-2 text-sm text-subtle">The published server and client of this app. Deck downloads and the reference-deck photographs stay separate, so they are not inside this file. Rewritten on every production build from the engine below.</p>
-              <p className="mt-3 font-mono text-xs text-fg">{VERSION}</p>
-              <p className="mt-1 font-mono text-xs text-subtle">{GRAMMAR_VERSION}</p>
-              <DownloadLink href="/downloads/velomere-full-build.txt" download="velomere-full-build.txt">Download velomere-full-build.txt</DownloadLink>
+            {/* New Settings items go at the top of Developer's Workbench. */}
+            <div className="rounded-2xl bg-surface p-3">
+              <h2 className="font-display text-lg">Pencil Art Deck</h2>
+              <p className="mt-2 text-sm text-subtle">
+                Two full Velomere decks in the pencil line: Vectari and The Dance. 156 pictures. This does not replace a deck on the table.
+              </p>
+              <DownloadLink href="/downloads/velomere-pencil-cards.zip" download="Pencil Art Deck.zip">Download Pencil Art Deck</DownloadLink>
             </div>
-            <div>
-              <h2 className="font-display text-lg">Deck process</h2>
-              <p className="mt-2 text-sm text-subtle">The whole Create path, in writing and in the files that draw it. Sources, recipe, operators, and every file a deck writes. Rewritten on every production build. Same export as the full build.</p>
-              <p className="mt-3 font-mono text-xs text-fg">{VERSION}</p>
-              <p className="mt-1 font-mono text-xs text-subtle">{GRAMMAR_VERSION}</p>
-              <DownloadLink href="/downloads/velomere-deck-process.txt" download="velomere-deck-process.txt">Download velomere-deck-process.txt</DownloadLink>
-            </div>
-            <div>
-              <h2 className="font-display text-lg">Dialogic deck</h2>
-              <p className="mt-2 text-sm text-subtle">One full deck drawn 2026-11-13, affinity 0, with VELoMERE — Dialogic Rootline. Each card is one core and one stream. A strand may leave and rejoin. The Dendrite back is shared. Saved decks are not replaced by this file. Human recognition of these pictures is not yet measured.</p>
-              <DownloadLink href="/downloads/velomere-dialogic-neutral-deck.txt" download="velomere-dialogic-neutral-deck.txt">Download the neutral deck</DownloadLink>
-              <p className="mt-4 text-sm text-subtle">The same date with a guest. Affinity 1 is The Shuffle, 14 is The Dance, 78 is Witness of Sigils. Paths join only when a term is attested in both passages. Otherwise the top stays open. Agreement is not assumed.</p>
-              <div className="mt-1 flex flex-col">
-                <DownloadLink href="/downloads/velomere-dialogic-affinity-1.txt" download="velomere-dialogic-affinity-1.txt">Affinity 1 · The Shuffle</DownloadLink>
-                <DownloadLink href="/downloads/velomere-dialogic-affinity-14.txt" download="velomere-dialogic-affinity-14.txt">Affinity 14 · The Dance</DownloadLink>
-                <DownloadLink href="/downloads/velomere-dialogic-affinity-78.txt" download="velomere-dialogic-affinity-78.txt">Affinity 78 · Witness of Sigils</DownloadLink>
-                <DownloadLink href="/downloads/velomere-rootline-neutral-deck.txt" download="velomere-rootline-neutral-deck.txt">Earlier rising-path neutral deck</DownloadLink>
-                <DownloadLink href="/downloads/velomere-v10-neutral-deck.txt" download="velomere-v10-neutral-deck.txt">Earlier readable-encounter neutral deck</DownloadLink>
+            <Link to="/guide" className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-border px-4 py-4">
+              <span className="min-w-0">
+                <span className="block font-display text-xl">Guide</span>
+                <span className="mt-1 block text-sm text-subtle">Living meanings for the Velomere cards.</span>
+              </span>
+              <ChevronDown className="size-4 shrink-0 -rotate-90 text-muted" />
+            </Link>
+            <Section
+              title="Velomere Art Preferences"
+              summary="Default artistic style and interpretive freedom. Veiled Luminescence and Balanced stay the defaults until you save something else. Approved pictures are not restyled."
+            >
+              <ArtPreferences embedded />
+            </Section>
+            <Section
+              title="Deck Creation & Processing"
+              summary="The published build, the deck process, and the dialogic reference decks. These files do not replace a deck you already saved."
+            >
+              <div className="grid gap-6">
+                <div>
+                  <h2 className="font-display text-lg">Full build</h2>
+                  <p className="mt-2 text-sm text-subtle">The published server and client of this app. Deck downloads and the reference-deck photographs stay separate, so they are not inside this file. Rewritten on every production build from the engine below.</p>
+                  <p className="mt-3 font-mono text-xs text-fg">{VERSION}</p>
+                  <p className="mt-1 font-mono text-xs text-subtle">{GRAMMAR_VERSION}</p>
+                  <DownloadLink href="/downloads/velomere-full-build.txt" download="velomere-full-build.txt">Download velomere-full-build.txt</DownloadLink>
+                </div>
+                <div>
+                  <h2 className="font-display text-lg">Deck process</h2>
+                  <p className="mt-2 text-sm text-subtle">The whole Create path, in writing and in the files that draw it. Sources, recipe, operators, and every file a deck writes. Rewritten on every production build. Same export as the full build.</p>
+                  <p className="mt-3 font-mono text-xs text-fg">{VERSION}</p>
+                  <p className="mt-1 font-mono text-xs text-subtle">{GRAMMAR_VERSION}</p>
+                  <DownloadLink href="/downloads/velomere-deck-process.txt" download="velomere-deck-process.txt">Download velomere-deck-process.txt</DownloadLink>
+                </div>
+                <div>
+                  <h2 className="font-display text-lg">Dialogic deck</h2>
+                  <p className="mt-2 text-sm text-subtle">One full deck drawn 2026-11-13, affinity 0, with VELoMERE — Dialogic Rootline. Each card is one core and one stream. A strand may leave and rejoin. The Dendrite back is shared. Saved decks are not replaced by this file. Human recognition of these pictures is not yet measured.</p>
+                  <DownloadLink href="/downloads/velomere-dialogic-neutral-deck.txt" download="velomere-dialogic-neutral-deck.txt">Download the neutral deck</DownloadLink>
+                  <p className="mt-4 text-sm text-subtle">The same date with a guest. Affinity 1 is The Shuffle, 14 is The Dance, 78 is Witness of Sigils. Paths join only when a term is attested in both passages. Otherwise the top stays open. Agreement is not assumed.</p>
+                  <div className="mt-1 flex flex-col">
+                    <DownloadLink href="/downloads/velomere-dialogic-affinity-1.txt" download="velomere-dialogic-affinity-1.txt">Affinity 1 · The Shuffle</DownloadLink>
+                    <DownloadLink href="/downloads/velomere-dialogic-affinity-14.txt" download="velomere-dialogic-affinity-14.txt">Affinity 14 · The Dance</DownloadLink>
+                    <DownloadLink href="/downloads/velomere-dialogic-affinity-78.txt" download="velomere-dialogic-affinity-78.txt">Affinity 78 · Witness of Sigils</DownloadLink>
+                    <DownloadLink href="/downloads/velomere-rootline-neutral-deck.txt" download="velomere-rootline-neutral-deck.txt">Earlier rising-path neutral deck</DownloadLink>
+                    <DownloadLink href="/downloads/velomere-v10-neutral-deck.txt" download="velomere-v10-neutral-deck.txt">Earlier readable-encounter neutral deck</DownloadLink>
+                  </div>
+                </div>
               </div>
+            </Section>
+            <Section
+              title="Codex of Becoming — staged review"
+              summary="Test plates only. Nothing here is approved, locked, or written onto a deck."
+            >
+              <div className="grid gap-4 text-sm">
+                <p className="text-subtle">The Velomere, The Null, and Narrow Question. Original geometry is on the left of each row in the files below. Codex paintings keep the same engraved register at freedom 20, 60, and 95. Veiled Luminescence is the comparison, not the new style. Explain Symbols on a card reads the same register from that card’s stored score.</p>
+                {[
+                  ["The Velomere · geometry", "/codex-review/velomere-geometry.jpg"],
+                  ["The Velomere · Codex · freedom 20", "/codex-review/velomere-codex-20.jpg"],
+                  ["The Velomere · Codex · freedom 60", "/codex-review/velomere-codex-60.jpg"],
+                  ["The Velomere · Codex · freedom 95", "/codex-review/velomere-codex-95.jpg"],
+                  ["The Velomere · Veiled Luminescence · freedom 60", "/codex-review/velomere-veiled-60.jpg"],
+                  ["The Null · geometry", "/codex-review/null-geometry.jpg"],
+                  ["The Null · Codex · freedom 60", "/codex-review/null-codex-60.jpg"],
+                  ["Narrow Question · geometry", "/codex-review/question-geometry.jpg"],
+                  ["Narrow Question · Codex · freedom 60", "/codex-review/question-codex-60.jpg"],
+                ].map(([label, src]) => (
+                  <figure key={src}>
+                    <img src={src} alt="" className="w-full max-w-xs rounded-xl" />
+                    <figcaption className="mt-1 text-xs text-subtle">{label}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            </Section>
+            <Section
+              title="Developer Tools"
+              summary="The Rootline test bench. It draws only when you ask. Saved decks stay as they were."
+            >
+              <TestBench embedded />
+            </Section>
+          </SettingsGroup>
+        ) : null}
+        <SettingsGroup
+          title="User Settings"
+          summary="The room, the table, Solace, and the backups."
+          startOpen={!showBuiltTools && !isPending}
+        >
+          <InstallApp />
+          <Section
+            title="Room"
+            summary="The whole app, and the table under the cards. A deck with its own table picture keeps that picture."
+          >
+            <RoomThemes />
+          </Section>
+          <Section
+            title="Tutorials"
+            summary="The welcome, and a guide for each page. Resetting them forgets only the guides."
+          >
+            <TutorialSettings />
+          </Section>
+          <AccountSignOut />
+          <Section
+            title="Table Preferences"
+            summary="The Velomere Table keeps its own hand. The Reading Table hand and reversals are on the table."
+          >
+            <TablePreferences />
+          </Section>
+          <Section
+            title="Solace Voice"
+            summary="How Solace sounds when she reads a reply, and how fast she speaks."
+          >
+            <SolaceVoice />
+          </Section>
+          <Section
+            title="Import & Export"
+            summary="A deck zip or spreadsheet is imported on that deck’s page, up to 100 MB. A Velomere Archive is a different file. The Reading Table backup is a third file, and it overwrites."
+          >
+            <div className="grid gap-4">
+              <LibraryBackup />
+              <ArchiveSettings embedded />
             </div>
-          </div>
-        </Section>
-        ) : (
-          <Section
-            title="Deck Creation & Processing"
-            summary="The published build, the deck process, and the dialogic reference decks. These files do not replace a deck you already saved."
-            locked
-          />
-        )}
-        {SHOW_BUILT_TOOLS ? (
-        <Section
-          title="Codex of Becoming — staged review"
-          summary="Test plates only. Nothing here is approved, locked, or written onto a deck."
-        >
-          <div className="grid gap-4 text-sm">
-            <p className="text-subtle">The Velomere, The Null, and Narrow Question. Original geometry is on the left of each row in the files below. Codex paintings keep the same engraved register at freedom 20, 60, and 95. Veiled Luminescence is the comparison, not the new style. Explain Symbols on a card reads the same register from that card’s stored score.</p>
-            {[
-              ["The Velomere · geometry", "/codex-review/velomere-geometry.jpg"],
-              ["The Velomere · Codex · freedom 20", "/codex-review/velomere-codex-20.jpg"],
-              ["The Velomere · Codex · freedom 60", "/codex-review/velomere-codex-60.jpg"],
-              ["The Velomere · Codex · freedom 95", "/codex-review/velomere-codex-95.jpg"],
-              ["The Velomere · Veiled Luminescence · freedom 60", "/codex-review/velomere-veiled-60.jpg"],
-              ["The Null · geometry", "/codex-review/null-geometry.jpg"],
-              ["The Null · Codex · freedom 60", "/codex-review/null-codex-60.jpg"],
-              ["Narrow Question · geometry", "/codex-review/question-geometry.jpg"],
-              ["Narrow Question · Codex · freedom 60", "/codex-review/question-codex-60.jpg"],
-            ].map(([label, src]) => (
-              <figure key={src}>
-                <img src={src} alt="" className="w-full max-w-xs rounded-xl" />
-                <figcaption className="mt-1 text-xs text-subtle">{label}</figcaption>
-              </figure>
-            ))}
-          </div>
-        </Section>
-        ) : (
-          <Section
-            title="Codex of Becoming — staged review"
-            summary="Test plates only. Nothing here is approved, locked, or written onto a deck."
-            locked
-          />
-        )}
-        {SHOW_BUILT_TOOLS ? (
-        <Section
-          title="Developer Tools"
-          summary="The Rootline test bench. It draws only when you ask. Saved decks stay as they were."
-        >
-          <TestBench embedded />
-        </Section>
-        ) : (
-          <Section
-            title="Developer Tools"
-            summary="The Rootline test bench. It draws only when you ask. Saved decks stay as they were."
-            locked
-          />
-        )}
+          </Section>
+        </SettingsGroup>
       </div>
     </AppShell>
   );

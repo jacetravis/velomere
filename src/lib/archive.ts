@@ -10,10 +10,12 @@ import {
 } from "@/lib/cards/server";
 import { readDeckArchive, writeDeckZip, type ZipDeckSettings } from "@/lib/cards/zip";
 import { keptConsents, type UploadConsent } from "@/lib/consent";
-import { conversationFromBackup } from "@/lib/journal/backup";
+import { conversationFromBackup, dreamFromBackup, labelFromBackup, readingFromBackup, ritualFromBackup } from "@/lib/journal/backup";
 import { completeLook, useJournal, type Conversation, type DeckLook, type Dream, type Reading, type Ritual } from "@/lib/journal/store";
 import { setReadingHand, setVelomereHand } from "@/lib/table-hands";
 import { isShuffleAnimation, setShuffleAnimation } from "@/lib/shuffle-animation";
+import { useSpreads } from "@/lib/spreads/store";
+import { applyTableLibrary, captureTableLibrary, parseTableLibrary } from "@/lib/table-backup";
 import { LIBRARY } from "@/lib/cards/library";
 
 const KIND = "solace-archive";
@@ -218,6 +220,14 @@ export async function buildArchive(): Promise<Uint8Array> {
       readingHand: window.localStorage.getItem("lumen-hand"),
       velomereHand: window.localStorage.getItem("velomere-hand"),
       shuffleAnimation: window.localStorage.getItem("solace-shuffle-style"),
+      ...captureTableLibrary({
+        overlays: useSpreads.getState().overlays,
+        custom: useSpreads.getState().custom,
+        activeSpreadId: useSpreads.getState().activeSpreadId,
+        standardOrder: useSpreads.getState().standardOrder,
+        customOrder: useSpreads.getState().customOrder,
+        sectionOrder: useSpreads.getState().sectionOrder,
+      }),
     }),
   );
   files["manifest.json"] = strToU8(JSON.stringify({ kind: KIND, version: 1, decks: index }));
@@ -278,6 +288,10 @@ export async function restoreArchive(data: Uint8Array) {
     readingHand?: string | null;
     velomereHand?: string | null;
     shuffleAnimation?: string | null;
+    theme?: string;
+    cutStyle?: string;
+    spreadOverlay?: string;
+    spreads?: unknown;
   };
   const current = await listDecks();
   const lockedByName = new Map<string, (typeof current)[number]>();
@@ -331,25 +345,41 @@ export async function restoreArchive(data: Uint8Array) {
   const deckLooks: Record<string, DeckLook> = {};
   for (const [id, look] of looks) deckLooks[String(id)] = look;
   const activeLook = activeId != null ? deckLooks[String(activeId)] : undefined;
-  const readings = (Array.isArray(library.readings) ? library.readings : []).map((reading) => {
-    const nextId = reading.deckId != null ? idMap.get(reading.deckId) : undefined;
-    return nextId != null ? { ...reading, deckId: nextId } : reading;
-  });
+  const readings = (Array.isArray(library.readings) ? library.readings : [])
+    .map(readingFromBackup)
+    .filter((item): item is Reading => item != null)
+    .map((reading) => {
+      const nextId = reading.deckId != null ? idMap.get(reading.deckId) : undefined;
+      return nextId != null ? { ...reading, deckId: nextId } : reading;
+    });
   const readingHand = library.readingHand ?? library.hand;
   if (readingHand === "left" || readingHand === "right") setReadingHand(readingHand);
   if (library.velomereHand === "left" || library.velomereHand === "right") setVelomereHand(library.velomereHand);
   if (isShuffleAnimation(library.shuffleAnimation)) setShuffleAnimation(library.shuffleAnimation);
+  const table = parseTableLibrary(library);
+  applyTableLibrary(table);
+  if (table.spreads) {
+    useSpreads.setState({
+      overlays: table.spreads.overlays,
+      custom: table.spreads.custom,
+      activeSpreadId: table.spreads.activeSpreadId,
+      standardOrder: table.spreads.standardOrder,
+      customOrder: table.spreads.customOrder,
+      sectionOrder: table.spreads.sectionOrder,
+      session: null,
+    });
+  }
   useJournal.setState({
     readings,
-    dreams: Array.isArray(library.dreams) ? library.dreams : [],
-    rituals: Array.isArray(library.rituals) ? library.rituals : [],
+    dreams: Array.isArray(library.dreams) ? library.dreams.map(dreamFromBackup).filter((item): item is Dream => item != null) : [],
+    rituals: Array.isArray(library.rituals) ? library.rituals.map(ritualFromBackup).filter((item): item is Ritual => item != null) : [],
     conversations: Array.isArray(library.conversations)
       ? library.conversations
           .map(conversationFromBackup)
           .filter((item): item is Conversation => item != null)
           .map((conversation) => remapConversationDeck(conversation, idMap))
       : [],
-    labels: Array.isArray(library.labels) ? library.labels : [],
+    labels: Array.isArray(library.labels) ? library.labels.map(labelFromBackup).filter((item): item is NonNullable<ReturnType<typeof labelFromBackup>> => item != null) : [],
     customSuits: Array.isArray(library.customSuits) ? library.customSuits : [],
     suitOrders: remapSuitOrders(library.suitOrders, idMap),
     deckConsents: remapKeyedConsents(library.deckConsents, idMap),

@@ -362,6 +362,14 @@ function handOf(value) {
   return value === "left" || value === "right" ? value : null;
 }
 
+const CUT_STYLES = new Set(["turn", "quick", "hop", "held", "drop"]);
+const THEMES = new Set(["threshold", "moonwell", "scriptorium", "atelier", "glasshouse", "rite", "firmament", "numen"]);
+const SHUFFLES = new Set(["original", "overhand", "riffle_bridge", "hindu", "table_wash", "three_packet_cut"]);
+
+function named(value, allowed) {
+  return typeof value === "string" && allowed.has(value) ? value : null;
+}
+
 function placed(value, fallback, min, max) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
@@ -377,8 +385,16 @@ function readerSettings(value) {
   if (shuffle === true || shuffle === false) next.shuffleLocked = shuffle;
   const reading = handOf(value.readingHand);
   const velomere = handOf(value.velomereHand);
+  const cut = named(value.cutStyle, CUT_STYLES);
+  const theme = named(value.theme, THEMES);
+  const shuffleStyle = named(value.shuffleAnimation, SHUFFLES);
+  const overlay = value.spreadOverlay === "on" || value.spreadOverlay === "off" ? value.spreadOverlay : null;
   if (reading) next.readingHand = reading;
   if (velomere) next.velomereHand = velomere;
+  if (cut) next.cutStyle = cut;
+  if (theme) next.theme = theme;
+  if (shuffleStyle) next.shuffleAnimation = shuffleStyle;
+  if (overlay) next.spreadOverlay = overlay;
   return Object.keys(next).length ? next : null;
 }
 
@@ -634,6 +650,10 @@ export async function exportVelomereArchive(sql, ownerId, options = {}) {
         shuffleLocked: localReader?.shuffleLocked ?? null,
         readingHand: localReader?.readingHand ?? null,
         velomereHand: localReader?.velomereHand ?? null,
+        cutStyle: localReader?.cutStyle ?? null,
+        theme: localReader?.theme ?? null,
+        shuffleAnimation: localReader?.shuffleAnimation ?? null,
+        spreadOverlay: localReader?.spreadOverlay ?? null,
       }
     : null;
   const draftRecords = draftRows

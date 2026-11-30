@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { DeveloperOnly } from "@/components/developer-only";
 import { VelomereGuide } from "@/components/velomere-guide";
 
 export const Route = createFileRoute("/guide")({
@@ -8,6 +9,10 @@ export const Route = createFileRoute("/guide")({
   },
   component: function GuideRoute() {
     const { card } = Route.useSearch();
-    return <VelomereGuide focus={card ?? ""} />;
+    return (
+      <DeveloperOnly>
+        <VelomereGuide focus={card ?? ""} />
+      </DeveloperOnly>
+    );
   },
 });

@@ -116,7 +116,7 @@ for (const dir of [
     names = [];
   }
   for (const name of names) {
-    if (!name.endsWith(".zip")) continue;
+    if (!name.endsWith(".zip") || name === "velomere-pencil-cards.zip") continue;
     const file = path.join(dir, name);
     if ((await stat(file)).size > 90 * 1024 * 1024) await rm(file, { force: true });
   }
@@ -155,7 +155,7 @@ for (const dir of [path.join(staticRoot, "downloads"), path.join(root, "public",
     names = [];
   }
   for (const name of names) {
-    if (name.endsWith(".zip")) await rm(path.join(dir, name), { force: true });
+    if (name.endsWith(".zip") && name !== "velomere-pencil-cards.zip") await rm(path.join(dir, name), { force: true });
   }
   for (const name of downloadNames) {
     await writeFile(path.join(dir, `${name}.txt`), placeholder);
