@@ -1,8 +1,21 @@
 const ENTER_KEY = "solace-enter-send";
-const JOURNAL_KEY = "solace-journal-access";
+const JOURNAL_LEGACY_KEY = "solace-journal-access";
 const VOICE_KEY = "solace-spoken-voice";
 const SPEAK_KEY = "solace-speak-replies";
 const RATE_KEY = "solace-speak-rate";
+
+export const JOURNAL_ACCESS_KEYS = ["card", "dream", "ritual", "solace"] as const;
+export type JournalAccessKey = (typeof JOURNAL_ACCESS_KEYS)[number];
+export type JournalAccess = Record<JournalAccessKey, boolean>;
+
+const JOURNAL_STORAGE: Record<JournalAccessKey, string> = {
+  card: "solace-journal-card",
+  dream: "solace-journal-dream",
+  ritual: "solace-journal-ritual",
+  solace: "solace-journal-solace",
+};
+
+const JOURNAL_OFF: JournalAccess = { card: false, dream: false, ritual: false, solace: false };
 
 export function enterSends() {
   if (typeof window === "undefined") return false;
@@ -13,13 +26,42 @@ export function rememberEnterSend(on: boolean) {
   window.localStorage.setItem(ENTER_KEY, on ? "on" : "off");
 }
 
-export function journalAccess() {
-  if (typeof window === "undefined") return false;
-  return window.localStorage.getItem(JOURNAL_KEY) === "on";
+export function journalAccess(): JournalAccess {
+  if (typeof window === "undefined") return { ...JOURNAL_OFF };
+  const legacy = window.localStorage.getItem(JOURNAL_LEGACY_KEY) === "on";
+  const next = { ...JOURNAL_OFF };
+  for (const key of JOURNAL_ACCESS_KEYS) {
+    const stored = window.localStorage.getItem(JOURNAL_STORAGE[key]);
+    if (stored === "on") next[key] = true;
+    else if (stored === "off") next[key] = false;
+    else next[key] = legacy;
+  }
+  return next;
 }
 
-export function rememberJournalAccess(on: boolean) {
-  window.localStorage.setItem(JOURNAL_KEY, on ? "on" : "off");
+export function rememberJournalAccess(patch: Partial<JournalAccess>) {
+  const next = { ...journalAccess(), ...patch };
+  for (const key of JOURNAL_ACCESS_KEYS) {
+    window.localStorage.setItem(JOURNAL_STORAGE[key], next[key] ? "on" : "off");
+  }
+  window.localStorage.removeItem(JOURNAL_LEGACY_KEY);
+}
+
+export function applyJournalAccess(value: unknown) {
+  if (typeof value === "boolean") {
+    rememberJournalAccess({ card: value, dream: value, ritual: value, solace: value });
+    return;
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  const raw = value as Record<string, unknown>;
+  const next = { ...JOURNAL_OFF };
+  let seen = false;
+  for (const key of JOURNAL_ACCESS_KEYS) {
+    if (typeof raw[key] !== "boolean") continue;
+    next[key] = raw[key];
+    seen = true;
+  }
+  if (seen) rememberJournalAccess(next);
 }
 
 export function plainSpeech(value: string) {

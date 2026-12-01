@@ -17,41 +17,61 @@ function clip(value: string | undefined, max: number) {
   return (value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
+function block(title: string, rows: string[]) {
+  return `${title}\n${rows.length ? rows.join("\n") : "(nothing saved yet)"}`;
+}
+
 export function journalForSolace() {
-  if (!journalAccess()) return "";
+  const access = journalAccess();
+  if (!access.card && !access.dream && !access.ritual && !access.solace) return "";
   const state = useJournal.getState();
-  const lines: string[] = [];
-  for (const reading of [...(state.readings ?? [])].reverse().slice(0, 40)) {
-    lines.push(
-      [
-        "Draw",
+  const parts: string[] = [];
+  if (access.card) {
+    const rows = [...(state.readings ?? [])].reverse().map((reading) => {
+      const journals = Object.values(reading.cardJournals ?? {})
+        .map((note) => clip(note, 400))
+        .filter(Boolean)
+        .join(" ");
+      return [
         reading.pulledAt || reading.updatedAt,
         reading.deckName,
         reading.cardName,
         reading.orientation,
-        clip(reading.question, 180),
-        clip(reading.notes, 360),
-        clip(reading.spreadName, 80),
-        clip(reading.spreadJournal, 240),
+        clip(reading.question, 300) && `question: ${clip(reading.question, 300)}`,
+        clip(reading.notes, 800) && `notes: ${clip(reading.notes, 800)}`,
+        clip(reading.spreadName, 80) && `spread: ${clip(reading.spreadName, 80)}`,
+        clip(reading.spreadJournal, 800) && `spread notes: ${clip(reading.spreadJournal, 800)}`,
+        journals && `card notes: ${journals}`,
       ]
         .filter(Boolean)
-        .join(" — "),
+        .join(" — ");
+    });
+    parts.push(block("CARD JOURNAL", rows));
+  }
+  if (access.dream) {
+    const rows = [...(state.dreams ?? [])].reverse().map((dream) =>
+      [dream.dreamedOn, dream.dreamedTime, dream.title, clip(dream.body, 2000)].filter(Boolean).join(" — "),
     );
+    parts.push(block("DREAM JOURNAL", rows));
   }
-  for (const dream of [...(state.dreams ?? [])].reverse().slice(0, 40)) {
-    lines.push(["Dream", dream.dreamedOn, dream.dreamedTime, dream.title, clip(dream.body, 500)].filter(Boolean).join(" — "));
+  if (access.ritual) {
+    const rows = [...(state.rituals ?? [])].reverse().map((ritual) =>
+      [ritual.heldOn, ritual.heldTime, ritual.title, clip(ritual.body, 2000)].filter(Boolean).join(" — "),
+    );
+    parts.push(block("RITUAL JOURNAL", rows));
   }
-  for (const ritual of [...(state.rituals ?? [])].reverse().slice(0, 40)) {
-    lines.push(["Ritual", ritual.heldOn, ritual.heldTime, ritual.title, clip(ritual.body, 500)].filter(Boolean).join(" — "));
+  if (access.solace) {
+    const rows = [...(state.conversations ?? [])].reverse().map((conversation) => {
+      const turns = conversation.turns
+        .map((turn) => `${turn.role === "assistant" ? "Solace" : "You"}: ${clip(turn.content, 2000)}`)
+        .join("\n");
+      return turns ? `Saved ${conversation.updatedAt || conversation.savedAt}\n${turns}` : "";
+    }).filter(Boolean);
+    parts.push(block("SOLACE JOURNAL", rows));
   }
-  for (const conversation of [...(state.conversations ?? [])].reverse().slice(0, 20)) {
-    const turns = conversation.turns
-      .slice(-6)
-      .map((turn) => `${turn.role === "assistant" ? "Solace" : "You"}: ${clip(turn.content, 220)}`)
-      .join(" ");
-    if (turns) lines.push(`Chat ${conversation.updatedAt || conversation.savedAt} — ${turns}`);
-  }
-  return lines.join("\n").slice(0, 14000);
+  const text = parts.join("\n\n");
+  if (text.length <= 80000) return text;
+  return `${text.slice(0, 80000)}\n(older entries omitted)`;
 }
 
 export function keepCurrentThread(origin?: ConversationOrigin | null): "saved" | "updated" | "empty" {

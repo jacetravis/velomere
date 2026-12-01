@@ -12,7 +12,7 @@ import { DEFAULT_LOOK, useJournal, cleanCollectionLayout, cleanCollectionMembers
 import { cleanTablePrefs, type TablePrefs } from "@/lib/table-prefs-data";
 import type { CollectionSection } from "@/lib/journal/store";
 import { readingHand, setReadingHand, setVelomereHand, velomereHand, type TableHand } from "@/lib/table-hands";
-import { enterSends, journalAccess, rememberEnterSend, rememberJournalAccess } from "@/lib/solace/speech";
+import { applyJournalAccess, enterSends, journalAccess, rememberEnterSend } from "@/lib/solace/speech";
 import type { UploadConsent } from "@/lib/consent";
 
 const CLAIM_KEY = "lumen-library-claimed";
@@ -70,7 +70,7 @@ type LibraryData = {
   readingHand?: TableHand;
   velomereHand?: TableHand;
   enterSends?: boolean;
-  journalAccess?: boolean;
+  journalAccess?: boolean | { card?: boolean; dream?: boolean; ritual?: boolean; solace?: boolean };
 };
 
 let readyUserId: string | null = null;
@@ -121,7 +121,7 @@ function blankLibrary(): LibraryData {
     readingHand: "right",
     velomereHand: "right",
     enterSends: false,
-    journalAccess: false,
+    journalAccess: { card: false, dream: false, ritual: false, solace: false },
   };
 }
 
@@ -417,7 +417,7 @@ function applyLibrary(data: Partial<LibraryData>) {
   if (data.readingHand === "left" || data.readingHand === "right") setReadingHand(data.readingHand);
   if (data.velomereHand === "left" || data.velomereHand === "right") setVelomereHand(data.velomereHand);
   if (typeof data.enterSends === "boolean") rememberEnterSend(data.enterSends);
-  if (typeof data.journalAccess === "boolean") rememberJournalAccess(data.journalAccess);
+  applyJournalAccess(data.journalAccess);
 }
 
 function waitForHydration() {

@@ -350,21 +350,36 @@ function EnterToSend() {
 }
 
 function JournalAccess() {
-  const [enabled, setEnabled] = useState(journalAccess);
+  const [access, setAccess] = useState(journalAccess);
+  const rows = [
+    ["card", "Card journal", "Draws, questions, and notes you saved."],
+    ["dream", "Dream journal", "Dreams you wrote."],
+    ["ritual", "Ritual journal", "Rituals you kept."],
+    ["solace", "Solace journal", "Conversations you saved with Solace."],
+  ] as const;
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+    <div className="grid gap-4 border-t border-border pt-4">
       <div>
-        <Label htmlFor="solace-journal" className="text-sm text-fg">Journal access</Label>
-        <p className="mt-1 text-xs text-subtle">Off by default. When on, Solace can read the journal entries saved on this phone.</p>
+        <p className="text-sm text-fg">Journal access</p>
+        <p className="mt-1 text-xs text-subtle">Each one is off until you turn it on. Solace can then talk with you from that journal. This does not change who she is.</p>
       </div>
-      <Switch
-        id="solace-journal"
-        checked={enabled}
-        onCheckedChange={(on) => {
-          setEnabled(on);
-          rememberJournalAccess(on);
-        }}
-      />
+      {rows.map(([key, label, detail]) => (
+        <div key={key} className="flex items-center justify-between gap-3">
+          <div>
+            <Label htmlFor={`solace-journal-${key}`} className="text-sm text-fg">{label}</Label>
+            <p className="mt-1 text-xs text-subtle">{detail}</p>
+          </div>
+          <Switch
+            id={`solace-journal-${key}`}
+            checked={access[key]}
+            onCheckedChange={(on) => {
+              const next = { ...access, [key]: on };
+              setAccess(next);
+              rememberJournalAccess({ [key]: on });
+            }}
+          />
+        </div>
+      ))}
     </div>
   );
 }
@@ -705,7 +720,7 @@ export function SettingsPage() {
           </Section>
           <Section
             title="Solace"
-            summary="How a message is sent."
+            summary="How a message is sent, and which journals Solace may read."
           >
             <EnterToSend />
             <JournalAccess />

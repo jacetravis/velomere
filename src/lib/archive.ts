@@ -17,6 +17,7 @@ import { setReadingHand, setVelomereHand } from "@/lib/table-hands";
 import { isShuffleAnimation, setShuffleAnimation } from "@/lib/shuffle-animation";
 import { useSpreads } from "@/lib/spreads/store";
 import { applyTableLibrary, captureTableLibrary, parseTableLibrary } from "@/lib/table-backup";
+import { applyJournalAccess, journalAccess } from "@/lib/solace/speech";
 
 const KIND = "solace-archive";
 
@@ -230,7 +231,7 @@ export async function buildArchive(): Promise<Uint8Array> {
       velomereHand: window.localStorage.getItem("velomere-hand"),
       shuffleAnimation: window.localStorage.getItem("solace-shuffle-style"),
       enterSends: window.localStorage.getItem("solace-enter-send") === "on",
-      journalAccess: window.localStorage.getItem("solace-journal-access") === "on",
+      journalAccess: journalAccess(),
       ...captureTableLibrary({
         overlays: useSpreads.getState().overlays,
         custom: useSpreads.getState().custom,
@@ -307,7 +308,7 @@ export async function restoreArchive(data: Uint8Array) {
     velomereHand?: string | null;
     shuffleAnimation?: string | null;
     enterSends?: boolean;
-    journalAccess?: boolean;
+    journalAccess?: boolean | { card?: boolean; dream?: boolean; ritual?: boolean; solace?: boolean };
     theme?: string;
     cutStyle?: string;
     spreadOverlay?: string;
@@ -383,7 +384,7 @@ export async function restoreArchive(data: Uint8Array) {
   if (library.velomereHand === "left" || library.velomereHand === "right") setVelomereHand(library.velomereHand);
   if (isShuffleAnimation(library.shuffleAnimation)) setShuffleAnimation(library.shuffleAnimation);
   if (typeof library.enterSends === "boolean") window.localStorage.setItem("solace-enter-send", library.enterSends ? "on" : "off");
-  if (typeof library.journalAccess === "boolean") window.localStorage.setItem("solace-journal-access", library.journalAccess ? "on" : "off");
+  applyJournalAccess(library.journalAccess);
   const table = parseTableLibrary(library);
   applyTableLibrary(table);
   if (table.spreads) {
