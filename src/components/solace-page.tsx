@@ -607,8 +607,17 @@ export function SolacePage() {
             void send();
           }}
         />
-        <div className="mt-2 flex justify-end">
-          <Button type="submit" className="min-w-40 px-8" disabled={!canSpeak || sending || !draft.trim()}>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-44 px-4"
+            disabled={messages.length === 0 || sending}
+            onClick={keep}
+          >
+            Save to journal
+          </Button>
+          <Button type="submit" className="w-44 px-4" disabled={!canSpeak || sending || !draft.trim()}>
             {sending ? "Sending…" : "Send"}
           </Button>
         </div>
@@ -643,14 +652,6 @@ export function SolacePage() {
               onClick={clear}
             >
               Clear the thread
-            </button>
-            <button
-              type="button"
-              className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40"
-              disabled={messages.length === 0 || sending}
-              onClick={keep}
-            >
-              Save to journal
             </button>
         </div>
       </form>
