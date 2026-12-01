@@ -65,6 +65,18 @@ export function cleanLearnUrl(value: string): string | null {
   return cleanYoutube(trimmed) ?? cleanWebsite(trimmed);
 }
 
+export function externalUrl(value: string): string | null {
+  const trimmed = value.trim().replace(/[),.;:!?]+$/g, "");
+  if (!trimmed || trimmed.length > 2000) return null;
+  const withProtocol = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : /^(?:www\.|(?:m\.)?youtube\.com\/|youtu\.be\/)/i.test(trimmed)
+      ? `https://${trimmed}`
+      : "";
+  if (!withProtocol) return null;
+  return cleanWebsite(withProtocol);
+}
+
 export function readLinks(
   website: string,
   video: string,

@@ -540,7 +540,7 @@ export function SpreadTable() {
         </DialogContent>
       </Dialog>
       <Dialog open={revealed != null} onOpenChange={(open) => !open && setDetailOrder(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[85vh] overflow-y-auto" onOpenAutoFocus={(event) => event.preventDefault()}>
           <DialogHeader className="sr-only">
             <DialogTitle>{revealed?.cardName ?? "Card"}</DialogTitle>
           </DialogHeader>
@@ -892,7 +892,7 @@ export function SpreadLay({
         </DialogContent>
       </Dialog>
       <Dialog open={revealed != null} onOpenChange={(open) => !open && setDetailOrder(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[85vh] overflow-y-auto" onOpenAutoFocus={(event) => event.preventDefault()}>
           <DialogHeader className="sr-only"><DialogTitle>{revealed?.cardName ?? "Card"}</DialogTitle></DialogHeader>
           {revealed ? (
             <CardPullNote

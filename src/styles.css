@@ -10,6 +10,7 @@
   --color-subtle: #8d7b66;
   --color-accent: #e4c07a;
   --color-accent-fg: #1a1208;
+  --color-link: light-dark(var(--color-accent), color-mix(in oklab, var(--color-accent) 62%, white));
   --color-paper: #f3e6c4;
   --color-ink: #1a120c;
   --color-ink-muted: #6b5340;

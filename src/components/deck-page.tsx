@@ -13,6 +13,7 @@ import { DeckSuits, cardSequence } from "@/components/deck-suits";
 import { ChatWithSolace, ConsentLine } from "@/components/entry-links";
 import { FilePicker } from "@/components/file-picker";
 import { MeaningText } from "@/components/meaning-text";
+import { ExternalLink } from "@/components/external-link";
 import { TarotCardFace, VelomereBorder, cardImageSrc, placedArtStyle } from "@/components/tarot-card";
 import { Button, SaveButton } from "@/components/ui/button";
 import {
@@ -1525,14 +1526,9 @@ export function DeckPage({ deckId, focusCardId }: any) {
                 </div>
               </div>
               {previewCard.learnUrl ? (
-                <a
-                  href={previewCard.learnUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm text-fg underline decoration-border underline-offset-4"
-                >
+                <ExternalLink href={previewCard.learnUrl} className="text-sm">
                   Learn more
-                </a>
+                </ExternalLink>
               ) : null}
             </div>
           ) : null}

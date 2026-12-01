@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { DendriteEncounter } from "@/components/dendrite-encounter";
 import { SpreadLay, SpreadReadingBar } from "@/components/spread-table";
 import { MeaningText } from "@/components/meaning-text";
+import { ExternalLink } from "@/components/external-link";
 import { PhysicalCard } from "@/components/tarot-card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -2028,14 +2029,9 @@ export function ReadingTable() {
                               </>
                             ) : null}
                             {drawn.card.learnUrl ? (
-                              <a
-                                href={drawn.card.learnUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="mt-4 inline-block text-sm text-fg underline decoration-border underline-offset-4"
-                              >
+                              <ExternalLink href={drawn.card.learnUrl} className="mt-4 text-sm">
                                 Learn more
-                              </a>
+                              </ExternalLink>
                             ) : null}
                           </>
                         );
@@ -2887,39 +2883,34 @@ function MeaningPanel({
         </SheetDescription>
       </SheetHeader>
       <p className="mt-6 text-xs tracking-[0.16em] text-subtle uppercase">Canonical</p>
-      <p className="mt-2 text-sm leading-relaxed text-fg whitespace-pre-wrap">{primary.canon || "No meaning written yet."}</p>
+      <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={primary.canon || "No meaning written yet."} />
       {primary.proposal ? (
         <div className="mt-6">
           <p className="text-xs tracking-[0.16em] text-subtle uppercase">
             Proposed context · affinity {primary.affinity} · draft
           </p>
-          <p className="mt-2 text-sm leading-relaxed text-fg whitespace-pre-wrap">{primary.proposal}</p>
+          <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={primary.proposal} />
           <p className="mt-2 text-xs text-subtle">The original meaning above stays canonical. This proposal is not a replacement.</p>
         </div>
       ) : null}
       {other.canon ? (
         <div className="mt-8">
           <p className="text-xs tracking-[0.16em] text-subtle uppercase">{otherLabel} · canonical</p>
-          <p className="mt-2 text-sm leading-relaxed text-muted whitespace-pre-wrap">{other.canon}</p>
+          <MeaningText className="mt-2 text-sm leading-relaxed text-muted" text={other.canon} />
           {other.proposal ? (
             <>
               <p className="mt-4 text-xs tracking-[0.16em] text-subtle uppercase">
                 {otherLabel} proposal · affinity {other.affinity} · draft
               </p>
-              <p className="mt-2 text-sm leading-relaxed text-muted whitespace-pre-wrap">{other.proposal}</p>
+              <MeaningText className="mt-2 text-sm leading-relaxed text-muted" text={other.proposal} />
             </>
           ) : null}
         </div>
       ) : null}
       {card.learnUrl ? (
-        <a
-          href={card.learnUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-6 text-sm text-fg underline decoration-border underline-offset-4"
-        >
+        <ExternalLink href={card.learnUrl} className="mt-6 text-sm">
           Learn more
-        </a>
+        </ExternalLink>
       ) : null}
     </div>
   );
