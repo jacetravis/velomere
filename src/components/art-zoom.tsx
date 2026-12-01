@@ -14,11 +14,13 @@ type ZoomCard = Pick<
 export function ArtZoom({
   card,
   orientation,
+  angle = 0,
   onClose,
   onStep,
 }: {
   card: ZoomCard;
   orientation: Orientation;
+  angle?: number;
   onClose: () => void;
   onStep?: (delta: number) => boolean;
 }) {
@@ -91,7 +93,7 @@ export function ArtZoom({
             aspectRatio: ratio,
             width: `min(86vw, calc(70vh * ${ratio}))`,
             borderRadius: `${card.imageRadius ?? 2}px`,
-            transform: `translate(-50%, -50%) translate(${pan.x}px, ${pan.y}px) scale(${zoom / 100})`,
+            transform: `translate(-50%, -50%) translate(${pan.x}px, ${pan.y}px) rotate(${angle}deg) scale(${zoom / 100})`,
           }}
         >
           {card.imageUrl ? (

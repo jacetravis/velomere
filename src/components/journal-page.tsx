@@ -1927,23 +1927,25 @@ function SpreadCardNote({
   cards,
   journal,
   onJournal,
+  onView,
 }: {
   note: Extract<SpreadNote, { kind: "card" }>;
   cards: Card[] | undefined;
   journal: string;
   onJournal: (value: string) => void;
+  onView: (card: Card | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   const card = cards?.find((item) => item.name.trim().toLowerCase() === note.cardName.toLowerCase());
   return (
     <div className="rounded-lg bg-raised">
-      <button
-        type="button"
-        className="flex w-full items-center gap-3 px-3 py-3 text-left"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className={cn("relative inline-block h-16 w-11 shrink-0 overflow-hidden rounded-md", note.angle === 90 && "rotate-90", note.angle === 270 && "-rotate-90")}>
+      <div className="flex w-full items-center gap-3 px-3 py-3">
+        <button
+          type="button"
+          className={cn("relative inline-block h-16 w-11 shrink-0 overflow-hidden rounded-md", note.angle === 90 && "rotate-90", note.angle === 270 && "-rotate-90")}
+          aria-label={`View ${note.cardName}`}
+          onClick={() => onView(card ?? null)}
+        >
           {card?.imageUrl ? (
             <>
               <img
@@ -1958,15 +1960,22 @@ function SpreadCardNote({
               {note.cardName}
             </span>
           )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs tracking-[0.14em] text-subtle uppercase">
-            {note.order}. {note.position}
+        </button>
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs tracking-[0.14em] text-subtle uppercase">
+              {note.order}. {note.position}
+            </span>
+            <span className="mt-0.5 block truncate text-sm text-fg">{note.cardName}</span>
           </span>
-          <span className="mt-0.5 block truncate text-sm text-fg">{note.cardName}</span>
-        </span>
-        <ChevronDown className={cn("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} />
-      </button>
+          <ChevronDown className={cn("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} />
+        </button>
+      </div>
       {open ? (
         <div className="px-3 pb-3">
           <p className="text-xs text-subtle">{note.angle}°</p>
@@ -1990,11 +1999,13 @@ function SpreadNotes({
   cards,
   journals,
   onCardNote,
+  onView,
 }: {
   text: string;
   cards: Card[] | undefined;
   journals: Record<string, string>;
   onCardNote: (order: string, value: string) => void;
+  onView: (note: Extract<SpreadNote, { kind: "card" }>, card: Card | null) => void;
 }) {
   const notes = spreadNotes(text);
   if (!notes) return <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={text} />;
@@ -2011,6 +2022,7 @@ function SpreadNotes({
             cards={cards}
             journal={journals[note.order] ?? ""}
             onJournal={(value) => onCardNote(note.order, value)}
+            onView={(card) => onView(note, card)}
           />
         );
       })}
@@ -2109,6 +2121,7 @@ function ReadingDialog({
   const [video, setVideo] = useState("");
   const [cardOpen, setCardOpen] = useState(false);
   const [zoomed, setZoomed] = useState(false);
+  const [spreadArt, setSpreadArt] = useState<{ note: Extract<SpreadNote, { kind: "card" }>; card: Card | null } | null>(null);
   const [cardDraft, setCardDraft] = useState<Record<string, string>>({});
   const [journalDraft, setJournalDraft] = useState("");
   const [draftReading, setDraftReading] = useState(reading?.id);
@@ -2134,6 +2147,7 @@ function ReadingDialog({
     setVideo(reading.videoUrl ?? "");
     setCardOpen(false);
     setZoomed(false);
+    setSpreadArt(null);
   }, [reading?.id]);
 
   if (reading?.id !== draftReading) {
@@ -2229,15 +2243,16 @@ function ReadingDialog({
       <DialogContent
         className="max-h-[90dvh] overflow-y-auto"
         onPointerDownOutside={(event) => {
-          if (cardOpen || zoomed) event.preventDefault();
+          if (cardOpen || zoomed || spreadArt) event.preventDefault();
         }}
         onInteractOutside={(event) => {
-          if (cardOpen || zoomed) event.preventDefault();
+          if (cardOpen || zoomed || spreadArt) event.preventDefault();
         }}
         onEscapeKeyDown={(event) => {
-          if (cardOpen || zoomed) {
+          if (cardOpen || zoomed || spreadArt) {
             event.preventDefault();
             if (zoomed) setZoomed(false);
+            else if (spreadArt) setSpreadArt(null);
             else setCardOpen(false);
             return;
           }
@@ -2325,6 +2340,7 @@ function ReadingDialog({
                         cards={deckCards}
                         journals={cardDraft}
                         onCardNote={(order, value) => setCardDraft((current) => ({ ...current, [order]: value }))}
+                        onView={(note, card) => setSpreadArt({ note, card })}
                       />
                     </div>
                   ) : shown.notes ? (
@@ -2479,6 +2495,25 @@ function ReadingDialog({
         }}
         orientation={shown.image ? "upright" : shown.orientation}
         onClose={() => setZoomed(false)}
+      />
+    ) : null}
+    {spreadArt ? (
+      <ArtZoom
+        card={{
+          name: spreadArt.card?.name ?? spreadArt.note.cardName,
+          suit: spreadArt.card?.suit ?? "custom",
+          rank: spreadArt.card?.rank ?? "",
+          keywords: spreadArt.card?.keywords ?? "",
+          imageUrl: spreadArt.card?.imageUrl ?? null,
+          imageScale: spreadArt.card?.imageScale ?? 100,
+          imageScaleX: spreadArt.card?.imageScaleX,
+          imageX: spreadArt.card?.imageX ?? 0,
+          imageY: spreadArt.card?.imageY ?? 0,
+          imageRadius: spreadArt.card?.imageRadius ?? 2,
+        }}
+        orientation={spreadArt.note.angle === 180 ? "reversed" : "upright"}
+        angle={spreadArt.note.angle === 180 ? 0 : spreadArt.note.angle}
+        onClose={() => setSpreadArt(null)}
       />
     ) : null}
     </>
