@@ -1072,12 +1072,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
         )}
       </div>
       <label className="mt-8 flex items-center justify-between gap-4 rounded-xl bg-surface p-4 shadow-border">
-        <span>
-          <span className="block text-sm text-fg">Make Active Deck</span>
-          <span className="mt-1 block text-xs text-subtle">
-            The table draws from the active deck. Check another deck to switch.
-          </span>
-        </span>
+        <span className="text-sm text-fg">Make Active Deck</span>
         <input
           type="checkbox"
           className="size-4 accent-fg"
