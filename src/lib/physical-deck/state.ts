@@ -382,6 +382,48 @@ export function checkpoint(state: PhysicalState): PhysicalState {
   };
 }
 
+/** A catalog change may run only when every card is still in the draw pile. */
+export function membershipQuiescent(state: PhysicalState) {
+  return (
+    state.mode === "ready" &&
+    state.slippedCard == null &&
+    state.waitingStack.length === 0 &&
+    state.drawHistory.length === 0 &&
+    Object.keys(state.table).length === 0
+  );
+}
+
+/**
+ * Replace catalog membership without shuffling.
+ * Surviving cards keep their relative order. New cards are appended.
+ * `desiredIds` must already be that order.
+ */
+export function catalogMembership(state: PhysicalState, op: string, desiredIds: CardId[]): PhysicalState {
+  return change(state, op, "catalog_membership", (next) => {
+    requireThat(membershipQuiescent(next), "A reading is still open");
+    const desired = [...desiredIds];
+    requireThat(desired.length > 0 && unique(desired), "Invalid catalog membership");
+    const keep = new Set(desired);
+    const survivors = next.drawPile.filter((id) => keep.has(id));
+    const survivorSet = new Set(survivors);
+    requireThat(
+      next.inventory.filter((id) => keep.has(id)).every((id) => survivorSet.has(id)),
+      "A kept card is not in the draw pile",
+    );
+    const added = desired.filter((id) => !next.inventory.includes(id));
+    const expected = [...survivors, ...added];
+    requireThat(
+      expected.length === desired.length && expected.every((id, index) => id === desired[index]),
+      "Catalog order must keep the shuffled order and append new cards",
+    );
+    next.drawPile = expected;
+    next.inventory = [...expected];
+    const orientations: Record<string, Side> = {};
+    for (const id of expected) orientations[String(id)] = next.orientations[String(id)] ?? 0;
+    next.orientations = orientations;
+  }, { attribution: "catalog", realizedOrder: [...desiredIds] });
+}
+
 /** Replay one recorded operation. A legacy shuffle applies its realized order and attribution; it is not re-dealt card by card. */
 export function replayOperation(state: PhysicalState, operation: Operation): PhysicalState {
   const id = operation.id;
@@ -428,6 +470,9 @@ export function replayOperation(state: PhysicalState, operation: Operation): Phy
       return deliverNext(state, id, operation.meta.position ?? -1);
     case "gather_spread_to_deck_top":
       return clearSpreadToTop(state, id);
+    case "catalog_membership":
+      if (!operation.meta.realizedOrder) throw new Error("The catalog change has no card list.");
+      return catalogMembership(state, id, operation.meta.realizedOrder);
     case "gather_all_to_deck_top":
       return gatherAll(state, id);
     default:

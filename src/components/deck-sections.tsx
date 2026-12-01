@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { deleteDeck, setActiveDeck, type DeckRecord } from "@/lib/cards/server";
+import { LIBRARY, libraryByName, libraryBySlug } from "@/lib/cards/library";
 import { createEncounterCollection, deleteEncounterCollection, listEncounterCollections, listPersonalVelomereDeck } from "@/lib/encounters/server";
 import { FRESH_DECK_BACK } from "@/lib/deck-backs";
 import { BUILTIN_SECTION_TITLES, useJournal, type CollectionSection } from "@/lib/journal/store";
@@ -33,6 +34,12 @@ function storedOrder(key: string) {
 
 function saveOrder(key: string, order: string[]) {
   localStorage.setItem(key, JSON.stringify(order));
+}
+
+function libraryRank(deck: DeckRecord) {
+  const spec = (deck.catalogSlug ? libraryBySlug(deck.catalogSlug) : undefined) ?? libraryByName(deck.name);
+  const index = spec ? LIBRARY.findIndex((item) => item.slug === spec.slug) : -1;
+  return index >= 0 ? index : 100;
 }
 
 function byStored<T>(items: T[], order: string[], idOf: (item: T) => string) {
@@ -108,7 +115,12 @@ export function DeckSections({
   });
   const backing = new Set((collections.data ?? []).map((deck: { deckId: number }) => deck.deckId));
   const placed = new Set(Object.values(collectionMembers).flat());
-  const library = byStored(decks.filter((deck) => deck.locked), libraryOrder, (deck) => String(deck.id));
+  const library = byStored(decks.filter((deck) => deck.locked), libraryOrder, (deck) => String(deck.id)).sort((a, b) => {
+    const rank = new Map(libraryOrder.map((id, index) => [id, index]));
+    const ar = rank.has(String(a.id)) ? rank.get(String(a.id))! : 10000 + libraryRank(a);
+    const br = rank.has(String(b.id)) ? rank.get(String(b.id))! : 10000 + libraryRank(b);
+    return ar - br || a.id - b.id;
+  });
   const yours = decks.filter((deck) => !deck.locked && !backing.has(deck.id) && deck.name.trim().toLowerCase() !== "landing zone" && !placed.has(deck.id));
   const velomere = byStored(
     ((collections.data ?? []) as Collection[]).filter((deck) => !deck.landing && deck.name.trim().toLowerCase() !== "landing zone"),
@@ -1116,8 +1128,8 @@ function Tile({
           </button>
         ) : null}
       </div>
-      <span className={`mt-3 flex items-center gap-1 truncate text-sm text-fg ${editing && draggable ? "cursor-grab" : ""}`}>
-        <span className="min-w-0 truncate">{name}</span>
+      <span title={name} className={`mt-3 flex items-start gap-1 text-sm text-fg ${editing && draggable ? "cursor-grab" : ""}`}>
+        <span className="min-w-0 line-clamp-2 leading-snug">{name}</span>
         {locked ? <Lock className="size-3.5 shrink-0 text-muted" /> : null}
       </span>
       <div className="mt-1 flex items-center justify-between gap-2">

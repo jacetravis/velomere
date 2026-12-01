@@ -24,7 +24,7 @@ test("one card has no invented packet", () => {
   assert.equal(gripPacketTarget("overhand", 1, 1), null);
 });
 
-for (const count of [2, 3, 22, 52, 78, 91]) {
+for (const count of [2, 3, 22, 52, 74, 78, 91, 97]) {
   test(`touch-down thickness locks real groups for ${count} cards`, () => {
     for (const style of ["overhand", "hindu", "riffle_bridge"] as const) {
       const target = {

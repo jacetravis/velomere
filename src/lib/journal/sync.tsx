@@ -12,7 +12,7 @@ import { DEFAULT_LOOK, useJournal, cleanCollectionLayout, cleanCollectionMembers
 import { cleanTablePrefs, type TablePrefs } from "@/lib/table-prefs-data";
 import type { CollectionSection } from "@/lib/journal/store";
 import { readingHand, setReadingHand, setVelomereHand, velomereHand, type TableHand } from "@/lib/table-hands";
-import { applyJournalAccess, enterSends, journalAccess, rememberEnterSend } from "@/lib/solace/speech";
+import { applyJournalAccess, confirmJournalAccount, enterSends, journalAccess, prepareJournalAccount, rememberEnterSend } from "@/lib/solace/speech";
 import type { UploadConsent } from "@/lib/consent";
 
 const CLAIM_KEY = "lumen-library-claimed";
@@ -229,6 +229,18 @@ async function pushLibrary(data: LibraryData) {
   await saveLibrary({ data: await compactLibrary(data) });
 }
 
+let syncAccount: string | null = null;
+
+export async function flushAccountLibrary(): Promise<"synced" | "local"> {
+  if (!syncAccount) return "local";
+  try {
+    await pushLibrary(snapshot());
+    return "synced";
+  } catch {
+    return "local";
+  }
+}
+
 function legacyDarkEdge(look: Partial<DeckLook> | undefined) {
   return (
     !!look &&
@@ -439,17 +451,22 @@ export function LibrarySync() {
   useEffect(() => {
     if (isPending || !userId) {
       ready.current = null;
+      syncAccount = null;
+      prepareJournalAccount(null);
       setLibraryReady(null);
       return;
     }
     let cancel = false;
     ready.current = null;
+    syncAccount = null;
+    prepareJournalAccount(null);
     setLibraryReady(null);
     void (async () => {
       await waitForHydration();
       if (cancel) return;
       const saved = asLibrary(await getLibrary());
       if (cancel) return;
+      prepareJournalAccount(userId);
       const claim = window.localStorage.getItem(CLAIM_KEY);
       if (saved) {
         const next = currentDarkLooks(saved);
@@ -465,7 +482,9 @@ export function LibrarySync() {
         await pushLibrary(blank);
       }
       if (cancel) return;
+      confirmJournalAccount(userId);
       ready.current = userId;
+      syncAccount = userId;
       setLibraryReady(userId);
       void queryClient.invalidateQueries({ queryKey: ["decks"] });
       void queryClient.invalidateQueries({ queryKey: ["cards"] });
@@ -473,11 +492,13 @@ export function LibrarySync() {
       if (cancel) return;
       const claim = window.localStorage.getItem(CLAIM_KEY);
       if (claim && claim !== userId) applyLibrary(blankLibrary());
-      ready.current = userId;
+      prepareJournalAccount(null);
       setLibraryReady(userId);
     });
     return () => {
       cancel = true;
+      syncAccount = null;
+      prepareJournalAccount(null);
     };
   }, [userId, isPending, queryClient]);
 
@@ -488,6 +509,7 @@ export function LibrarySync() {
       if (ready.current !== userId) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
+        if (ready.current !== userId) return;
         void pushLibrary(snapshot()).catch(() => undefined);
       }, 800);
     });

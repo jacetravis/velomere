@@ -44,6 +44,7 @@ import {
   ritualToBackup,
 } from "@/lib/journal/backup";
 import { useJournal, type Conversation, type Dream, type JournalLabel, type Reading, type Ritual } from "@/lib/journal/store";
+import { parseSpreadNotes, type SpreadNote } from "@/lib/journal/spread-text";
 import { cardSitting, dreamSitting, ritualSitting, sittingFromOrigin } from "@/lib/solace/sitting";
 import { saveCurrentThread, threadNeedsSave } from "@/lib/solace/thread";
 import { useSolace } from "@/lib/solace/store";
@@ -1884,42 +1885,29 @@ function ReadingRow({ reading, onOpen }: { reading: Reading; onOpen: () => void 
   );
 }
 
-const SPREAD_HEAD = /^(\d+)\.\s+(.+?)\s+[—–-]\s+(.+?)\s+\((\d+)°\)\s*$/;
-
-type SpreadNote =
-  | { kind: "card"; order: string; position: string; cardName: string; angle: number; body: string }
-  | { kind: "text"; body: string };
-
-function spreadNotes(text: string): SpreadNote[] | null {
-  const chunks = text.replace(/\\n/g, "\n").trim().split(/\n\n+/).filter(Boolean);
-  if (!chunks.length) return null;
-  const notes: SpreadNote[] = [];
-  let cards = 0;
-  for (const chunk of chunks) {
-    const [head, ...rest] = chunk.split("\n");
-    const match = SPREAD_HEAD.exec((head ?? "").trim());
-    if (!match) {
-      notes.push({ kind: "text", body: chunk.trim() });
-      continue;
-    }
-    cards += 1;
-    notes.push({
-      kind: "card",
-      order: match[1] ?? "",
-      position: (match[2] ?? "").trim(),
-      cardName: (match[3] ?? "").trim(),
-      angle: Number(match[4]),
-      body: rest.join("\n").trim(),
-    });
-  }
-  return cards ? notes : null;
-}
-
 function spreadCoverSrc(reading: Reading) {
   if (!reading.spreadSessionId && !reading.spreadName) return null;
   if (reading.spreadCover?.startsWith("/spreads/")) return reading.spreadCover;
   const name = (reading.spreadName || reading.cardName || "").trim().toLowerCase();
   return factorySpreads().find((spread) => spread.name.trim().toLowerCase() === name)?.tile ?? null;
+}
+
+function SpreadLooseText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-lg bg-raised">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="text-sm text-fg">Reading text</span>
+        <ChevronDown className={cn("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} />
+      </button>
+      {open ? <MeaningText className="px-3 pb-3 text-sm leading-relaxed text-fg" text={text} /> : null}
+    </div>
+  );
 }
 
 function SpreadCardNote({
@@ -1967,11 +1955,13 @@ function SpreadCardNote({
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          <span className="min-w-0 flex-1">
-            <span className="block text-xs tracking-[0.14em] text-subtle uppercase">
-              {note.order}. {note.position}
-            </span>
-            <span className="mt-0.5 block truncate text-sm text-fg">{note.cardName}</span>
+          <span className="flex min-w-0 flex-1 flex-col justify-center">
+            {note.position ? (
+              <span className="block text-xs tracking-[0.14em] text-subtle uppercase">
+                {note.order}. {note.position}
+              </span>
+            ) : null}
+            <span className={cn("block truncate text-sm text-fg", note.position && "mt-0.5")}>{note.cardName}</span>
           </span>
           <ChevronDown className={cn("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} />
         </button>
@@ -2007,13 +1997,13 @@ function SpreadNotes({
   onCardNote: (order: string, value: string) => void;
   onView: (note: Extract<SpreadNote, { kind: "card" }>, card: Card | null) => void;
 }) {
-  const notes = spreadNotes(text);
+  const notes = parseSpreadNotes(text);
   if (!notes) return <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={text} />;
   return (
     <div className="mt-2 flex flex-col gap-2">
       {notes.map((note, index) => {
         if (note.kind === "text") {
-          return <MeaningText key={index} className="text-sm leading-relaxed text-fg" text={note.body} />;
+          return <SpreadLooseText key={index} text={note.body} />;
         }
         return (
           <SpreadCardNote
@@ -2046,7 +2036,7 @@ function SpreadJournal({ value, onChange }: { value: string; onChange: (value: s
 
 function spreadJournalText(reading: Reading) {
   if (typeof reading.spreadJournal === "string") return reading.spreadJournal;
-  const generated = reading.notes.trim() === reading.meaningSnapshot.trim() || spreadNotes(reading.notes) != null;
+  const generated = reading.notes.trim() === reading.meaningSnapshot.trim() || parseSpreadNotes(reading.notes) != null;
   return generated ? "" : reading.notes;
 }
 
@@ -2122,6 +2112,15 @@ function ReadingDialog({
   const [cardOpen, setCardOpen] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const [spreadArt, setSpreadArt] = useState<{ note: Extract<SpreadNote, { kind: "card" }>; card: Card | null } | null>(null);
+  const coverDepth = useRef(0);
+  const releaseCover = (close: () => void) => {
+    coverDepth.current += 1;
+    close();
+    window.setTimeout(() => {
+      coverDepth.current = Math.max(0, coverDepth.current - 1);
+    }, 400);
+  };
+  const coverOpen = () => cardOpen || zoomed || spreadArt != null || coverDepth.current > 0;
   const [cardDraft, setCardDraft] = useState<Record<string, string>>({});
   const [journalDraft, setJournalDraft] = useState("");
   const [draftReading, setDraftReading] = useState(reading?.id);
@@ -2200,8 +2199,8 @@ function ReadingDialog({
     setVideo(source.videoUrl ?? "");
   };
   const save = () => {
-    const cardText = spreadNotes(shown.meaningSnapshot) ? shown.meaningSnapshot : shown.notes;
-    const isSpread = spreadNotes(cardText) != null;
+    const cardText = parseSpreadNotes(shown.meaningSnapshot) ? shown.meaningSnapshot : shown.notes;
+    const isSpread = parseSpreadNotes(cardText) != null;
     const spreadPatch = isSpread ? { spreadJournal: journalDraft, cardJournals: keptJournals(cardDraft) } : {};
     if (editing) {
       const links = readLinks(website, video);
@@ -2243,10 +2242,10 @@ function ReadingDialog({
       <DialogContent
         className="max-h-[90dvh] overflow-y-auto"
         onPointerDownOutside={(event) => {
-          if (cardOpen || zoomed || spreadArt) event.preventDefault();
+          if (coverOpen()) event.preventDefault();
         }}
         onInteractOutside={(event) => {
-          if (cardOpen || zoomed || spreadArt) event.preventDefault();
+          if (coverOpen()) event.preventDefault();
         }}
         onEscapeKeyDown={(event) => {
           if (cardOpen || zoomed || spreadArt) {
@@ -2327,8 +2326,8 @@ function ReadingDialog({
               </div>
             ) : null}
             {(() => {
-              const cardText = spreadNotes(shown.meaningSnapshot) ? shown.meaningSnapshot : shown.notes;
-              const isSpread = spreadNotes(cardText) != null;
+              const cardText = parseSpreadNotes(shown.meaningSnapshot) ? shown.meaningSnapshot : shown.notes;
+              const isSpread = parseSpreadNotes(cardText) != null;
               return (
                 <>
                   {isSpread ? (
@@ -2477,7 +2476,7 @@ function ReadingDialog({
       keywords={linked?.keywords || shown.keywords}
       upright={uprightText}
       reversedText={reversedText}
-      onClose={() => setCardOpen(false)}
+      onClose={() => releaseCover(() => setCardOpen(false))}
       onEnlarge={() => setZoomed(true)}
     />
     {zoomed ? (
@@ -2494,7 +2493,7 @@ function ReadingDialog({
           imageRadius: linked?.imageRadius ?? 2,
         }}
         orientation={shown.image ? "upright" : shown.orientation}
-        onClose={() => setZoomed(false)}
+        onClose={() => releaseCover(() => setZoomed(false))}
       />
     ) : null}
     {spreadArt ? (
@@ -2513,7 +2512,7 @@ function ReadingDialog({
         }}
         orientation={spreadArt.note.angle === 180 ? "reversed" : "upright"}
         angle={spreadArt.note.angle === 180 ? 0 : spreadArt.note.angle}
-        onClose={() => setSpreadArt(null)}
+        onClose={() => releaseCover(() => setSpreadArt(null))}
       />
     ) : null}
     </>

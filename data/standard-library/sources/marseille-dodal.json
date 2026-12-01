@@ -1,0 +1,944 @@
+{
+  "edition": "Tarot_de_Marseille_Jean_Dodal_78",
+  "source": "https://commons.wikimedia.org/wiki/Category:Tarot_de_Marseille_-_Jean_Dodal",
+  "back": "Patterned back from the supplied BnF Dodal collection scrape (filename btv1b10537343h_59.JPEG); exact view number not independently verified.",
+  "notes": "Personal-use import. Modern interpretive explanations are not historical quotations. Refer to source rights before distribution. Original scans retained where possible; high-resolution scans resized to 2400 px long edge for usability.",
+  "cards": [
+    {
+      "card": "Le Mat / The Fool",
+      "image": "001.jpg",
+      "source_file": "Jean_Dodal_M00_1.jpg",
+      "source_sha256": "1fad6344b4e91cfb74080ef8cd9f5f88933e1697b192e01376b3657d3458e800",
+      "dimensions": [
+        250,
+        457
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M00.jpg"
+    },
+    {
+      "card": "Le Bateleur / The Magician",
+      "image": "002.jpg",
+      "source_file": "Jean_Dodal_M01_2.jpg",
+      "source_sha256": "35c8accfec7c20a67cf17ceb5b85621b75d0274b5f3927a68d7308d3861846b0",
+      "dimensions": [
+        330,
+        596
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M01.jpg"
+    },
+    {
+      "card": "La Papesse / The Popess",
+      "image": "003.jpg",
+      "source_file": "Jean_Dodal_M02_2.jpg",
+      "source_sha256": "37ef09004d497a3dce24c39bbde01fa23f5bb5832917d7e79a933e402b6dc611",
+      "dimensions": [
+        330,
+        604
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M02.jpg"
+    },
+    {
+      "card": "L’Impératrice / The Empress",
+      "image": "004.jpg",
+      "source_file": "Jean_Dodal_M03_2.jpg",
+      "source_sha256": "fdc922276b07eaafd6447ff6a2fd8212af81e586c33ac63073887947f09372d9",
+      "dimensions": [
+        330,
+        608
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M03.jpg"
+    },
+    {
+      "card": "L’Empereur / The Emperor",
+      "image": "005.jpg",
+      "source_file": "Jean_Dodal_M04_2.jpg",
+      "source_sha256": "a9c5e2edb22af83bb4db8262a151e0124839777a558f7e10fe12cd205626339d",
+      "dimensions": [
+        330,
+        604
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M04.jpg"
+    },
+    {
+      "card": "Le Pape / The Pope",
+      "image": "006.jpg",
+      "source_file": "Jean_Dodal_M05_1.jpg",
+      "source_sha256": "b2e16fddfb819811f98128fef8a7e6afebd469dc06f1a3cf27a5e91f461a25cb",
+      "dimensions": [
+        250,
+        459
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M05.jpg"
+    },
+    {
+      "card": "L’Amoureux / The Lovers",
+      "image": "007.jpg",
+      "source_file": "Jean_Dodal_M06_2.jpg",
+      "source_sha256": "d163296cf9ebe28ea84d25163d7086133acd0a73fc7c0878844460e4e552242a",
+      "dimensions": [
+        330,
+        599
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M06.jpg"
+    },
+    {
+      "card": "Le Chariot / The Chariot",
+      "image": "008.jpg",
+      "source_file": "Jean_Dodal_M07_1.jpg",
+      "source_sha256": "d2231994edc4393b67191f30785ab0d1caadaf70a7a3577dcfb783a431116737",
+      "dimensions": [
+        250,
+        455
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M07.jpg"
+    },
+    {
+      "card": "La Justice / Justice",
+      "image": "009.jpg",
+      "source_file": "Jean_Dodal_M08_1.jpg",
+      "source_sha256": "1f60a7a7abb9b70f1187db2b58219e7f0b502321e13069e731e847fa1f19ea9b",
+      "dimensions": [
+        250,
+        462
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M08.jpg"
+    },
+    {
+      "card": "L’Hermite / The Hermit",
+      "image": "010.jpg",
+      "source_file": "Jean_Dodal_M09_2.jpg",
+      "source_sha256": "5710a6e25f4dd9296d5a4e98a005c7d4e89ed43d391bb6dc8dc1b0cc154ad89e",
+      "dimensions": [
+        330,
+        603
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M09.jpg"
+    },
+    {
+      "card": "La Roue de Fortune / Wheel of Fortune",
+      "image": "011.jpg",
+      "source_file": "Jean_Dodal_M10_1.jpg",
+      "source_sha256": "a0c3cba8ac853f0c9cd5761cd2af3050c9340380b8fea210757c341cd72a4397",
+      "dimensions": [
+        250,
+        461
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M10.jpg"
+    },
+    {
+      "card": "La Force / Strength",
+      "image": "012.jpg",
+      "source_file": "Jean_Dodal_M11_2.jpg",
+      "source_sha256": "b06b6e23fc203e59efa2acd3a41c0e827c7d77e44368a8deb6e606a7e65edd9a",
+      "dimensions": [
+        330,
+        605
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M11.jpg"
+    },
+    {
+      "card": "Le Pendu / The Hanged Man",
+      "image": "013.jpg",
+      "source_file": "Jean_Dodal_M12_1.jpg",
+      "source_sha256": "fc383fab0f41752feeffa4ab662c6b96c973870e4d7425e13f0ae887abf1e76d",
+      "dimensions": [
+        250,
+        458
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M12.jpg"
+    },
+    {
+      "card": "XIII / The Nameless Arcanum",
+      "image": "014.jpg",
+      "source_file": "Jean_Dodal_M13_1.jpg",
+      "source_sha256": "b1a099eb8de766b991d704681d53ad5992e6fde05e1f156a7f626a7a9db625b4",
+      "dimensions": [
+        250,
+        457
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M13.jpg"
+    },
+    {
+      "card": "Tempérance / Temperance",
+      "image": "015.jpg",
+      "source_file": "Jean_Dodal_M14_1.jpg",
+      "source_sha256": "cf78796a244431a33afbb5e4ff0a197118d81cc88f257eb65f3387502b3decb5",
+      "dimensions": [
+        250,
+        457
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M14.jpg"
+    },
+    {
+      "card": "Le Diable / The Devil",
+      "image": "016.jpg",
+      "source_file": "Jean_Dodal_M15_2.jpg",
+      "source_sha256": "2c3fb7bb996adc9fb4f09d37bc49fce09afb417849912730bfe5639ca7b7d5c8",
+      "dimensions": [
+        330,
+        599
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M15.jpg"
+    },
+    {
+      "card": "La Maison Dieu / The House of God",
+      "image": "017.jpg",
+      "source_file": "Jean_Dodal_M16_1.jpg",
+      "source_sha256": "50ab099442369b2fd3a2c7b479af260fa7f27a41bda53ed91386b85bcae7b50f",
+      "dimensions": [
+        250,
+        454
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M16.jpg"
+    },
+    {
+      "card": "L’Étoile / The Star",
+      "image": "018.jpg",
+      "source_file": "Jean_Dodal_M17_1.jpg",
+      "source_sha256": "592c71aeab8b9a11b13041be3f2cf0f26e477ed441e7538e7a4fb59a9923b5d8",
+      "dimensions": [
+        250,
+        456
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M17.jpg"
+    },
+    {
+      "card": "La Lune / The Moon",
+      "image": "019.jpg",
+      "source_file": "Jean_Dodal_M18_3.jpg",
+      "source_sha256": "87af59836a36c9ec5553bc2ef0c87f56a897775c8b8ba06fc3cec5d057d1c25a",
+      "dimensions": [
+        500,
+        903
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M18.jpg"
+    },
+    {
+      "card": "Le Soleil / The Sun",
+      "image": "020.jpg",
+      "source_file": "Jean_Dodal_M19_1.jpg",
+      "source_sha256": "acc72fae2d65256a339c3462d83e45ffa277b00c26c6c4bd458499e451fae94a",
+      "dimensions": [
+        250,
+        455
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M19.jpg"
+    },
+    {
+      "card": "Le Jugement / Judgement",
+      "image": "021.jpg",
+      "source_file": "Jean_Dodal_M20_1.jpg",
+      "source_sha256": "57ba49c4690e5bd96c3ea3922bf6dec6d53af3a217688241729cb5a47a41fff8",
+      "dimensions": [
+        250,
+        457
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M20.jpg"
+    },
+    {
+      "card": "Le Monde / The World",
+      "image": "022.jpg",
+      "source_file": "Jean_Dodal_M21_1.jpg",
+      "source_sha256": "6a6e985d9dfb0b41ac9f90196b60cf69fa17b60caa0c489e1f86b1c47b57c415",
+      "dimensions": [
+        250,
+        457
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_M21.jpg"
+    },
+    {
+      "card": "Ace of Batons",
+      "image": "023.jpg",
+      "source_file": "Jean_Dodal_B01_2.jpg",
+      "source_sha256": "9918fa84f4a3a7940dffa112c27d681ed051dcf9bcf9268d639e6e78063dfcd9",
+      "dimensions": [
+        330,
+        603
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B01.jpg"
+    },
+    {
+      "card": "2 of Batons",
+      "image": "024.jpg",
+      "source_file": "Jean_Dodal_B02_1.jpg",
+      "source_sha256": "55525f88a823560e0b7042e1d6b69be699945b36507e085d4b8380832fa9f6e9",
+      "dimensions": [
+        250,
+        456
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B02.jpg"
+    },
+    {
+      "card": "3 of Batons",
+      "image": "025.jpg",
+      "source_file": "Jean_Dodal_B03_3.jpg",
+      "source_sha256": "1a1300e68be6e4ff206d2c962a1cda0f8685ba726ef6ca92b0b0083802b776e1",
+      "dimensions": [
+        500,
+        905
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B03.jpg"
+    },
+    {
+      "card": "4 of Batons",
+      "image": "026.jpg",
+      "source_file": "Jean_Dodal_B04_1.jpg",
+      "source_sha256": "3cc4588a37f0cc5296bb1aec2b6a269c1aaf8ffb62799248eb7cfe37f6f362bc",
+      "dimensions": [
+        250,
+        456
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B04.jpg"
+    },
+    {
+      "card": "5 of Batons",
+      "image": "027.jpg",
+      "source_file": "Jean_Dodal_B05_1.jpg",
+      "source_sha256": "de846ea443b2749644d67f897bc48574db5d0bfb5a84559f4b35adef5724a192",
+      "dimensions": [
+        250,
+        459
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B05.jpg"
+    },
+    {
+      "card": "6 of Batons",
+      "image": "028.jpg",
+      "source_file": "Jean_Dodal_B06_2.jpg",
+      "source_sha256": "eadd4bf76bbf2bb5f7098fb1fd9e900cb7bab8b9ed6a31e40693ecec51320b82",
+      "dimensions": [
+        330,
+        606
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B06.jpg"
+    },
+    {
+      "card": "7 of Batons",
+      "image": "029.jpg",
+      "source_file": "Jean_Dodal_B07_1.jpg",
+      "source_sha256": "cb60982107d729a4298a3fdf104d9b153cb9e834d43479415665bebdbc1d877b",
+      "dimensions": [
+        250,
+        462
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B07.jpg"
+    },
+    {
+      "card": "8 of Batons",
+      "image": "030.jpg",
+      "source_file": "Jean_Dodal_B08_2.jpg",
+      "source_sha256": "17d16d9a26c469d81382c84587cdebda09f529695a0109bd14dc12ba56835f3e",
+      "dimensions": [
+        330,
+        603
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B08.jpg"
+    },
+    {
+      "card": "9 of Batons",
+      "image": "031.jpg",
+      "source_file": "Jean_Dodal_B09_2.jpg",
+      "source_sha256": "92cd1caef73e4ba8618cf86b65ae1e8316549966e38048ba4268c978b349183c",
+      "dimensions": [
+        330,
+        606
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B09.jpg"
+    },
+    {
+      "card": "10 of Batons",
+      "image": "032.jpg",
+      "source_file": "Jean_Dodal_B10_2.jpg",
+      "source_sha256": "aeaad46157c2056afd8d303d6290cd8e33498b321a4939f74653307084d52722",
+      "dimensions": [
+        330,
+        606
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B10.jpg"
+    },
+    {
+      "card": "Page of Batons",
+      "image": "033.jpg",
+      "source_file": "Jean_Dodal_B11_2.jpg",
+      "source_sha256": "2d72defe31af69f0d1de944d2d051972e684e6e19e625ab53c5d10c880f12bea",
+      "dimensions": [
+        330,
+        600
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B11.jpg"
+    },
+    {
+      "card": "Knight of Batons",
+      "image": "034.jpg",
+      "source_file": "Jean_Dodal_B12_1.jpg",
+      "source_sha256": "3611014a057b676791082d9b7d9539825e6731a3d41c599db0b543bae1f11f2d",
+      "dimensions": [
+        250,
+        454
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B12.jpg"
+    },
+    {
+      "card": "Queen of Batons",
+      "image": "035.jpg",
+      "source_file": "Jean_Dodal_B13_1.jpg",
+      "source_sha256": "26199049e3d58a5b513ad55da209ad41d055560d62224460489853d4af38953d",
+      "dimensions": [
+        250,
+        467
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B13.jpg"
+    },
+    {
+      "card": "King of Batons",
+      "image": "036.jpg",
+      "source_file": "Jean_Dodal_B14_2.jpg",
+      "source_sha256": "3ebc1aec2227693c984c88402c4df89634df92cbf3ae2469e2883fb55826ee38",
+      "dimensions": [
+        330,
+        607
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_B14.jpg"
+    },
+    {
+      "card": "Ace of Cups",
+      "image": "037.jpg",
+      "source_file": "Jean_Dodal_C01_1.jpg",
+      "source_sha256": "04a82b7622da705dd0a58b5792ba2d75c5c840398792ad482fb5a1f1167d34d7",
+      "dimensions": [
+        250,
+        457
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C01.jpg"
+    },
+    {
+      "card": "2 of Cups",
+      "image": "038.jpg",
+      "source_file": "Jean_Dodal_C02_2.jpg",
+      "source_sha256": "983b527c9eef0281e4c47eaf30d90bf5a429457db277c9f9973c6a7f8f9aba85",
+      "dimensions": [
+        330,
+        598
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C02.jpg"
+    },
+    {
+      "card": "3 of Cups",
+      "image": "039.jpg",
+      "source_file": "Jean_Dodal_C03_2.jpg",
+      "source_sha256": "e0737bdb93a908c32ac4763cf85e65e99d054ce8ed757a21fa19186d0452c695",
+      "dimensions": [
+        330,
+        600
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C03.jpg"
+    },
+    {
+      "card": "4 of Cups",
+      "image": "040.jpg",
+      "source_file": "Jean_Dodal_C04_2.jpg",
+      "source_sha256": "df330e5ca9b0eb8efc7b58d4ff23153db6a147cf297d003354dc31eeca50cdb9",
+      "dimensions": [
+        330,
+        600
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C04.jpg"
+    },
+    {
+      "card": "5 of Cups",
+      "image": "041.jpg",
+      "source_file": "Jean_Dodal_C05_1.jpg",
+      "source_sha256": "e90af54f340594ac9e0974f9eac4842975c4d38695d4ca8d935b860e125693ba",
+      "dimensions": [
+        250,
+        457
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C05.jpg"
+    },
+    {
+      "card": "6 of Cups",
+      "image": "042.jpg",
+      "source_file": "Jean_Dodal_C06_1.jpg",
+      "source_sha256": "177494af7491c08921945a2ebb7747548f1cf22f35e4be754cffac98615bec08",
+      "dimensions": [
+        250,
+        459
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C06.jpg"
+    },
+    {
+      "card": "7 of Cups",
+      "image": "043.jpg",
+      "source_file": "Jean_Dodal_C07_2.jpg",
+      "source_sha256": "fe367da6127235e1be19920e5ecb5f2b91774261e19a3bca349c37c3de6aeeb9",
+      "dimensions": [
+        330,
+        606
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C07.jpg"
+    },
+    {
+      "card": "8 of Cups",
+      "image": "044.jpg",
+      "source_file": "Jean_Dodal_C08_1.jpg",
+      "source_sha256": "fa30d01c78241f0214d1e513521808d4a77776ea08d07394143ffbf074523d55",
+      "dimensions": [
+        250,
+        455
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C08.jpg"
+    },
+    {
+      "card": "9 of Cups",
+      "image": "045.jpg",
+      "source_file": "Jean_Dodal_C09_2.jpg",
+      "source_sha256": "7f7d4d12cafccb0995fc27571400cc5b388d10bbfa981135b3e97bb3be23db4d",
+      "dimensions": [
+        330,
+        600
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C09.jpg"
+    },
+    {
+      "card": "10 of Cups",
+      "image": "046.jpg",
+      "source_file": "Jean_Dodal_C10_1.jpg",
+      "source_sha256": "dca2340260946451742d22d01fb46648f42a324d3375858ab9c38926de6e1fb3",
+      "dimensions": [
+        250,
+        455
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C10.jpg"
+    },
+    {
+      "card": "Page of Cups",
+      "image": "047.jpg",
+      "source_file": "Jean_Dodal_C11_2.jpg",
+      "source_sha256": "8f007b605991741f93dc6c6685bbee8433849e1665944e79abf260d04b270d90",
+      "dimensions": [
+        330,
+        608
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C11.jpg"
+    },
+    {
+      "card": "Knight of Cups",
+      "image": "048.jpg",
+      "source_file": "Jean_Dodal_C12_1.jpg",
+      "source_sha256": "9bd8f40de8373cc98e2a6aa4f94b7facd207ff0d0eaf3ff16b15f5fff150322c",
+      "dimensions": [
+        250,
+        459
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C12.jpg"
+    },
+    {
+      "card": "Queen of Cups",
+      "image": "049.jpg",
+      "source_file": "Jean_Dodal_C13_2.jpg",
+      "source_sha256": "fc9f2ddbd0161f2ab73dd1654920c8169129b8df821489b6a6d6c7e2afeb94c0",
+      "dimensions": [
+        330,
+        605
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C13.jpg"
+    },
+    {
+      "card": "King of Cups",
+      "image": "050.jpg",
+      "source_file": "Jean_Dodal_C14_1.jpg",
+      "source_sha256": "34c553a5da4bdc5f00bde503429deea3af576f02ff7757e7d04f173a760677f4",
+      "dimensions": [
+        250,
+        458
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_C14.jpg"
+    },
+    {
+      "card": "Ace of Swords",
+      "image": "051.jpg",
+      "source_file": "Jean_Dodal_E01_2.jpg",
+      "source_sha256": "0e4f59bb91442be2661146c03d824f567c64e1ce0b72f3b3967e19a558593965",
+      "dimensions": [
+        330,
+        601
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E01.jpg"
+    },
+    {
+      "card": "2 of Swords",
+      "image": "052.jpg",
+      "source_file": "Jean_Dodal_E02_1.jpg",
+      "source_sha256": "d8416317e646668386f4ec0603023f5d17f6fb5b924d76ef136417114c46d35f",
+      "dimensions": [
+        250,
+        457
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E02.jpg"
+    },
+    {
+      "card": "3 of Swords",
+      "image": "053.jpg",
+      "source_file": "Jean_Dodal_E03_1.jpg",
+      "source_sha256": "ee0f280bba16536b827d481721c611a46d34503326e2b33cb762a901f74efe47",
+      "dimensions": [
+        250,
+        458
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E03.jpg"
+    },
+    {
+      "card": "4 of Swords",
+      "image": "054.jpg",
+      "source_file": "Jean_Dodal_E04_3.jpg",
+      "source_sha256": "540071d6bed1495076cb2d319bfc0d941eec50e5346f379b9fb49c58b3890f80",
+      "dimensions": [
+        500,
+        905
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E04.jpg"
+    },
+    {
+      "card": "5 of Swords",
+      "image": "055.jpg",
+      "source_file": "Jean_Dodal_E05_1.jpg",
+      "source_sha256": "d6817baebf1fbdaa26a82870cce5251889e1059f0a0c8a79b31ee41a63a4e68d",
+      "dimensions": [
+        250,
+        459
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E05.jpg"
+    },
+    {
+      "card": "6 of Swords",
+      "image": "056.jpg",
+      "source_file": "Jean_Dodal_E06_1.jpg",
+      "source_sha256": "259ed5d7952a1a3d37f987acc5760f56cd360c14f59d1f0b13e4af9b2764e76c",
+      "dimensions": [
+        250,
+        454
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E06.jpg"
+    },
+    {
+      "card": "7 of Swords",
+      "image": "057.jpg",
+      "source_file": "Jean_Dodal_E07_2.jpg",
+      "source_sha256": "52887139a72a6d60a8d235207b640e04cb49d0f4c7ed7baae7283aa190e8b83d",
+      "dimensions": [
+        330,
+        597
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E07.jpg"
+    },
+    {
+      "card": "8 of Swords",
+      "image": "058.jpg",
+      "source_file": "Jean_Dodal_E08_3.jpg",
+      "source_sha256": "807f972c7d17333e9b2f607af6487b2c25d67855dcc43f2a51fc5ad0ebac720c",
+      "dimensions": [
+        500,
+        904
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E08.jpg"
+    },
+    {
+      "card": "9 of Swords",
+      "image": "059.jpg",
+      "source_file": "Jean_Dodal_E09_2.jpg",
+      "source_sha256": "02f8a09570ea880b39c50bfa32a8f018c95527a3f2bca58ded526422da8ccd13",
+      "dimensions": [
+        330,
+        597
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E09.jpg"
+    },
+    {
+      "card": "10 of Swords",
+      "image": "060.jpg",
+      "source_file": "Jean_Dodal_E10_2.jpg",
+      "source_sha256": "f78e50661f23ab94ce86f7480cf5f8b5d4ebd396e1f2c0293b44570824d06e46",
+      "dimensions": [
+        330,
+        604
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E10.jpg"
+    },
+    {
+      "card": "Page of Swords",
+      "image": "061.jpg",
+      "source_file": "Jean_Dodal_E11_1.jpg",
+      "source_sha256": "f51fe5ef542e57fa61275e377e24be9770d2dab12c4bf13b95784dc8b453ef9f",
+      "dimensions": [
+        250,
+        455
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E11.jpg"
+    },
+    {
+      "card": "Knight of Swords",
+      "image": "062.jpg",
+      "source_file": "Jean_Dodal_E12_1.jpg",
+      "source_sha256": "00535d37dc629b6c44f3b9dcae53d6c973f1c6b555ce3b146a28a8f3f8a6285c",
+      "dimensions": [
+        250,
+        456
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E12.jpg"
+    },
+    {
+      "card": "Queen of Swords",
+      "image": "063.jpg",
+      "source_file": "Jean_Dodal_E13_2.jpg",
+      "source_sha256": "ea2d62db68f70654bfa1f4c1476f5807c88ce9ec0ee67462e1493ebf90619e6b",
+      "dimensions": [
+        330,
+        607
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E13.jpg"
+    },
+    {
+      "card": "King of Swords",
+      "image": "064.jpg",
+      "source_file": "Jean_Dodal_E14_1.jpg",
+      "source_sha256": "764385abd163805c28c10942f67c45983791810e1690f5d056acb26f72bf774f",
+      "dimensions": [
+        250,
+        457
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_E14.jpg"
+    },
+    {
+      "card": "Ace of Coins",
+      "image": "065.jpg",
+      "source_file": "Jean_Dodal_D01_1.jpg",
+      "source_sha256": "81217b0cf4fc9592e7331af340e162341e7bccf5d7fbeb6d974c0c3a99f9bea0",
+      "dimensions": [
+        250,
+        461
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D01.jpg"
+    },
+    {
+      "card": "2 of Coins",
+      "image": "066.jpg",
+      "source_file": "Jean_Dodal_D02_1.jpg",
+      "source_sha256": "2dd01a183705c089d80d0b78b7009c1b08a99e278636f0c5e7acd278878bb38f",
+      "dimensions": [
+        250,
+        455
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D02.jpg"
+    },
+    {
+      "card": "3 of Coins",
+      "image": "067.jpg",
+      "source_file": "Jean_Dodal_D03_1.jpg",
+      "source_sha256": "25bb6f2f685bee902792e3950388466403586e1483c6cc9242c7edce4adaa72d",
+      "dimensions": [
+        250,
+        455
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D03.jpg"
+    },
+    {
+      "card": "4 of Coins",
+      "image": "068.jpg",
+      "source_file": "Jean_Dodal_D04_2.jpg",
+      "source_sha256": "a5eb970e0ba18a8af4ee0c4660649ef9120d84c2d0a26b20ac843e0e3ba3b436",
+      "dimensions": [
+        330,
+        604
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D04.jpg"
+    },
+    {
+      "card": "5 of Coins",
+      "image": "069.jpg",
+      "source_file": "Jean_Dodal_D05_2.jpg",
+      "source_sha256": "404d110d655c69328644964f974ef7150a15a020c5e316e9d83ec3057c90f7a2",
+      "dimensions": [
+        330,
+        604
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D05.jpg"
+    },
+    {
+      "card": "6 of Coins",
+      "image": "070.jpg",
+      "source_file": "Jean_Dodal_D06_1.jpg",
+      "source_sha256": "3c77084edd1ec4b6de7ab004fcde2bba2834c40f97bc6258781605043ef6d92c",
+      "dimensions": [
+        250,
+        460
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D06.jpg"
+    },
+    {
+      "card": "7 of Coins",
+      "image": "071.jpg",
+      "source_file": "Jean_Dodal_D07_1.jpg",
+      "source_sha256": "2f764853035d618b1501e87f0cc7da39f7e93858fec270af111da40ce2f9fe78",
+      "dimensions": [
+        250,
+        453
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D07.jpg"
+    },
+    {
+      "card": "8 of Coins",
+      "image": "072.jpg",
+      "source_file": "Jean_Dodal_D08_2.jpg",
+      "source_sha256": "9cfdab0862232fdb819f639eda5c1601608750fb9576be26a10c4dd58aaabec1",
+      "dimensions": [
+        330,
+        601
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D08.jpg"
+    },
+    {
+      "card": "9 of Coins",
+      "image": "073.jpg",
+      "source_file": "Jean_Dodal_D09_1.jpg",
+      "source_sha256": "0792a8ade3259447b9f90f507477faf9c71def6dde59e55226897946dee4122c",
+      "dimensions": [
+        250,
+        455
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D09.jpg"
+    },
+    {
+      "card": "10 of Coins",
+      "image": "074.jpg",
+      "source_file": "Jean_Dodal_D10_1.jpg",
+      "source_sha256": "787da754028abbfffd704fa2b5444a1e8f571df0b95e0d00178a3ae9b443f530",
+      "dimensions": [
+        250,
+        455
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D10.jpg"
+    },
+    {
+      "card": "Page of Coins",
+      "image": "075.jpg",
+      "source_file": "Jean_Dodal_D11_1.jpg",
+      "source_sha256": "f5a4ac6632b22b9af3aa56bcf70cafa0e779dc3588d017c938895b586059d34f",
+      "dimensions": [
+        250,
+        456
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D11.jpg"
+    },
+    {
+      "card": "Knight of Coins",
+      "image": "076.jpg",
+      "source_file": "Jean_Dodal_D12_2.jpg",
+      "source_sha256": "62dad64920030fabd324229c064febafcda45eeb834fe55f0bf42bba402f22b2",
+      "dimensions": [
+        330,
+        598
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D12.jpg"
+    },
+    {
+      "card": "Queen of Coins",
+      "image": "077.jpg",
+      "source_file": "Jean_Dodal_D13_1.jpg",
+      "source_sha256": "cc270d9fbb1d3649b60f093537be7eba1b475942dff7db0ddd7d92d6d400ed8a",
+      "dimensions": [
+        250,
+        456
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D13.jpg"
+    },
+    {
+      "card": "King of Coins",
+      "image": "078.jpg",
+      "source_file": "Jean_Dodal_D14_1.jpg",
+      "source_sha256": "f1621679c60a217dcc433950fa56660b4593e8e52a5a9dac8d36f77d0d4aef84",
+      "dimensions": [
+        250,
+        455
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Jean_Dodal_D14.jpg"
+    }
+  ]
+}

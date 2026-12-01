@@ -59,10 +59,42 @@ export function cleanWebsite(value: string): string | null {
   return url.toString();
 }
 
+function learnYoutube(value: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  const host = url.hostname.toLowerCase();
+  if (!YOUTUBE_HOSTS.has(host)) return null;
+  const id = youtubeId(value);
+  const list = url.searchParams.get("list") ?? "";
+  const index = url.searchParams.get("index") ?? "";
+  const stamp = url.searchParams.get("t") || url.searchParams.get("start") || "";
+  const safeList = /^[A-Za-z0-9_-]+$/.test(list) ? list : "";
+  const safeIndex = /^\d+$/.test(index) ? index : "";
+  const safeStamp = /^[\dhmst]+$/i.test(stamp) ? stamp : "";
+  if (!id && safeList) {
+    const playlist = new URL("https://www.youtube.com/playlist");
+    playlist.searchParams.set("list", safeList);
+    return playlist.toString();
+  }
+  if (!id) return null;
+  const next = new URL("https://www.youtube.com/watch");
+  next.searchParams.set("v", id);
+  if (safeList) next.searchParams.set("list", safeList);
+  if (safeIndex) next.searchParams.set("index", safeIndex);
+  if (safeStamp) next.searchParams.set("t", safeStamp);
+  if (/^#[\w=&%-]+$/.test(url.hash)) next.hash = url.hash;
+  return next.toString();
+}
+
 export function cleanLearnUrl(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > 2000) return null;
-  return cleanYoutube(trimmed) ?? cleanWebsite(trimmed);
+  return learnYoutube(trimmed) ?? cleanWebsite(trimmed);
 }
 
 export function externalUrl(value: string): string | null {

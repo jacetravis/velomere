@@ -1,0 +1,1172 @@
+{
+  "edition": "Florentine_Minchiate_Baragioli_97",
+  "source": "https://commons.wikimedia.org/wiki/Category:Minchiate_card_deck_-_Florence_-_1860-1890",
+  "back": "Historical back from Baragioli image collection (330 x 556).",
+  "notes": "Personal-use import. Modern interpretive explanations are not historical quotations. Refer to source rights before distribution. Original scans retained where possible; high-resolution scans resized to 2400 px long edge for usability.",
+  "cards": [
+    {
+      "card": "Il Matto / Fool",
+      "image": "001.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_Il_Matto_-_3.jpg",
+      "source_sha256": "21dfbae4027592dcb3bdcbae821eec87f599617c76e0774d96d3600ed88e83c7",
+      "dimensions": [
+        330,
+        553
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_Il_Matto_-.jpg"
+    },
+    {
+      "card": "Papa uno / Bagatto",
+      "image": "002.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_01_-_Papa_uno_3.jpg",
+      "source_sha256": "ade40b52646041971059616b81c1075b72ea9dc0523e8d00bd3e30e0891f97bb",
+      "dimensions": [
+        500,
+        817
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_01_-_Papa_uno.jpg"
+    },
+    {
+      "card": "Papa due",
+      "image": "003.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_02_-_Papa_due_2.jpg",
+      "source_sha256": "43089a54fe00e16a2e57e580cf3daf0fb8b0c79d2cbca22e5e8acbefb1ba20a5",
+      "dimensions": [
+        250,
+        416
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_02_-_Papa_due.jpg"
+    },
+    {
+      "card": "Papa tre",
+      "image": "004.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_03_-_Papa_tre_5.jpg",
+      "source_sha256": "a1a04374a2bd556b07f0879ccfe27e18e235dc16d338a785464615b30ce4b17f",
+      "dimensions": [
+        960,
+        1604
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_03_-_Papa_tre.jpg"
+    },
+    {
+      "card": "Papa quattro",
+      "image": "005.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_04_-_Papa_quattro_3.jpg",
+      "source_sha256": "aac7f062eed821e3197930146c5306b648c86bae9f56bff5eaebe6c74a8ed16a",
+      "dimensions": [
+        960,
+        1590
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_04_-_Papa_quattro.jpg"
+    },
+    {
+      "card": "Papa cinque / Love",
+      "image": "006.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_05_-_Papa_cinque_4.jpg",
+      "source_sha256": "08169e60e75011fa31103476ae432b3bbd5723846c3aa0893278d208a862200a",
+      "dimensions": [
+        960,
+        1574
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_05_-_Papa_cinque.jpg"
+    },
+    {
+      "card": "La Temperanza / Temperance",
+      "image": "007.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_06_-_La_Temperanza_3.jpg",
+      "source_sha256": "d1343650562f7c7f9d106717f289aaa809cf5e3b4bdceb2a0a15f8d1fbc0b0e2",
+      "dimensions": [
+        960,
+        1589
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_06_-_La_Temperanza.jpg"
+    },
+    {
+      "card": "La Forza / Fortitude",
+      "image": "008.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_07_-_La_Forza_2.jpg",
+      "source_sha256": "94067a97e19767798876a9cf3581be81186a63dd423ac6042dde46d7ded3e4cc",
+      "dimensions": [
+        250,
+        414
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_07_-_La_Forza.jpg"
+    },
+    {
+      "card": "La Giustizia / Justice",
+      "image": "009.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_08_-_La_Giustizia_3.jpg",
+      "source_sha256": "ece795c0e2e6d9835a4651629bf1e05a37995a07eb6b6e0af2fcb8e91f153302",
+      "dimensions": [
+        960,
+        1598
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_08_-_La_Giustizia.jpg"
+    },
+    {
+      "card": "La Ruota della Fortuna / Wheel",
+      "image": "010.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_09_-_La_Ruota_della_Fortuna_2.jpg",
+      "source_sha256": "e0c132527676a6c128440c6150c09f48f3878917ae41c8b424db090b7c3cd63e",
+      "dimensions": [
+        250,
+        412
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_09_-_La_Ruota_della_Fortuna.jpg"
+    },
+    {
+      "card": "Il Carro / Chariot",
+      "image": "011.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_10_-_Il_Carro_6.jpg",
+      "source_sha256": "f06a819bae661afcc5889614a65efa57bb3f0b8a4a2b3482316874046dd582a3",
+      "dimensions": [
+        1429,
+        2372
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_10_-_Il_Carro.jpg"
+    },
+    {
+      "card": "Il Gobbo / Time",
+      "image": "012.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_11_-_Il_Gobbo_3.jpg",
+      "source_sha256": "e488da620fcfb368a147de2d6f7974d7cdf39894cff2c1fc89a0d2f2b2e004ec",
+      "dimensions": [
+        960,
+        1593
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_11_-_Il_Gobbo.jpg"
+    },
+    {
+      "card": "L’Impiccato / Hanged Man",
+      "image": "013.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_12_-_L'Impiccato_2.jpg",
+      "source_sha256": "98f7dc143f41a720187210a49a33329154185bf673460d91f89eaefaa0d153f7",
+      "dimensions": [
+        250,
+        416
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_12_-_L%27Impiccato.jpg"
+    },
+    {
+      "card": "La Morte / Death",
+      "image": "014.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_13_-_La_Morte_2.jpg",
+      "source_sha256": "1b26ccfb4d13b542281dfac108aac73bf634529fe7586e0c8ac7fea1a0c221f1",
+      "dimensions": [
+        250,
+        419
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_13_-_La_Morte.jpg"
+    },
+    {
+      "card": "Il Diavolo / Devil",
+      "image": "015.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_14_-_Il_Diavolo_5.jpg",
+      "source_sha256": "2c47fdd5bbde7dd46d26da1ec8eb9d04f323441b4ef220c86efbe946fea9021b",
+      "dimensions": [
+        960,
+        1599
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_14_-_Il_Diavolo.jpg"
+    },
+    {
+      "card": "La Casa del Diavolo / House of the Devil",
+      "image": "016.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_15_-_La_Casa_del_Diavolo_3.jpg",
+      "source_sha256": "135e88b02c89153374b3d95c5c7a0f51bc15de7fc993b77189f96017680f2875",
+      "dimensions": [
+        960,
+        1618
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_15_-_La_Casa_del_Diavolo.jpg"
+    },
+    {
+      "card": "La Speranza / Hope",
+      "image": "017.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_16_-_La_Speranza_4.jpg",
+      "source_sha256": "2f512ebb87593e5ea350fd83731b5e35fe158b61bd5025dd1fdbbc8288514975",
+      "dimensions": [
+        500,
+        818
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_16_-_La_Speranza.jpg"
+    },
+    {
+      "card": "La Prudenza / Prudence",
+      "image": "018.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_17_-_La_Prudenza_3.jpg",
+      "source_sha256": "1b563ad4168effccda5a289a03bc7879706204733971e1a128860394d79644c2",
+      "dimensions": [
+        960,
+        1605
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_17_-_La_Prudenza.jpg"
+    },
+    {
+      "card": "La Fede / Faith",
+      "image": "019.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_18_-_La_Fede_5.jpg",
+      "source_sha256": "8ea0bf2ebe9dac03ba7a3f480f70b905236150cb68a03a0af34069a90fcc2a83",
+      "dimensions": [
+        960,
+        1602
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_18_-_La_Fede.jpg"
+    },
+    {
+      "card": "La Carità / Charity",
+      "image": "020.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_19_-_La_Carità_2.jpg",
+      "source_sha256": "0d98eb2e9c7e23cd7960240ed1163953e1a8614da27196522773f1d6eea11cec",
+      "dimensions": [
+        250,
+        419
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_19_-_La_Carit%C3%A0.jpg"
+    },
+    {
+      "card": "Il Fuoco / Fire",
+      "image": "021.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_20_-_Il_Fuoco_3.jpg",
+      "source_sha256": "18ed4ca1ec720deb89c544eeba73078f6b42e416c735a56a4d9629cb42b60e8d",
+      "dimensions": [
+        500,
+        833
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_20_-_Il_Fuoco.jpg"
+    },
+    {
+      "card": "L’Acqua / Water",
+      "image": "022.jpg",
+      "source_file": "[Jeu_de_Minchiate]_[jeu_[...]_btv1b105161123_441.JPEG",
+      "source_sha256": "be2f0323d00d42600348b9b41c554e6557e0e49c786587e76afa995db125b876",
+      "dimensions": [
+        929,
+        1566
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_21_-_L%27Acqua.jpg"
+    },
+    {
+      "card": "La Terra / Earth",
+      "image": "023.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_22_-_La_Terra_2.jpg",
+      "source_sha256": "4e05e21ad3611207a3d4adf4e692fe10c9e4a26a3bcdff4cd4bfce60a48e15f1",
+      "dimensions": [
+        250,
+        421
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_22_-_La_Terra.jpg"
+    },
+    {
+      "card": "L’Aria / Air",
+      "image": "024.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_23_-_L'Aria_2.jpg",
+      "source_sha256": "51249a1417ba4657d56f0efd39425e991a61e5cd3738d4a0173cc2ee7bd25fda",
+      "dimensions": [
+        250,
+        420
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_23_-_L%27Aria.jpg"
+    },
+    {
+      "card": "La Bilancia / Libra",
+      "image": "025.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_24_-_La_Bilancia_4.jpg",
+      "source_sha256": "dcd505b40557b689eaadbe7331d8f9ebbdf6646755e28fe716fb176fb1da28b0",
+      "dimensions": [
+        960,
+        1602
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_24_-_La_Bilancia.jpg"
+    },
+    {
+      "card": "La Vergine / Virgo",
+      "image": "026.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_25_-_La_Vergine_5.jpg",
+      "source_sha256": "9554701d3d646e457ebbfb99c016dcc393e8c2db2315d4b041c4ead3f3e43995",
+      "dimensions": [
+        960,
+        1605
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_25_-_La_Vergine.jpg"
+    },
+    {
+      "card": "Il Scorpione / Scorpio",
+      "image": "027.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_26_-_Il_Scorpione_5.jpg",
+      "source_sha256": "5917347c4807d47da36edb77e3dbe9231fca235b13b6366b25f414bff40aede6",
+      "dimensions": [
+        960,
+        1594
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_26_-_Il_Scorpione.jpg"
+    },
+    {
+      "card": "L’Ariete / Aries",
+      "image": "028.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_27_-_L'Ariete_2.jpg",
+      "source_sha256": "5e3e20d9a6111bd0027b54546e1eacf9580e85e0d40df107220ef85e21c53993",
+      "dimensions": [
+        250,
+        419
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_27_-_L%27Ariete.jpg"
+    },
+    {
+      "card": "Il Capricorno / Capricorn",
+      "image": "029.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_28_-_Il_Capricorno_2.jpg",
+      "source_sha256": "e7046688684c35031376dfe62c2ad25ff11cdcf4075cd2b12448db3496765ac1",
+      "dimensions": [
+        250,
+        415
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_28_-_Il_Capricorno.jpg"
+    },
+    {
+      "card": "Il Sagittario / Sagittarius",
+      "image": "030.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_29_-_Il_Sagittario_3.jpg",
+      "source_sha256": "00e75e9c845d0fd2b1d5db4dc9b687920f2f59584121a9de40bea3782dbd3ac6",
+      "dimensions": [
+        330,
+        547
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_29_-_Il_Sagittario.jpg"
+    },
+    {
+      "card": "Il Cancro / Cancer",
+      "image": "031.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_30_-_Il_Cancro_2.jpg",
+      "source_sha256": "e642795105dc678cebd552c3e0ad18594a7d1640fe01571ae32103c26ab63508",
+      "dimensions": [
+        250,
+        421
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_30_-_Il_Cancro.jpg"
+    },
+    {
+      "card": "I Pesci / Pisces",
+      "image": "032.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_31_-_I_Pesci_5.jpg",
+      "source_sha256": "6dd32412dafaead9d46cc505b305e4892e4c1e912b294956fe0b2cf1a27f47a4",
+      "dimensions": [
+        960,
+        1590
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_31_-_I_Pesci.jpg"
+    },
+    {
+      "card": "L’Acquario / Aquarius",
+      "image": "033.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_32_-_L'Acquario_3.jpg",
+      "source_sha256": "df18e4c982f4b3925227a5c6cc5674904f9745ac8a760764a5bbe483d8ae91ef",
+      "dimensions": [
+        960,
+        1600
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_32_-_L%27Acquario.jpg"
+    },
+    {
+      "card": "Il Leone / Leo",
+      "image": "034.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_33_-_Il_Leone_2.jpg",
+      "source_sha256": "53839854229e8786436668a6018811eedc5e4b6605a74fcb1a4aed8eacc8f804",
+      "dimensions": [
+        250,
+        417
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_33_-_Il_Leone.jpg"
+    },
+    {
+      "card": "Il Toro / Taurus",
+      "image": "035.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_34_-_Il_Toro_3.jpg",
+      "source_sha256": "59977baba2d76933f248ed57158d28958028e4a4d276731b7a61ff74fa5b031c",
+      "dimensions": [
+        960,
+        1587
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_34_-_Il_Toro.jpg"
+    },
+    {
+      "card": "I Gemelli / Gemini",
+      "image": "036.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_35_-_I_Gemelli_2.jpg",
+      "source_sha256": "6cd6a6a3c09ad1257fcdf7326ee29bf98fab06999c9dcd30971c4d70df9e7a87",
+      "dimensions": [
+        250,
+        417
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_35_-_I_Gemelli.jpg"
+    },
+    {
+      "card": "La Stella / Star",
+      "image": "037.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_36_-_La_Stella_5.jpg",
+      "source_sha256": "25d5dd6d8c2c5358d32a624e332287d2ee4bde3f2fe295a969e0d5f0f74ae6c8",
+      "dimensions": [
+        960,
+        1609
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_36_-_La_Stella.jpg"
+    },
+    {
+      "card": "La Luna / Moon",
+      "image": "038.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_37_-_La_Luna_2.jpg",
+      "source_sha256": "3d92696f728456df29de65978ebc583f3a6bafef7784859733f44402cecf3c12",
+      "dimensions": [
+        250,
+        415
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_37_-_La_Luna.jpg"
+    },
+    {
+      "card": "Il Sole / Sun",
+      "image": "039.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_38_-_Il_Sole_5.jpg",
+      "source_sha256": "a02cfda2fc8413caaaa818be64fb10a33c2ca58ca01b69a5acb3277a76e8b206",
+      "dimensions": [
+        960,
+        1575
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_38_-_Il_Sole.jpg"
+    },
+    {
+      "card": "Il Mondo / World",
+      "image": "040.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_39_-_Il_Mondo_4.jpg",
+      "source_sha256": "24f1f23344c1a6c4a989bdcc73f6ab05d882b38637eec7fc071bf14b2eec41ac",
+      "dimensions": [
+        500,
+        831
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_39_-_Il_Mondo.jpg"
+    },
+    {
+      "card": "Le Trombe / Trumpets",
+      "image": "041.jpg",
+      "source_file": "[Jeu_de_Minchiate]_[jeu_[...]_btv1b105161123_443.JPEG",
+      "source_sha256": "a3411bab8f18732e93ea9bc3c8cd0efd9c2a9bde5566f8b09a81c3394b2958af",
+      "dimensions": [
+        937,
+        1566
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Trumps_-_40_-_Le_Trombe.jpg"
+    },
+    {
+      "card": "Ace of Batons",
+      "image": "042.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_21.jpg",
+      "source_sha256": "55318d10ad3adfe4ad8942e7a3130522d04e8c87feb185742b191bd00244e639",
+      "dimensions": [
+        330,
+        543
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_01.jpg"
+    },
+    {
+      "card": "2 of Batons",
+      "image": "043.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_28.jpg",
+      "source_sha256": "da98ee71a79b04093ee5194890968850b23800b90eb2c0584c10ecc5e0817320",
+      "dimensions": [
+        960,
+        1587
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_02.jpg"
+    },
+    {
+      "card": "3 of Batons",
+      "image": "044.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_14.jpg",
+      "source_sha256": "3dc1216b7713319803bd0eb28b5a60314d3c63d657f3e3f4c47d94a1614c1c57",
+      "dimensions": [
+        250,
+        413
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_03.jpg"
+    },
+    {
+      "card": "4 of Batons",
+      "image": "045.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_11.jpg",
+      "source_sha256": "9ed03105977539f46e370b1509593ad0a218a8cc419148d0807e647ee99dadc4",
+      "dimensions": [
+        250,
+        408
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_04.jpg"
+    },
+    {
+      "card": "5 of Batons",
+      "image": "046.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_26.jpg",
+      "source_sha256": "aa1bbb0df724e68a66d0b4c3db7f030e8766e2acdfbe055c1c6001abd94cd146",
+      "dimensions": [
+        960,
+        1596
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_05.jpg"
+    },
+    {
+      "card": "6 of Batons",
+      "image": "047.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_30.jpg",
+      "source_sha256": "84d584298e8149be2fcfd7a4ead6bd92008683355bb745d0c4aa334514c46bfe",
+      "dimensions": [
+        1429,
+        2357
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_06.jpg"
+    },
+    {
+      "card": "7 of Batons",
+      "image": "048.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_29.jpg",
+      "source_sha256": "009e9b5cae95ce07fef57ad19998491cfba70ac0838b4c49fbfac1f7d74ebaf1",
+      "dimensions": [
+        960,
+        1576
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_07.jpg"
+    },
+    {
+      "card": "8 of Batons",
+      "image": "049.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_16.jpg",
+      "source_sha256": "750899a55534abbeefb61a5c7fde6d8b8fd6ffa6f42200c1182d01ee1afebd8c",
+      "dimensions": [
+        250,
+        407
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_08.jpg"
+    },
+    {
+      "card": "9 of Batons",
+      "image": "050.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_20.jpg",
+      "source_sha256": "019aff6c61c77d3b6a1090bd95e3c2acd8a2f1cc32ff898af415749976aa229f",
+      "dimensions": [
+        250,
+        415
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_09.jpg"
+    },
+    {
+      "card": "10 of Batons",
+      "image": "051.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_19.jpg",
+      "source_sha256": "ff1218824d8615561c25b9f8c787f96792795e84ecc172d00bc6cf8b6903ef80",
+      "dimensions": [
+        250,
+        417
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_10.jpg"
+    },
+    {
+      "card": "Page of Batons",
+      "image": "052.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_11_-_Jack_3.jpg",
+      "source_sha256": "b933fdcb40f67690643efa0453fb077a0cee25f795df53f44e3c6b51a214aa7c",
+      "dimensions": [
+        960,
+        1586
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_11_-_Jack.jpg"
+    },
+    {
+      "card": "Knight of Batons",
+      "image": "053.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_12_-_Knight_2.jpg",
+      "source_sha256": "80806a022cbd310b51c544ae5e8614ee85c2aa285f14599efe32a8c78684a4f7",
+      "dimensions": [
+        250,
+        416
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_12_-_Knight.jpg"
+    },
+    {
+      "card": "Queen of Batons",
+      "image": "054.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_13_-_Queen_3.jpg",
+      "source_sha256": "017f0a0a9dfabe92a6c7b37b83f241bd32aeb41d4a24b637692ae355f8ab68dd",
+      "dimensions": [
+        500,
+        831
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_13_-_Queen.jpg"
+    },
+    {
+      "card": "King of Batons",
+      "image": "055.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_14_-_King_2.jpg",
+      "source_sha256": "a74f51be6df82c96c8ce403284a8194bee65e5dae0c369105ca78c5369a91f82",
+      "dimensions": [
+        250,
+        413
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Batons_-_14_-_King.jpg"
+    },
+    {
+      "card": "Ace of Cups",
+      "image": "056.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_29.jpg",
+      "source_sha256": "71e0a0a9c678d97e6c48e3064c983e75aea0a3fbe427f6380ccc6444381d17be",
+      "dimensions": [
+        960,
+        1572
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_01.jpg"
+    },
+    {
+      "card": "2 of Cups",
+      "image": "057.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_11.jpg",
+      "source_sha256": "0639b521ad7c0eb3ed7e807aa31f8fa997b71d847b4c2abe5f3ada46f301676e",
+      "dimensions": [
+        250,
+        416
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_02.jpg"
+    },
+    {
+      "card": "3 of Cups",
+      "image": "058.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_24.jpg",
+      "source_sha256": "d0c3e522f84e34bb80189398fd5a6b42f45360cd8e4486a616dc3b760b525eb7",
+      "dimensions": [
+        500,
+        833
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_03.jpg"
+    },
+    {
+      "card": "4 of Cups",
+      "image": "059.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_30.jpg",
+      "source_sha256": "4e804b7967707ce2fbecce2419dfadb5348988e0998e672aaeac66f70ca9f46f",
+      "dimensions": [
+        1423,
+        2369
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_04.jpg"
+    },
+    {
+      "card": "5 of Cups",
+      "image": "060.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_28.jpg",
+      "source_sha256": "e4c23d9724eeca286827a792ee9a51c85c9219a941c99abe16a7a486b284a4e6",
+      "dimensions": [
+        960,
+        1584
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_05.jpg"
+    },
+    {
+      "card": "6 of Cups",
+      "image": "061.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_12.jpg",
+      "source_sha256": "e5f54c5a84ce9446d9058ee300641abefc394eec809d8451d8cd41a1714fabaa",
+      "dimensions": [
+        250,
+        414
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_06.jpg"
+    },
+    {
+      "card": "7 of Cups",
+      "image": "062.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_18.jpg",
+      "source_sha256": "9c4dfc47bb39fab60f2a3c4ee0ef4feb8c947b43469625f4829247a2fe30815b",
+      "dimensions": [
+        250,
+        419
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_07.jpg"
+    },
+    {
+      "card": "8 of Cups",
+      "image": "063.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_16.jpg",
+      "source_sha256": "1ca9ffa80a18b2ebb997fb4b2bff4f475719e0491e5807b868575e726062e395",
+      "dimensions": [
+        250,
+        419
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_08.jpg"
+    },
+    {
+      "card": "9 of Cups",
+      "image": "064.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_20.jpg",
+      "source_sha256": "66a53ea52db2ab1f31f402f19b36f72a44000d5d82afc9f8dd87c3a4f2a7cac1",
+      "dimensions": [
+        250,
+        416
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_09.jpg"
+    },
+    {
+      "card": "10 of Cups",
+      "image": "065.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_23.jpg",
+      "source_sha256": "c7ed43e6bd7de75f47c64df20e24973c329e42b5edb5136709dcac0bb542141a",
+      "dimensions": [
+        330,
+        552
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_10.jpg"
+    },
+    {
+      "card": "Page of Cups",
+      "image": "066.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_11_-_Jack_6.jpg",
+      "source_sha256": "9c50f6fd3cfcb98f0b8453be7271e3e8d873fab65b3163e91bb4369a0fa2fc75",
+      "dimensions": [
+        1420,
+        2375
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_11_-_Jack.jpg"
+    },
+    {
+      "card": "Knight of Cups",
+      "image": "067.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_12_-_Knight_3.jpg",
+      "source_sha256": "ff7e27b1586dab3a0c2311f5fa734f100a672f60cb7364d94f259bd801f56e34",
+      "dimensions": [
+        960,
+        1603
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_12_-_Knight.jpg"
+    },
+    {
+      "card": "Queen of Cups",
+      "image": "068.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_13_-_Queen_2.jpg",
+      "source_sha256": "5dffe5bb02a5eecbd2e9b536726d768369334cec1dcd98adff5127f75c0900ee",
+      "dimensions": [
+        250,
+        415
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_13_-_Queen.jpg"
+    },
+    {
+      "card": "King of Cups",
+      "image": "069.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_14_-_King_3.jpg",
+      "source_sha256": "dc3adfa71007b635824a0455271d58264c04d640e91e3d08235f6d595d40c99a",
+      "dimensions": [
+        500,
+        831
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Cups_-_14_-_King.jpg"
+    },
+    {
+      "card": "Ace of Swords",
+      "image": "070.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_22.jpg",
+      "source_sha256": "dfee0078061cb181f7723639e3170791c0c548f8b26dc51aaf529226f3f9cc7e",
+      "dimensions": [
+        500,
+        820
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_01.jpg"
+    },
+    {
+      "card": "2 of Swords",
+      "image": "071.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_12.jpg",
+      "source_sha256": "460c9a0a1a4e140d27f4c594c431035e47878a9bfff649bb35416e696e77fb87",
+      "dimensions": [
+        250,
+        410
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_02.jpg"
+    },
+    {
+      "card": "3 of Swords",
+      "image": "072.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_13.jpg",
+      "source_sha256": "47f9c8f0d390282d873c8ae6f880be22c0f00189af05cb72ea3c74fc9dc72a62",
+      "dimensions": [
+        250,
+        414
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_03.jpg"
+    },
+    {
+      "card": "4 of Swords",
+      "image": "073.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_26.jpg",
+      "source_sha256": "59255621b84fc95ca975061aef31558d0fdfe3aa0ecf0bd12452fc0c9660e50b",
+      "dimensions": [
+        960,
+        1582
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_04.jpg"
+    },
+    {
+      "card": "5 of Swords",
+      "image": "074.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_14.jpg",
+      "source_sha256": "70193ecc9e470f991284fee6adf588d609f77e127a253940d1d99fce3392c2dc",
+      "dimensions": [
+        250,
+        413
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_05.jpg"
+    },
+    {
+      "card": "6 of Swords",
+      "image": "075.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_28.jpg",
+      "source_sha256": "aca0f5398b33e7b05a24af7c2c43af7ec27bc44d76d54922c2b43491ba7823b5",
+      "dimensions": [
+        960,
+        1589
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_06.jpg"
+    },
+    {
+      "card": "7 of Swords",
+      "image": "076.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_27.jpg",
+      "source_sha256": "7f4af84bf0b63596be6b741fd9a396e9f788315b967bcbc228dd2cde0828741e",
+      "dimensions": [
+        960,
+        1579
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_07.jpg"
+    },
+    {
+      "card": "8 of Swords",
+      "image": "077.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_25.jpg",
+      "source_sha256": "d36f7f0f2d4bd9d06c07699b92e36820e63b1422180ad9651479a916980079a0",
+      "dimensions": [
+        500,
+        821
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_08.jpg"
+    },
+    {
+      "card": "9 of Swords",
+      "image": "078.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_18.jpg",
+      "source_sha256": "e3700911ab9bf4da0b390474f58b0c6c45e1d829b4a9a38db967f17a451ddc6a",
+      "dimensions": [
+        250,
+        413
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_09.jpg"
+    },
+    {
+      "card": "10 of Swords",
+      "image": "079.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_19.jpg",
+      "source_sha256": "3e1f8566b52dffb5b663cb73d372c982894c5ffff5a69bd01facfa01190ee011",
+      "dimensions": [
+        250,
+        413
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_10.jpg"
+    },
+    {
+      "card": "Page of Swords",
+      "image": "080.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_11_-_Jack_4.jpg",
+      "source_sha256": "ae70941ec6e168055ba86644e8ac9a74eef9bf5d39cea0bcd4573254c21a4335",
+      "dimensions": [
+        500,
+        825
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_11_-_Jack.jpg"
+    },
+    {
+      "card": "Knight of Swords",
+      "image": "081.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_12_-_Knight_2.jpg",
+      "source_sha256": "c99afde5fc4539d57e5a7adbd2bd88f6c76037112bd92778dc8e8b58267b9778",
+      "dimensions": [
+        250,
+        416
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_12_-_Knight.jpg"
+    },
+    {
+      "card": "Queen of Swords",
+      "image": "082.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_13_-_Queen_2.jpg",
+      "source_sha256": "cc03282df60e9eac2f4c20e040073e1515f49e0560e523ede249689150589c64",
+      "dimensions": [
+        250,
+        413
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_13_-_Queen.jpg"
+    },
+    {
+      "card": "King of Swords",
+      "image": "083.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_14_-_King_2.jpg",
+      "source_sha256": "7100697e214e0e9e0de9b6b727f22c09cf61ad8c8ce45069d159fce4afd49473",
+      "dimensions": [
+        250,
+        415
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Swords_-_14_-_King.jpg"
+    },
+    {
+      "card": "Ace of Coins",
+      "image": "084.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_40.jpg",
+      "source_sha256": "4af2b006a402030df8b36acb82bc9f43dd64f2755bf5199985b6f94ec1c7ba7b",
+      "dimensions": [
+        1435,
+        2378
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_01.jpg"
+    },
+    {
+      "card": "2 of Coins",
+      "image": "085.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_27.jpg",
+      "source_sha256": "170705f82702bf18bda90ea74a4301bffaea2030e2de37b6529223b276dcd1dd",
+      "dimensions": [
+        500,
+        821
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_02.jpg"
+    },
+    {
+      "card": "3 of Coins",
+      "image": "086.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_34.jpg",
+      "source_sha256": "da32ab3f4b4a4a1b82dad9d100210cb63fe048abd1bade294d5f65b5c8435193",
+      "dimensions": [
+        960,
+        1602
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_03.jpg"
+    },
+    {
+      "card": "4 of Coins",
+      "image": "087.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_36.jpg",
+      "source_sha256": "c8f64700b0abf3444b7470e23410081c60a6f8b826e0977cae17bf654cec492c",
+      "dimensions": [
+        960,
+        1578
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_04.jpg"
+    },
+    {
+      "card": "5 of Coins",
+      "image": "088.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_22.jpg",
+      "source_sha256": "b6ac5beaa5843bcc1bd139808bd793b8834832ab31371a56069358f7e15d5eb6",
+      "dimensions": [
+        330,
+        551
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_05.jpg"
+    },
+    {
+      "card": "6 of Coins",
+      "image": "089.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_29.jpg",
+      "source_sha256": "bda44234e391135f38396a28a3d03ba19ac0988aafb0fffa711cb7e560077425",
+      "dimensions": [
+        500,
+        823
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_06.jpg"
+    },
+    {
+      "card": "7 of Coins",
+      "image": "090.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_18.jpg",
+      "source_sha256": "5816d995045f8988c57a03443ed874cf6a848b7dfc8afaecc98b263cd7d86695",
+      "dimensions": [
+        250,
+        417
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_07.jpg"
+    },
+    {
+      "card": "8 of Coins",
+      "image": "091.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_38.jpg",
+      "source_sha256": "bd4daf2a5d940bd9732dd7a07aef9583b50fb89fa750109acf5b67758f888e94",
+      "dimensions": [
+        960,
+        1607
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_08.jpg"
+    },
+    {
+      "card": "9 of Coins",
+      "image": "092.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_35.jpg",
+      "source_sha256": "da4e45881b7fb57bba1be0f0c9d693460e2f664c6d92b042dcf8f043507929dc",
+      "dimensions": [
+        960,
+        1584
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_09.jpg"
+    },
+    {
+      "card": "10 of Coins",
+      "image": "093.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_39.jpg",
+      "source_sha256": "9b4e147e0a89860d6fffee76662830adefc7489864fdb9413306f18822f662d9",
+      "dimensions": [
+        960,
+        1604
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_10.jpg"
+    },
+    {
+      "card": "Page of Coins",
+      "image": "094.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_11_-_Jack_5.jpg",
+      "source_sha256": "917818dffd10bf5d88d4d19ef45d120b7a5307d92564b70d04c896118de6f025",
+      "dimensions": [
+        960,
+        1612
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_11_-_Jack.jpg"
+    },
+    {
+      "card": "Knight of Coins",
+      "image": "095.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_12_-_Knight_2.jpg",
+      "source_sha256": "85689c0a4d718a3e403af9b72515f2e5c95b2c3e7d39eed7bbf3d9e7f910f6b7",
+      "dimensions": [
+        250,
+        418
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_12_-_Knight.jpg"
+    },
+    {
+      "card": "Queen of Coins",
+      "image": "096.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_13_-_Queen_5.jpg",
+      "source_sha256": "38f5c995538744552c0190359f1e54a548f0803cf66f5bd4bce13d0a6748c1de",
+      "dimensions": [
+        960,
+        1568
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_13_-_Queen.jpg"
+    },
+    {
+      "card": "King of Coins",
+      "image": "097.jpg",
+      "source_file": "Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_14_-_King_3.jpg",
+      "source_sha256": "b5ee6aabf7e9533bbe3464de7e5f16b4b6c63713dce5d0527bc7512b966d09fe",
+      "dimensions": [
+        500,
+        836
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://commons.wikimedia.org/wiki/File:Minchiate_card_deck_-_Florence_-_1860-1890_-_Coins_-_14_-_King.jpg"
+    }
+  ]
+}

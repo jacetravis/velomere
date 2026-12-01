@@ -50,7 +50,7 @@ test("a one-card deck records no picture and invents no packet", () => {
   assert.deepEqual(sampleVisual(scene, 1).zones, { draw: before });
 });
 
-for (const count of [2, 3, 7, 22, 52, 78, 91]) {
+for (const count of [2, 3, 7, 22, 52, 74, 78, 91, 97]) {
   for (const style of SHUFFLE_STYLES) {
     test(`${style} pictures the recorded movements for ${count} cards`, () => {
       const { before, trace, scene } = sceneOf(style, count, { thickness: style === "table_wash" && count >= 52 ? 0.5 : 0.35 });
@@ -231,7 +231,7 @@ function compressedHits(scene: Parameters<typeof sampleVisual>[0], duration: num
   return hit;
 }
 
-for (const count of [52, 78, 91]) {
+for (const count of [52, 74, 78, 91, 97]) {
   test(`a ${count}-card wash paints every placement, stroke, and gather instead of skipping them`, () => {
     const { scene } = sceneOf("table_wash", count, { thickness: 0.72, seed: 21 });
     assert.equal(scene.grammarOk, true, scene.grammarError ?? "");

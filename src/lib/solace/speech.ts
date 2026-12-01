@@ -1,3 +1,6 @@
+import { accessChange, parseJournalAccess } from "@/lib/solace/journal-context";
+import { useJournal } from "@/lib/journal/store";
+
 const ENTER_KEY = "solace-enter-send";
 const JOURNAL_LEGACY_KEY = "solace-journal-access";
 const VOICE_KEY = "solace-spoken-voice";
@@ -26,42 +29,88 @@ export function rememberEnterSend(on: boolean) {
   window.localStorage.setItem(ENTER_KEY, on ? "on" : "off");
 }
 
-export function journalAccess(): JournalAccess {
+let boundAccount: string | null = null;
+let accessVerified = false;
+
+export function prepareJournalAccount(userId: string | null) {
+  boundAccount = userId;
+  accessVerified = false;
+}
+
+export function confirmJournalAccount(userId: string | null) {
+  accessVerified = Boolean(userId) && boundAccount === userId;
+  useJournal.getState().touchAccess();
+}
+
+export function journalAccountVerified() {
+  return Boolean(boundAccount) && accessVerified;
+}
+
+function accountStorageKey(userId: string) {
+  return `solace-journal-access:${userId}`;
+}
+
+function readLegacy(): JournalAccess {
   if (typeof window === "undefined") return { ...JOURNAL_OFF };
   const legacy = window.localStorage.getItem(JOURNAL_LEGACY_KEY) === "on";
   const next = { ...JOURNAL_OFF };
+  let explicit = false;
   for (const key of JOURNAL_ACCESS_KEYS) {
     const stored = window.localStorage.getItem(JOURNAL_STORAGE[key]);
-    if (stored === "on") next[key] = true;
-    else if (stored === "off") next[key] = false;
-    else next[key] = legacy;
+    if (stored === "on" || stored === "off") {
+      next[key] = stored === "on";
+      explicit = true;
+    } else next[key] = legacy;
   }
-  return next;
+  return explicit || legacy ? next : { ...JOURNAL_OFF };
 }
 
-export function rememberJournalAccess(patch: Partial<JournalAccess>) {
-  const next = { ...journalAccess(), ...patch };
-  for (const key of JOURNAL_ACCESS_KEYS) {
-    window.localStorage.setItem(JOURNAL_STORAGE[key], next[key] ? "on" : "off");
+function readAccount(userId: string): JournalAccess {
+  if (typeof window === "undefined") return { ...JOURNAL_OFF };
+  const raw = window.localStorage.getItem(accountStorageKey(userId));
+  if (raw) {
+    try {
+      return parseJournalAccess(JSON.parse(raw) as unknown);
+    } catch {
+      return { ...JOURNAL_OFF };
+    }
   }
+  const claim = window.localStorage.getItem("lumen-library-claimed");
+  if (claim !== userId) return { ...JOURNAL_OFF };
+  const legacy = readLegacy();
+  window.localStorage.setItem(accountStorageKey(userId), JSON.stringify(legacy));
+  return legacy;
+}
+
+function writeAccount(userId: string, access: JournalAccess) {
+  window.localStorage.setItem(accountStorageKey(userId), JSON.stringify(access));
+  for (const key of JOURNAL_ACCESS_KEYS) window.localStorage.removeItem(JOURNAL_STORAGE[key]);
   window.localStorage.removeItem(JOURNAL_LEGACY_KEY);
 }
 
+export function journalAccess(): JournalAccess {
+  if (!boundAccount || !accessVerified) return { ...JOURNAL_OFF };
+  return readAccount(boundAccount);
+}
+
+export function rememberJournalAccess(patch: Partial<JournalAccess>) {
+  if (!boundAccount || typeof window === "undefined") return;
+  const next = { ...readAccount(boundAccount), ...patch };
+  writeAccount(boundAccount, next);
+  useJournal.getState().touchAccess();
+}
+
 export function applyJournalAccess(value: unknown) {
-  if (typeof value === "boolean") {
-    rememberJournalAccess({ card: value, dream: value, ritual: value, solace: value });
-    return;
-  }
-  if (!value || typeof value !== "object" || Array.isArray(value)) return;
-  const raw = value as Record<string, unknown>;
-  const next = { ...JOURNAL_OFF };
-  let seen = false;
-  for (const key of JOURNAL_ACCESS_KEYS) {
-    if (typeof raw[key] !== "boolean") continue;
-    next[key] = raw[key];
-    seen = true;
-  }
-  if (seen) rememberJournalAccess(next);
+  if (!boundAccount || typeof window === "undefined" || value == null) return;
+  writeAccount(boundAccount, parseJournalAccess(value));
+}
+
+export function applyAccessWithoutIncrease(value: unknown) {
+  if (!boundAccount || typeof window === "undefined") return [] as JournalAccessKey[];
+  const { next, enable } = accessChange(readAccount(boundAccount), value);
+  writeAccount(boundAccount, next);
+  useJournal.getState().touchAccess();
+  return enable;
 }
 
 export function plainSpeech(value: string) {

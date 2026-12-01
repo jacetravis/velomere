@@ -1,0 +1,944 @@
+{
+  "edition": "Grand_Etteilla_I_Basan_78",
+  "source": "https://benebellwen.com/etteilla/downloads/ — Basan, c. 1789; source archive etteilla-i.zip",
+  "back": "New neutral geometric back, not a historical reproduction; no historical back supplied in this source ZIP.",
+  "notes": "Personal-use import. Modern interpretive explanations are not historical quotations. Refer to source rights before distribution. Original scans retained where possible; high-resolution scans resized to 2400 px long edge for usability.",
+  "cards": [
+    {
+      "card": "01 — Etteilla",
+      "image": "001.jpg",
+      "source_file": "Etteilla I/01 Le Chaos.jpg",
+      "source_sha256": "f7abd1e943b3be47921bebddcc23863d1983f956fd2ae51a5dfc3f4ecafc53e3",
+      "dimensions": [
+        1277,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-001"
+    },
+    {
+      "card": "02 — Éclaircissement",
+      "image": "002.jpg",
+      "source_file": "Etteilla I/02 La Lumiere.jpg",
+      "source_sha256": "466cd0c2ec0ce07dd9e7e4f36ed9ed5a2fe831c06496262d74408d1251387e1a",
+      "dimensions": [
+        1274,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-002"
+    },
+    {
+      "card": "03 — Propos",
+      "image": "003.jpg",
+      "source_file": "Etteilla I/03 Les Plantes.jpg",
+      "source_sha256": "29256843874feb8c345f0fd74268a193a9077fec555d3500b11a7ccb71a453f2",
+      "dimensions": [
+        1281,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-003"
+    },
+    {
+      "card": "04 — Dépouillement",
+      "image": "004.jpg",
+      "source_file": "Etteilla I/04 Le Ciel.jpg",
+      "source_sha256": "587098110584dc7cf42fbc79ed842cd491fc3b708d759b6750afe7679a1847fb",
+      "dimensions": [
+        1271,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-004"
+    },
+    {
+      "card": "05 — Voyage",
+      "image": "005.jpg",
+      "source_file": "Etteilla I/05 L'Homme et les Quadrupedes.jpg",
+      "source_sha256": "67b140e111b1cbeba83dd3ca0a07df1a7b898fd523886e55393f3b56572f02c6",
+      "dimensions": [
+        1266,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-005"
+    },
+    {
+      "card": "06 — Nuit",
+      "image": "006.jpg",
+      "source_file": "Etteilla I/06 Les Astres.jpg",
+      "source_sha256": "eb49704ddbabdd8a50fcb7b78e2dc920186e124db592e9c7f9976d6978b10ff2",
+      "dimensions": [
+        1278,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-006"
+    },
+    {
+      "card": "07 — Appui",
+      "image": "007.jpg",
+      "source_file": "Etteilla I/07 Les Oiseaux et les Poissons.jpg",
+      "source_sha256": "d7458d304734ec1749ac8ccccfa0129acd4823b01d968d456b14266e2b7c1884",
+      "dimensions": [
+        1273,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-007"
+    },
+    {
+      "card": "08 — Etteilla",
+      "image": "008.jpg",
+      "source_file": "Etteilla I/08 Repos.jpg",
+      "source_sha256": "21be5e69a6817da9708910271c28d1fd119e05f61ba80dc2ad71b695da903770",
+      "dimensions": [
+        1263,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-008"
+    },
+    {
+      "card": "09 — La Justice",
+      "image": "009.jpg",
+      "source_file": "Etteilla I/09 La Justice.jpg",
+      "source_sha256": "ae04a18faf1ef8fd086100205579636ce4afecc3d9f3715942ecec69ccd6118c",
+      "dimensions": [
+        1249,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-009"
+    },
+    {
+      "card": "10 — La Tempérance",
+      "image": "010.jpg",
+      "source_file": "Etteilla I/10 Temperance.jpg",
+      "source_sha256": "0c80ca785e9d0aa692b7796bbf7c132802263f11e11b5aa70fc19702ddd54530",
+      "dimensions": [
+        1251,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-010"
+    },
+    {
+      "card": "11 — La Force",
+      "image": "011.jpg",
+      "source_file": "Etteilla I/11 La Force.jpg",
+      "source_sha256": "dd458c94a4f81c87399f26a616ba69031bf48f4908e221c73b85cbc1dfea42a9",
+      "dimensions": [
+        1265,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-011"
+    },
+    {
+      "card": "12 — La Prudence",
+      "image": "012.jpg",
+      "source_file": "Etteilla I/12 La Prudence.jpg",
+      "source_sha256": "e37613cb6f4c0091547b7067433b57e6fa13410cd0596ebe63c18ebd19f4ef5c",
+      "dimensions": [
+        1263,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-012"
+    },
+    {
+      "card": "13 — Mariage",
+      "image": "013.jpg",
+      "source_file": "Etteilla I/13 Le Grand Pretre.jpg",
+      "source_sha256": "50c488801b85efeed5a35126469d90a55fbda1fae5c65f8d50e7171a6c65641c",
+      "dimensions": [
+        1249,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-013"
+    },
+    {
+      "card": "14 — Force majeure",
+      "image": "014.jpg",
+      "source_file": "Etteilla I/14 Le Diable.jpg",
+      "source_sha256": "2051e7d1e3bf8b814d9de816ac06244471e80734d7056cc696a136763f1371c8",
+      "dimensions": [
+        1242,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-014"
+    },
+    {
+      "card": "15 — Maladie",
+      "image": "015.jpg",
+      "source_file": "Etteilla I/15 Le Magicien ou le Bateleur.jpg",
+      "source_sha256": "051d474640e06d1a8d22f6de928e6918b1da97bdc3732e322303daad5340a667",
+      "dimensions": [
+        1244,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-015"
+    },
+    {
+      "card": "16 — Jugement",
+      "image": "016.jpg",
+      "source_file": "Etteilla I/16 Le Jugement dernier.jpg",
+      "source_sha256": "780596001402a65333912d2c9e4f12e55d72f595caa78810f9281a8ff38fc366",
+      "dimensions": [
+        1249,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-016"
+    },
+    {
+      "card": "17 — Mortalité",
+      "image": "017.jpg",
+      "source_file": "Etteilla I/17 La Mort.jpg",
+      "source_sha256": "90405e5fb05e535283cae2640fea6c642ed112a85d3ec8217489dff79a39761f",
+      "dimensions": [
+        1215,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-017"
+    },
+    {
+      "card": "18 — Traître",
+      "image": "018.jpg",
+      "source_file": "Etteilla I/18 Le Capucin.jpg",
+      "source_sha256": "016db48d6fb53fcff3bd94cd498c826eb15932354811b978642c87f845b394ba",
+      "dimensions": [
+        1254,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-018"
+    },
+    {
+      "card": "19 — Misère",
+      "image": "019.jpg",
+      "source_file": "Etteilla I/19 Le Temple foudroye.jpg",
+      "source_sha256": "c0522597cb1abac49cb7fcf281d821aa0f2b957f94eb8c14c306066c48b6611b",
+      "dimensions": [
+        1244,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-019"
+    },
+    {
+      "card": "20 — Fortune",
+      "image": "020.jpg",
+      "source_file": "Etteilla I/20 La Roue de Fortune.jpg",
+      "source_sha256": "f7c7880b4c9534ae2de2a6a7e766b9df6943c2b5be08490a10d13139d472f21e",
+      "dimensions": [
+        1257,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-020"
+    },
+    {
+      "card": "21 — Dissension",
+      "image": "021.jpg",
+      "source_file": "Etteilla I/21 Le Despote africain.jpg",
+      "source_sha256": "6947cf935fb361e0f6a62c6ddc10b24ec3579048c8fc864eaa1fbadf76572f1c",
+      "dimensions": [
+        1245,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-021"
+    },
+    {
+      "card": "22 — Homme de campagne (King of Batons)",
+      "image": "022.jpg",
+      "source_file": "Etteilla I/22 King of Wands.jpg",
+      "source_sha256": "fdc81e58b0c31b09b112a82d13664a0cfc28f576e165f3764f223a48f99a1246",
+      "dimensions": [
+        1246,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-022"
+    },
+    {
+      "card": "23 — Femme de campagne (Queen of Batons)",
+      "image": "023.jpg",
+      "source_file": "Etteilla I/23 Queen of Wands.jpg",
+      "source_sha256": "ed339cd0a60bf8e477b669fb89c122fe1b09a0129c4f86c6e378d65cdd6b13be",
+      "dimensions": [
+        1259,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-023"
+    },
+    {
+      "card": "24 — Départ (Knight of Batons)",
+      "image": "024.jpg",
+      "source_file": "Etteilla I/24 Knight of Wands.jpg",
+      "source_sha256": "de8147e703be8df52f01120eeeb65343fde7720d83515616aa5c5c10e1e1fe60",
+      "dimensions": [
+        1247,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-024"
+    },
+    {
+      "card": "25 — Étranger (Page of Batons)",
+      "image": "025.jpg",
+      "source_file": "Etteilla I/25 Valet of Wands.jpg",
+      "source_sha256": "73cf3e80d4037df83ccce8ee3d4897125abe9d8585afbcc34d2d3fd30e1fb287",
+      "dimensions": [
+        1251,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-025"
+    },
+    {
+      "card": "26 — Trahison (10 of Batons)",
+      "image": "026.jpg",
+      "source_file": "Etteilla I/26 Ten of Wands.jpg",
+      "source_sha256": "7244075646ce546c38e9d77875febffe6d005918ffd8e029f040a615e87f9c37",
+      "dimensions": [
+        1271,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-026"
+    },
+    {
+      "card": "27 — Retard (9 of Batons)",
+      "image": "027.jpg",
+      "source_file": "Etteilla I/27 Nine of Wands.jpg",
+      "source_sha256": "8e8170820a8e1fa5d4b85641a74c5622ff428b929ff0cc18f20c812587033768",
+      "dimensions": [
+        1246,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-027"
+    },
+    {
+      "card": "28 — Campagne (8 of Batons)",
+      "image": "028.jpg",
+      "source_file": "Etteilla I/28 Eight of Wands.jpg",
+      "source_sha256": "d034ccecc4b6ca2d640c6e40f1fead4954c3deeb5308d6bee909dc663aade6a7",
+      "dimensions": [
+        1254,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-028"
+    },
+    {
+      "card": "29 — Pour parler (7 of Batons)",
+      "image": "029.jpg",
+      "source_file": "Etteilla I/29 Seven of Wands.jpg",
+      "source_sha256": "662063d5ff33f65effe3fdf31e6c26c961995851c3f9700e39e5b4492fc161d6",
+      "dimensions": [
+        1268,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-029"
+    },
+    {
+      "card": "30 — Domestique (6 of Batons)",
+      "image": "030.jpg",
+      "source_file": "Etteilla I/30 Six of Wands.jpg",
+      "source_sha256": "f5aad32fdaba4d84c22b8bc223f4ef18a58fe0901472d03c805cc987dc3e646c",
+      "dimensions": [
+        1254,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-030"
+    },
+    {
+      "card": "31 — Or (5 of Batons)",
+      "image": "031.jpg",
+      "source_file": "Etteilla I/31 Five of Wands.jpg",
+      "source_sha256": "eab079fc727fe65a263093ffd6a582767363f5a024543bd3ce534e41a101527d",
+      "dimensions": [
+        1246,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-031"
+    },
+    {
+      "card": "32 — Société (4 of Batons)",
+      "image": "032.jpg",
+      "source_file": "Etteilla I/32 Four of Wands.jpg",
+      "source_sha256": "fb3202233b813a4c29a6e93d7dd022b6ac190c19a401b954a56722c0965cd002",
+      "dimensions": [
+        1258,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-032"
+    },
+    {
+      "card": "33 — Entreprises (3 of Batons)",
+      "image": "033.jpg",
+      "source_file": "Etteilla I/33 Three of Wands.jpg",
+      "source_sha256": "06d99792c30b7b1a45a4c021329d730e28efb0ec0ff9e43f286f16f11ab386c5",
+      "dimensions": [
+        1256,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-033"
+    },
+    {
+      "card": "34 — Chagrin (2 of Batons)",
+      "image": "034.jpg",
+      "source_file": "Etteilla I/34 Two of Wands.jpg",
+      "source_sha256": "5a62fad09f7330696bf1403ef134051123c82a0cbbc35c64c6d630cf9aebf2b3",
+      "dimensions": [
+        1261,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-034"
+    },
+    {
+      "card": "35 — Naissance (Ace of Batons)",
+      "image": "035.jpg",
+      "source_file": "Etteilla I/35 Ace of Wands.jpg",
+      "source_sha256": "9592c7df0dddf1ce7f0f853084bbc456e4ca8577432c499b7219dc2ab3f3895b",
+      "dimensions": [
+        1249,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-035"
+    },
+    {
+      "card": "36 — Homme blond (King of Cups)",
+      "image": "036.jpg",
+      "source_file": "Etteilla I/36 King of Cups.jpg",
+      "source_sha256": "1b9f70413b4e3d8c9bca7ff40bc8d70b95fb2126e3e6089cd547845acc4a919e",
+      "dimensions": [
+        1248,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-036"
+    },
+    {
+      "card": "37 — Femme blonde (Queen of Cups)",
+      "image": "037.jpg",
+      "source_file": "Etteilla I/37 Queen of Cups.jpg",
+      "source_sha256": "2ab1dadd427e063700b7872fc0aa23d9e9bd0aab1c8eaa7d0456216cf1b33848",
+      "dimensions": [
+        1222,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-037"
+    },
+    {
+      "card": "38 — Arrivée (Knight of Cups)",
+      "image": "038.jpg",
+      "source_file": "Etteilla I/38 Knight of Cups.jpg",
+      "source_sha256": "ee6a1ea9a8119e547d79accad6b3309d3a693cc47da7e6ce17a271e31c1995cb",
+      "dimensions": [
+        1243,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-038"
+    },
+    {
+      "card": "39 — Garçon blond (Page of Cups)",
+      "image": "039.jpg",
+      "source_file": "Etteilla I/39 Page of Cups.jpg",
+      "source_sha256": "b8e9f587a5d55e85534a1447b75a03060a6f3439b40298cd4858b811cb86d57d",
+      "dimensions": [
+        1239,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-039"
+    },
+    {
+      "card": "40 — La Ville (10 of Cups)",
+      "image": "040.jpg",
+      "source_file": "Etteilla I/40 Ten of Cups.jpg",
+      "source_sha256": "52328781365ac3b97936b4f590452812373aeb47919e4b6b0eb5cb6484c928f0",
+      "dimensions": [
+        1252,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-040"
+    },
+    {
+      "card": "41 — Victoire (9 of Cups)",
+      "image": "041.jpg",
+      "source_file": "Etteilla I/41 Nine of Cups.jpg",
+      "source_sha256": "e4ba4eb04f2a9448b3aa377e0c61e9cfd4f3db45a639fbd3b516eedb5a412032",
+      "dimensions": [
+        1248,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-041"
+    },
+    {
+      "card": "42 — Fille blonde (8 of Cups)",
+      "image": "042.jpg",
+      "source_file": "Etteilla I/42 Eight of Cups.jpg",
+      "source_sha256": "f4a20881a577fa2f158e06d751d21caad39fadbd9b8f9b6baaaf990ac1ea5aa6",
+      "dimensions": [
+        1247,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-042"
+    },
+    {
+      "card": "43 — La Pensée (7 of Cups)",
+      "image": "043.jpg",
+      "source_file": "Etteilla I/43 Seven of Cups.jpg",
+      "source_sha256": "9288c8115f62eda47ee262cede44d6f278406d658136ed13926d9205afbbc47d",
+      "dimensions": [
+        1258,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-043"
+    },
+    {
+      "card": "44 — Le Passé (6 of Cups)",
+      "image": "044.jpg",
+      "source_file": "Etteilla I/44 Six of Cups.jpg",
+      "source_sha256": "f708ddee02c216573211af7d6261a63ff17191ee88fcccbfb2285fc921b29d17",
+      "dimensions": [
+        1244,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-044"
+    },
+    {
+      "card": "45 — Héritage (5 of Cups)",
+      "image": "045.jpg",
+      "source_file": "Etteilla I/45 Five of Cups.jpg",
+      "source_sha256": "91cf381776cb220e80fa4de4e4226db6943fd3c068a4e47704afc57899be13b8",
+      "dimensions": [
+        1247,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-045"
+    },
+    {
+      "card": "46 — Ennui (4 of Cups)",
+      "image": "046.jpg",
+      "source_file": "Etteilla I/46 Four of Cups.jpg",
+      "source_sha256": "b166023271a9020c54d924b063ad88d315ff29e3665c1f5e081058fa32b268d5",
+      "dimensions": [
+        1251,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-046"
+    },
+    {
+      "card": "47 — Réussite (3 of Cups)",
+      "image": "047.jpg",
+      "source_file": "Etteilla I/47 Three of Cups.jpg",
+      "source_sha256": "6dd5497698e7f2c81d1609f1ba65083f4238ff4995a285d62834465f17172d22",
+      "dimensions": [
+        1251,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-047"
+    },
+    {
+      "card": "48 — Amour (2 of Cups)",
+      "image": "048.jpg",
+      "source_file": "Etteilla I/48 Two of Cups.jpg",
+      "source_sha256": "23c0247e7d81216f2babdefa6822c446e7a8c8f6eca6d1be440244f822954e05",
+      "dimensions": [
+        1265,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-048"
+    },
+    {
+      "card": "49 — Table (Ace of Cups)",
+      "image": "049.jpg",
+      "source_file": "Etteilla I/49 Ace of Cups.jpg",
+      "source_sha256": "2572dd3f5d19651842afede37823471c343bedc0490fd4937ac66cb90babef73",
+      "dimensions": [
+        1249,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-049"
+    },
+    {
+      "card": "50 — Homme de robe (King of Swords)",
+      "image": "050.jpg",
+      "source_file": "Etteilla I/50 King of Swords.jpg",
+      "source_sha256": "6e9d0f6f116a4e4f2e0dc90ec9238ec41d5ae4f64fef8a9764efb306f2c094c2",
+      "dimensions": [
+        1224,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-050"
+    },
+    {
+      "card": "51 — Veuvage (Queen of Swords)",
+      "image": "051.jpg",
+      "source_file": "Etteilla I/51 Queen of Swords.jpg",
+      "source_sha256": "38354ae14c233241fe0111972ad769402a67864e7b4e1aa825d67f87b478fa11",
+      "dimensions": [
+        1217,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-051"
+    },
+    {
+      "card": "52 — Militaire (Knight of Swords)",
+      "image": "052.jpg",
+      "source_file": "Etteilla I/52 Knight of Swords.jpg",
+      "source_sha256": "6f2324c6e015bb746609e4298fa318ccac6f1198e3c987e1c944e956cf0a0713",
+      "dimensions": [
+        1230,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-052"
+    },
+    {
+      "card": "53 — Espion (Page of Swords)",
+      "image": "053.jpg",
+      "source_file": "Etteilla I/53 Page of Swords.jpg",
+      "source_sha256": "5393aac6875c4ee8189ded85c6a28afd2ce81ff13b3f4385e9d3a2f37478e547",
+      "dimensions": [
+        1251,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-053"
+    },
+    {
+      "card": "54 — Pleurs (10 of Swords)",
+      "image": "054.jpg",
+      "source_file": "Etteilla I/54 Ten of Swords.jpg",
+      "source_sha256": "b1ee2826d26a8d08043edd9d9110d3b36ef14943f969f2f46bad8c10b773d16a",
+      "dimensions": [
+        1257,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-054"
+    },
+    {
+      "card": "55 — Ecclésiastique (9 of Swords)",
+      "image": "055.jpg",
+      "source_file": "Etteilla I/55 Nine of Swords.jpg",
+      "source_sha256": "4457b503fd4e7c8782542144d260f9b1e90a3889ab27406463a4f8022c263f83",
+      "dimensions": [
+        1251,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-055"
+    },
+    {
+      "card": "56 — Critique (8 of Swords)",
+      "image": "056.jpg",
+      "source_file": "Etteilla I/56 Eight of Swords.jpg",
+      "source_sha256": "54360fafc90deb0b2577f9c4dc384c0965ec9445ba68c72794e20441d47c5dbf",
+      "dimensions": [
+        1244,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-056"
+    },
+    {
+      "card": "57 — Espérance (7 of Swords)",
+      "image": "057.jpg",
+      "source_file": "Etteilla I/57 Seven of Swords.jpg",
+      "source_sha256": "5354b10a51d72ab3d8a6a68562420e219d83cf76cf7d897ba8a70f4e93f11f11",
+      "dimensions": [
+        1247,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-057"
+    },
+    {
+      "card": "58 — Route (6 of Swords)",
+      "image": "058.jpg",
+      "source_file": "Etteilla I/58 Six of Swords.jpg",
+      "source_sha256": "cc9d3a06b2f377ce15ba66e36d9a2d1abc5526f24fc3f0b024eaf8f25e412724",
+      "dimensions": [
+        1239,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-058"
+    },
+    {
+      "card": "59 — Perte (5 of Swords)",
+      "image": "059.jpg",
+      "source_file": "Etteilla I/59 Five of Swords.jpg",
+      "source_sha256": "0003f904687fe8392ceca4a728fcc0eb28af24f8d96618aba75f25b9410f3f85",
+      "dimensions": [
+        1252,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-059"
+    },
+    {
+      "card": "60 — Solitude (4 of Swords)",
+      "image": "060.jpg",
+      "source_file": "Etteilla I/60 Four of Swords.jpg",
+      "source_sha256": "8bfc5d8a6de5df89a57e0ab1eac315d1368ca9a03c88f83103cf19c353766e5a",
+      "dimensions": [
+        1268,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-060"
+    },
+    {
+      "card": "61 — Éloignement (3 of Swords)",
+      "image": "061.jpg",
+      "source_file": "Etteilla I/61 Three of Swords.jpg",
+      "source_sha256": "1b678b348b2be794b92cd1a8e459a4a7af48f587e2584656aed3d636c16eec8e",
+      "dimensions": [
+        1239,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-061"
+    },
+    {
+      "card": "62 — Amitié (2 of Swords)",
+      "image": "062.jpg",
+      "source_file": "Etteilla I/62 Two of Swords.jpg",
+      "source_sha256": "ef6334d6211eb9c21558b7f5778eb54620679bf0b5cd819a74c9a8fcc57268f6",
+      "dimensions": [
+        1273,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-062"
+    },
+    {
+      "card": "63 — Extrême (Ace of Swords)",
+      "image": "063.jpg",
+      "source_file": "Etteilla I/63 Ace of Swords.jpg",
+      "source_sha256": "9d14f862e6d545e79006e60d61fc3de666364cb45bd9cc8c3f6d0c4a65bf8a33",
+      "dimensions": [
+        1239,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-063"
+    },
+    {
+      "card": "64 — Homme brun (King of Coins)",
+      "image": "064.jpg",
+      "source_file": "Etteilla I/64 King of Coins.jpg",
+      "source_sha256": "0be363a0b20fdc6c244394c7bfd0869e41b9f50f5d382e537bca08ff16bd161f",
+      "dimensions": [
+        1256,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-064"
+    },
+    {
+      "card": "65 — Femme brune (Queen of Coins)",
+      "image": "065.jpg",
+      "source_file": "Etteilla I/65 Queen of Coins.jpg",
+      "source_sha256": "87db611fc6520d5c5fe145afe5c19a43406cd523d0e16356cb6bac92997ca908",
+      "dimensions": [
+        1232,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-065"
+    },
+    {
+      "card": "66 — Utilité (Knight of Coins)",
+      "image": "066.jpg",
+      "source_file": "Etteilla I/66 Knight of Coins.jpg",
+      "source_sha256": "ffd423f20d08650942c2d652947c7a2833d5e3d8d13082c1247e03118c57bcec",
+      "dimensions": [
+        1222,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-066"
+    },
+    {
+      "card": "67 — Garçon brun (Page of Coins)",
+      "image": "067.jpg",
+      "source_file": "Etteilla I/67 Valet of Coins.jpg",
+      "source_sha256": "35b6cca23b23414ff4c57dc1e68931d2fb6f3631be4defeaad6046974154643e",
+      "dimensions": [
+        1246,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-067"
+    },
+    {
+      "card": "68 — La Maison (10 of Coins)",
+      "image": "068.jpg",
+      "source_file": "Etteilla I/68 Ten of Coins.jpg",
+      "source_sha256": "5e7d30bcfcfda3b400e84c5c21e79cf98ec0890d687de8c4b1e0eff34b23d469",
+      "dimensions": [
+        1254,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-068"
+    },
+    {
+      "card": "69 — Effet (9 of Coins)",
+      "image": "069.jpg",
+      "source_file": "Etteilla I/69 Nine of Coins.jpg",
+      "source_sha256": "d0ceedd97443e5011abfbe3b71742e5334d0bc7bee229842518b2ad69eb51d76",
+      "dimensions": [
+        1226,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-069"
+    },
+    {
+      "card": "70 — Fille brune (8 of Coins)",
+      "image": "070.jpg",
+      "source_file": "Etteilla I/70 Eight of Coins.jpg",
+      "source_sha256": "cb730a6bebf8804827d93b60050faddd1e06424b7adb17eec9c02a0f802fb8c9",
+      "dimensions": [
+        1256,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-070"
+    },
+    {
+      "card": "71 — Argent (7 of Coins)",
+      "image": "071.jpg",
+      "source_file": "Etteilla I/71 Seven of Coins.jpg",
+      "source_sha256": "9f374395c6065fde253ed324b4906bd3cc0b68676a426039f9499a472fa9dc20",
+      "dimensions": [
+        1251,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-071"
+    },
+    {
+      "card": "72 — Le Présent (6 of Coins)",
+      "image": "072.jpg",
+      "source_file": "Etteilla I/72 Six of Coins.jpg",
+      "source_sha256": "e30be740bfc728b70825f7bd3ee74970a3ce5c2004569e3e1b78e4c09f6df8ca",
+      "dimensions": [
+        1263,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-072"
+    },
+    {
+      "card": "73 — Amant, Amante (5 of Coins)",
+      "image": "073.jpg",
+      "source_file": "Etteilla I/73 Five of Coins.jpg",
+      "source_sha256": "30f7c4d164f3fcbf2a48a4834bafa2c5d6f2bfce927d0b752522c57e150e7180",
+      "dimensions": [
+        1246,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-073"
+    },
+    {
+      "card": "74 — Un Présent (4 of Coins)",
+      "image": "074.jpg",
+      "source_file": "Etteilla I/74 Four of Coins.jpg",
+      "source_sha256": "136a51cd2b1c652f19dba839da2c96817e96439c5aa7d8ffea486583021bf0ae",
+      "dimensions": [
+        1277,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-074"
+    },
+    {
+      "card": "75 — Noble (3 of Coins)",
+      "image": "075.jpg",
+      "source_file": "Etteilla I/75 Three of Coins.jpg",
+      "source_sha256": "150979cfc5871552cd6fcd3f78b6f1ed037efe7167a5d96979dfe42f3cba5c91",
+      "dimensions": [
+        1256,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-075"
+    },
+    {
+      "card": "76 — Embarras (2 of Coins)",
+      "image": "076.jpg",
+      "source_file": "Etteilla I/76 Two of Coins.jpg",
+      "source_sha256": "21b6c26a8aa6021f54231f848f6efdb7b54430152008909f6d746c158fa30c13",
+      "dimensions": [
+        1248,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-076"
+    },
+    {
+      "card": "77 — Parfait contentement (Ace of Coins)",
+      "image": "077.jpg",
+      "source_file": "Etteilla I/77 Ace of Coins.jpg",
+      "source_sha256": "ba7508ce0b1d2ac4822d769b8f1b34a91eec3283c457758045b99a33be58552a",
+      "dimensions": [
+        1250,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-077"
+    },
+    {
+      "card": "78 — Folie",
+      "image": "078.jpg",
+      "source_file": "Etteilla I/78 Le Folie ou l'Alchimiste.jpg",
+      "source_sha256": "ea9770f722f7fd31695dbbe5dc1bb82ffabb64d28a2464b6138c0cdb117d2c26",
+      "dimensions": [
+        1214,
+        2400
+      ],
+      "converted_or_resized": true,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-078"
+    }
+  ]
+}

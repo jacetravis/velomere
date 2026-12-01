@@ -8,6 +8,7 @@ import {
   listDecks,
   setActiveDeck,
 } from "@/lib/cards/server";
+import { libraryByName, libraryBySlug } from "@/lib/cards/library";
 import { readDeckArchive, writeDeckZip, type ZipDeckSettings } from "@/lib/cards/zip";
 import { keptConsents, type UploadConsent } from "@/lib/consent";
 import { conversationFromBackup, dreamFromBackup, labelFromBackup, readingFromBackup, ritualFromBackup } from "@/lib/journal/backup";
@@ -17,7 +18,7 @@ import { setReadingHand, setVelomereHand } from "@/lib/table-hands";
 import { isShuffleAnimation, setShuffleAnimation } from "@/lib/shuffle-animation";
 import { useSpreads } from "@/lib/spreads/store";
 import { applyTableLibrary, captureTableLibrary, parseTableLibrary } from "@/lib/table-backup";
-import { applyJournalAccess, journalAccess } from "@/lib/solace/speech";
+import { applyAccessWithoutIncrease, journalAccess } from "@/lib/solace/speech";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { authClient, authEnabled } from "@/lib/auth/client";
 
@@ -331,14 +332,21 @@ export async function restoreArchive(data: Uint8Array) {
   const lockedByName = new Map<string, (typeof current)[number]>();
   for (const deck of current) {
     if (!deck.locked) continue;
-    const key = deck.name.trim().toLowerCase();
-    if (!lockedByName.has(key)) lockedByName.set(key, deck);
+    const spec = (deck.catalogSlug ? libraryBySlug(deck.catalogSlug) : undefined) ?? libraryByName(deck.name);
+    const keys = new Set<string>([deck.name.trim().toLowerCase()]);
+    if (spec) {
+      keys.add(spec.name.toLowerCase());
+      keys.add(spec.slug);
+      for (const alias of spec.aliases) keys.add(alias.toLowerCase());
+    }
+    for (const key of keys) if (!lockedByName.has(key)) lockedByName.set(key, deck);
   }
   const idMap = new Map<number, number>();
   const looks = new Map<number, DeckLook>();
   const tablePrefs = new Map<number, NonNullable<ReturnType<typeof cleanTablePrefs>>>();
   const created: number[] = [];
-  let activeId = current.find((deck) => deck.active)?.id ?? lockedByName.get("rider-waite-smith")?.id ?? null;
+  const standardRider = lockedByName.get("rider-waite-smith") ?? lockedByName.get("rider–waite–smith");
+  let activeId = current.find((deck) => deck.active)?.id ?? standardRider?.id ?? null;
 
   for (const deck of manifest.decks) {
     const bytes = files[deck.file] ?? findFile(files, deck.file);
@@ -397,7 +405,7 @@ export async function restoreArchive(data: Uint8Array) {
   if (library.velomereHand === "left" || library.velomereHand === "right") setVelomereHand(library.velomereHand);
   if (isShuffleAnimation(library.shuffleAnimation)) setShuffleAnimation(library.shuffleAnimation);
   if (typeof library.enterSends === "boolean") window.localStorage.setItem("solace-enter-send", library.enterSends ? "on" : "off");
-  applyJournalAccess(library.journalAccess);
+  const accessOffer = applyAccessWithoutIncrease(library.journalAccess);
   const table = parseTableLibrary(library);
   applyTableLibrary(table);
   if (table.spreads) {
@@ -439,6 +447,7 @@ export async function restoreArchive(data: Uint8Array) {
     activeDeckId: activeId,
     ...(activeLook ?? {}),
   });
+  return { accessOffer };
 }
 
 function remappedDeckOrder(value: unknown, idMap: Map<number, number>, current: { id: number; locked: boolean; name: string }[], created: number[]) {

@@ -1,77 +1,37 @@
-import { cleanConversationTurns, useJournal, type ConversationTurn, type Reading } from "@/lib/journal/store";
+import { cleanConversationTurns, useJournal, type Reading } from "@/lib/journal/store";
 import { cleanOrigin, sameOrigin, type CardOrigin, type ConversationOrigin } from "@/lib/solace/origin";
 import { requestFlipSave } from "@/lib/solace/flip-prompt";
 import { journalAccess } from "@/lib/solace/speech";
+import { buildJournalContext, type JournalFocus } from "@/lib/solace/journal-context";
+import { threadDirty } from "@/lib/solace/conversation";
 import { useSolace, type SolaceTurn } from "@/lib/solace/store";
 
 export function threadNeedsSave(messages: SolaceTurn[], journalId: string | null): boolean {
   const turns = cleanConversationTurns(messages);
-  if (turns.length === 0) return false;
-  if (!journalId) return true;
+  if (!journalId) return turns.length > 0;
   const saved = (useJournal.getState().conversations ?? []).find((conversation) => conversation.id === journalId);
-  if (!saved) return true;
-  return !sameTurns(saved.turns, turns);
+  if (!saved) return turns.length > 0;
+  return threadDirty(turns, saved.turns);
 }
 
-function clip(value: string | undefined, max: number) {
-  return (value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+export function savedConversation(journalId: string | null) {
+  if (!journalId) return null;
+  return (useJournal.getState().conversations ?? []).find((conversation) => conversation.id === journalId) ?? null;
 }
 
-function block(title: string, rows: string[]) {
-  return `${title}\n${rows.length ? rows.join("\n") : "(nothing saved yet)"}`;
-}
-
-export function journalForSolace() {
+export function journalForSolace(focus?: JournalFocus) {
   const access = journalAccess();
-  if (!access.card && !access.dream && !access.ritual && !access.solace) return "";
   const state = useJournal.getState();
-  const parts: string[] = [];
-  if (access.card) {
-    const rows = [...(state.readings ?? [])].reverse().map((reading) => {
-      const journals = Object.values(reading.cardJournals ?? {})
-        .map((note) => clip(note, 400))
-        .filter(Boolean)
-        .join(" ");
-      return [
-        reading.pulledAt || reading.updatedAt,
-        reading.deckName,
-        reading.cardName,
-        reading.orientation,
-        clip(reading.question, 300) && `question: ${clip(reading.question, 300)}`,
-        clip(reading.notes, 800) && `notes: ${clip(reading.notes, 800)}`,
-        clip(reading.spreadName, 80) && `spread: ${clip(reading.spreadName, 80)}`,
-        clip(reading.spreadJournal, 800) && `spread notes: ${clip(reading.spreadJournal, 800)}`,
-        journals && `card notes: ${journals}`,
-      ]
-        .filter(Boolean)
-        .join(" — ");
-    });
-    parts.push(block("CARD JOURNAL", rows));
-  }
-  if (access.dream) {
-    const rows = [...(state.dreams ?? [])].reverse().map((dream) =>
-      [dream.dreamedOn, dream.dreamedTime, dream.title, clip(dream.body, 2000)].filter(Boolean).join(" — "),
-    );
-    parts.push(block("DREAM JOURNAL", rows));
-  }
-  if (access.ritual) {
-    const rows = [...(state.rituals ?? [])].reverse().map((ritual) =>
-      [ritual.heldOn, ritual.heldTime, ritual.title, clip(ritual.body, 2000)].filter(Boolean).join(" — "),
-    );
-    parts.push(block("RITUAL JOURNAL", rows));
-  }
-  if (access.solace) {
-    const rows = [...(state.conversations ?? [])].reverse().map((conversation) => {
-      const turns = conversation.turns
-        .map((turn) => `${turn.role === "assistant" ? "Solace" : "You"}: ${clip(turn.content, 2000)}`)
-        .join("\n");
-      return turns ? `Saved ${conversation.updatedAt || conversation.savedAt}\n${turns}` : "";
-    }).filter(Boolean);
-    parts.push(block("SOLACE JOURNAL", rows));
-  }
-  const text = parts.join("\n\n");
-  if (text.length <= 80000) return text;
-  return `${text.slice(0, 80000)}\n(older entries omitted)`;
+  return buildJournalContext({
+    access,
+    focus,
+    source: {
+      readings: state.readings ?? [],
+      dreams: state.dreams ?? [],
+      rituals: state.rituals ?? [],
+      conversations: state.conversations ?? [],
+    },
+  });
 }
 
 export function keepCurrentThread(origin?: ConversationOrigin | null): "saved" | "updated" | "empty" {
@@ -88,10 +48,14 @@ export function keepCurrentThread(origin?: ConversationOrigin | null): "saved" |
   return "saved";
 }
 
-export async function saveCurrentThread(): Promise<"saved" | "updated" | "empty" | "cancelled"> {
+export async function saveCurrentThread(): Promise<"saved" | "updated" | "empty" | "cancelled" | "kept"> {
   const state = useSolace.getState();
   const turns = cleanConversationTurns(state.messages);
-  if (turns.length === 0) return "empty";
+  if (turns.length === 0) {
+    const saved = savedConversation(state.journalId);
+    if (saved && saved.turns.length > 0) return "kept";
+    return "empty";
+  }
   let origin = state.shared?.source ?? null;
   if (origin?.kind === "card" && origin.from === "flip") {
     const match = flipReading(origin);
@@ -140,9 +104,4 @@ function flipReading(origin: CardOrigin): Reading | undefined {
       reading.cardId === origin.cardId &&
       (reading.deckId ?? null) === (origin.deckId ?? null),
   );
-}
-
-function sameTurns(saved: ConversationTurn[], next: ConversationTurn[]) {
-  if (saved.length !== next.length) return false;
-  return saved.every((turn, index) => turn.role === next[index]?.role && turn.content === next[index]?.content);
 }

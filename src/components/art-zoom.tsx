@@ -1,5 +1,6 @@
 "use client";
 
+import { DismissableLayerBranch } from "@radix-ui/react-dismissable-layer";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { TarotCardFace, VelomereBorder, cardImageSrc, placedArtStyle } from "@/components/tarot-card";
@@ -29,14 +30,34 @@ export function ArtZoom({
   const [ratio, setRatio] = useState(2 / 3);
   const cardRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; px: number; py: number; t: number; onCard: boolean } | null>(null);
+  const closing = useRef(false);
+  const requestClose = () => {
+    if (closing.current) return;
+    closing.current = true;
+    window.setTimeout(onClose, 0);
+  };
   useEffect(() => {
     setPan({ x: 0, y: 0 });
   }, [card.imageUrl, card.name]);
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="pointer-events-auto fixed inset-0 z-[80] flex flex-col bg-[#120f0c]">
+    <DismissableLayerBranch
+      className="pointer-events-auto fixed inset-0 z-[80] flex flex-col bg-[#120f0c]"
+      onPointerDown={(event) => {
+        event.stopPropagation();
+      }}
+    >
       <div className="relative z-20 flex items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))]">
-        <button type="button" className="text-sm text-[#f7f3ea]" onClick={onClose}>
+        <button
+          type="button"
+          className="text-sm text-[#f7f3ea]"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            requestClose();
+          }}
+        >
           Close
         </button>
         <p className="truncate text-sm text-[#f7f3ea]/80">{card.name}</p>
@@ -80,7 +101,11 @@ export function ArtZoom({
             return;
           }
           const moved = Math.hypot(dx, dy) > 8;
-          if (!moved && start.onCard) onClose();
+          if (!moved && start.onCard) {
+            event.preventDefault();
+            event.stopPropagation();
+            requestClose();
+          }
         }}
         onPointerCancel={() => {
           drag.current = null;
@@ -139,7 +164,7 @@ export function ArtZoom({
           className="edge-range w-full"
         />
       </label>
-    </div>,
+    </DismissableLayerBranch>,
     document.body,
   );
 }

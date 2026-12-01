@@ -22,7 +22,10 @@ import { useSpreads } from "@/lib/spreads/store";
 import { applyDeliver, applyDrawWaiting, applyFlip, applyGather, pausePhysical, physicalSpread, physicalState, setPhysicalReading, subscribePhysical } from "@/lib/physical-deck/runtime";
 import { displayedTableReading, resumeTableReading } from "@/lib/physical-deck/table-reading";
 import { useJournal } from "@/lib/journal/store";
-import { cardSitting, SOLACE_CONTEXT_LIMIT } from "@/lib/solace/sitting";
+import { requestNoteConflict } from "@/lib/journal/note-prompt";
+import { noteMap, readNoteBase, reconcileSpreadNotes, writeNoteBase, type NoteMap } from "@/lib/journal/spread-notes";
+import { cardSitting } from "@/lib/solace/sitting";
+import { prepareSpreadContext } from "@/lib/solace/spread-context";
 import { useSolace } from "@/lib/solace/store";
 
 function meaningFor(angle: number, upright: string, reversed: string) {
@@ -31,56 +34,124 @@ function meaningFor(angle: number, upright: string, reversed: string) {
   return upright;
 }
 
-function spreadForSolace(session: Session): string {
-  const header = [
-    `Spread: ${session.spread.name}`,
-    session.pullReason ? `Reason for the pull: ${session.pullReason}` : "",
-    session.spread.description,
-    `Question: ${session.spread.openingQuestion}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-  const cards = session.assignments.slice().sort((a, b) => a.positionOrder - b.positionOrder);
-  const blocks = cards.map((item) => {
-    const position = session.spread.positions.find((entry) => entry.id === item.positionId);
-    const angle = item.physicalAngle;
-    const orientation = angle === 180 ? "reversed" : angle === 90 || angle === 270 ? `${angle}°` : "upright";
-    return {
-      head: [
-        `${item.positionOrder}. ${position?.name ?? "Position"} — ${item.cardName} (${orientation})`,
-        position?.question ? `Position asks: ${position.question}` : "",
-        item.keywords ? `Keywords: ${item.keywords}` : "",
-      ]
-        .filter(Boolean)
-        .join("\n"),
-      used: meaningFor(angle, item.upright, item.reversed),
-      other: angle === 180 ? item.upright : item.reversed,
-      note: position?.angleNotes[String(angle) as "0" | "90" | "180" | "270"] ?? "",
-    };
-  });
-  const assemble = (limit: number, includeOther: boolean) => {
-    const body = blocks
-      .map((block) =>
-        [
-          block.head,
-          `Meaning: ${block.used.slice(0, limit)}`,
-          includeOther && block.other.trim() ? `Other orientation: ${block.other.slice(0, limit)}` : "",
-          block.note ? `Angle note: ${block.note}` : "",
-        ]
-          .filter(Boolean)
-          .join("\n"),
-      )
-      .join("\n\n");
-    return [header, body].filter(Boolean).join("\n\n");
-  };
-  const full = assemble(8000, true);
-  if (full.length <= SOLACE_CONTEXT_LIMIT) return full;
-  const compact = assemble(4000, false);
-  if (compact.length <= SOLACE_CONTEXT_LIMIT) {
-    return `${compact}\n\nSome wording was shortened so the whole spread could be sent.`;
+function spreadShare(session: Session) {
+  const reading = useJournal.getState().readings.find((item) => item.spreadSessionId === session.id);
+  const reconciled = reconcileSpreadNotes(readNoteBase(session.id), session.cardNotes ?? {}, reading?.cardJournals ?? {});
+  const notes: NoteMap = { ...reconciled.notes };
+  if (reconciled.kind === "conflict") {
+    for (const conflict of reconciled.conflicts) {
+      const parts = [conflict.table ? `Table: ${conflict.table}` : "", conflict.journal ? `Journal: ${conflict.journal}` : ""].filter(Boolean);
+      if (parts.length) notes[conflict.order] = parts.join("\n");
+    }
   }
-  const per = Math.max(240, Math.floor((SOLACE_CONTEXT_LIMIT - header.length - 240) / Math.max(1, blocks.length)));
-  return `${assemble(per, false)}\n\nSome wording was shortened so the whole spread could be sent.`;
+  const title = session.spread.name.slice(0, 120);
+  const cards = session.assignments.slice().sort((a, b) => a.positionOrder - b.positionOrder);
+  const prepared = prepareSpreadContext({
+    title,
+    name: session.spread.name,
+    revision: session.spread.revision,
+    deckName: cards[0]?.deckName,
+    reason: session.pullReason,
+    question: session.spread.openingQuestion,
+    description: session.spread.description,
+    reflection: reading?.spreadJournal,
+    cards: cards.map((item) => {
+      const position = session.spread.positions.find((entry) => entry.id === item.positionId);
+      const angle = item.physicalAngle;
+      return {
+        order: item.positionOrder,
+        position: position?.name ?? "Position",
+        question: position?.question,
+        application: position?.meaningApplication,
+        angle,
+        cardName: item.cardName,
+        deckName: item.deckName,
+        keywords: item.keywords,
+        upright: item.upright,
+        reversed: item.reversed,
+        angleNote: position?.angleNotes[String(angle) as "0" | "90" | "180" | "270"],
+        readerNote: notes[String(item.positionOrder)],
+      };
+    }),
+  });
+  return { title, detail: prepared.detail, omitted: prepared.omittedPositions };
+}
+
+function openSpreadChat(session: Session) {
+  const share = spreadShare(session);
+  useSolace.getState().openWith({ title: share.title, detail: share.detail, source: null });
+  if (share.omitted.length) toast(`Positions ${share.omitted.join(", ")} did not fit. Ask about a missing position by its number.`);
+}
+
+function spreadJournalLabel(session: Session, saved: { cardJournals?: Record<string, string> } | undefined) {
+  if (!saved) return "Add Journal Entry";
+  if (sameNotes(noteMap(session.cardNotes), noteMap(saved.cardJournals))) return "Go to journal entry";
+  return "Update Journal Entry";
+}
+
+function sameNotes(left: NoteMap, right: NoteMap) {
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  for (const key of keys) if ((left[key] ?? "") !== (right[key] ?? "")) return false;
+  return true;
+}
+
+async function commitSpreadToJournal(session: Session, question: string): Promise<"saved" | "updated" | "open" | "cancelled"> {
+  const journal = useJournal.getState();
+  const existing = journal.readings.find((item) => item.spreadSessionId === session.id);
+  const align = (notes: NoteMap) => {
+    const live = useSpreads.getState().session;
+    if (live?.id !== session.id) return;
+    useSpreads.getState().adopt({ ...live, cardNotes: { ...notes } });
+  };
+  if (!existing) {
+    const lines = session.assignments
+      .slice()
+      .sort((a, b) => a.positionOrder - b.positionOrder)
+      .map((item) => {
+        const position = session.spread.positions.find((entry) => entry.id === item.positionId);
+        return `${item.positionOrder}. ${position?.name ?? "Position"} — ${item.cardName} (${item.physicalAngle}°)\n${meaningFor(item.physicalAngle, item.upright, item.reversed)}`;
+      })
+      .join("\n\n");
+    const first = session.assignments.find((item) => item.positionOrder === 1);
+    const notes = noteMap(session.cardNotes);
+    journal.addReading({
+      cardId: first?.cardId ?? 0,
+      cardName: session.spread.name,
+      suit: first?.suit ?? "",
+      rank: first?.rank ?? "",
+      orientation: first?.physicalAngle === 180 ? "reversed" : "upright",
+      keywords: session.spread.name,
+      meaningSnapshot: lines,
+      notes: lines,
+      question,
+      deckId: first?.deckId ?? null,
+      deckName: first?.deckName ?? "",
+      pulledAt: new Date().toISOString(),
+      spreadSessionId: session.id,
+      spreadCover: session.spread.tile,
+      spreadName: session.spread.name,
+      ...(Object.keys(notes).length ? { cardJournals: notes } : {}),
+    });
+    writeNoteBase(session.id, notes);
+    return "saved";
+  }
+  const result = reconcileSpreadNotes(readNoteBase(session.id), session.cardNotes ?? {}, existing.cardJournals ?? {});
+  let notes = { ...result.notes };
+  if (result.kind === "conflict") {
+    const chosen = await requestNoteConflict(result.conflicts);
+    if (!chosen) return "cancelled";
+    for (const item of chosen) {
+      const text = item.text.trim();
+      if (text) notes[item.order] = text;
+      else delete notes[item.order];
+    }
+    notes = noteMap(notes);
+  }
+  writeNoteBase(session.id, notes);
+  align(notes);
+  if (sameNotes(notes, noteMap(existing.cardJournals))) return "open";
+  journal.updateReading(existing.id, { cardJournals: notes });
+  return "updated";
 }
 
 function alignSpread() {
@@ -97,25 +168,6 @@ function alignSpread() {
     adopt: (session) => store.adopt(session),
   });
   if (plan.action === "pause") pausePhysical(plan.reason);
-}
-
-function keptCardNotes(notes: Record<string, string> | undefined) {
-  if (!notes) return undefined;
-  const next: Record<string, string> = {};
-  for (const [key, value] of Object.entries(notes)) {
-    if (value.trim()) next[key] = value;
-  }
-  return Object.keys(next).length ? next : undefined;
-}
-
-function sameCardNotes(saved: Record<string, string> | undefined, current: Record<string, string> | undefined) {
-  const left = keptCardNotes(saved) ?? {};
-  const right = keptCardNotes(current) ?? {};
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-  for (const key of keys) {
-    if ((left[key] ?? "") !== (right[key] ?? "")) return false;
-  }
-  return true;
 }
 
 function HoldArt({ onHold, children }: { onHold: () => void; children: ReactNode }) {
@@ -336,7 +388,6 @@ export function SpreadTable() {
   const navigate = useNavigate();
   const { user } = useCurrentUserState();
   const activeDeckId = useJournal((s) => s.activeDeckId);
-  const addReading = useJournal((s) => s.addReading);
   const { data: decks } = useQuery({ queryKey: ["decks"], queryFn: () => listDecks(), enabled: user !== null });
   const { data: cards } = useQuery({
     queryKey: ["cards", "spread-table", activeDeckId],
@@ -365,7 +416,6 @@ export function SpreadTable() {
   const deck = decks?.find((item) => item.id === activeDeckId) ?? decks?.find((item) => item.active);
   const view = useMemo(() => project(displayed.session, spread?.positions.length ?? 1), [displayed.session, spread]);
   const live = displayed.session;
-  const updateReading = useJournal((s) => s.updateReading);
   const savedSpread = useJournal((s) => (live ? s.readings.find((item) => item.spreadSessionId === live.id) : undefined));
   const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -416,50 +466,25 @@ export function SpreadTable() {
 
   const journal = () => {
     if (!live || live.status !== "complete") return;
-    const existing = useJournal.getState().readings.find((item) => item.spreadSessionId === live.id);
-    if (existing) {
-      if (!sameCardNotes(existing.cardJournals, live.cardNotes)) {
-        updateReading(existing.id, { cardJournals: keptCardNotes(live.cardNotes) ?? {} });
+    void (async () => {
+      const outcome = await commitSpreadToJournal(live, live.spread.openingQuestion);
+      if (outcome === "cancelled") return;
+      if (outcome === "saved") {
+        toast("The spread was kept.");
+        return;
+      }
+      if (outcome === "updated") {
         toast("The journal entry was updated.");
         return;
       }
-      void navigate({ to: "/journal", search: { reading: existing.id } });
-      return;
-    }
-    const lines = live.assignments
-      .slice()
-      .sort((a, b) => a.positionOrder - b.positionOrder)
-      .map((item) => {
-        const position = live.spread.positions.find((entry) => entry.id === item.positionId);
-        const meaning = meaningFor(item.physicalAngle, item.upright, item.reversed);
-        return `${item.positionOrder}. ${position?.name ?? "Position"} — ${item.cardName} (${item.physicalAngle}°)\n${meaning}`;
-      })
-      .join("\n\n");
-    const first = live.assignments.find((item) => item.positionOrder === 1);
-    addReading({
-      cardId: first?.cardId ?? 0,
-      cardName: live.spread.name,
-      suit: first?.suit ?? "",
-      rank: first?.rank ?? "",
-      orientation: first?.physicalAngle === 180 ? "reversed" : "upright",
-      keywords: live.spread.name,
-      meaningSnapshot: lines,
-      notes: lines,
-      question: live.spread.openingQuestion,
-      deckId: first?.deckId ?? null,
-      deckName: first?.deckName ?? "",
-      pulledAt: new Date().toISOString(),
-      spreadSessionId: live.id,
-      spreadCover: live.spread.tile,
-      spreadName: live.spread.name,
-      ...(keptCardNotes(live.cardNotes) ? { cardJournals: keptCardNotes(live.cardNotes) } : {}),
-    });
-    toast("The spread was kept.");
+      const saved = useJournal.getState().readings.find((item) => item.spreadSessionId === live.id);
+      if (saved) void navigate({ to: "/journal", search: { reading: saved.id } });
+    })();
   };
 
   const talk = () => {
     if (!live || live.status !== "complete") return;
-    useSolace.getState().openWith({ title: live.spread.name, detail: spreadForSolace(live), source: null });
+    openSpreadChat(live);
     void navigate({ to: "/solace" });
   };
 
@@ -538,7 +563,7 @@ export function SpreadTable() {
           {view.nextAction === "journal_or_solace" ? (
             <div className="mt-4 grid gap-2">
               <Button type="button" variant="secondary" onClick={journal}>
-                {!savedSpread ? "Add Journal Entry" : sameCardNotes(savedSpread.cardJournals, live?.cardNotes) ? "Go to journal entry" : "Update Journal Entry"}
+                {live ? spreadJournalLabel(live, savedSpread) : "Add Journal Entry"}
               </Button>
               <Button type="button" variant="secondary" onClick={talk}>Chat with Solace</Button>
               <Button type="button" variant="ghost" onClick={releaseReading}>Clear the table</Button>
@@ -941,59 +966,32 @@ export function SpreadLay({
 }
 
 export function SpreadReadingBar({ session }: { session: Session }) {
-  const addReading = useJournal((s) => s.addReading);
-  const updateReading = useJournal((s) => s.updateReading);
   const saved = useJournal((s) => s.readings.find((item) => item.spreadSessionId === session.id));
   const navigate = useNavigate();
   if (session.status !== "complete") return null;
-  const current = sameCardNotes(saved?.cardJournals, session.cardNotes);
   const journal = () => {
-    const existing = useJournal.getState().readings.find((item) => item.spreadSessionId === session.id);
-    if (existing) {
-      if (!sameCardNotes(existing.cardJournals, session.cardNotes)) {
-        updateReading(existing.id, { cardJournals: keptCardNotes(session.cardNotes) ?? {} });
+    void (async () => {
+      const outcome = await commitSpreadToJournal(session, session.pullReason || session.spread.openingQuestion);
+      if (outcome === "cancelled") return;
+      if (outcome === "saved") {
+        toast("The spread was kept.");
+        return;
+      }
+      if (outcome === "updated") {
         toast("The journal entry was updated.");
         return;
       }
-      void navigate({ to: "/journal", search: { reading: existing.id } });
-      return;
-    }
-    const lines = session.assignments
-      .slice()
-      .sort((a, b) => a.positionOrder - b.positionOrder)
-      .map((item) => {
-        const position = session.spread.positions.find((entry) => entry.id === item.positionId);
-        return `${item.positionOrder}. ${position?.name ?? "Position"} — ${item.cardName} (${item.physicalAngle}°)\n${meaningFor(item.physicalAngle, item.upright, item.reversed)}`;
-      })
-      .join("\n\n");
-    const first = session.assignments.find((item) => item.positionOrder === 1);
-    addReading({
-      cardId: first?.cardId ?? 0,
-      cardName: session.spread.name,
-      suit: first?.suit ?? "",
-      rank: first?.rank ?? "",
-      orientation: first?.physicalAngle === 180 ? "reversed" : "upright",
-      keywords: session.spread.name,
-      meaningSnapshot: lines,
-      notes: lines,
-      question: session.pullReason || session.spread.openingQuestion,
-      deckId: first?.deckId ?? null,
-      deckName: first?.deckName ?? "",
-      pulledAt: new Date().toISOString(),
-      spreadSessionId: session.id,
-      spreadCover: session.spread.tile,
-      spreadName: session.spread.name,
-      ...(keptCardNotes(session.cardNotes) ? { cardJournals: keptCardNotes(session.cardNotes) } : {}),
-    });
-    toast("The spread was kept.");
+      const existing = useJournal.getState().readings.find((item) => item.spreadSessionId === session.id);
+      if (existing) void navigate({ to: "/journal", search: { reading: existing.id } });
+    })();
   };
   const talk = () => {
-    useSolace.getState().openWith({ title: session.spread.name, detail: spreadForSolace(session), source: null });
+    openSpreadChat(session);
     void navigate({ to: "/solace" });
   };
   return (
     <div className="mt-4 grid w-full max-w-md gap-2">
-      <Button type="button" variant="secondary" onClick={journal}>{!saved ? "Add Journal Entry" : current ? "Go to journal entry" : "Update Journal Entry"}</Button>
+      <Button type="button" variant="secondary" onClick={journal}>{spreadJournalLabel(session, saved)}</Button>
       <Button type="button" variant="secondary" onClick={talk}>Chat with Solace</Button>
     </div>
   );

@@ -1,0 +1,944 @@
+{
+  "edition": "Grand_Etteilla_II_Orsini_78",
+  "source": "https://benebellwen.com/etteilla/downloads/ — Orsini book illustration tradition (1838; supplied 1850-labeled archive); source archive etteilla-ii-orsini-1850.zip",
+  "back": "New neutral geometric back, not a historical reproduction; no historical back supplied in this source ZIP.",
+  "notes": "Personal-use import. Modern interpretive explanations are not historical quotations. Refer to source rights before distribution. Original scans retained where possible; high-resolution scans resized to at most 1800 px long edge for usability.",
+  "cards": [
+    {
+      "card": "01 — Etteilla",
+      "image": "001.jpg",
+      "source_file": "Etteilla II Orsini 1850/01 Etteilla (Le Chaos).jpg",
+      "source_sha256": "95c327ece5e85354ee56a93646746e8e2f7c85f567de2037e1f1b7cf253024fa",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-001"
+    },
+    {
+      "card": "02 — Éclaircissement",
+      "image": "002.jpg",
+      "source_file": "Etteilla II Orsini 1850/02 Le Lumiere.jpg",
+      "source_sha256": "554565f1cbad07287254a990a31b882512878072ab6779feaa5101e12da6b1bb",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-002"
+    },
+    {
+      "card": "03 — Propos",
+      "image": "003.jpg",
+      "source_file": "Etteilla II Orsini 1850/03 Les Plantes.jpg",
+      "source_sha256": "752d6119fa36051bee6ee2ade50ccf9a7d815dc0daab22ac065abc7230dd2fa8",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-003"
+    },
+    {
+      "card": "04 — Dépouillement",
+      "image": "004.jpg",
+      "source_file": "Etteilla II Orsini 1850/04 Le Ciel.jpg",
+      "source_sha256": "4bb40be299f99b8ebf5d1b60aecf4349eb9485d088a706d656bfbec9d79b4f22",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-004"
+    },
+    {
+      "card": "05 — Voyage",
+      "image": "005.jpg",
+      "source_file": "Etteilla II Orsini 1850/05 Homme et les Quadrupedes.jpg",
+      "source_sha256": "217a3dfab699d7f4a4a0f1bbd97ceef058fb2a0b3f751a7ed00559ba17cc713e",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-005"
+    },
+    {
+      "card": "06 — La Nuit",
+      "image": "006.jpg",
+      "source_file": "Etteilla II Orsini 1850/06 Les Astres.jpg",
+      "source_sha256": "bb6783b98e38fa18e3dce86024c2caa48d93a01e084859c586133daa91d96202",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-006"
+    },
+    {
+      "card": "07 — Appui",
+      "image": "007.jpg",
+      "source_file": "Etteilla II Orsini 1850/07 Oiseaux et les Poissons.jpg",
+      "source_sha256": "01911001a498e1ff9bc827b274f1e81581bfd3664d5788b5bc63b0093d64bd64",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-007"
+    },
+    {
+      "card": "08 — Etteilla",
+      "image": "008.jpg",
+      "source_file": "Etteilla II Orsini 1850/08 Repos.jpg",
+      "source_sha256": "b9945a301c0f0d172e2cd16f54bcb00c54e7b56636e91f3747e34b78eb625f25",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-008"
+    },
+    {
+      "card": "09 — La Justice",
+      "image": "009.jpg",
+      "source_file": "Etteilla II Orsini 1850/09 La Justice.jpg",
+      "source_sha256": "8422a906c5a958671e831cc25af385866f33a3ac8c3184232046929d6ca1dfb3",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-009"
+    },
+    {
+      "card": "10 — La Tempérance",
+      "image": "010.jpg",
+      "source_file": "Etteilla II Orsini 1850/10 La Temperance.jpg",
+      "source_sha256": "35afccce300196df5f4534a7a2fb3edca3b048d30587fbed3a47e3a5a2a183cd",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-010"
+    },
+    {
+      "card": "11 — La Force",
+      "image": "011.jpg",
+      "source_file": "Etteilla II Orsini 1850/11 La Force.jpg",
+      "source_sha256": "110f0c62c4a023ddca3860e5b532863918177db8a8345417ea62d8f1a4f8c4a9",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-011"
+    },
+    {
+      "card": "12 — La Prudence",
+      "image": "012.jpg",
+      "source_file": "Etteilla II Orsini 1850/12 La Prudence.jpg",
+      "source_sha256": "8371ba41823e67c6350872ade09d137f47502737f653255212dfdc4d82fd66f9",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-012"
+    },
+    {
+      "card": "13 — Mariage",
+      "image": "013.jpg",
+      "source_file": "Etteilla II Orsini 1850/13 Le Grand Pretre.jpg",
+      "source_sha256": "5fdb69ef029ae059daee5cc37770d4ed0e6d4eba9a404525c01d3bc09d0fdc7a",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-013"
+    },
+    {
+      "card": "14 — Force majeure",
+      "image": "014.jpg",
+      "source_file": "Etteilla II Orsini 1850/14 Le Diable.jpg",
+      "source_sha256": "066785ca6d9b7c6765c3020c2469a48d3c48bf2fb4f9f39ae4bd71d4cac897ed",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-014"
+    },
+    {
+      "card": "15 — Maladie",
+      "image": "015.jpg",
+      "source_file": "Etteilla II Orsini 1850/15 Le Magicien ou le Bateleur.jpg",
+      "source_sha256": "497b0275afa9124ab0cdc423b518bcb53fec07cca1113eaf0b5961b67bc094bd",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-015"
+    },
+    {
+      "card": "16 — Jugement",
+      "image": "016.jpg",
+      "source_file": "Etteilla II Orsini 1850/16 Le Jugement dernier.jpg",
+      "source_sha256": "75cea1591abfd217d95fd80503f0cbca6b35cb32c4290621fbeb31f0f79e14e5",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-016"
+    },
+    {
+      "card": "17 — Mortalité",
+      "image": "017.jpg",
+      "source_file": "Etteilla II Orsini 1850/17 Le Mort.jpg",
+      "source_sha256": "0d55579ade2c4cd77e4e33ef3c8ec9c3b0845476b2fb0c43f63c7d5a84692377",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-017"
+    },
+    {
+      "card": "18 — Traître",
+      "image": "018.jpg",
+      "source_file": "Etteilla II Orsini 1850/18 Le Capucin.jpg",
+      "source_sha256": "1105f5cfbbf15d5cfe3fd5550c9bd1d7e3591e533d7853409442df79834a40e1",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-018"
+    },
+    {
+      "card": "19 — Misère",
+      "image": "019.jpg",
+      "source_file": "Etteilla II Orsini 1850/19 Le Temple foudroye.jpg",
+      "source_sha256": "ed464cb0eb5bbf305d877c21316988ca325c79044c94a918ea9f4f240f9cb84f",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-019"
+    },
+    {
+      "card": "20 — Fortune",
+      "image": "020.jpg",
+      "source_file": "Etteilla II Orsini 1850/20 La Roue de Fortune.jpg",
+      "source_sha256": "4de7fac282fb7111570c5a072ead03f8c30f7c03895b63176d0e653f98c9411a",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-020"
+    },
+    {
+      "card": "21 — Dissension",
+      "image": "021.jpg",
+      "source_file": "Etteilla II Orsini 1850/21 Le Despote Africain.jpg",
+      "source_sha256": "732926499b76a638647f1a0162ced145b6149187f15cde037599c00159b3ed2e",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-021"
+    },
+    {
+      "card": "22 — Homme de campagne (King of Batons)",
+      "image": "022.jpg",
+      "source_file": "Etteilla II Orsini 1850/22 Le Roi de Baton.jpg",
+      "source_sha256": "c1d9f08e68965f1c7fff07ed8c7ff8ca5951badda3e671d8ccd285d0d8f6956f",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-022"
+    },
+    {
+      "card": "23 — Femme de campagne (Queen of Batons)",
+      "image": "023.jpg",
+      "source_file": "Etteilla II Orsini 1850/23 La Reine de Baton.jpg",
+      "source_sha256": "14dca1f2b15151c6aad6b5dc8573f4b910bfd21d92c53c4d104fab8b2d279e50",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-023"
+    },
+    {
+      "card": "24 — Départ (Knight of Batons)",
+      "image": "024.jpg",
+      "source_file": "Etteilla II Orsini 1850/24 Le Chevalier de Baton.jpg",
+      "source_sha256": "1410edbe7da2bb151f66f9191bb9bb4fa85b96ce8373d3239940d4496a62ad92",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-024"
+    },
+    {
+      "card": "25 — Bon étranger (Page of Batons)",
+      "image": "025.jpg",
+      "source_file": "Etteilla II Orsini 1850/25 Le Valet de Baton.jpg",
+      "source_sha256": "6f5debad9cbcee6ffd2f2fbd3d4cb6652b1447a509efb94775672e72579495c4",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-025"
+    },
+    {
+      "card": "26 — Trahison (10 of Batons)",
+      "image": "026.jpg",
+      "source_file": "Etteilla II Orsini 1850/26 Le Dix de Baton.jpg",
+      "source_sha256": "d46b89cfdb228d62e092e26ae7a48e16951d515a86bd8c59bf825e8a438449a4",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-026"
+    },
+    {
+      "card": "27 — Retard (9 of Batons)",
+      "image": "027.jpg",
+      "source_file": "Etteilla II Orsini 1850/27 Le Neuf de Baton.jpg",
+      "source_sha256": "ab4d92790c1e6daad22b56f6ce4c1bceacd32d2ace1c85aad6111bdef8bb315b",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-027"
+    },
+    {
+      "card": "28 — Partie de campagne (8 of Batons)",
+      "image": "028.jpg",
+      "source_file": "Etteilla II Orsini 1850/28 Le Huit de Baton.jpg",
+      "source_sha256": "ec0b2b5e78ee92882d9f110b7c69c000289aa5700a471e0b6558bcccd3eab263",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-028"
+    },
+    {
+      "card": "29 — Pourparler (7 of Batons)",
+      "image": "029.jpg",
+      "source_file": "Etteilla II Orsini 1850/29 Le Sept de Baton.jpg",
+      "source_sha256": "58e1b2fc7a8b4d88b147c96b8ce7d1299c6c8b2ad72ad2796da78b9c9c17095a",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-029"
+    },
+    {
+      "card": "30 — Domestique (6 of Batons)",
+      "image": "030.jpg",
+      "source_file": "Etteilla II Orsini 1850/30 Le Six de Baton.jpg",
+      "source_sha256": "105b4bcbf5174653a1e1e7c06c34016cb75cb10af1a7a1d12a199c3a99f4c06f",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-030"
+    },
+    {
+      "card": "31 — Or (5 of Batons)",
+      "image": "031.jpg",
+      "source_file": "Etteilla II Orsini 1850/31 Le Cinq de Baton.jpg",
+      "source_sha256": "702113c57a44665a3d3bcd8b6b78a0a6615b2a6b46a44606394d713054c18ae9",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-031"
+    },
+    {
+      "card": "32 — Société (4 of Batons)",
+      "image": "032.jpg",
+      "source_file": "Etteilla II Orsini 1850/32 Le Quatre de Baton.jpg",
+      "source_sha256": "88a290a953340173e22535754f39015c62e8829169524027b412b4e1c99361c6",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-032"
+    },
+    {
+      "card": "33 — Entreprises (3 of Batons)",
+      "image": "033.jpg",
+      "source_file": "Etteilla II Orsini 1850/33 Le Trois de Baton.jpg",
+      "source_sha256": "59bcec5a8d71769d543a72e93b4fb489744150366db7c3d3cfa577671ee586b0",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-033"
+    },
+    {
+      "card": "34 — Chagrin (2 of Batons)",
+      "image": "034.jpg",
+      "source_file": "Etteilla II Orsini 1850/34 Le Deux de Baton.jpg",
+      "source_sha256": "53e411be2ceed147543bcf373652553240281cca65607f705b33908cba83340e",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-034"
+    },
+    {
+      "card": "35 — Chute (Ace of Batons)",
+      "image": "035.jpg",
+      "source_file": "Etteilla II Orsini 1850/35 As de Baton.jpg",
+      "source_sha256": "56969a1cdfe7bb3abda3e91ed90f6a0b1baaf1857b5cf3790016b48d8eef0ae9",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-035"
+    },
+    {
+      "card": "36 — Homme blond (King of Cups)",
+      "image": "036.jpg",
+      "source_file": "Etteilla II Orsini 1850/36 Le Roi de Coupe.jpg",
+      "source_sha256": "2eaad817e8e8d261fd8fa3c7860616c61997b2eb5aafade4d4df5d5f0bd85b4e",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-036"
+    },
+    {
+      "card": "37 — Femme blonde (Queen of Cups)",
+      "image": "037.jpg",
+      "source_file": "Etteilla II Orsini 1850/37 La Reine de Coupe.jpg",
+      "source_sha256": "b0f76a80e3f8e318c5d8fa79dfa8e855aa916de440ddf185074f0850941d597e",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-037"
+    },
+    {
+      "card": "38 — Arrivée (Knight of Cups)",
+      "image": "038.jpg",
+      "source_file": "Etteilla II Orsini 1850/38 Le Chevalier de Coupe.jpg",
+      "source_sha256": "c2c755453d953e33ca8d5432d045e42f501f667b97bfa434f620eed96515499a",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-038"
+    },
+    {
+      "card": "39 — Garçon blond (Page of Cups)",
+      "image": "039.jpg",
+      "source_file": "Etteilla II Orsini 1850/39 Le Valet de Coupe.jpg",
+      "source_sha256": "a9c2ba4ae782d8b7d73ed6d3fdaf2eb649493619a290a5d4533542ee705415f8",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-039"
+    },
+    {
+      "card": "40 — La Ville (10 of Cups)",
+      "image": "040.jpg",
+      "source_file": "Etteilla II Orsini 1850/40 Le Dix de Coupe.jpg",
+      "source_sha256": "319ef36abf48faff4262a1fba852d150f7ccecf77b9a542bdfd6db2cfa735860",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-040"
+    },
+    {
+      "card": "41 — Victoire (9 of Cups)",
+      "image": "041.jpg",
+      "source_file": "Etteilla II Orsini 1850/41 Le Neuf de Coupe.jpg",
+      "source_sha256": "188be1bf85123afe49281cc5abc1378349d9052e8f358ecac31ce970f87a3c2c",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-041"
+    },
+    {
+      "card": "42 — Fille blonde (8 of Cups)",
+      "image": "042.jpg",
+      "source_file": "Etteilla II Orsini 1850/42 Le Huit de Coupe.jpg",
+      "source_sha256": "785de2a1d98cb97f1228c3c717b0985c8a11ce27339d1f54d5cc77eae46b91a1",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-042"
+    },
+    {
+      "card": "43 — La Pensée (7 of Cups)",
+      "image": "043.jpg",
+      "source_file": "Etteilla II Orsini 1850/43 Le Sept de Coupe.jpg",
+      "source_sha256": "aa15385b2048b0919283dd5339255c6109e5ddfecd402ccbd7fd6fc026a1e067",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-043"
+    },
+    {
+      "card": "44 — Le Passé (6 of Cups)",
+      "image": "044.jpg",
+      "source_file": "Etteilla II Orsini 1850/44 Le Six de Coupe.jpg",
+      "source_sha256": "6dfbfe08509596dd2e947f1098480ca8b35df46f9a1b1705d08819e59f4867d4",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-044"
+    },
+    {
+      "card": "45 — Héritage (5 of Cups)",
+      "image": "045.jpg",
+      "source_file": "Etteilla II Orsini 1850/45 Le Cing de Coupe.jpg",
+      "source_sha256": "3d76554f2f3551d43dde51898cb0dbd158c2b98d16651e8d66f8c679d082f9ed",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-045"
+    },
+    {
+      "card": "46 — Ennui (4 of Cups)",
+      "image": "046.jpg",
+      "source_file": "Etteilla II Orsini 1850/46 Le Quatre de Coupe.jpg",
+      "source_sha256": "dd803f83e01e5552f4eb46a4e0de2f01c9f7b177336a29ee4b6ea28835e2e4e6",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-046"
+    },
+    {
+      "card": "47 — Réussite (3 of Cups)",
+      "image": "047.jpg",
+      "source_file": "Etteilla II Orsini 1850/47 Le trois de Coeur.jpg",
+      "source_sha256": "d519d6934c0134a11522412c4eff01d0b979ad99ab41e9abda5f47683f6d944e",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-047"
+    },
+    {
+      "card": "48 — Amour (2 of Cups)",
+      "image": "048.jpg",
+      "source_file": "Etteilla II Orsini 1850/48 Le Deux de Coupe.jpg",
+      "source_sha256": "71bbca5a04179c555bddb4cf9e1d9590c524984445d13ec531191146bb60658f",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-048"
+    },
+    {
+      "card": "49 — Table (Ace of Cups)",
+      "image": "049.jpg",
+      "source_file": "Etteilla II Orsini 1850/49 As de Coupe.jpg",
+      "source_sha256": "2f21060c45f9477c756eed9d5c0c44c948a1a64a5788df557b9334efc60830a5",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-049"
+    },
+    {
+      "card": "50 — Homme de robe (King of Swords)",
+      "image": "050.jpg",
+      "source_file": "Etteilla II Orsini 1850/50 Le Roi dEpee.jpg",
+      "source_sha256": "2e7ba5e913ca94433227779f57d77145672a32cb626fa628fbf99b34e3d646e1",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-050"
+    },
+    {
+      "card": "51 — Veuvage (Queen of Swords)",
+      "image": "051.jpg",
+      "source_file": "Etteilla II Orsini 1850/51 Le Reine dEpee.jpg",
+      "source_sha256": "7e925616757373c3031da321caa537d527d31ead70ee82a27dfefaf83956b4b7",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-051"
+    },
+    {
+      "card": "52 — Militaire (Knight of Swords)",
+      "image": "052.jpg",
+      "source_file": "Etteilla II Orsini 1850/52 Le Chevalier dEpee.jpg",
+      "source_sha256": "80432c0b1401d77866be2fbe93bd95f9c73731d6a0e606781b3ac09a444839d4",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-052"
+    },
+    {
+      "card": "53 — Espion (Page of Swords)",
+      "image": "053.jpg",
+      "source_file": "Etteilla II Orsini 1850/53 Le Valet dEpee.jpg",
+      "source_sha256": "aeb1dc690a8d8d5e12b1266a39c85d502050805ad41b4cec9d14a7d1edbad26b",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-053"
+    },
+    {
+      "card": "54 — Pleurs (10 of Swords)",
+      "image": "054.jpg",
+      "source_file": "Etteilla II Orsini 1850/54 Le Dix dEpee.jpg",
+      "source_sha256": "04f83f7d45c4a6b08363287d2a5791de7e55c85e5d936f69a221aa77e1e14a46",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-054"
+    },
+    {
+      "card": "55 — Ecclésiastique (9 of Swords)",
+      "image": "055.jpg",
+      "source_file": "Etteilla II Orsini 1850/55 Le Neuf dEpee.jpg",
+      "source_sha256": "1eb7f980879800511e35e28ed33f3f8607fdff84bb0f163b1bd09a1692507e7e",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-055"
+    },
+    {
+      "card": "56 — Critique (8 of Swords)",
+      "image": "056.jpg",
+      "source_file": "Etteilla II Orsini 1850/56 Le Huit dEpee.jpg",
+      "source_sha256": "6f599e7100a1d753be57ddaa6d0bdfd48a088c68f9a52d571fa701a0a1f4c70f",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-056"
+    },
+    {
+      "card": "57 — Espérance (7 of Swords)",
+      "image": "057.jpg",
+      "source_file": "Etteilla II Orsini 1850/57 Le Sept dEpee.jpg",
+      "source_sha256": "0aa7d642feebcad339f254170001ae35e42390e5d43d8709fa4639e88a4ee200",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-057"
+    },
+    {
+      "card": "58 — Route (6 of Swords)",
+      "image": "058.jpg",
+      "source_file": "Etteilla II Orsini 1850/58 Le Six dEpee.jpg",
+      "source_sha256": "bd09e2d9cd5322a0c0ddb46ed8713f0c97b63a315cfa891ffcedc653c173f980",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-058"
+    },
+    {
+      "card": "59 — Perte (5 of Swords)",
+      "image": "059.jpg",
+      "source_file": "Etteilla II Orsini 1850/59 Le Cinq dEpee.jpg",
+      "source_sha256": "d4352816bde5e930f02079b11c8e8c783955e6533736f858b9aff9cb06bf5c00",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-059"
+    },
+    {
+      "card": "60 — Solitude (4 of Swords)",
+      "image": "060.jpg",
+      "source_file": "Etteilla II Orsini 1850/60 Le Quatre dEpee.jpg",
+      "source_sha256": "2cdbb194c187fe56147afaea2da5c6635ec24699227ac51a25f243bb6ccdf89e",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-060"
+    },
+    {
+      "card": "61 — Éloignement (3 of Swords)",
+      "image": "061.jpg",
+      "source_file": "Etteilla II Orsini 1850/61 Le Trois dEpee.jpg",
+      "source_sha256": "ab96c28774c706f8db49ad0384f0b1c955673d90f82a0cbda6474995d012746a",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-061"
+    },
+    {
+      "card": "62 — Amitié (2 of Swords)",
+      "image": "062.jpg",
+      "source_file": "Etteilla II Orsini 1850/62 Le Deux dEpee.jpg",
+      "source_sha256": "ab94ffb797278e5f7e011d1a46cf8cb1d63bcf7251f23425aecb96452dc02d6c",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-062"
+    },
+    {
+      "card": "63 — Extrême (Ace of Swords)",
+      "image": "063.jpg",
+      "source_file": "Etteilla II Orsini 1850/63 As dEpee.jpg",
+      "source_sha256": "ac7b632508d5768237c8d5c388d88f0322077b789e497b58d9075cba0bcf46f4",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-063"
+    },
+    {
+      "card": "64 — Homme brun (King of Coins)",
+      "image": "064.jpg",
+      "source_file": "Etteilla II Orsini 1850/64 Le Roi de Denier.jpg",
+      "source_sha256": "014541cccc47e43ef0ffe5401656dbd8ad18f349db2636b955b89e4bfd2caf1b",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-064"
+    },
+    {
+      "card": "65 — Femme brune (Queen of Coins)",
+      "image": "065.jpg",
+      "source_file": "Etteilla II Orsini 1850/65 La Reine de Denier.jpg",
+      "source_sha256": "cffb622f68def750475f308ca71a10c87d0964681833fb2632a0a466f1aa971d",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-065"
+    },
+    {
+      "card": "66 — Utilité (Knight of Coins)",
+      "image": "066.jpg",
+      "source_file": "Etteilla II Orsini 1850/66 Le Chevalier de Denier.jpg",
+      "source_sha256": "7bb5adc83b160fd7a7e5c4e043f5186fe13221918715ccf23073e75c6acee25c",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-066"
+    },
+    {
+      "card": "67 — Garçon brun (Page of Coins)",
+      "image": "067.jpg",
+      "source_file": "Etteilla II Orsini 1850/67 Le Valet de Denier.jpg",
+      "source_sha256": "1f203170855a6db37873838cd135465140b767c3bbbf34c35e3658e6520ed03c",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-067"
+    },
+    {
+      "card": "68 — La Maison (10 of Coins)",
+      "image": "068.jpg",
+      "source_file": "Etteilla II Orsini 1850/68 Le Dix de Denier.jpg",
+      "source_sha256": "02a2369f6981f504232bb61852d07747c72c57ad00ed5dd79bfd6dd35027c48e",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-068"
+    },
+    {
+      "card": "69 — Effet (9 of Coins)",
+      "image": "069.jpg",
+      "source_file": "Etteilla II Orsini 1850/69 Le Neuf de Denier.jpg",
+      "source_sha256": "044e2cfbb5d0b6f28cf0747128bc8f4cb94d8c20c90b54bcb44555c170184a21",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-069"
+    },
+    {
+      "card": "70 — Fille brune (8 of Coins)",
+      "image": "070.jpg",
+      "source_file": "Etteilla II Orsini 1850/70 Le Huit de Denier.jpg",
+      "source_sha256": "abd1ea07fd0b3cfd97a47a3ae311c27de5867fb2c063a6979405d15f9ca62848",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-070"
+    },
+    {
+      "card": "71 — Argent (7 of Coins)",
+      "image": "071.jpg",
+      "source_file": "Etteilla II Orsini 1850/71 Le Sept de Denier.jpg",
+      "source_sha256": "8069f8ab13601b45495ef105a6bee38fdfabb77d670bf966cc0ee157abcf7433",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-071"
+    },
+    {
+      "card": "72 — Le Présent (6 of Coins)",
+      "image": "072.jpg",
+      "source_file": "Etteilla II Orsini 1850/72 Le Six de Denier.jpg",
+      "source_sha256": "ab7c888a504c251d9f4f2561b847d74fa2594960a0c744d9a7bec40e1b9bbd49",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-072"
+    },
+    {
+      "card": "73 — Amant ou amante (5 of Coins)",
+      "image": "073.jpg",
+      "source_file": "Etteilla II Orsini 1850/73 Le Cinq de Denier.jpg",
+      "source_sha256": "ebafffc182fd639b8183227ff2874929c583aa29a5731ecec2985abf293fe1fb",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-073"
+    },
+    {
+      "card": "74 — Un Présent (4 of Coins)",
+      "image": "074.jpg",
+      "source_file": "Etteilla II Orsini 1850/74 Le Quatre de Denier.jpg",
+      "source_sha256": "9f5681170a429b9e2a93811c0f8008376da328d804d05492b3b86feed67811fc",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-074"
+    },
+    {
+      "card": "75 — Noble (3 of Coins)",
+      "image": "075.jpg",
+      "source_file": "Etteilla II Orsini 1850/75 Le Trois de Denier.jpg",
+      "source_sha256": "9b7b3662a766c25dc42afe1e5ae5d4c1bc1a3daca79ed749306fc934afedff32",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-075"
+    },
+    {
+      "card": "76 — Embarras (2 of Coins)",
+      "image": "076.jpg",
+      "source_file": "Etteilla II Orsini 1850/76 Le Deux de Denier.jpg",
+      "source_sha256": "565ec29656ba6ccbdb8c01bcb950db18a3106b2b65504289b6424ffccffe56e6",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-076"
+    },
+    {
+      "card": "77 — Parfait contentement (Ace of Coins)",
+      "image": "077.jpg",
+      "source_file": "Etteilla II Orsini 1850/77 As de Denier.jpg",
+      "source_sha256": "d2cd6f4c06fd4c8c9e7ab66e73ad57e7bba6b89b413ef6bd78ec4ee2060512d2",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-077"
+    },
+    {
+      "card": "78 — Folie",
+      "image": "078.jpg",
+      "source_file": "Etteilla II Orsini 1850/78 La Folie ou lAlchimiste.jpg",
+      "source_sha256": "51f22df5f18de5a4e02c6cb475be6d3a65026da4f74c8fe402dd5af2f2ff7e90",
+      "dimensions": [
+        366,
+        653
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-078"
+    }
+  ]
+}

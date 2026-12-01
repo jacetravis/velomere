@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
-import { LIBRARY } from "@/lib/cards/library";
+import { libraryByName, libraryBySlug } from "@/lib/cards/library";
 import { isSuit, normalizeSuit } from "@/lib/cards/types";
 import type { CardTemplateId } from "@/lib/cards/shape";
 import type { UploadConsent } from "@/lib/consent";
@@ -375,6 +375,7 @@ type JournalData = {
 } & DeckLook;
 
 type JournalState = JournalData & {
+  accessTick: number;
   addReading: (draft: ReadingDraft) => Reading;
   updateReading: (id: string, patch: Partial<Reading>) => void;
   deleteReading: (id: string) => void;
@@ -439,6 +440,7 @@ type JournalState = JournalData & {
   deleteConversation: (id: string) => void;
   setIncludeReversals: (value: boolean) => void;
   setShuffleLocked: (value: boolean) => void;
+  touchAccess: () => void;
   setActiveDeckId: (id: number) => void;
   setDeckOrder: (order: number[]) => void;
   ensureActiveLook: (id: number) => void;
@@ -526,6 +528,7 @@ export const useJournal = create<JournalState>()(
   persist(
     (set, get) => ({
       ...fresh(),
+      accessTick: 0,
       addReading: (draft) => {
         const pulledAt = draft.pulledAt && !Number.isNaN(new Date(draft.pulledAt).getTime()) ? draft.pulledAt : nowIso();
         const reading: Reading = {
@@ -747,6 +750,7 @@ export const useJournal = create<JournalState>()(
         set((state) => ({ conversations: state.conversations.filter((conversation) => conversation.id !== id) })),
       setIncludeReversals: (value) => set({ includeReversals: value }),
       setShuffleLocked: (value) => set({ shuffleLocked: value }),
+      touchAccess: () => set((state) => ({ accessTick: (state.accessTick ?? 0) + 1 })),
       setActiveDeckId: (id) =>
         set((state) => {
           const look = state.deckLooks[String(id)] ?? lookFrom(state);
@@ -914,7 +918,7 @@ export const useJournal = create<JournalState>()(
   ),
 );
 
-export function applyStarterDecks(decks: { id: number; name: string; locked?: boolean }[]) {
+export function applyStarterDecks(decks: { id: number; name: string; locked?: boolean; catalogSlug?: string | null }[]) {
   const state = useJournal.getState();
   const deckLooks = { ...state.deckLooks };
   const suitOrders = { ...state.suitOrders };
@@ -934,13 +938,15 @@ export function applyStarterDecks(decks: { id: number; name: string; locked?: bo
     changed = true;
   };
   for (const deck of decks) {
-    const name = deck.name.trim().toLowerCase();
-    const spec = LIBRARY.find((item) => item.name.toLowerCase() === name);
-    if (!spec || deck.locked === false) continue;
-    const current = deckLooks[String(deck.id)];
+    if (deck.locked === false) continue;
+    const spec = (deck.catalogSlug ? libraryBySlug(deck.catalogSlug) : undefined) ?? libraryByName(deck.name);
+    if (!spec) continue;
+    const key = String(deck.id);
+    const current = deckLooks[key];
     const next = completeLook({ ...spec.look, cardBack: spec.back });
-    if (!current || !looksEqual(current, next)) touchLook(deck.id, next);
-    touchOrder(deck.id, spec.suits);
+    // A saved look is the reader's choice. Only a deck with no look yet receives the official appearance.
+    if (!current) touchLook(deck.id, next);
+    if (!suitOrders[key]) touchOrder(deck.id, spec.suits);
   }
   if (changed) useJournal.setState({ deckLooks, suitOrders });
 }

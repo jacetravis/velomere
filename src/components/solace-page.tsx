@@ -24,11 +24,14 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Label } from "@/components/ui/label";
 import { listCards, listDecks, setActiveDeck } from "@/lib/cards/server";
 import { applyStarterDecks, useJournal } from "@/lib/journal/store";
+import { flushAccountLibrary } from "@/lib/journal/sync";
 import type { CardOrigin, ConversationOrigin } from "@/lib/solace/origin";
 import { setTableReturn } from "@/lib/table-return";
-import { useSolace } from "@/lib/solace/store";
+import { useSolace, type SolaceTurn } from "@/lib/solace/store";
 import { askSolace } from "@/lib/solace/server";
-import { journalForSolace, saveCurrentThread, threadNeedsSave } from "@/lib/solace/thread";
+import { conversationKey, proposeEdit, proposeRegen, settleReply, type PendingOperation } from "@/lib/solace/conversation";
+import type { JournalFocus } from "@/lib/solace/journal-context";
+import { journalForSolace, saveCurrentThread, savedConversation, threadNeedsSave } from "@/lib/solace/thread";
 import { NOTE_LIMIT, THREAD_LIMIT } from "@/lib/solace/voice";
 import {
   canHear,
@@ -73,6 +76,7 @@ export function SolacePage() {
   const shared = useSolace((s) => s.shared);
   const pushTurn = useSolace((s) => s.pushTurn);
   const setMessages = useSolace((s) => s.setMessages);
+  const setJournalId = useSolace((s) => s.setJournalId);
   const clearMessages = useSolace((s) => s.clearMessages);
   const journalId = useSolace((s) => s.journalId);
   const resumed = useSolace((s) => s.resumed);
@@ -89,6 +93,15 @@ export function SolacePage() {
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingEdit, setPendingEdit] = useState<{ id: string; text: string } | null>(null);
   const [pendingRegen, setPendingRegen] = useState<string | null>(null);
+  const [canUndo, setCanUndo] = useState(false);
+  const [emptySaved, setEmptySaved] = useState(false);
+  const { user } = useCurrentUserState();
+  const opRef = useRef(0);
+  const revisionRef = useRef(0);
+  const undoRef = useRef<SolaceTurn[] | null>(null);
+  const busyRef = useRef(false);
+  const accountRef = useRef<string | null>(user?.id ?? null);
+  accountRef.current = user?.id ?? null;
   const unsaved = threadNeedsSave(messages, journalId);
   const unsavedRef = useRef(unsaved);
   unsavedRef.current = unsaved;
@@ -113,6 +126,28 @@ export function SolacePage() {
   const vowed = Boolean(vowAt);
   const settled = (vowed || resumed === true) && messages.length > 0;
   const backBesideVow = !settled && !resumed && vowed && back != null;
+  const threadKey = `${journalId ?? ""}|${shared?.title ?? ""}`;
+  const seenThread = useRef(threadKey);
+
+  useEffect(() => {
+    opRef.current += 1;
+    revisionRef.current += 1;
+    undoRef.current = null;
+    setCanUndo(false);
+    busyRef.current = false;
+    setSending(false);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (seenThread.current === threadKey) return;
+    seenThread.current = threadKey;
+    opRef.current += 1;
+    revisionRef.current += 1;
+    undoRef.current = null;
+    busyRef.current = false;
+    setCanUndo(false);
+    setSending(false);
+  }, [threadKey]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
@@ -169,58 +204,129 @@ export function SolacePage() {
     });
   }, [messages, speakReplies]);
 
+  const liveOperation = (): PendingOperation => ({
+    id: opRef.current,
+    accountId: accountRef.current,
+    conversationKey: conversationKey(useSolace.getState().journalId, useSolace.getState().shared?.title),
+    revision: revisionRef.current,
+  });
+
+  const beginOperation = () => {
+    opRef.current += 1;
+    return liveOperation();
+  };
+
+  const refreshAccess = () =>
+    Promise.race([flushAccountLibrary(), new Promise((resolve) => window.setTimeout(resolve, 1200))]);
+
+  const focusNow = (text?: string): JournalFocus => {
+    const source = useSolace.getState().shared?.source;
+    return {
+      text,
+      cardName: source?.kind === "card" ? source.cardName : undefined,
+      readingId: source?.kind === "card" ? source.readingId ?? undefined : undefined,
+      spreadName: useSolace.getState().shared?.title,
+    };
+  };
+
   const send = async (spoken?: string) => {
     const note = (spoken ?? draft).trim();
     const state = useSolace.getState();
-    if (!note || sending || !(state.resumed || state.vowAt)) return;
+    if (!note || sending || busyRef.current || !(state.resumed || state.vowAt)) return;
     if (spoken == null) handsFree.current = false;
     stopSpeaking();
-    const sitting = useSolace.getState().shared;
-    const prior = useSolace.getState().messages;
+    undoRef.current = null;
+    setCanUndo(false);
+    busyRef.current = true;
+    const operation = beginOperation();
+    const sitting = state.shared;
+    const prior = state.messages;
     setDraft("");
     setMenuId(null);
     setSending(true);
     const history = [...prior, { role: "user" as const, content: note }];
     pushTurn("user", note);
-    speakNext.current = speakReplies;
     try {
+      await refreshAccess();
+      if (operation.id !== opRef.current) return;
       const reply = await askSolace({
         data: {
           name: "Solace",
           personality: "",
           context: sitting ? [sitting.title, sitting.detail].filter(Boolean).join("\n") : "",
-          journal: journalForSolace(),
+          journal: journalForSolace(focusNow(note)),
           messages: history.slice(-THREAD_LIMIT),
         },
       });
-      pushTurn("assistant", reply.text, "Solace");
+      const settled = settleReply({
+        operation,
+        live: liveOperation(),
+        proposed: [{ id: "pending", role: "user", content: note }],
+        reply: reply.text,
+        original: prior,
+        id: crypto.randomUUID(),
+      });
+      if (settled.status !== "commit") {
+        if (settled.reason === "invalid") toast("The reply was quiet. Nothing was added.");
+        return;
+      }
+      speakNext.current = speakReplies;
+      pushTurn("assistant", settled.messages[settled.messages.length - 1]?.content ?? reply.text, "Solace");
     } catch (err) {
+      if (operation.id !== opRef.current) return;
       toast(err instanceof Error ? err.message : "Couldn’t answer just now.");
     } finally {
-      setSending(false);
+      if (operation.id === opRef.current) {
+        busyRef.current = false;
+        setSending(false);
+      }
     }
   };
 
-  const answer = async (history: { role: "user" | "assistant"; content: string }[]) => {
-    const sitting = useSolace.getState().shared;
-    stopSpeaking();
+  const replaceFrom = async (proposed: SolaceTurn[] | null, original: SolaceTurn[]) => {
+    if (!proposed || sending || busyRef.current) return null;
+    busyRef.current = true;
+    const operation = beginOperation();
     setSending(true);
-    speakNext.current = speakReplies;
+    stopSpeaking();
+    const sitting = useSolace.getState().shared;
+    const lastUser = [...proposed].reverse().find((turn) => turn.role === "user")?.content;
     try {
+      await refreshAccess();
+      if (operation.id !== opRef.current) return "stale" as const;
       const reply = await askSolace({
         data: {
           name: "Solace",
           personality: "",
           context: sitting ? [sitting.title, sitting.detail].filter(Boolean).join("\n") : "",
-          journal: journalForSolace(),
-          messages: history.slice(-THREAD_LIMIT),
+          journal: journalForSolace(focusNow(lastUser)),
+          messages: proposed.map((item) => ({ role: item.role, content: item.content })).slice(-THREAD_LIMIT),
         },
       });
-      pushTurn("assistant", reply.text, "Solace");
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Couldn’t answer just now.");
+      const settled = settleReply({
+        operation,
+        live: liveOperation(),
+        proposed,
+        reply: reply.text,
+        original,
+        id: crypto.randomUUID(),
+      });
+      if (settled.status !== "commit") return settled.reason;
+      undoRef.current = original;
+      setCanUndo(true);
+      speakNext.current = speakReplies;
+      setMessages(settled.messages);
+      revisionRef.current += 1;
+      setMenuId(null);
+      return "commit" as const;
+    } catch {
+      if (operation.id !== opRef.current) return "stale" as const;
+      return "invalid" as const;
     } finally {
-      setSending(false);
+      if (operation.id === opRef.current) {
+        busyRef.current = false;
+        setSending(false);
+      }
     }
   };
 
@@ -228,14 +334,14 @@ export function SolacePage() {
     const pending = pendingEdit;
     const text = pending?.text.trim() ?? "";
     if (!pending || !text || sending) return;
-    const current = useSolace.getState().messages;
-    const index = current.findIndex((item) => item.id === pending.id);
-    if (index < 0 || current[index]?.role !== "user") return;
-    const next = current.slice(0, index + 1).map((item, itemIndex) => (itemIndex === index ? { ...item, content: text } : item));
-    setMessages(next);
-    setPendingEdit(null);
-    setMenuId(null);
-    void answer(next.map((item) => ({ role: item.role, content: item.content })));
+    const original = useSolace.getState().messages;
+    const proposed = proposeEdit(original, pending.id, text);
+    if (!proposed) return;
+    void (async () => {
+      const outcome = await replaceFrom(proposed, original);
+      if (outcome === "commit") setPendingEdit(null);
+      else if (outcome && outcome !== "stale") toast("Solace didn’t answer. The conversation was not changed.");
+    })();
   };
 
   const commitDelete = () => {
@@ -245,36 +351,81 @@ export function SolacePage() {
     const index = current.findIndex((item) => item.id === id);
     if (index < 0 || current[index]?.role !== "user") return;
     stopSpeaking();
-    setMessages(current.slice(0, index));
+    opRef.current += 1;
+    revisionRef.current += 1;
+    undoRef.current = null;
+    setCanUndo(false);
+    const next = current.slice(0, index);
+    setMessages(next);
     setPendingDelete(null);
     setMenuId(null);
+    const saved = savedConversation(useSolace.getState().journalId);
+    if (next.length === 0 && saved && saved.turns.length > 0) setEmptySaved(true);
   };
 
   const commitRegen = () => {
     const id = pendingRegen;
     if (!id || sending) return;
-    const current = useSolace.getState().messages;
-    const index = current.findIndex((item) => item.id === id);
-    if (index < 0 || current[index]?.role !== "assistant") return;
-    const prior = current.slice(0, index);
-    const last = prior[prior.length - 1];
-    if (!last || last.role !== "user") {
+    const original = useSolace.getState().messages;
+    const proposed = proposeRegen(original, id);
+    if (!proposed) {
       toast("There's no message here to answer again.");
       setPendingRegen(null);
       return;
     }
-    setMessages(prior);
-    setPendingRegen(null);
-    setMenuId(null);
-    void answer(prior.map((item) => ({ role: item.role, content: item.content })));
+    void (async () => {
+      const outcome = await replaceFrom(proposed, original);
+      if (outcome === "commit") setPendingRegen(null);
+      else if (outcome && outcome !== "stale") toast("Solace didn’t answer. The conversation was not changed.");
+    })();
+  };
+
+  const restorePrevious = () => {
+    const previous = undoRef.current;
+    if (!previous || sending) return;
+    opRef.current += 1;
+    revisionRef.current += 1;
+    setMessages(previous);
+    undoRef.current = null;
+    setCanUndo(false);
+  };
+
+  const restoreSaved = () => {
+    const saved = savedConversation(journalId);
+    if (!saved) {
+      setEmptySaved(false);
+      return;
+    }
+    const sitting = useSolace.getState().shared;
+    useSolace.getState().continueThread({
+      journalId: saved.id,
+      turns: saved.turns,
+      title: sitting?.title,
+      detail: sitting?.detail,
+      source: saved.origin ?? sitting?.source ?? null,
+    });
+    undoRef.current = null;
+    setCanUndo(false);
+    setEmptySaved(false);
+  };
+
+  const reportSave = async () => {
+    const result = await saveCurrentThread();
+    if (result === "kept") {
+      setEmptySaved(true);
+      return result;
+    }
+    if (result === "saved" || result === "updated") {
+      const remote = await flushAccountLibrary();
+      const hereOnly = remote !== "synced";
+      if (result === "updated") toast(hereOnly ? "Saved on this device. It has not reached your account yet." : "Journal entry updated");
+      else toast(hereOnly ? "Saved on this device. It has not reached your account yet." : "Saved to the journal");
+    }
+    return result;
   };
 
   const keep = () => {
-    void (async () => {
-      const result = await saveCurrentThread();
-      if (result === "updated") toast("Journal entry updated");
-      else if (result === "saved") toast("Saved to the journal");
-    })();
+    void reportSave();
   };
 
   const clear = () => {
@@ -582,6 +733,11 @@ export function SolacePage() {
           );
         })}
         {sending ? <p className="text-sm text-subtle">Solace is listening…</p> : null}
+        {canUndo ? (
+          <button type="button" className="text-sm text-subtle underline underline-offset-4 disabled:opacity-40" disabled={sending} onClick={restorePrevious}>
+            Restore previous version
+          </button>
+        ) : null}
         <div ref={endRef} />
       </div>
 
@@ -612,7 +768,7 @@ export function SolacePage() {
             type="button"
             variant="secondary"
             className="w-44 px-4"
-            disabled={messages.length === 0 || sending}
+            disabled={sending || (messages.length === 0 && !unsaved)}
             onClick={keep}
           >
             Save to journal
@@ -655,7 +811,19 @@ export function SolacePage() {
             </button>
         </div>
       </form>
-      <Dialog open={pendingEdit != null} onOpenChange={(next) => !next && setPendingEdit(null)}>
+      <Dialog
+        open={pendingEdit != null}
+        onOpenChange={(next) => {
+          if (next) return;
+          if (sending) {
+            opRef.current += 1;
+            revisionRef.current += 1;
+            busyRef.current = false;
+            setSending(false);
+          }
+          setPendingEdit(null);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Edit this message?</DialogTitle>
@@ -674,7 +842,7 @@ export function SolacePage() {
               Cancel
             </Button>
             <Button type="button" disabled={!pendingEdit?.text.trim() || sending} onClick={commitEdit}>
-              Save and continue
+              {sending ? "Sending…" : "Save and continue"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -695,7 +863,19 @@ export function SolacePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={pendingRegen != null} onOpenChange={(next) => !next && setPendingRegen(null)}>
+      <Dialog
+        open={pendingRegen != null}
+        onOpenChange={(next) => {
+          if (next) return;
+          if (sending) {
+            opRef.current += 1;
+            revisionRef.current += 1;
+            busyRef.current = false;
+            setSending(false);
+          }
+          setPendingRegen(null);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Ask Solace again?</DialogTitle>
@@ -706,7 +886,7 @@ export function SolacePage() {
               Cancel
             </Button>
             <Button type="button" disabled={sending} onClick={commitRegen}>
-              Regenerate
+              {sending ? "Sending…" : "Regenerate"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -716,26 +896,31 @@ export function SolacePage() {
           <DialogHeader>
             <DialogTitle>Clear this thread?</DialogTitle>
             <DialogDescription>
-              {unsaved
-                ? "This conversation is not saved. Clear it, or save it to the journal first."
-                : "The conversation leaves this page. A journal entry you already saved stays."}
+              {messages.length === 0 && journalId
+                ? "The journal entry still has the conversation you saved. Clearing this page leaves that entry and unlinks it from here."
+                : unsaved
+                  ? "This conversation is not saved. Clear it, or save it to the journal first."
+                  : "The conversation leaves this page. A journal entry you already saved stays."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setConfirmClear(false)}>
               Cancel
             </Button>
-            {unsaved ? (
+            {unsaved && messages.length > 0 ? (
               <Button
                 type="button"
                 variant="secondary"
                 onClick={() => {
                   void (async () => {
-                    const result = await saveCurrentThread();
-                    if (result === "cancelled") return;
-                    if (result === "saved") toast("Saved to the journal");
-                    else if (result === "updated") toast("Journal entry updated");
+                    const result = await reportSave();
+                    if (result === "cancelled" || result === "kept") {
+                      if (result === "kept") setConfirmClear(false);
+                      return;
+                    }
                     setConfirmClear(false);
+                    opRef.current += 1;
+                    revisionRef.current += 1;
                     clearMessages();
                   })();
                 }}
@@ -747,6 +932,10 @@ export function SolacePage() {
               type="button"
               onClick={() => {
                 setConfirmClear(false);
+                opRef.current += 1;
+                revisionRef.current += 1;
+                undoRef.current = null;
+                setCanUndo(false);
                 clearMessages();
               }}
             >
@@ -760,9 +949,11 @@ export function SolacePage() {
           <DialogHeader>
             <DialogTitle>Update this chat?</DialogTitle>
             <DialogDescription>
-              {journalId
-                ? "This continues a journal entry. Add this chat to that entry, or leave it as it was."
-                : "This conversation is not saved. Save it to the journal, or leave without saving."}
+              {messages.length === 0 && journalId
+                ? "The journal entry still has the conversation you saved. It will not be deleted. You can restore it, or leave this page unlinked from it."
+                : journalId
+                  ? "This continues a journal entry. Add this chat to that entry, or leave it as it was."
+                  : "This conversation is not saved. Save it to the journal, or leave without saving."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -776,15 +967,45 @@ export function SolacePage() {
               type="button"
               onClick={() => {
                 void (async () => {
-                  const result = await saveCurrentThread();
+                  const result = await reportSave();
                   if (result === "cancelled") return;
-                  if (result === "updated") toast("Journal entry updated");
-                  else if (result === "saved") toast("Saved to the journal");
+                  if (result === "kept") {
+                    stayHere();
+                    return;
+                  }
                   depart();
                 })();
               }}
             >
               {journalId ? "Update entry" : "Save to journal"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={emptySaved} onOpenChange={(next) => !next && setEmptySaved(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>The saved conversation is still in the journal</DialogTitle>
+            <DialogDescription>
+              This page has no messages, so that journal entry was not changed and it was not deleted.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setEmptySaved(false)}>
+              Keep editing
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setJournalId(null);
+                setEmptySaved(false);
+              }}
+            >
+              Unlink this page
+            </Button>
+            <Button type="button" onClick={restoreSaved}>
+              Restore saved conversation
             </Button>
           </DialogFooter>
         </DialogContent>

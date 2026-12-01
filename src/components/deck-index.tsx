@@ -25,7 +25,7 @@ import { createDeck, deleteDeck, importCards, listDecks, type DeckRecord } from 
 import { fileToDataUrl } from "@/lib/cards/image";
 import { readDeckArchive } from "@/lib/cards/zip";
 import { isSuit } from "@/lib/cards/types";
-import { LIBRARY, LIBRARY_LOOK_STAMP } from "@/lib/cards/library";
+import { LIBRARY, LIBRARY_LOOK_STAMP, libraryByName, libraryBySlug } from "@/lib/cards/library";
 import type { UploadConsent } from "@/lib/consent";
 import { DEFAULT_LOOK, applyStarterDecks, completeLook, useJournal, BUILTIN_SECTION_TITLES, cleanCollectionLayout } from "@/lib/journal/store";
 import { DECK_BACKS, FRESH_DECK_BACK } from "@/lib/deck-backs";
@@ -35,7 +35,9 @@ function pinnedRank(deck: DeckRecord) {
   if (!deck.locked) return null;
   const name = deck.name.trim().toLowerCase();
   if (name === "velomere") return 0;
-  const index = LIBRARY.findIndex((item) => item.name.toLowerCase() === name);
+  const spec = (deck.catalogSlug ? libraryBySlug(deck.catalogSlug) : undefined) ?? libraryByName(deck.name);
+  if (!spec) return null;
+  const index = LIBRARY.findIndex((item) => item.slug === spec.slug);
   return index >= 0 ? index + 1 : null;
 }
 

@@ -13,7 +13,7 @@ function sameInventory(left: readonly number[], right: readonly number[]) {
   assert.deepEqual([...left].sort((a, b) => a - b), [...right].sort((a, b) => a - b));
 }
 
-for (const count of [1, 2, 3, 7, 22, 52, 78, 91]) {
+for (const count of [1, 2, 3, 7, 22, 52, 74, 78, 91, 97]) {
   for (const style of SHUFFLE_STYLES) {
     test(`${style} conserves and replays ${count} nonconsecutive ids`, () => {
       const deck = ids(count);

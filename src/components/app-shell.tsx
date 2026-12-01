@@ -20,6 +20,7 @@ import { SignInGate } from "@/lib/auth/gates";
 import { useCurrentUser, useCurrentUserState } from "@/lib/auth/use-current-user";
 import { UploadConsentHost } from "@/components/upload-consent";
 import { FlipSaveHost } from "@/components/flip-save";
+import { NoteConflictHost } from "@/components/note-conflict";
 import { TutorialChrome } from "@/components/tutorials/tutorial-layer";
 import { buildArchive } from "@/lib/archive";
 import { useLibraryReady } from "@/lib/journal/sync";
@@ -66,6 +67,7 @@ function PrivateShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh bg-bg text-fg">
       <UploadConsentHost />
       <FlipSaveHost />
+      <NoteConflictHost />
       <header className="sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
           <Link to="/" className="flex min-w-0 flex-1 items-center gap-2.5">

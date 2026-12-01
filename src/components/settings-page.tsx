@@ -39,6 +39,7 @@ import {
   rememberedVoice,
   enterSends,
   journalAccess,
+  journalAccountVerified,
   speakAloud,
   speakEnabled,
   spokenRate,
@@ -46,6 +47,7 @@ import {
   voiceKey,
 } from "@/lib/solace/speech";
 import { useJournal } from "@/lib/journal/store";
+import { useLibraryReady } from "@/lib/journal/sync";
 import {
   setReadingHand,
   setVelomereHand,
@@ -178,6 +180,7 @@ function LibraryBackup() {
   const [choose, setChoose] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [backedUp, setBackedUp] = useState(false);
+  const [accessOffer, setAccessOffer] = useState<Array<"card" | "dream" | "ritual" | "solace">>([]);
 
   const download = async () => {
     if (archiving) return;
@@ -214,7 +217,7 @@ function LibraryBackup() {
     if (!consent) return;
     setArchiving(true);
     try {
-      await restoreArchive(new Uint8Array(await file.arrayBuffer()));
+      const restored = await restoreArchive(new Uint8Array(await file.arrayBuffer()));
       const state = useJournal.getState();
       const deckIds = new Set<string>();
       for (const id of state.deckOrder ?? []) deckIds.add(String(id));
@@ -232,6 +235,7 @@ function LibraryBackup() {
       if (savedHand === "left" || savedHand === "right") setReadingHand(savedHand);
       await queryClient.invalidateQueries();
       toast("Backup restored");
+      if (restored.accessOffer.length) setAccessOffer(restored.accessOffer);
       setOpen(false);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not import that backup.");
@@ -294,7 +298,7 @@ function LibraryBackup() {
           <DialogHeader>
             <DialogTitle>Replace everything?</DialogTitle>
             <DialogDescription>
-              Import overwrites your journals, settings, and decks with the file. Locked decks stay, including Rider-Waite-Smith. Custom decks are replaced.
+              Import overwrites your journals, settings, and decks with the file. Locked standard decks stay. Custom decks are replaced.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
@@ -325,6 +329,44 @@ function LibraryBackup() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <Dialog open={accessOffer.length > 0} onOpenChange={(next) => !next && setAccessOffer([])}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Turn on journal sharing?</DialogTitle>
+            <DialogDescription>
+              This backup would let Solace read more journals. Nothing new is shared until you confirm. The restored entries stay either way.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="grid gap-1 text-sm text-fg">
+            {accessOffer.map((key) => (
+              <li key={key}>
+                {key === "card" ? "Card journal" : key === "dream" ? "Dream journal" : key === "ritual" ? "Ritual journal" : "Solace journal"}
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setAccessOffer([])}>
+              Leave them off
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                if (!journalAccountVerified()) {
+                  toast("Journal sharing stays off until this account’s library is confirmed.");
+                  return;
+                }
+                const patch: Partial<Record<"card" | "dream" | "ritual" | "solace", boolean>> = {};
+                for (const key of accessOffer) patch[key] = true;
+                rememberJournalAccess(patch);
+                setAccessOffer([]);
+                toast("Those journals can be shared with Solace");
+              }}
+            >
+              Share these journals
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -350,7 +392,14 @@ function EnterToSend() {
 }
 
 function JournalAccess() {
+  const { user } = useCurrentUserState();
+  const ready = useLibraryReady(user?.id ?? null);
+  const tick = useJournal((state) => state.accessTick ?? 0);
+  const verified = ready && journalAccountVerified();
   const [access, setAccess] = useState(journalAccess);
+  useEffect(() => {
+    setAccess(journalAccess());
+  }, [tick, ready, user?.id]);
   const rows = [
     ["card", "Card journal", "Draws, questions, and notes you saved."],
     ["dream", "Dream journal", "Dreams you wrote."],
@@ -361,7 +410,8 @@ function JournalAccess() {
     <div className="grid gap-4 border-t border-border pt-4">
       <div>
         <p className="text-sm text-fg">Journal access</p>
-        <p className="mt-1 text-xs text-subtle">Each one is off until you turn it on. Solace can then talk with you from that journal. This does not change who she is.</p>
+        <p className="mt-1 text-xs text-subtle">Each one is off until you turn it on. Solace can then talk with you from that journal. Turning one off stops future sharing. It does not erase what was already sent or a conversation you already saved. This does not change who she is.</p>
+        {verified ? null : <p className="mt-1 text-xs text-subtle">Journal sharing stays off until this account’s library is confirmed.</p>}
       </div>
       {rows.map(([key, label, detail]) => (
         <div key={key} className="flex items-center justify-between gap-3">
@@ -372,6 +422,7 @@ function JournalAccess() {
           <Switch
             id={`solace-journal-${key}`}
             checked={access[key]}
+            disabled={!verified}
             onCheckedChange={(on) => {
               const next = { ...access, [key]: on };
               setAccess(next);

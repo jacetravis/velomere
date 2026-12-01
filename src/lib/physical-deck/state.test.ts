@@ -29,7 +29,7 @@ test("physical hash matches SHA-256", () => {
   assert.equal(sha256(message), createHash("sha256").update(message).digest("hex"));
 });
 
-for (const n of [1, 2, 3, 7, 22, 52, 78, 91]) {
+for (const n of [1, 2, 3, 7, 22, 52, 74, 78, 91, 97]) {
   test(`conserve every card for a ${n}-card deck with nonconsecutive IDs`, () => {
     const ids = Array.from({ length: n }, (_, index) => index * 17 + 101);
     let state = newState(42, `s${n}`, ids);

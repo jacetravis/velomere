@@ -63,7 +63,7 @@ test("the hold samples thickness apart from cut depth and parks on an interrupte
   }
 });
 
-for (const count of [2, 3, 22, 52, 78]) {
+for (const count of [2, 3, 22, 52, 74, 78, 97]) {
   test(`packet thickness stays inside a real grip for ${count} cards`, () => {
     const before = deck(count);
     const thinOver = plan("overhand", count, 0);

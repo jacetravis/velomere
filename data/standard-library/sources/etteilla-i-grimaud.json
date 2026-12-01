@@ -1,0 +1,944 @@
+{
+  "edition": "Grand_Etteilla_I_Grimaud_78",
+  "source": "https://benebellwen.com/etteilla/downloads/ — Lequart/Mignot, c. 1872–1890 (later Grimaud); source archive etteilla-i-grimaud-1890-1.zip",
+  "back": "Original supplied card back.",
+  "notes": "Personal-use import. Modern interpretive explanations are not historical quotations. Refer to source rights before distribution. Original scans retained where possible; high-resolution scans resized to 2400 px long edge for usability.",
+  "cards": [
+    {
+      "card": "01 — Etteilla",
+      "image": "001.jpg",
+      "source_file": "Etteilla I Grimaud 1890/01.jpg",
+      "source_sha256": "c42ab7ba79f78658d5bda4ca68f011ab0e2194dd502d2559d810bbf4612d6300",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-001"
+    },
+    {
+      "card": "02 — Éclaircissement",
+      "image": "002.jpg",
+      "source_file": "Etteilla I Grimaud 1890/02.jpg",
+      "source_sha256": "17620f0186243306884939ef719489e9b08afa0b18abc1859fff6dee8bfc0d66",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-002"
+    },
+    {
+      "card": "03 — Propos",
+      "image": "003.jpg",
+      "source_file": "Etteilla I Grimaud 1890/03.jpg",
+      "source_sha256": "7269d621a89d9088acac73f2b0da8fd09f30372b728fdf61086663a499edddbb",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-003"
+    },
+    {
+      "card": "04 — Dépouillement",
+      "image": "004.jpg",
+      "source_file": "Etteilla I Grimaud 1890/04.jpg",
+      "source_sha256": "bb83c5cc9702f757f9eed4f1196e7772a7dda0455e14d9b51947b8c89091d00f",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-004"
+    },
+    {
+      "card": "05 — Voyage",
+      "image": "005.jpg",
+      "source_file": "Etteilla I Grimaud 1890/05.jpg",
+      "source_sha256": "846991c05e69bb1cc6195268261b5f5312934862d5d982809883a8f20fae4953",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-005"
+    },
+    {
+      "card": "06 — Nuit",
+      "image": "006.jpg",
+      "source_file": "Etteilla I Grimaud 1890/06.jpg",
+      "source_sha256": "016b875fa9c2dc278070fb03a723f0dd9982b2dd5def89e0c1b69f31768ecc78",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-006"
+    },
+    {
+      "card": "07 — Appui",
+      "image": "007.jpg",
+      "source_file": "Etteilla I Grimaud 1890/07.jpg",
+      "source_sha256": "c36bec735f581a2b653e639dda04a48bc1c3e732281f8f3ecb4322ee8edd0427",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-007"
+    },
+    {
+      "card": "08 — Etteilla",
+      "image": "008.jpg",
+      "source_file": "Etteilla I Grimaud 1890/08.jpg",
+      "source_sha256": "932b4c1e61db2d72963d4794df94ce33879369d50a23ee09d61e73d411d0d3b9",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-008"
+    },
+    {
+      "card": "09 — La Justice",
+      "image": "009.jpg",
+      "source_file": "Etteilla I Grimaud 1890/09.jpg",
+      "source_sha256": "3bc07cf2c776628eae03303b5636b5d30edacafb163df3101664ac6d13c51fb3",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-009"
+    },
+    {
+      "card": "10 — La Tempérance",
+      "image": "010.jpg",
+      "source_file": "Etteilla I Grimaud 1890/10.jpg",
+      "source_sha256": "bec01a927f95b27adfe1ac5477d5e53a42ddc150fd443f04581e990de0899f63",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-010"
+    },
+    {
+      "card": "11 — La Force",
+      "image": "011.jpg",
+      "source_file": "Etteilla I Grimaud 1890/11.jpg",
+      "source_sha256": "44f44e232b4e1acd458ed693665767db3a7652645f767bdd0f8800f9bc5192e9",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-011"
+    },
+    {
+      "card": "12 — La Prudence",
+      "image": "012.jpg",
+      "source_file": "Etteilla I Grimaud 1890/12.jpg",
+      "source_sha256": "7bdc316ee2d8f020ae76cc793a409b3b39cabc2102d16f37d7ddf3ac6773c342",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-012"
+    },
+    {
+      "card": "13 — Mariage",
+      "image": "013.jpg",
+      "source_file": "Etteilla I Grimaud 1890/13.jpg",
+      "source_sha256": "46326cf798c5123f5359616a5be44c4b90d9b0ab7d9806653d71413dd8022723",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-013"
+    },
+    {
+      "card": "14 — Force majeure",
+      "image": "014.jpg",
+      "source_file": "Etteilla I Grimaud 1890/14.jpg",
+      "source_sha256": "3e4b97c9a108d7ec4833e93f5e02636b68f6975afecedd56001503a23fa11bea",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-014"
+    },
+    {
+      "card": "15 — Maladie",
+      "image": "015.jpg",
+      "source_file": "Etteilla I Grimaud 1890/15.jpg",
+      "source_sha256": "64790c2bec2750e6da6f1f18b01ac5017663884d857335711f0c2c3551f34d37",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-015"
+    },
+    {
+      "card": "16 — Jugement",
+      "image": "016.jpg",
+      "source_file": "Etteilla I Grimaud 1890/16.jpg",
+      "source_sha256": "4fb6dd145f9477b5a2d5f7414afd9482d507172c595473930e4576cc23c0e5c4",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-016"
+    },
+    {
+      "card": "17 — Mortalité",
+      "image": "017.jpg",
+      "source_file": "Etteilla I Grimaud 1890/17.jpg",
+      "source_sha256": "75de39ab81dc4f5d0265554521430f008bfcb7e55ebbbbdf17fb6d5d106a83b7",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-017"
+    },
+    {
+      "card": "18 — Traître",
+      "image": "018.jpg",
+      "source_file": "Etteilla I Grimaud 1890/18.jpg",
+      "source_sha256": "54d510f0b048073d2454d221673f4de79bd67bda7c48738ad48ca803d32c3b88",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-018"
+    },
+    {
+      "card": "19 — Misère",
+      "image": "019.jpg",
+      "source_file": "Etteilla I Grimaud 1890/19.jpg",
+      "source_sha256": "15501cc8ba641cfc15f80340a172b2d076129d323d0249dadf4259838342882e",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-019"
+    },
+    {
+      "card": "20 — Fortune",
+      "image": "020.jpg",
+      "source_file": "Etteilla I Grimaud 1890/20.jpg",
+      "source_sha256": "e1920bc99026881a6648a47f21acb8e0553be4eb3b72e055e01d4cc05dd1b157",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-020"
+    },
+    {
+      "card": "21 — Dissension",
+      "image": "021.jpg",
+      "source_file": "Etteilla I Grimaud 1890/21.jpg",
+      "source_sha256": "397370724b7ae695c05ab6ef70238ba45ff00194a75342807bef359ff2e30f4a",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-021"
+    },
+    {
+      "card": "22 — Homme de campagne (King of Batons)",
+      "image": "022.jpg",
+      "source_file": "Etteilla I Grimaud 1890/22.jpg",
+      "source_sha256": "7a9c9869b06c95be3a3a09ea6d2fa0379a731ecd12053a87a61eb18e4c103f28",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-022"
+    },
+    {
+      "card": "23 — Femme de campagne (Queen of Batons)",
+      "image": "023.jpg",
+      "source_file": "Etteilla I Grimaud 1890/23.jpg",
+      "source_sha256": "c41d9b0158b26f316fd18c2ac33d6397b359d7b3a4dc364625654b68f0f9e507",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-023"
+    },
+    {
+      "card": "24 — Départ (Knight of Batons)",
+      "image": "024.jpg",
+      "source_file": "Etteilla I Grimaud 1890/24.jpg",
+      "source_sha256": "7dd4a89cc452ece9b233020cc2dd72bb75149083ad8632765d0e164166227c3d",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-024"
+    },
+    {
+      "card": "25 — Étranger (Page of Batons)",
+      "image": "025.jpg",
+      "source_file": "Etteilla I Grimaud 1890/25.jpg",
+      "source_sha256": "5105c34d4d66a13dce5ff0fe2c5d94c558eddd97c39aa552eb6aac20ebb32ac9",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-025"
+    },
+    {
+      "card": "26 — Trahison (10 of Batons)",
+      "image": "026.jpg",
+      "source_file": "Etteilla I Grimaud 1890/26.jpg",
+      "source_sha256": "0c4046144cb75bc57f2b4c0924a8aa164195378cd4bc9116ef8841fe0680cd3f",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-026"
+    },
+    {
+      "card": "27 — Retard (9 of Batons)",
+      "image": "027.jpg",
+      "source_file": "Etteilla I Grimaud 1890/27.jpg",
+      "source_sha256": "f9594985550c1998d3b0c51c2dbeb6a3c89063c5bf6d5e0d242a06a6b5ec9feb",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-027"
+    },
+    {
+      "card": "28 — Campagne (8 of Batons)",
+      "image": "028.jpg",
+      "source_file": "Etteilla I Grimaud 1890/28.jpg",
+      "source_sha256": "5bdfe0194497fb5df2e8ff88ef1956d3b9a651fdc53d623a49a0d34b2007c765",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-028"
+    },
+    {
+      "card": "29 — Pour parler (7 of Batons)",
+      "image": "029.jpg",
+      "source_file": "Etteilla I Grimaud 1890/29.jpg",
+      "source_sha256": "1f984d5fa818e13a41478086c96810f9b9961c4e609421750330b743134c5cfb",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-029"
+    },
+    {
+      "card": "30 — Domestique (6 of Batons)",
+      "image": "030.jpg",
+      "source_file": "Etteilla I Grimaud 1890/30.jpg",
+      "source_sha256": "5416fe488b91e69d29f64e752459bfc389ff6ce17c64656ea3e4ca7a63e1b4ec",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-030"
+    },
+    {
+      "card": "31 — Or (5 of Batons)",
+      "image": "031.jpg",
+      "source_file": "Etteilla I Grimaud 1890/31.jpg",
+      "source_sha256": "da7378e78135adc6c84d74f2b5ce31bfaed9d358afe2d579f8fd1aa5597910ed",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-031"
+    },
+    {
+      "card": "32 — Société (4 of Batons)",
+      "image": "032.jpg",
+      "source_file": "Etteilla I Grimaud 1890/32.jpg",
+      "source_sha256": "9a7a0854519daa924166f510bdc16bfcb359662899b8cc89203dcae9798350a7",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-032"
+    },
+    {
+      "card": "33 — Entreprises (3 of Batons)",
+      "image": "033.jpg",
+      "source_file": "Etteilla I Grimaud 1890/33.jpg",
+      "source_sha256": "bd83166a9b73cac947fa996d16f949ac5bcde5bb7830d6a8eefc19187a8c51cb",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-033"
+    },
+    {
+      "card": "34 — Chagrin (2 of Batons)",
+      "image": "034.jpg",
+      "source_file": "Etteilla I Grimaud 1890/34.jpg",
+      "source_sha256": "dbf3d459428fb715f2f4c519cf393261d798df1c4a301ac00ebc1a5459d107af",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-034"
+    },
+    {
+      "card": "35 — Naissance (Ace of Batons)",
+      "image": "035.jpg",
+      "source_file": "Etteilla I Grimaud 1890/35.jpg",
+      "source_sha256": "13c7362b9bde678abe77f8e690cc85302f67c933a17d0e1eaf948d180c5821d9",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-035"
+    },
+    {
+      "card": "36 — Homme blond (King of Cups)",
+      "image": "036.jpg",
+      "source_file": "Etteilla I Grimaud 1890/36.jpg",
+      "source_sha256": "40670e2a65ae275576aaa02affaaabe74a1b9e17b49ac8aa476f2782ca4ea9a6",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-036"
+    },
+    {
+      "card": "37 — Femme blonde (Queen of Cups)",
+      "image": "037.jpg",
+      "source_file": "Etteilla I Grimaud 1890/37.jpg",
+      "source_sha256": "e78b965f13d45c1bbf6050812cbcb1582d154bbe674721a67ba08efcdd799acc",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-037"
+    },
+    {
+      "card": "38 — Arrivée (Knight of Cups)",
+      "image": "038.jpg",
+      "source_file": "Etteilla I Grimaud 1890/38.jpg",
+      "source_sha256": "50c66054002e2813799cc2c9c69bc2bba222aa85881a087d37baf50a7e3601b8",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-038"
+    },
+    {
+      "card": "39 — Garçon blond (Page of Cups)",
+      "image": "039.jpg",
+      "source_file": "Etteilla I Grimaud 1890/39.jpg",
+      "source_sha256": "db8e3b6c845b2ce05d4a61ebfe575807d40938b084778831aed4910d9ab4fb10",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-039"
+    },
+    {
+      "card": "40 — La Ville (10 of Cups)",
+      "image": "040.jpg",
+      "source_file": "Etteilla I Grimaud 1890/40.jpg",
+      "source_sha256": "5e4af59da59602dc62b227316a011653d2d30b5456439883be84e8c929c2c0a7",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-040"
+    },
+    {
+      "card": "41 — Victoire (9 of Cups)",
+      "image": "041.jpg",
+      "source_file": "Etteilla I Grimaud 1890/41.jpg",
+      "source_sha256": "f5dfd2ada5498e4e38fd492711cc4729474d0b141f2827b1179467a5ae1dcd94",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-041"
+    },
+    {
+      "card": "42 — Fille blonde (8 of Cups)",
+      "image": "042.jpg",
+      "source_file": "Etteilla I Grimaud 1890/42.jpg",
+      "source_sha256": "d049260c6cf2e4d9e54fb074936660f2cc5eb9e5b0aa0bf7cb79821b072c8025",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-042"
+    },
+    {
+      "card": "43 — La Pensée (7 of Cups)",
+      "image": "043.jpg",
+      "source_file": "Etteilla I Grimaud 1890/43.jpg",
+      "source_sha256": "1f4387818a0dbc53d3d5ea59308b54fe2f454bfda8705358c55d1c37a43d8589",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-043"
+    },
+    {
+      "card": "44 — Le Passé (6 of Cups)",
+      "image": "044.jpg",
+      "source_file": "Etteilla I Grimaud 1890/44.jpg",
+      "source_sha256": "88a90200408bd5cf2aa6d2ce4cde4e5f58a6e166f8de5b977c568e4891c5423a",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-044"
+    },
+    {
+      "card": "45 — Héritage (5 of Cups)",
+      "image": "045.jpg",
+      "source_file": "Etteilla I Grimaud 1890/45.jpg",
+      "source_sha256": "4a9ca43eaab6880ec0de396287f457e3074b567dae58cda68e1fb7b5123db6d1",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-045"
+    },
+    {
+      "card": "46 — Ennui (4 of Cups)",
+      "image": "046.jpg",
+      "source_file": "Etteilla I Grimaud 1890/46.jpg",
+      "source_sha256": "7398534c9fdbd65f2b7cb4a631329e10e41e20bc077e82aa2103861a3b077de3",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-046"
+    },
+    {
+      "card": "47 — Réussite (3 of Cups)",
+      "image": "047.jpg",
+      "source_file": "Etteilla I Grimaud 1890/47.jpg",
+      "source_sha256": "299f774f7486eb73ff229a627a6986f328835ebed8605c79f648543dc2b5839a",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-047"
+    },
+    {
+      "card": "48 — Amour (2 of Cups)",
+      "image": "048.jpg",
+      "source_file": "Etteilla I Grimaud 1890/48.jpg",
+      "source_sha256": "2801872e5d92b2ec5fab49fed6f0f433d61a0eda51acb89e59c56c7936581812",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-048"
+    },
+    {
+      "card": "49 — Table (Ace of Cups)",
+      "image": "049.jpg",
+      "source_file": "Etteilla I Grimaud 1890/49.jpg",
+      "source_sha256": "87218cde38a728a7b91a34cca09212a077d66b5f9b67cce2143ae70a80bb25ce",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-049"
+    },
+    {
+      "card": "50 — Homme de robe (King of Swords)",
+      "image": "050.jpg",
+      "source_file": "Etteilla I Grimaud 1890/50.jpg",
+      "source_sha256": "d18672de6286f3f71e2b114111b1330c8587469714910d43fa61e5d690555f33",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-050"
+    },
+    {
+      "card": "51 — Veuvage (Queen of Swords)",
+      "image": "051.jpg",
+      "source_file": "Etteilla I Grimaud 1890/51.jpg",
+      "source_sha256": "7782f898b96c2f640ff7f4599caf795e6fdb2c7bf630befdeabfa0e3ccb0d7c4",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-051"
+    },
+    {
+      "card": "52 — Militaire (Knight of Swords)",
+      "image": "052.jpg",
+      "source_file": "Etteilla I Grimaud 1890/52.jpg",
+      "source_sha256": "3810049ba5e55eef257339caef31f4c8e5a49670cfc2dede4ca2ead5b8104934",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-052"
+    },
+    {
+      "card": "53 — Espion (Page of Swords)",
+      "image": "053.jpg",
+      "source_file": "Etteilla I Grimaud 1890/53.jpg",
+      "source_sha256": "dea2c7174277bd869aba7b6a76031cd762b28d24cc2f21d30d384ef1210c8aea",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-053"
+    },
+    {
+      "card": "54 — Pleurs (10 of Swords)",
+      "image": "054.jpg",
+      "source_file": "Etteilla I Grimaud 1890/54.jpg",
+      "source_sha256": "55794f850456362d7ece7a14781e88689225b7222c9bbc6f936bdb7491510dd7",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-054"
+    },
+    {
+      "card": "55 — Ecclésiastique (9 of Swords)",
+      "image": "055.jpg",
+      "source_file": "Etteilla I Grimaud 1890/55.jpg",
+      "source_sha256": "3e8b9e462afcaf37b4db95d0b1d730f29bfe9e7cdffd225666f2b46274fee428",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-055"
+    },
+    {
+      "card": "56 — Critique (8 of Swords)",
+      "image": "056.jpg",
+      "source_file": "Etteilla I Grimaud 1890/56.jpg",
+      "source_sha256": "6b009332991ad75a8b0ee61697efacff3dcee95a97bd69c15a58d65a2f5dcae4",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-056"
+    },
+    {
+      "card": "57 — Espérance (7 of Swords)",
+      "image": "057.jpg",
+      "source_file": "Etteilla I Grimaud 1890/57.jpg",
+      "source_sha256": "446d58862b9de0ade5567b4dbc3605f893283818b5f2611a4fc1c2383fc5e54b",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-057"
+    },
+    {
+      "card": "58 — Route (6 of Swords)",
+      "image": "058.jpg",
+      "source_file": "Etteilla I Grimaud 1890/58.jpg",
+      "source_sha256": "027169d92a49f68a4dc3ad55cc0420c51d259b7642b3166d9398ab8cb4a1c893",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-058"
+    },
+    {
+      "card": "59 — Perte (5 of Swords)",
+      "image": "059.jpg",
+      "source_file": "Etteilla I Grimaud 1890/59.jpg",
+      "source_sha256": "120143be0aae2827cd6cf33d9357091b9c9e45209957281c7b40784dc1242231",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-059"
+    },
+    {
+      "card": "60 — Solitude (4 of Swords)",
+      "image": "060.jpg",
+      "source_file": "Etteilla I Grimaud 1890/60.jpg",
+      "source_sha256": "d0804d8f0e64bc078684a1eaa6fba377fb078459d2a48740a0b1bdf491af1593",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-060"
+    },
+    {
+      "card": "61 — Éloignement (3 of Swords)",
+      "image": "061.jpg",
+      "source_file": "Etteilla I Grimaud 1890/61.jpg",
+      "source_sha256": "061757a17480c527bf322c49dd2357fc228c7c696c66b84cb7c31609ddffdf00",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-061"
+    },
+    {
+      "card": "62 — Amitié (2 of Swords)",
+      "image": "062.jpg",
+      "source_file": "Etteilla I Grimaud 1890/62.jpg",
+      "source_sha256": "089fe26fe643f5ec3790b38cbca1d8d4cf640d1d47f4d5943286a5c677b1e416",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-062"
+    },
+    {
+      "card": "63 — Extrême (Ace of Swords)",
+      "image": "063.jpg",
+      "source_file": "Etteilla I Grimaud 1890/63.jpg",
+      "source_sha256": "8cc07634d0a7759193d4ad9ef58d954169286c950548f47737cf5b29ac7e3ca9",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-063"
+    },
+    {
+      "card": "64 — Homme brun (King of Coins)",
+      "image": "064.jpg",
+      "source_file": "Etteilla I Grimaud 1890/64.jpg",
+      "source_sha256": "04264aca8854ae3818867c8ebc2d4dd823649153b2e3344e30fbfebf30d3dd9f",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-064"
+    },
+    {
+      "card": "65 — Femme brune (Queen of Coins)",
+      "image": "065.jpg",
+      "source_file": "Etteilla I Grimaud 1890/65.jpg",
+      "source_sha256": "e1b54b89034e23a2e24b697b233d838490706d41a42c6eb33695c3c3c7cf3ed9",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-065"
+    },
+    {
+      "card": "66 — Utilité (Knight of Coins)",
+      "image": "066.jpg",
+      "source_file": "Etteilla I Grimaud 1890/66.jpg",
+      "source_sha256": "a2c92497ace668adf4831584a10d3d8951008c2e856b9c28bee4af8e5b866d86",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-066"
+    },
+    {
+      "card": "67 — Garçon brun (Page of Coins)",
+      "image": "067.jpg",
+      "source_file": "Etteilla I Grimaud 1890/67.jpg",
+      "source_sha256": "ac8eea386e9398ff62024c047ec54b7606dd1b7bebb2c8fd5d62326dd8ddf93c",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-067"
+    },
+    {
+      "card": "68 — La Maison (10 of Coins)",
+      "image": "068.jpg",
+      "source_file": "Etteilla I Grimaud 1890/68.jpg",
+      "source_sha256": "e7c8e285f3b8ff54e201085b435381e65811629849f96c2b67b122f3e7e1f4fb",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-068"
+    },
+    {
+      "card": "69 — Effet (9 of Coins)",
+      "image": "069.jpg",
+      "source_file": "Etteilla I Grimaud 1890/69.jpg",
+      "source_sha256": "bd08a2704c7992ca71bb30afcda7f2d9c2e8df1b638d399a7c760bbf4224d64a",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-069"
+    },
+    {
+      "card": "70 — Fille brune (8 of Coins)",
+      "image": "070.jpg",
+      "source_file": "Etteilla I Grimaud 1890/70.jpg",
+      "source_sha256": "42acc72ae77444c8125f61362828e0fb4dd2f020cac0570f593ae4ddce6d595e",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-070"
+    },
+    {
+      "card": "71 — Argent (7 of Coins)",
+      "image": "071.jpg",
+      "source_file": "Etteilla I Grimaud 1890/71.jpg",
+      "source_sha256": "7d0ee7b6e8e5a667bb86b4f876d279db7ffba9d152f3571a577c42ddb22a3ce5",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-071"
+    },
+    {
+      "card": "72 — Le Présent (6 of Coins)",
+      "image": "072.jpg",
+      "source_file": "Etteilla I Grimaud 1890/72.jpg",
+      "source_sha256": "8dd2fbb113bab413d9423f87e4d071fb9ac7d4159559e74b477f539e7a28f012",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-072"
+    },
+    {
+      "card": "73 — Amant, Amante (5 of Coins)",
+      "image": "073.jpg",
+      "source_file": "Etteilla I Grimaud 1890/73.jpg",
+      "source_sha256": "289ff39fa0b209b3550d91a8585c628a36faf7a8ae018f58e7dc06b8bae9f741",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-073"
+    },
+    {
+      "card": "74 — Un Présent (4 of Coins)",
+      "image": "074.jpg",
+      "source_file": "Etteilla I Grimaud 1890/74.jpg",
+      "source_sha256": "9e015f97374c8ef7e7edcff20de94eb7fa7bd3449791a123b8a3798d6806b42b",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-074"
+    },
+    {
+      "card": "75 — Noble (3 of Coins)",
+      "image": "075.jpg",
+      "source_file": "Etteilla I Grimaud 1890/75.jpg",
+      "source_sha256": "a9f56bcd1b561cf1e2ad015245b28c623449630303b9da3902fa6e25a4a82b76",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-075"
+    },
+    {
+      "card": "76 — Embarras (2 of Coins)",
+      "image": "076.jpg",
+      "source_file": "Etteilla I Grimaud 1890/76.jpg",
+      "source_sha256": "8f39b6d1897b9ade6ead93bf945bf3c631175326aea9879a642308215058217e",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-076"
+    },
+    {
+      "card": "77 — Parfait contentement (Ace of Coins)",
+      "image": "077.jpg",
+      "source_file": "Etteilla I Grimaud 1890/77.jpg",
+      "source_sha256": "c27d7c6bca5dc303ef6fd98d8f8ab89592f0c2d61b33d7103fae4bfb43835f71",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-077"
+    },
+    {
+      "card": "78 — Folie",
+      "image": "078.jpg",
+      "source_file": "Etteilla I Grimaud 1890/78.jpg",
+      "source_sha256": "5a3c682f3131c42b8487bf339dbd5913113a0e61f597ba7e4f9bff7167d56b23",
+      "dimensions": [
+        780,
+        1406
+      ],
+      "converted_or_resized": false,
+      "learn_url": "https://foolmade.art/archive/grand-etteilla/card-078"
+    }
+  ]
+}

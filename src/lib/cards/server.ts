@@ -1,12 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
-import { getSql } from "@/lib/db";
+import { getSql, withTransaction } from "@/lib/db";
 import { defaultCardArt } from "./art";
 import { CUSTOM_CARDS } from "./custom";
 import { deleteOwnedOpaque, saveOwnedTree } from "./owned-art";
 import { SEED_CARDS } from "./seed";
 import { publicGenerateError, velomereScriptPath } from "./script-path.mjs";
 import libraryPacks from "./library-cards.json";
+import { CATALOG_VERSION } from "./catalog-version";
+import { upgradeStandardDeck } from "./provision";
+import type { CatalogDeck } from "./library-plan";
 import { normalizeSuit, defaultSort, type Card, type CardInput } from "./types";
 import { cleanLearnUrl } from "@/lib/links";
 import { isDeveloperEmail } from "@/lib/auth/developer";
@@ -184,6 +187,7 @@ export type DeckRecord = {
   locked: boolean;
   active: boolean;
   cardCount: number;
+  catalogSlug: string | null;
 };
 
 async function seedDeck(deckId: number): Promise<void> {
@@ -217,88 +221,11 @@ async function seedDeck(deckId: number): Promise<void> {
   }
 }
 
-type LibraryCard = {
-  name: string;
-  suit: string;
-  rank: string;
-  keywords: string;
-  upright: string;
-  reversed: string;
-  image: string;
-  sortOrder: number;
-  imageScale: number;
-  imageX: number;
-  imageY: number;
-  imageRadius: number;
-};
-
-async function seedLibrary(deckId: number, cards: LibraryCard[]): Promise<void> {
-  const sql = await getSql();
-  for (const card of cards) {
-    try {
-      await sql.query(
-        `insert into cards (name, suit, rank, keywords, upright, reversed, image_url, is_seed, sort_order, image_scale, image_x, image_y, image_radius, deck_id)
-         select $1, $2, $3, $4, $5, $6, $7, true, $8, $9, $10, $11, $12, $13
-         where not exists (
-           select 1 from cards
-           where deck_id = $13 and is_seed is true and lower(name) = lower($1) and suit = $2
-         )`,
-        [
-          card.name.slice(0, 120),
-          card.suit.slice(0, 40),
-          card.rank.slice(0, 40),
-          card.keywords.slice(0, 240),
-          card.upright.slice(0, 4000),
-          card.reversed.slice(0, 4000),
-          card.image,
-          card.sortOrder,
-          card.imageScale,
-          card.imageX,
-          card.imageY,
-          card.imageRadius,
-          deckId,
-        ],
-      );
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (!/duplicate key|unique constraint/i.test(message)) throw error;
-    }
-  }
-}
-
 async function ensureLibraryDecks(userId: string): Promise<void> {
-  const sql = await getSql();
-  for (const pack of libraryPacks.decks) {
-    const existing = await sql.query<{ id: number; locked: boolean }>(
-      `select id, locked from decks where user_id = $1 and lower(name) = lower($2) order by id asc`,
-      [userId, pack.name],
-    );
-    let deckId = existing.find((deck) => deck.locked === true)?.id;
-    let fresh = false;
-    if (!deckId) {
-      const created = await sql.query<{ id: number }>(
-        `insert into decks (name, locked, active, user_id)
-         values ($1, true, false, $2)
-         returning id`,
-        [pack.name, userId],
-      );
-      deckId = created[0]?.id;
-      fresh = deckId != null;
-    }
-    if (!deckId) continue;
-    if (!fresh) {
-      const probe = await sql.query<{ count: number; current: boolean }>(
-        `select count(*)::int as count,
-                coalesce(bool_and(coalesce(image_url, '') like '%?v=4'), false) as current
-           from cards where deck_id = $1`,
-        [deckId],
-      );
-      const row = probe[0];
-      const ready = Number(row?.count ?? 0) === pack.cards.length && row?.current === true;
-      if (ready) continue;
-      await sql.query(`delete from cards where deck_id = $1`, [deckId]);
-    }
-    await seedLibrary(deckId, pack.cards as LibraryCard[]);
+  const packs = libraryPacks as { version?: string; decks: CatalogDeck[] };
+  if (packs.version !== CATALOG_VERSION) throw new Error("The standard library catalog is inconsistent.");
+  for (const pack of packs.decks) {
+    await withTransaction((sql) => upgradeStandardDeck(sql, userId, pack, CATALOG_VERSION));
   }
 }
 
@@ -373,7 +300,10 @@ async function ensureUserDecksNow(userId: string): Promise<void> {
   if (active.length === 0) {
     await sql.query(
       `update decks set active = true where user_id = $1 and id = (
-         select id from decks where user_id = $1 and locked is true and lower(name) = 'rider-waite-smith' order by id asc limit 1
+         select id from decks
+          where user_id = $1 and locked is true
+            and (catalog_slug = 'rider-waite-smith' or lower(name) in ('rider-waite-smith', 'rider–waite–smith'))
+          order by id asc limit 1
        )`,
       [userId],
     );
@@ -444,8 +374,8 @@ export const listDecks = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
   await ensureUserDecks(context.userId);
   const sql = await getSql();
-  const rows = await sql.query<{ id: number; name: string; locked: boolean; active: boolean; card_count: number }>(
-    `select id, name, locked, active,
+  const rows = await sql.query<{ id: number; name: string; locked: boolean; active: boolean; card_count: number; catalog_slug: string | null }>(
+    `select id, name, locked, active, catalog_slug,
             (select count(*)::int from cards where deck_id = decks.id) as card_count
        from decks where user_id = $1 order by locked desc, id asc`,
     [context.userId],
@@ -456,6 +386,7 @@ export const listDecks = createServerFn({ method: "GET" })
     locked: row.locked === true,
     active: row.active === true,
     cardCount: Number(row.card_count ?? 0),
+    catalogSlug: row.catalog_slug,
   })) satisfies DeckRecord[];
 });
 
@@ -486,6 +417,7 @@ export const createDeck = createServerFn({ method: "POST" })
       locked: false,
       active: false,
       cardCount: 0,
+      catalogSlug: null,
     } satisfies DeckRecord;
   });
 
@@ -880,7 +812,10 @@ export const deleteDeck = createServerFn({ method: "POST" })
       await sql.query(`update decks set active = false where user_id = $1`, [context.userId]);
       await sql.query(
         `update decks set active = true where user_id = $1 and id = (
-           select id from decks where user_id = $1 and locked is true and lower(name) = 'rider-waite-smith' order by id asc limit 1
+           select id from decks
+            where user_id = $1 and locked is true
+              and (catalog_slug = 'rider-waite-smith' or lower(name) in ('rider-waite-smith', 'rider–waite–smith'))
+            order by id asc limit 1
          )`,
         [context.userId],
       );
