@@ -6,6 +6,12 @@ const JOURNAL_LEGACY_KEY = "solace-journal-access";
 const VOICE_KEY = "solace-spoken-voice";
 const SPEAK_KEY = "solace-speak-replies";
 const RATE_KEY = "solace-speak-rate";
+const LISTEN_KEY = "solace-listen-seconds";
+
+export const LISTEN_SECONDS_DEFAULT = 10;
+export const LISTEN_SECONDS_MIN = 1;
+export const LISTEN_SECONDS_MAX = 120;
+export const SILENCE_TO_SEND_SECONDS = 3;
 
 export const JOURNAL_ACCESS_KEYS = ["card", "dream", "ritual", "solace"] as const;
 export type JournalAccessKey = (typeof JOURNAL_ACCESS_KEYS)[number];
@@ -153,6 +159,23 @@ export function rememberRate(rate: number) {
   window.localStorage.setItem(RATE_KEY, String(next));
 }
 
+export function clampListenSeconds(value: unknown) {
+  const raw = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(raw)) return LISTEN_SECONDS_DEFAULT;
+  return Math.min(LISTEN_SECONDS_MAX, Math.max(LISTEN_SECONDS_MIN, Math.round(raw)));
+}
+
+export function listenSeconds() {
+  if (typeof window === "undefined") return LISTEN_SECONDS_DEFAULT;
+  const stored = window.localStorage.getItem(LISTEN_KEY);
+  if (stored == null || stored.trim() === "") return LISTEN_SECONDS_DEFAULT;
+  return clampListenSeconds(stored);
+}
+
+export function rememberListenSeconds(seconds: number) {
+  window.localStorage.setItem(LISTEN_KEY, String(clampListenSeconds(seconds)));
+}
+
 export function isElevenVoice(voice: { name?: string; voiceURI?: string; lang?: string }) {
   return `${voice.name ?? ""} ${voice.voiceURI ?? ""} ${voice.lang ?? ""}`.toLowerCase().includes("eleven");
 }
@@ -220,12 +243,20 @@ type Listener = {
   interimResults: boolean;
   continuous: boolean;
   onresult: ((event: HeardEvent) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
   abort: () => void;
 };
+
+function joinedSpeech(base: string, extra: string) {
+  const left = base.replace(/\s+/g, " ").trim();
+  const right = extra.replace(/\s+/g, " ").trim();
+  if (!right) return left;
+  if (!left || right.startsWith(left) || left.endsWith(right)) return right.startsWith(left) ? right : left;
+  return `${left} ${right}`;
+}
 
 export function canHear() {
   if (typeof window === "undefined") return false;
@@ -233,30 +264,99 @@ export function canHear() {
   return Boolean(host.SpeechRecognition || host.webkitSpeechRecognition);
 }
 
-export function hear(onText: (text: string, final: boolean) => void, onEnd: () => void) {
+export type HearEnd = "idle" | "sent" | "error" | "closed";
+
+export function hear(onText: (text: string, final: boolean) => void, onEnd: (reason: HearEnd) => void) {
   const host = window as Window & { SpeechRecognition?: new () => Listener; webkitSpeechRecognition?: new () => Listener };
   const Ctor = host.SpeechRecognition || host.webkitSpeechRecognition;
   if (!Ctor) return null;
-  const recognition = new Ctor();
-  recognition.lang = "en-US";
-  recognition.interimResults = true;
-  recognition.continuous = false;
-  recognition.onresult = (event) => {
-    let text = "";
-    let final = false;
-    for (let index = event.resultIndex; index < event.results.length; index += 1) {
-      const piece = event.results[index];
-      text += piece?.[0]?.transcript ?? "";
-      if (piece?.isFinal) final = true;
+  const idleWait = listenSeconds() * 1000;
+  const silenceWait = SILENCE_TO_SEND_SECONDS * 1000;
+  const startedAt = Date.now();
+  let stopped = false;
+  let spoke = false;
+  let committed = "";
+  let current = "";
+  let session: Listener | null = null;
+  let idle = 0;
+  let silence = 0;
+  let restart = 0;
+
+  const heardNow = () => joinedSpeech(committed, current);
+
+  const finish = (reason: HearEnd) => {
+    if (stopped) return;
+    stopped = true;
+    window.clearTimeout(idle);
+    window.clearTimeout(silence);
+    window.clearTimeout(restart);
+    const heard = heardNow();
+    const live = session;
+    session = null;
+    try {
+      live?.abort();
+    } catch {
+      /* The browser already closed this session. */
     }
-    onText(text.trim(), final);
+    if (reason === "sent" && heard) onText(heard, true);
+    onEnd(reason);
   };
-  recognition.onerror = () => onEnd();
-  recognition.onend = () => onEnd();
-  try {
-    recognition.start();
-  } catch {
+
+  const begin = () => {
+    if (stopped) return false;
+    const recognition = new Ctor();
+    recognition.lang = "en-US";
+    recognition.interimResults = true;
+    recognition.continuous = true;
+    recognition.onresult = (event) => {
+      if (stopped) return;
+      let piece = "";
+      for (let index = 0; index < event.results.length; index += 1) {
+        piece += `${event.results[index]?.[0]?.transcript ?? ""} `;
+      }
+      const before = heardNow();
+      current = piece.trim();
+      const heard = heardNow();
+      if (!heard || heard === before) return;
+      spoke = true;
+      window.clearTimeout(idle);
+      onText(heard, false);
+      window.clearTimeout(silence);
+      const remaining = Math.max(0, idleWait - (Date.now() - startedAt));
+      silence = window.setTimeout(() => finish("sent"), Math.max(silenceWait, remaining));
+    };
+    recognition.onerror = (event) => {
+      if (stopped) return;
+      const code = event?.error ?? "";
+      if (code === "not-allowed" || code === "service-not-allowed" || code === "audio-capture") finish("error");
+    };
+    recognition.onend = () => {
+      if (stopped) return;
+      if (current) {
+        committed = heardNow();
+        current = "";
+      }
+      restart = window.setTimeout(begin, 200);
+    };
+    session = recognition;
+    try {
+      recognition.start();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  idle = window.setTimeout(() => {
+    if (!spoke) finish("idle");
+  }, idleWait);
+  if (!begin()) {
+    stopped = true;
+    window.clearTimeout(idle);
     return null;
   }
-  return recognition;
+  return {
+    stop: () => finish("sent"),
+    abort: () => finish("closed"),
+  };
 }

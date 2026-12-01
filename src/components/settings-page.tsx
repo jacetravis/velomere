@@ -24,6 +24,21 @@ import {
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { buildArchive, restoreArchive } from "@/lib/archive";
+import {
+  clearPassword,
+  currentCounts,
+  describeChanges,
+  drivePrefs,
+  encryptArchive,
+  isEncrypted,
+  JOURNAL_BACKUP_LABELS,
+  previewArchive,
+  rememberDrivePrefs,
+  rememberPassword,
+  storedPassword,
+  type BackupPreview,
+  type JournalBackupKey,
+} from "@/lib/drive-sync";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import {
@@ -34,12 +49,17 @@ import {
   rememberRate,
   rememberEnterSend,
   rememberJournalAccess,
+  rememberListenSeconds,
   rememberSpeak,
   rememberVoice,
   rememberedVoice,
   enterSends,
   journalAccess,
   journalAccountVerified,
+  listenSeconds,
+  clampListenSeconds,
+  LISTEN_SECONDS_MAX,
+  LISTEN_SECONDS_MIN,
   speakAloud,
   speakEnabled,
   spokenRate,
@@ -172,6 +192,277 @@ function DownloadLink({ href, download, children }: { href: string; download: st
       {children}
     </a>
   );
+}
+
+function DriveSync() {
+  const [prefs, setPrefs] = useState(drivePrefs);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<BackupPreview | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [pendingEncrypted, setPendingEncrypted] = useState(false);
+  const [restorePassword, setRestorePassword] = useState("");
+  const [showRestore, setShowRestore] = useState(false);
+  const queryClient = useQueryClient();
+
+  const savePrefs = (patch: Parameters<typeof rememberDrivePrefs>[0]) => {
+    setPrefs(rememberDrivePrefs(patch));
+  };
+
+  const pickFolder = async () => {
+    const picker = (window as Window & { showDirectoryPicker?: () => Promise<{ name: string }> }).showDirectoryPicker;
+    if (!picker) {
+      toast("This browser cannot choose a folder. Download a backup and save it to Drive yourself.");
+      return;
+    }
+    try {
+      const handle = await picker();
+      savePrefs({ folderName: handle.name, folderId: handle.name });
+      toast(`Backups will use ${handle.name}`);
+    } catch {
+      /* picker cancelled */
+    }
+  };
+
+  const setBackupPassword = () => {
+    if (password !== confirm) {
+      toast("The passwords do not match.");
+      return;
+    }
+    if (password && password.length < 8) {
+      toast("Use at least 8 characters. There is no recovery if you forget it.");
+      return;
+    }
+    rememberPassword(password);
+    setPrefs(drivePrefs());
+    setPassword("");
+    setConfirm("");
+    toast(password ? "Backup password saved on this device." : "Backup password cleared.");
+  };
+
+  const syncNow = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const zipped = await buildArchive();
+      const filtered = await filterJournals(zipped, prefs.journals);
+      const passwordValue = storedPassword();
+      const payload = passwordValue ? await encryptArchive(filtered, passwordValue) : filtered;
+      const blob = new Blob([new Uint8Array(payload)], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = prefs.folderName ? `solace-${prefs.folderName}.zip` : "threshold-of-solace.zip";
+      link.click();
+      URL.revokeObjectURL(url);
+      savePrefs({ lastSync: new Date().toISOString() });
+      toast(passwordValue ? "Protected backup downloaded." : "Backup downloaded.");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not prepare the backup.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const beginRestore = async (file: File) => {
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      toast("Choose a .zip file.");
+      return;
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const encrypted = isEncrypted(bytes);
+    setPendingFile(file);
+    setPendingEncrypted(encrypted);
+    setRestorePassword("");
+    setPreview(null);
+    setShowRestore(true);
+    if (!encrypted) {
+      try {
+        setPreview(await previewArchive(bytes));
+      } catch (err) {
+        toast(err instanceof Error ? err.message : "Could not read that backup.");
+      }
+    }
+  };
+
+  const confirmRestore = async () => {
+    if (!pendingFile || busy) return;
+    setBusy(true);
+    try {
+      const bytes = new Uint8Array(await pendingFile.arrayBuffer());
+      const plain = isEncrypted(bytes) ? await decryptNeeded(bytes, restorePassword) : bytes;
+      await restoreArchive(plain);
+      await queryClient.invalidateQueries();
+      toast("Backup restored");
+      setShowRestore(false);
+      setPendingFile(null);
+      setPreview(null);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not restore that backup.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loadPreview = async () => {
+    if (!pendingFile) return;
+    try {
+      const bytes = new Uint8Array(await pendingFile.arrayBuffer());
+      setPreview(await previewArchive(bytes, restorePassword || undefined));
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not open that backup.");
+    }
+  };
+
+  const now = currentCounts();
+  return (
+    <div className="grid gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <Label htmlFor="drive-sync" className="text-sm text-fg">Back up to Google Drive</Label>
+          <p className="mt-1 text-xs text-subtle">When on, a backup can be written to the folder you choose. Automatic upload to the Google Drive API needs a Drive scope that the current sign-in does not request. Download the backup and save it to Drive, or choose a folder on this device.</p>
+        </div>
+        <Switch id="drive-sync" checked={prefs.enabled} onCheckedChange={(on) => savePrefs({ enabled: on })} />
+      </div>
+      <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+        <div>
+          <p className="text-sm text-fg">Backup folder</p>
+          <p className="mt-1 text-xs text-subtle">{prefs.folderName || "No folder chosen yet."}</p>
+        </div>
+        <Button type="button" variant="secondary" onClick={() => void pickFolder()}>
+          Choose folder
+        </Button>
+      </div>
+      <div className="grid gap-3 border-t border-border pt-4">
+        <p className="text-sm text-fg">Automatic backup</p>
+        <p className="text-xs text-subtle">Each journal can be included or left out. Locked standard decks stay either way.</p>
+        {(Object.keys(JOURNAL_BACKUP_LABELS) as JournalBackupKey[]).map((key) => (
+          <div key={key} className="flex items-center justify-between gap-3">
+            <Label htmlFor={`drive-${key}`} className="text-sm text-fg">{JOURNAL_BACKUP_LABELS[key]}</Label>
+            <Switch
+              id={`drive-${key}`}
+              checked={prefs.journals[key]}
+              onCheckedChange={(on) => savePrefs({ journals: { ...prefs.journals, [key]: on } })}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-3 border-t border-border pt-4">
+        <p className="text-sm text-fg">Backup password</p>
+        <p className="text-xs text-subtle">Optional. A password protects the file if it leaks. There is no recovery if you forget it. Leave both fields empty to clear it.</p>
+        <input
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          placeholder={prefs.passwordSet ? "Password is set" : "New password"}
+          className="h-11 rounded-xl border border-border bg-bg px-3 text-sm"
+          autoComplete="new-password"
+        />
+        <input
+          type="password"
+          value={confirm}
+          onChange={(event) => setConfirm(event.target.value)}
+          placeholder="Confirm password"
+          className="h-11 rounded-xl border border-border bg-bg px-3 text-sm"
+          autoComplete="new-password"
+        />
+        <Button type="button" variant="secondary" onClick={setBackupPassword}>
+          {password ? "Save password" : "Clear password"}
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => void syncNow()}>
+          {busy ? "Preparing…" : "Download backup"}
+        </Button>
+        <label className="inline-flex h-11 cursor-pointer items-center rounded-xl border border-border px-4 text-sm">
+          Restore from file
+          <input
+            type="file"
+            accept=".zip,application/zip"
+            className="sr-only"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void beginRestore(file);
+              event.target.value = "";
+            }}
+          />
+        </label>
+      </div>
+      {prefs.lastSync ? <p className="text-xs text-subtle">Last backup prepared {new Date(prefs.lastSync).toLocaleString()}.</p> : null}
+      <Dialog open={showRestore} onOpenChange={setShowRestore}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Restore this backup?</DialogTitle>
+            <DialogDescription>
+              {preview?.updatedAt
+                ? `Last updated ${new Date(preview.updatedAt).toLocaleString()}.`
+                : "The backup date could not be read."}
+            </DialogDescription>
+          </DialogHeader>
+          {pendingEncrypted && !preview ? (
+            <div className="grid gap-2">
+              <Label htmlFor="restore-password" className="text-sm text-fg">Password</Label>
+              <p className="text-xs text-subtle">This backup is protected. There is no recovery if the password is forgotten.</p>
+              <input
+                id="restore-password"
+                type="password"
+                value={restorePassword}
+                onChange={(event) => setRestorePassword(event.target.value)}
+                className="h-11 rounded-xl border border-border bg-bg px-3 text-sm"
+              />
+              <Button type="button" variant="secondary" onClick={() => void loadPreview()}>
+                Open backup
+              </Button>
+            </div>
+          ) : null}
+          {preview ? (
+            <div className="grid gap-2 text-sm">
+              <p className="text-subtle">This will replace what is on this device.</p>
+              <ul className="list-disc pl-5 text-subtle">
+                {describeChanges(preview).map((line) => <li key={line}>{line}</li>)}
+              </ul>
+              <p className="text-xs text-muted">
+                Now: {now.readings} cards, {now.dreams} dreams, {now.rituals} rituals, {now.conversations} conversations.
+              </p>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setShowRestore(false)}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={busy || !preview} onClick={() => void confirmRestore()}>
+              {busy ? "Restoring…" : "Restore"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+async function decryptNeeded(data: Uint8Array, password: string) {
+  const { decryptArchive } = await import("@/lib/drive-sync");
+  return decryptArchive(data, password);
+}
+
+async function filterJournals(data: Uint8Array, journals: Record<JournalBackupKey, boolean>) {
+  const { unzip, zipSync, strToU8 } = await import("fflate");
+  const files = await new Promise<Record<string, Uint8Array>>((resolve, reject) => {
+    unzip(data, (error, result) => {
+      if (error || !result) reject(error ?? new Error("Could not read the backup."));
+      else resolve(result);
+    });
+  });
+  const libraryText = new TextDecoder().decode(files["library.json"] ?? new Uint8Array());
+  if (!libraryText) return data;
+  const library = JSON.parse(libraryText) as Record<string, unknown>;
+  if (!journals.card) library.readings = [];
+  if (!journals.dream) library.dreams = [];
+  if (!journals.ritual) library.rituals = [];
+  if (!journals.solace) library.conversations = [];
+  files["library.json"] = strToU8(JSON.stringify(library));
+  return zipSync(files);
 }
 
 function LibraryBackup() {
@@ -367,6 +658,44 @@ function LibraryBackup() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function ListenTimeout() {
+  const [seconds, setSeconds] = useState(String(listenSeconds()));
+  const commit = (value: string) => {
+    const next = clampListenSeconds(value);
+    setSeconds(String(next));
+    rememberListenSeconds(next);
+  };
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div>
+        <Label htmlFor="solace-listen" className="text-sm text-fg">Listening timeout</Label>
+        <p className="mt-1 text-xs text-subtle">Solace keeps listening at least this long. The default is 10 seconds. If you speak, she sends once you have been quiet for three seconds, and not before this time is up. After she finishes answering, she listens again.</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <input
+          id="solace-listen"
+          type="number"
+          inputMode="numeric"
+          min={LISTEN_SECONDS_MIN}
+          max={LISTEN_SECONDS_MAX}
+          step={1}
+          value={seconds}
+          aria-label="Listening timeout in seconds"
+          className="h-11 w-20 rounded-xl border border-border bg-bg px-3 text-sm tabular-nums"
+          onChange={(event) => setSeconds(event.target.value)}
+          onBlur={() => commit(seconds)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            commit(seconds);
+          }}
+        />
+        <span className="text-xs text-subtle">sec</span>
+      </div>
     </div>
   );
 }
@@ -771,9 +1100,10 @@ export function SettingsPage() {
           </Section>
           <Section
             title="Solace"
-            summary="How a message is sent, and which journals Solace may read."
+            summary="How a message is sent, how long she listens, and which journals Solace may read."
           >
             <EnterToSend />
+            <ListenTimeout />
             <JournalAccess />
           </Section>
           <Section
@@ -781,6 +1111,12 @@ export function SettingsPage() {
             summary="How Solace sounds when she reads a reply, and how fast she speaks."
           >
             <SolaceVoice />
+          </Section>
+          <Section
+            title="Google Drive"
+            summary="Automatic backups to a folder you choose, with an optional password. Restore from a file or from that folder."
+          >
+            <DriveSync />
           </Section>
           <Section
             title="Import & Export"

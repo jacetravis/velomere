@@ -119,7 +119,10 @@ export function SolacePage() {
   const endRef = useRef<HTMLDivElement>(null);
   const spokenRef = useRef(messages[messages.length - 1]?.id ?? "");
   const speakNext = useRef(false);
-  const handsFree = useRef(false);
+  const followVoice = useRef(true);
+  const hearingRef = useRef(false);
+  const resumeTimer = useRef(0);
+  const startedListen = useRef(false);
   const ear = useRef<{ stop: () => void; abort: () => void } | null>(null);
   const back = wayBack(shared?.source ?? null, journalId, resumed === true);
   const canSpeak = resumed === true || Boolean(vowAt);
@@ -155,42 +158,70 @@ export function SolacePage() {
 
   useEffect(() => {
     return () => {
+      window.clearTimeout(resumeTimer.current);
       stopSpeaking();
       ear.current?.abort();
     };
   }, []);
 
-  const listen = () => {
-    if (hearing) {
-      handsFree.current = false;
-      ear.current?.stop();
-      setHearing(false);
-      return;
-    }
-    stopSpeaking();
+  const resumeListening = () => {
+    window.clearTimeout(resumeTimer.current);
+    resumeTimer.current = window.setTimeout(() => {
+      if (!followVoice.current || busyRef.current || hearingRef.current) return;
+      openEar(false);
+    }, 300);
+  };
+
+  const openEar = (manual: boolean) => {
+    if (hearingRef.current || ear.current || busyRef.current || !canSpeak) return;
     const recognition = hear(
       (text, final) => {
         setDraft(text);
         if (!final || !text) return;
-        handsFree.current = true;
         setDraft("");
         void send(text);
       },
-      () => {
+      (reason) => {
         ear.current = null;
+        hearingRef.current = false;
         setHearing(false);
+        if (reason === "error" && manual) {
+          followVoice.current = false;
+          toast(canHear() ? "The microphone didn't open." : "This browser can't hear you yet.");
+        }
       },
     );
     if (!recognition) {
-      toast(canHear() ? "The microphone didn't open." : "This browser can't hear you yet.");
+      if (manual) {
+        followVoice.current = false;
+        toast(canHear() ? "The microphone didn't open." : "This browser can't hear you yet.");
+      }
       return;
     }
     ear.current = recognition;
+    hearingRef.current = true;
     setHearing(true);
   };
 
+  const listen = () => {
+    if (hearingRef.current) {
+      followVoice.current = false;
+      window.clearTimeout(resumeTimer.current);
+      ear.current?.abort();
+      return;
+    }
+    followVoice.current = true;
+    stopSpeaking();
+    openEar(true);
+  };
+
   useEffect(() => {
-    if (!speakReplies || !canSpeakAloud()) return;
+    if (!canSpeak || startedListen.current) return;
+    startedListen.current = true;
+    if (followVoice.current) openEar(false);
+  }, [canSpeak]);
+
+  useEffect(() => {
     const last = messages[messages.length - 1];
     if (!last || last.role !== "assistant" || spokenRef.current === last.id) return;
     if (!speakNext.current) {
@@ -199,9 +230,13 @@ export function SolacePage() {
     }
     speakNext.current = false;
     spokenRef.current = last.id;
-    speakAloud(last.content, () => {
-      if (handsFree.current) listen();
-    });
+    if (speakReplies && canSpeakAloud()) {
+      speakAloud(last.content, () => {
+        if (followVoice.current) resumeListening();
+      });
+      return;
+    }
+    if (followVoice.current) resumeListening();
   }, [messages, speakReplies]);
 
   const liveOperation = (): PendingOperation => ({
@@ -233,7 +268,7 @@ export function SolacePage() {
     const note = (spoken ?? draft).trim();
     const state = useSolace.getState();
     if (!note || sending || busyRef.current || !(state.resumed || state.vowAt)) return;
-    if (spoken == null) handsFree.current = false;
+    ear.current?.abort();
     stopSpeaking();
     undoRef.current = null;
     setCanUndo(false);
