@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import type { UploadConsent } from "@/lib/consent";
 import { cleanWebsite, youtubeId } from "@/lib/links";
 import { useSolace } from "@/lib/solace/store";
-import type { Sitting } from "@/lib/solace/sitting";
+import { SOLACE_CONTEXT_LIMIT, type Sitting } from "@/lib/solace/sitting";
 import { cleanOrigin, sameOrigin, type ConversationOrigin } from "@/lib/solace/origin";
 import { saveCurrentThread, threadNeedsSave } from "@/lib/solace/thread";
 import { cn } from "@/lib/utils";
@@ -113,7 +113,7 @@ export function ChatWithSolace({
   const open = () => {
     const state = useSolace.getState();
     const title = sitting.title.slice(0, 120);
-    const detail = sitting.detail.slice(0, 6000);
+    const detail = sitting.detail.slice(0, SOLACE_CONTEXT_LIMIT);
     const nextSource = cleanOrigin(source ?? sitting.source);
     const same =
       state.shared?.title === title &&

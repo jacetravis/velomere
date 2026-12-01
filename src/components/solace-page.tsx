@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Label } from "@/components/ui/label";
 import { listCards, listDecks, setActiveDeck } from "@/lib/cards/server";
@@ -36,6 +37,7 @@ import {
   hear,
   speakAloud,
   speakEnabled,
+  rememberSpeak,
   stopSpeaking,
 } from "@/lib/solace/speech";
 import { cn } from "@/lib/utils";
@@ -70,6 +72,7 @@ export function SolacePage() {
   const messages = useSolace((s) => s.messages);
   const shared = useSolace((s) => s.shared);
   const pushTurn = useSolace((s) => s.pushTurn);
+  const setMessages = useSolace((s) => s.setMessages);
   const clearMessages = useSolace((s) => s.clearMessages);
   const journalId = useSolace((s) => s.journalId);
   const resumed = useSolace((s) => s.resumed);
@@ -82,6 +85,10 @@ export function SolacePage() {
   const [remap, setRemap] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [pendingEdit, setPendingEdit] = useState<{ id: string; text: string } | null>(null);
+  const [pendingRegen, setPendingRegen] = useState<string | null>(null);
   const unsaved = threadNeedsSave(messages, journalId);
   const unsavedRef = useRef(unsaved);
   unsavedRef.current = unsaved;
@@ -171,6 +178,7 @@ export function SolacePage() {
     const sitting = useSolace.getState().shared;
     const prior = useSolace.getState().messages;
     setDraft("");
+    setMenuId(null);
     setSending(true);
     const history = [...prior, { role: "user" as const, content: note }];
     pushTurn("user", note);
@@ -191,6 +199,74 @@ export function SolacePage() {
     } finally {
       setSending(false);
     }
+  };
+
+  const answer = async (history: { role: "user" | "assistant"; content: string }[]) => {
+    const sitting = useSolace.getState().shared;
+    stopSpeaking();
+    setSending(true);
+    speakNext.current = speakReplies;
+    try {
+      const reply = await askSolace({
+        data: {
+          name: "Solace",
+          personality: "",
+          context: sitting ? [sitting.title, sitting.detail].filter(Boolean).join("\n") : "",
+          journal: journalForSolace(),
+          messages: history.slice(-THREAD_LIMIT),
+        },
+      });
+      pushTurn("assistant", reply.text, "Solace");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Couldn’t answer just now.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const commitEdit = () => {
+    const pending = pendingEdit;
+    const text = pending?.text.trim() ?? "";
+    if (!pending || !text || sending) return;
+    const current = useSolace.getState().messages;
+    const index = current.findIndex((item) => item.id === pending.id);
+    if (index < 0 || current[index]?.role !== "user") return;
+    const next = current.slice(0, index + 1).map((item, itemIndex) => (itemIndex === index ? { ...item, content: text } : item));
+    setMessages(next);
+    setPendingEdit(null);
+    setMenuId(null);
+    void answer(next.map((item) => ({ role: item.role, content: item.content })));
+  };
+
+  const commitDelete = () => {
+    const id = pendingDelete;
+    if (!id || sending) return;
+    const current = useSolace.getState().messages;
+    const index = current.findIndex((item) => item.id === id);
+    if (index < 0 || current[index]?.role !== "user") return;
+    stopSpeaking();
+    setMessages(current.slice(0, index));
+    setPendingDelete(null);
+    setMenuId(null);
+  };
+
+  const commitRegen = () => {
+    const id = pendingRegen;
+    if (!id || sending) return;
+    const current = useSolace.getState().messages;
+    const index = current.findIndex((item) => item.id === id);
+    if (index < 0 || current[index]?.role !== "assistant") return;
+    const prior = current.slice(0, index);
+    const last = prior[prior.length - 1];
+    if (!last || last.role !== "user") {
+      toast("There's no message here to answer again.");
+      setPendingRegen(null);
+      return;
+    }
+    setMessages(prior);
+    setPendingRegen(null);
+    setMenuId(null);
+    void answer(prior.map((item) => ({ role: item.role, content: item.content })));
   };
 
   const keep = () => {
@@ -436,19 +512,75 @@ export function SolacePage() {
         {messages.length === 0 && !sending && !settled ? (
           <p className="text-sm leading-relaxed text-muted">The threshold is open. Ask, or set down what is on your mind.</p>
         ) : null}
-        {messages.map((turn) => (
-          <div key={turn.id} className={cn("flex", turn.role === "user" ? "justify-end" : "justify-start")}>
-            <div
-              className={cn(
-                "max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed",
-                turn.role === "user" ? "whitespace-pre-wrap bg-fg text-bg" : "bg-surface text-fg shadow-border",
-              )}
-            >
-              {turn.role === "assistant" ? <p className="mb-1 font-display text-base tracking-tight">Solace</p> : null}
-              {turn.role === "assistant" ? <SolaceMarkdown text={turn.content} /> : turn.content}
+        {messages.map((turn) => {
+          const open = menuId === turn.id;
+          return (
+            <div key={turn.id} className={cn("flex flex-col", turn.role === "user" ? "items-end" : "items-start")}>
+              <div
+                role="button"
+                tabIndex={0}
+                aria-expanded={open}
+                className={cn(
+                  "max-w-[85%] rounded-2xl px-4 py-3 text-left text-sm leading-relaxed",
+                  turn.role === "user" ? "whitespace-pre-wrap bg-fg text-bg" : "bg-surface text-fg shadow-border",
+                )}
+                onClick={() => {
+                  if (sending) return;
+                  setMenuId(open ? null : turn.id);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" && event.key !== " ") return;
+                  event.preventDefault();
+                  if (sending) return;
+                  setMenuId(open ? null : turn.id);
+                }}
+              >
+                {turn.role === "assistant" ? <p className="mb-1 font-display text-base tracking-tight">Solace</p> : null}
+                {turn.role === "assistant" ? <SolaceMarkdown text={turn.content} /> : turn.content}
+              </div>
+              {open ? (
+                <div className="mt-1 flex gap-2">
+                  {turn.role === "user" ? (
+                    <>
+                      <button
+                        type="button"
+                        className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg"
+                        onClick={() => setPendingEdit({ id: turn.id, text: turn.content })}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-full border border-border px-3 py-1 text-sm text-red-500 hover:text-red-400"
+                        onClick={() => setPendingDelete(turn.id)}
+                      >
+                        Delete
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40"
+                        disabled={!canSpeakAloud()}
+                        onClick={() => speakAloud(turn.content)}
+                      >
+                        Read aloud
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg"
+                        onClick={() => setPendingRegen(turn.id)}
+                      >
+                        Regenerate
+                      </button>
+                    </>
+                  )}
+                </div>
+              ) : null}
             </div>
-          </div>
-        ))}
+          );
+        })}
         {sending ? <p className="text-sm text-subtle">Solace is listening…</p> : null}
         <div ref={endRef} />
       </div>
@@ -491,6 +623,19 @@ export function SolacePage() {
               {hearing ? <Square className="size-3.5" /> : <Mic className="size-3.5" />}
               {hearing ? "Listening" : "Speak"}
             </button>
+            <label className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-sm text-fg/80">
+              Read aloud
+              <Switch
+                checked={speakReplies}
+                disabled={!canSpeakAloud()}
+                aria-label="Read replies aloud"
+                onCheckedChange={(on) => {
+                  setSpeakReplies(on);
+                  rememberSpeak(on);
+                  if (!on) stopSpeaking();
+                }}
+              />
+            </label>
             <button
               type="button"
               className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40"
@@ -509,6 +654,62 @@ export function SolacePage() {
             </button>
         </div>
       </form>
+      <Dialog open={pendingEdit != null} onOpenChange={(next) => !next && setPendingEdit(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit this message?</DialogTitle>
+            <DialogDescription>Solace will answer again from this message. Everything after it in the thread is removed.</DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={pendingEdit?.text ?? ""}
+            maxLength={NOTE_LIMIT}
+            rows={4}
+            className="min-h-28"
+            aria-label="Edited message"
+            onChange={(event) => setPendingEdit((current) => (current ? { ...current, text: event.target.value } : current))}
+          />
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setPendingEdit(null)}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={!pendingEdit?.text.trim() || sending} onClick={commitEdit}>
+              Save and continue
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={pendingDelete != null} onOpenChange={(next) => !next && setPendingDelete(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete this message?</DialogTitle>
+            <DialogDescription>The conversation returns to the point before this message. Later messages in the thread are removed.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setPendingDelete(null)}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={sending} onClick={commitDelete}>
+              Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={pendingRegen != null} onOpenChange={(next) => !next && setPendingRegen(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ask Solace again?</DialogTitle>
+            <DialogDescription>This reply is replaced. Everything after it in the thread is removed.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setPendingRegen(null)}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={sending} onClick={commitRegen}>
+              Regenerate
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={confirmClear} onOpenChange={(next) => !next && setConfirmClear(false)}>
         <DialogContent>
           <DialogHeader>

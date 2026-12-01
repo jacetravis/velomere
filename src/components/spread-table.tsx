@@ -22,13 +22,65 @@ import { useSpreads } from "@/lib/spreads/store";
 import { applyDeliver, applyDrawWaiting, applyFlip, applyGather, pausePhysical, physicalSpread, physicalState, setPhysicalReading, subscribePhysical } from "@/lib/physical-deck/runtime";
 import { displayedTableReading, resumeTableReading } from "@/lib/physical-deck/table-reading";
 import { useJournal } from "@/lib/journal/store";
-import { cardSitting } from "@/lib/solace/sitting";
+import { cardSitting, SOLACE_CONTEXT_LIMIT } from "@/lib/solace/sitting";
 import { useSolace } from "@/lib/solace/store";
 
 function meaningFor(angle: number, upright: string, reversed: string) {
   if (angle === 180) return reversed.trim() ? reversed : "This deck has no separate reversed meaning for this card.";
   if (angle === 90 || angle === 270) return upright;
   return upright;
+}
+
+function spreadForSolace(session: Session): string {
+  const header = [
+    `Spread: ${session.spread.name}`,
+    session.pullReason ? `Reason for the pull: ${session.pullReason}` : "",
+    session.spread.description,
+    `Question: ${session.spread.openingQuestion}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const cards = session.assignments.slice().sort((a, b) => a.positionOrder - b.positionOrder);
+  const blocks = cards.map((item) => {
+    const position = session.spread.positions.find((entry) => entry.id === item.positionId);
+    const angle = item.physicalAngle;
+    const orientation = angle === 180 ? "reversed" : angle === 90 || angle === 270 ? `${angle}°` : "upright";
+    return {
+      head: [
+        `${item.positionOrder}. ${position?.name ?? "Position"} — ${item.cardName} (${orientation})`,
+        position?.question ? `Position asks: ${position.question}` : "",
+        item.keywords ? `Keywords: ${item.keywords}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      used: meaningFor(angle, item.upright, item.reversed),
+      other: angle === 180 ? item.upright : item.reversed,
+      note: position?.angleNotes[String(angle) as "0" | "90" | "180" | "270"] ?? "",
+    };
+  });
+  const assemble = (limit: number, includeOther: boolean) => {
+    const body = blocks
+      .map((block) =>
+        [
+          block.head,
+          `Meaning: ${block.used.slice(0, limit)}`,
+          includeOther && block.other.trim() ? `Other orientation: ${block.other.slice(0, limit)}` : "",
+          block.note ? `Angle note: ${block.note}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      )
+      .join("\n\n");
+    return [header, body].filter(Boolean).join("\n\n");
+  };
+  const full = assemble(8000, true);
+  if (full.length <= SOLACE_CONTEXT_LIMIT) return full;
+  const compact = assemble(4000, false);
+  if (compact.length <= SOLACE_CONTEXT_LIMIT) {
+    return `${compact}\n\nSome wording was shortened so the whole spread could be sent.`;
+  }
+  const per = Math.max(240, Math.floor((SOLACE_CONTEXT_LIMIT - header.length - 240) / Math.max(1, blocks.length)));
+  return `${assemble(per, false)}\n\nSome wording was shortened so the whole spread could be sent.`;
 }
 
 function alignSpread() {
@@ -407,34 +459,7 @@ export function SpreadTable() {
 
   const talk = () => {
     if (!live || live.status !== "complete") return;
-    const detail = [
-      `Spread: ${live.spread.name}`,
-      live.spread.description,
-      `Question: ${live.spread.openingQuestion}`,
-      `Revision: ${live.spread.revision}`,
-      ...live.assignments
-        .slice()
-        .sort((a, b) => a.positionOrder - b.positionOrder)
-        .map((item) => {
-          const position = live.spread.positions.find((entry) => entry.id === item.positionId);
-          return [
-            `Position ${item.positionOrder}: ${position?.name}`,
-            `Question: ${position?.question}`,
-            `Application: ${position?.meaningApplication}`,
-            `Place: ${position?.x}, ${position?.y}, ${item.physicalAngle}°`,
-            `Angle note: ${position?.angleNotes[String(item.physicalAngle) as "0" | "90" | "180" | "270"]}`,
-            `Card: ${item.cardName} (${item.deckName})`,
-            `Upright: ${item.upright}`,
-            `Reversed: ${item.reversed || "This deck has no separate reversed meaning."}`,
-            `Reading used: ${meaningFor(item.physicalAngle, item.upright, item.reversed)}`,
-          ].join("\n");
-        }),
-    ].join("\n\n");
-    if (detail.length > 6000) {
-      toast("This spread is too long to send to Solace in full, so it was not sent.");
-      return;
-    }
-    useSolace.getState().openWith({ title: live.spread.name, detail, source: null });
+    useSolace.getState().openWith({ title: live.spread.name, detail: spreadForSolace(live), source: null });
     void navigate({ to: "/solace" });
   };
 
@@ -963,22 +988,7 @@ export function SpreadReadingBar({ session }: { session: Session }) {
     toast("The spread was kept.");
   };
   const talk = () => {
-    const detail = [
-      `Spread: ${session.spread.name}`,
-      session.pullReason ? `Reason for the pull: ${session.pullReason}` : "",
-      session.spread.description,
-      `Question: ${session.spread.openingQuestion}`,
-      `Revision: ${session.spread.revision}`,
-      ...session.assignments.slice().sort((a, b) => a.positionOrder - b.positionOrder).map((item) => {
-        const position = session.spread.positions.find((entry) => entry.id === item.positionId);
-        return `Position ${item.positionOrder}: ${position?.name}\n${position?.question}\n${position?.meaningApplication}\n${item.physicalAngle}° ${position?.angleNotes[String(item.physicalAngle) as "0" | "90" | "180" | "270"]}\n${item.cardName} (${item.deckName})\nUpright: ${item.upright}\nReversed: ${item.reversed || "This deck has no separate reversed meaning."}`;
-      }),
-    ].join("\n\n");
-    if (detail.length > 6000) {
-      toast("This spread is too long to send to Solace in full, so it was not sent.");
-      return;
-    }
-    useSolace.getState().openWith({ title: session.spread.name, detail, source: null });
+    useSolace.getState().openWith({ title: session.spread.name, detail: spreadForSolace(session), source: null });
     void navigate({ to: "/solace" });
   };
   return (

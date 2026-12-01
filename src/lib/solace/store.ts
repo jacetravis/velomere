@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { NAME_LIMIT, THREAD_LIMIT, VOICE_LIMIT } from "@/lib/solace/voice";
+import { SOLACE_CONTEXT_LIMIT } from "@/lib/solace/sitting";
 import { carryReadingId, cleanOrigin, sameOrigin, type ConversationOrigin } from "@/lib/solace/origin";
 
 export type SolaceTurn = {
@@ -40,6 +41,7 @@ type SolaceState = {
   }) => void;
   setJournalId: (id: string | null) => void;
   pushTurn: (role: SolaceTurn["role"], content: string, name?: string) => void;
+  setMessages: (messages: SolaceTurn[]) => void;
   clearMessages: () => void;
   acceptVow: () => void;
 };
@@ -63,7 +65,7 @@ export const useSolace = create<SolaceState>()(
           shared: value
             ? {
                 title: value.title.slice(0, 120),
-                detail: value.detail.slice(0, 6000),
+                detail: value.detail.slice(0, SOLACE_CONTEXT_LIMIT),
                 source: cleanOrigin(value.source),
               }
             : null,
@@ -77,7 +79,7 @@ export const useSolace = create<SolaceState>()(
         set((state) => {
           const next = {
             title: value.title.slice(0, 120),
-            detail: value.detail.slice(0, 6000),
+            detail: value.detail.slice(0, SOLACE_CONTEXT_LIMIT),
             source: cleanOrigin(value.source),
           };
           const same =
@@ -105,7 +107,7 @@ export const useSolace = create<SolaceState>()(
           shared: value.title
             ? {
                 title: value.title.slice(0, 120),
-                detail: (value.detail ?? "").slice(0, 6000),
+                detail: (value.detail ?? "").slice(0, SOLACE_CONTEXT_LIMIT),
                 source: cleanOrigin(value.source),
               }
             : null,
@@ -117,6 +119,7 @@ export const useSolace = create<SolaceState>()(
         set((state) => ({
           messages: [...state.messages, { id: crypto.randomUUID(), role, content, name }].slice(-KEEP),
         })),
+      setMessages: (messages) => set({ messages: messages.slice(-KEEP) }),
       clearMessages: () => set({ messages: [], shared: null, journalId: null, resumed: false, vowAt: null }),
       acceptVow: () => set((state) => (state.vowAt ? {} : { vowAt: new Date().toISOString() })),
     }),

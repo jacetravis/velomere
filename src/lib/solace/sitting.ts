@@ -3,12 +3,14 @@ import type { ConversationOrigin } from "@/lib/solace/origin";
 
 export type Sitting = { title: string; detail: string; source?: ConversationOrigin | null };
 
+export const SOLACE_CONTEXT_LIMIT = 32000;
+
 function lines(parts: Array<string | undefined | null>) {
   return parts
     .map((part) => part?.trim() ?? "")
     .filter(Boolean)
     .join("\n")
-    .slice(0, 6000);
+    .slice(0, SOLACE_CONTEXT_LIMIT);
 }
 
 export function cardSitting(input: {
