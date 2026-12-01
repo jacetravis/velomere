@@ -22,6 +22,7 @@ export type Card = {
   isSeed: boolean;
   sortOrder: number;
   imageScale: number;
+  imageScaleX?: number | null;
   imageX: number;
   imageY: number;
   imageRadius: number;
@@ -38,6 +39,7 @@ export type CardInput = {
   imageUrl: string | null;
   sortOrder?: number;
   imageScale?: number;
+  imageScaleX?: number | null;
   imageX?: number;
   imageY?: number;
   imageRadius?: number;

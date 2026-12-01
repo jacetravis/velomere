@@ -4,6 +4,7 @@ import { cardFrame } from "./shape.ts";
 import {
   borderWindow,
   contentAspect,
+  cropPlace,
   dimsForAspect,
   fitPicture,
   placeInFrame,
@@ -99,6 +100,22 @@ test("bleed only scales the art and leaves its position", () => {
   assert.equal(full.imageScale, 150);
   assert.equal(full.imageX, 4);
   assert.equal(full.imageY, -6);
+});
+
+test("width crops across, height crops up and down, and the pan is separate", () => {
+  const filled = cropPlace(50, 50, 0, 0, 0.58, 0.58, 100);
+  assert.equal(filled.imageScaleX, 100);
+  assert.equal(filled.imageScale, 100);
+  assert.equal(filled.imageX, 0);
+  assert.equal(filled.imageY, 0);
+  const taller = cropPlace(50, 80, 0, 0, 0.58, 0.58, 100);
+  const wider = cropPlace(80, 50, 12, -8, 0.58, 0.58, 100);
+  assert.ok(taller.imageScale > filled.imageScale);
+  assert.equal(taller.imageScaleX, filled.imageScaleX);
+  assert.ok(wider.imageScaleX > filled.imageScaleX);
+  assert.equal(wider.imageScale, filled.imageScale);
+  assert.equal(wider.imageX, 12);
+  assert.equal(wider.imageY, -8);
 });
 
 test("a thin white border stays on the card and a wide scan margin does not", () => {

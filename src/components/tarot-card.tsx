@@ -13,9 +13,11 @@ const SIZE: Record<Size, string> = {
   lg: "max-w-[78vw]",
 };
 
-/** Position the art inside the card. 0, 0 is centered. */
-export function placedArtStyle(scale = 100, x = 0, y = 0): CSSProperties {
-  return { transform: `translate(${x}%, ${y}%) scale(${scale / 100})` };
+/** Position the art inside the card. 0, 0 is centered. Height scale is `scale`; width scale defaults to it. */
+export function placedArtStyle(scale = 100, x = 0, y = 0, scaleX?: number | null): CSSProperties {
+  const sx = (scaleX == null || Number.isNaN(scaleX) ? scale : scaleX) / 100;
+  const sy = scale / 100;
+  return { transform: `translate(${x}%, ${y}%) scale(${sx}, ${sy})`, transformOrigin: "center center" };
 }
 
 export function VelomereBorder({
@@ -170,7 +172,7 @@ export function PhysicalCard({
   orientation?: "upright" | "reversed";
   shuffling?: boolean;
   art?: boolean;
-  frame?: { scale?: number; x?: number; y?: number; radius?: number };
+  frame?: { scale?: number; scaleX?: number | null; x?: number; y?: number; radius?: number };
   className?: string;
   style?: CSSProperties;
   backSrc?: string;
@@ -207,7 +209,7 @@ export function PhysicalCard({
                 draggable={false}
                 className="h-full w-full object-contain"
                 style={(() => {
-                  const art = placedArtStyle(frame?.scale ?? 100, frame?.x ?? 0, frame?.y ?? 0);
+                  const art = placedArtStyle(frame?.scale ?? 100, frame?.x ?? 0, frame?.y ?? 0, frame?.scaleX);
                   if (orientation !== "reversed") return art;
                   return { ...art, transform: [art.transform, "rotate(180deg)"].filter(Boolean).join(" ") };
                 })()}

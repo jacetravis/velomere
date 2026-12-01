@@ -155,6 +155,7 @@ export async function buildArchive(): Promise<Uint8Array> {
         reversed: card.reversed,
         sortOrder: card.sortOrder,
         imageScale: card.imageScale ?? 100,
+        imageScaleX: card.imageScaleX ?? null,
         imageX: card.imageX ?? 0,
         imageY: card.imageY ?? 0,
         imageRadius: card.imageRadius ?? 2,

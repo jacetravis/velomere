@@ -133,6 +133,37 @@ export function withBleed(
 }
 
 /**
+ * Height crops the art vertically and width crops it across. 50 fills the card
+ * on that side. Dragging is a separate pan. The card frame does not change size.
+ */
+export function cropPlace(
+  widthValue: number,
+  heightValue: number,
+  panX: number,
+  panY: number,
+  frameAspect: number,
+  imageAspect: number,
+  border = 100,
+) {
+  const aspect = frameAspect > 0 ? frameAspect : 0.58;
+  const picture = imageAspect > 0 ? imageAspect : aspect;
+  const drawn =
+    picture >= aspect
+      ? { drawnW: 1, drawnH: Math.max(0.05, aspect / picture) }
+      : { drawnW: Math.max(0.05, picture / aspect), drawnH: 1 };
+  const span = (value: number) => 0.5 + Math.min(100, Math.max(0, Number.isFinite(value) ? value : 50)) / 100;
+  const borderScale = 1 + (1 - Math.min(100, Math.max(0, Number.isFinite(border) ? border : 100)) / 100) * 0.2;
+  const clampScale = (value: number) => Math.min(220, Math.max(40, Math.round(value)));
+  const clampPan = (value: number) => Math.min(80, Math.max(-80, Math.round(Number.isFinite(value) ? value : 0)));
+  return {
+    imageScale: clampScale((1 / drawn.drawnH) * span(heightValue) * borderScale * 100),
+    imageScaleX: clampScale((1 / drawn.drawnW) * span(widthValue) * borderScale * 100),
+    imageX: clampPan(panX),
+    imageY: clampPan(panY),
+  };
+}
+
+/**
  * A modest pale rim is the printed border, so it stays part of the card.
  * A wide pale rim is outside the card and stays cropped. A full card returns null.
  */

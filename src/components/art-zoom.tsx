@@ -8,7 +8,7 @@ import type { Orientation } from "@/lib/journal/store";
 
 type ZoomCard = Pick<
   Card,
-  "name" | "suit" | "rank" | "keywords" | "imageUrl" | "imageScale" | "imageX" | "imageY" | "imageRadius"
+  "name" | "suit" | "rank" | "keywords" | "imageUrl" | "imageScale" | "imageScaleX" | "imageX" | "imageY" | "imageRadius"
 >;
 
 export function ArtZoom({
@@ -108,9 +108,9 @@ export function ArtZoom({
                   }
                 }}
                 style={{
-                  ...placedArtStyle(card.imageScale ?? 100, card.imageX ?? 0, card.imageY ?? 0),
+                  ...placedArtStyle(card.imageScale ?? 100, card.imageX ?? 0, card.imageY ?? 0, card.imageScaleX),
                   transform: [
-                    placedArtStyle(card.imageScale ?? 100, card.imageX ?? 0, card.imageY ?? 0).transform,
+                    placedArtStyle(card.imageScale ?? 100, card.imageX ?? 0, card.imageY ?? 0, card.imageScaleX).transform,
                     orientation === "reversed" ? "rotate(180deg)" : "",
                   ].filter(Boolean).join(" ") || undefined,
                 }}

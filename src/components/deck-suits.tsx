@@ -349,7 +349,7 @@ export function DeckSuits({
                         aria-label={`Preview ${card.name}`}
                       >
                         {card.imageUrl ? (
-                          <img src={cardImageSrc(card.imageUrl)} alt="" draggable={false} className="absolute inset-0 h-full w-full object-contain" style={placedArtStyle(card.imageScale ?? 100, card.imageX ?? 0, card.imageY ?? 0)} />
+                          <img src={cardImageSrc(card.imageUrl)} alt="" draggable={false} className="absolute inset-0 h-full w-full object-contain" style={placedArtStyle(card.imageScale ?? 100, card.imageX ?? 0, card.imageY ?? 0, card.imageScaleX)} />
                         ) : (
                           <TarotCardFace card={card} />
                         )}

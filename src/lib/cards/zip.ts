@@ -24,6 +24,7 @@ export type ZipDraft = {
   reversed: string;
   sortOrder?: number;
   imageScale: number;
+  imageScaleX?: number | null;
   imageX: number;
   imageY: number;
   imageRadius: number;
@@ -41,6 +42,7 @@ type Row = {
   image: string;
   sort: string;
   scale: string;
+  scaleX: string;
   x: string;
   y: string;
   radius: string;
@@ -69,6 +71,7 @@ const FIELD: Record<string, keyof Row> = {
   sort_order: "sort",
   image_scale: "scale",
   scale: "scale",
+  image_scale_x: "scaleX",
   image_x: "x",
   image_y: "y",
   image_radius: "radius",
@@ -85,6 +88,7 @@ function emptyRow(): Row {
     image: "",
     sort: "",
     scale: "",
+    scaleX: "",
     x: "",
     y: "",
     radius: "",
@@ -230,6 +234,7 @@ function draftsFromRows(
       reversed: row.reversed.trim(),
       sortOrder: Number.isFinite(sort) && row.sort.trim() ? sort : undefined,
       imageScale: frameNumber(row.scale, 100, 40, 220),
+      imageScaleX: row.scaleX.trim() ? frameNumber(row.scaleX, 100, 40, 220) : null,
       imageX: frameNumber(row.x, 0, -80, 80),
       imageY: frameNumber(row.y, 0, -80, 80),
       imageRadius: frameNumber(row.radius, 2, 0, 40),
@@ -504,6 +509,7 @@ export type ZipCardFile = {
   reversed: string;
   sortOrder: number;
   imageScale: number;
+  imageScaleX?: number | null;
   imageX: number;
   imageY: number;
   imageRadius: number;
@@ -557,7 +563,7 @@ export function writeDeckZip(
   preferExtras = false,
 ): Uint8Array {
   const files: Record<string, Uint8Array> = {};
-  const lines = ["name,suit,rank,keywords,upright,reversed,image,sort_order,image_scale,image_x,image_y,image_radius"];
+  const lines = ["name,suit,rank,keywords,upright,reversed,image,sort_order,image_scale,image_scale_x,image_x,image_y,image_radius"];
   for (const card of cards) {
     lines.push(
       [
@@ -570,6 +576,7 @@ export function writeDeckZip(
         csvCell(card.imageName ?? ""),
         String(card.sortOrder),
         String(card.imageScale ?? 100),
+        card.imageScaleX == null ? "" : String(card.imageScaleX),
         String(card.imageX ?? 0),
         String(card.imageY ?? 0),
         String(card.imageRadius ?? 2),

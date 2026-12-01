@@ -36,6 +36,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { requestUploadConsent } from "@/components/upload-consent";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { colorName, colorTrack, edgeLook, edgeTrack } from "@/lib/cards/edge";
+import { cropPlace } from "@/lib/cards/fit";
 import { fileToDataUrl, shrinkDataUrl, svgToPng } from "@/lib/cards/image";
 import {
   createCard,
@@ -74,6 +75,7 @@ const EMPTY = {
   reversed: "",
   imageUrl: null,
   imageScale: 100,
+  imageScaleX: null,
   imageX: 0,
   imageY: 0,
   imageRadius: 2,
@@ -93,6 +95,7 @@ function cardText(card: any) {
     card.imageUrl ?? "",
     card.sortOrder,
     card.imageScale ?? 100,
+    card.imageScaleX ?? "",
     card.imageX ?? 0,
     card.imageY ?? 0,
     card.imageRadius ?? 2,
@@ -113,6 +116,7 @@ function toInput(card: any) {
     imageUrl: card.imageUrl,
     sortOrder: card.sortOrder,
     imageScale: card.imageScale ?? 100,
+    imageScaleX: card.imageScaleX ?? null,
     imageX: card.imageX ?? 0,
     imageY: card.imageY ?? 0,
     imageRadius: card.imageRadius ?? 2,
@@ -149,6 +153,7 @@ function fromInput(input: any, id: any, sortOrder: any) {
     isSeed: false,
     sortOrder: input.sortOrder ?? sortOrder,
     imageScale: input.imageScale ?? 100,
+    imageScaleX: input.imageScaleX ?? null,
     imageX: input.imageX ?? 0,
     imageY: input.imageY ?? 0,
     imageRadius: input.imageRadius ?? 2,
@@ -517,16 +522,24 @@ export function DeckPage({ deckId, focusCardId }: any) {
       if (fitToken.current === token) setFitting(false);
     }
   };
-  const applyFit = async (frame: { widthBleed: number; heightBleed: number; radius: number }) => {
+  const applyFit = async (frame: { widthCrop: number; heightCrop: number; panX: number; panY: number; radius: number }) => {
     const current = sessionRef.current;
     const example = fitMeasures.find((item) => item.id === exampleId) ?? fitMeasures[0];
     if (!current || current.id !== deckId || !example || fitting || locked) return;
     const token = fitToken.current;
     const byId = new Map(fitMeasures.map((item) => [item.id, item.picture]));
-    const place = placeBleed(frame.widthBleed, frame.heightBleed, border);
+    const frameAspect = cardFrame(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55).aspect;
     const nextCards = current.cards.map((card: any) => {
-      if (!byId.get(card.id)) return card;
-      return { ...card, imageScale: place.imageScale, imageX: place.imageX, imageY: place.imageY };
+      const picture = byId.get(card.id);
+      if (!picture) return card;
+      const place = cropPlace(frame.widthCrop, frame.heightCrop, frame.panX, frame.panY, frameAspect, picture.imageAspect, border);
+      return {
+        ...card,
+        imageScale: place.imageScale,
+        imageScaleX: place.imageScaleX,
+        imageX: place.imageX,
+        imageY: place.imageY,
+      };
     });
     setFitting(true);
     try {
@@ -539,9 +552,6 @@ export function DeckPage({ deckId, focusCardId }: any) {
           look: {
             ...session.look,
             cardRadius: frame.radius,
-            backScale: place.imageScale,
-            backX: place.imageX,
-            backY: place.imageY,
           },
         };
         sessionRef.current = next;
@@ -767,6 +777,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
           reversed: card.reversed,
           sortOrder: card.sortOrder,
           imageScale: card.imageScale ?? 100,
+          imageScaleX: card.imageScaleX ?? null,
           imageX: card.imageX ?? 0,
           imageY: card.imageY ?? 0,
           imageRadius: card.imageRadius ?? 2,
@@ -1655,9 +1666,10 @@ export function DeckPage({ deckId, focusCardId }: any) {
         exampleId={exampleId}
         border={border}
         template={cardTemplate ?? "tarot"}
+        aspect={cardFrame(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55).aspect}
         onExample={setExampleId}
         onBorder={setBorder}
-        onApply={(frame: { widthBleed: number; heightBleed: number; radius: number }) => void applyFit(frame)}
+        onApply={(frame: { widthCrop: number; heightCrop: number; panX: number; panY: number; radius: number }) => void applyFit(frame)}
         onOpenChange={setFitOpen}
       />
     </AppShell>
@@ -1914,16 +1926,6 @@ function measurePicture(src: string) {
     image.onerror = () => resolve(null);
     image.src = src;
   });
-}
-
-function placeBleed(widthBleed: number, heightBleed: number, border = 100) {
-  const span = 40;
-  const along = (bleed: number) => ((Math.min(100, Math.max(0, bleed)) - 50) / 50) * span;
-  return {
-    imageScale: clampFit(100 + (100 - border) * 0.2, 100, 120),
-    imageX: clampFit(along(widthBleed), -80, 80),
-    imageY: clampFit(-along(heightBleed), -80, 80),
-  };
 }
 
 function DeckLivePreview({
@@ -2358,11 +2360,11 @@ function LengthRail({ value, min, max, onChange }: { value: number; min: number;
       <div
         ref={ref}
         role="slider"
-        aria-label="Height bleed"
+        aria-label="Crop height"
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
-        aria-valuetext={`Height bleed ${value}`}
+        aria-valuetext={`Crop height ${value}`}
         tabIndex={0}
         className="relative w-10 flex-1 touch-none"
         onPointerDown={(event) => {
@@ -2395,7 +2397,7 @@ function FitDeckDialog({
   measures,
   exampleId,
   border,
-  template,
+  aspect,
   onExample,
   onBorder,
   onApply,
@@ -2403,32 +2405,37 @@ function FitDeckDialog({
 }: any) {
   const example = measures.find((item: any) => item.id === exampleId) ?? measures[0] ?? null;
   const index = example ? measures.findIndex((item: any) => item.id === example.id) : -1;
-  const [widthBleed, setWidthBleed] = useState(50);
-  const [heightBleed, setHeightBleed] = useState(50);
+  const [widthCrop, setWidthCrop] = useState(50);
+  const [heightCrop, setHeightCrop] = useState(50);
+  const [panX, setPanX] = useState(0);
+  const [panY, setPanY] = useState(0);
   const [radius, setRadius] = useState(0);
   const seeded = useRef(false);
+  const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   useEffect(() => {
     if (!open) {
       seeded.current = false;
       return;
     }
     if (seeded.current) return;
-    setWidthBleed(50);
-    setHeightBleed(50);
+    setWidthCrop(50);
+    setHeightCrop(50);
+    setPanX(0);
+    setPanY(0);
     setRadius(0);
     seeded.current = true;
   }, [open]);
-  const spec = CARD_TEMPLATES.find((item) => item.id === template) ?? { w: 2.75, h: 4.75 };
-  const aspect = spec.w / spec.h;
-  const place = placeBleed(widthBleed, heightBleed, border);
+  const frameAspect = typeof aspect === "number" && aspect > 0 ? aspect : 0.58;
+  const imageAspect = example?.picture?.imageAspect || frameAspect;
+  const place = cropPlace(widthCrop, heightCrop, panX, panY, frameAspect, imageAspect, border);
   const previewHeight = 220;
-  const previewWidth = Math.round(previewHeight * aspect);
+  const previewWidth = Math.round(previewHeight * frameAspect);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Fit the deck</DialogTitle>
-          <DialogDescription>The card stays the same size. These sliders position the art.</DialogDescription>
+          <DialogDescription>The card stays the same size. Height crops up and down. Width crops across. Drag the art to place it.</DialogDescription>
         </DialogHeader>
         {fitting && measures.length === 0 ? (
           <p className="text-sm text-subtle">Reading the cards…</p>
@@ -2457,27 +2464,46 @@ function FitDeckDialog({
             </div>
             <div className="mt-3 flex items-center justify-center gap-3">
               <div
-                className="relative overflow-hidden bg-[#f7f3ea] shadow-card"
+                className="relative cursor-grab touch-none overflow-hidden bg-[#f7f3ea] shadow-card active:cursor-grabbing"
                 style={{ width: previewWidth, height: previewHeight, borderRadius: radius }}
+                onPointerDown={(event) => {
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  drag.current = { x: panX, y: panY, px: event.clientX, py: event.clientY };
+                }}
+                onPointerMove={(event) => {
+                  const start = drag.current;
+                  if (!start || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  const dx = ((event.clientX - start.px) / Math.max(1, rect.width)) * 100;
+                  const dy = ((event.clientY - start.py) / Math.max(1, rect.height)) * 100;
+                  setPanX(Math.min(80, Math.max(-80, Math.round(start.x + dx))));
+                  setPanY(Math.min(80, Math.max(-80, Math.round(start.y + dy))));
+                }}
+                onPointerUp={() => {
+                  drag.current = null;
+                }}
+                onPointerCancel={() => {
+                  drag.current = null;
+                }}
               >
                 <img
                   src={cardImageSrc(example.imageUrl)}
                   alt=""
                   draggable={false}
-                  className="h-full w-full object-contain"
-                  style={placedArtStyle(place.imageScale, place.imageX, place.imageY)}
+                  className="pointer-events-none h-full w-full object-contain"
+                  style={placedArtStyle(place.imageScale, place.imageX, place.imageY, place.imageScaleX)}
                 />
               </div>
-              <LengthRail value={heightBleed} min={0} max={100} onChange={setHeightBleed} />
+              <LengthRail value={heightCrop} min={0} max={100} onChange={setHeightCrop} />
             </div>
-            <FitSlider label="Width" value={widthBleed} min={0} max={100} onChange={setWidthBleed} />
+            <FitSlider label="Width" value={widthCrop} min={0} max={100} onChange={setWidthCrop} />
             <FitSlider label="Border" value={border} min={0} max={100} onChange={onBorder} />
             <div className="mt-2 flex justify-between text-[10px] tracking-[0.14em] text-subtle uppercase">
               <span>At the art</span>
               <span>Full card</span>
             </div>
             <FitSlider label="Corners" value={radius} min={0} max={40} onChange={setRadius} />
-            <p className="mt-3 text-xs text-subtle">50 keeps the art centered. Height moves it up and down. Width moves it left and right.</p>
+            <p className="mt-3 text-xs text-subtle">50 fills the card. A higher number crops tighter. Drag the art to move it.</p>
           </div>
         ) : (
           <p className="text-sm text-subtle">This deck has no card art yet.</p>
@@ -2489,7 +2515,7 @@ function FitDeckDialog({
           <Button
             type="button"
             disabled={fitting || !example}
-            onClick={() => onApply({ widthBleed, heightBleed, radius })}
+            onClick={() => onApply({ widthCrop, heightCrop, panX, panY, radius })}
           >
             {fitting ? "Fitting…" : "Fit the deck"}
           </Button>
@@ -2794,6 +2820,7 @@ function ZipImport({ open, onOpenChange, onStage, deckId }: any) {
           imageUrl: null,
           sortOrder: draft.sortOrder,
           imageScale: draft.imageScale,
+          imageScaleX: draft.imageScaleX ?? null,
           imageX: draft.imageX,
           imageY: draft.imageY,
           imageRadius: draft.imageRadius,
@@ -2838,6 +2865,7 @@ function ZipImport({ open, onOpenChange, onStage, deckId }: any) {
           imageUrl,
           sortOrder: draft.sortOrder,
           imageScale: draft.imageScale,
+          imageScaleX: draft.imageScaleX ?? null,
           imageX: draft.imageX,
           imageY: draft.imageY,
           imageRadius: draft.imageRadius,
@@ -2999,6 +3027,7 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
         imageUrl: card.imageUrl,
         sortOrder: card.sortOrder,
         imageScale: card.imageScale ?? 100,
+        imageScaleX: card.imageScaleX ?? null,
         imageX: card.imageX ?? 0,
         imageY: card.imageY ?? 0,
         imageRadius: card.imageRadius ?? 2,
@@ -3007,6 +3036,7 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
       setForm({
         ...EMPTY,
         imageScale: frame?.imageScale ?? 100,
+        imageScaleX: frame?.imageScaleX ?? null,
         imageX: frame?.imageX ?? 0,
         imageY: frame?.imageY ?? 0,
         imageRadius: frame?.imageRadius ?? 2,
@@ -3188,10 +3218,8 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
                   src={cardImageSrc(form.imageUrl)}
                   alt=""
                   draggable={false}
-                  className="absolute inset-0 h-full w-full object-cover"
-                  style={{
-                    transform: `translate(${form.imageX ?? 0}%, ${form.imageY ?? 0}%) scale(${(form.imageScale ?? 100) / 100})`,
-                  }}
+                  className="absolute inset-0 h-full w-full object-contain"
+                  style={placedArtStyle(form.imageScale ?? 100, form.imageX ?? 0, form.imageY ?? 0, form.imageScaleX)}
                 />
                 <VelomereBorder src={form.imageUrl} suit={form.suit} />
               </div>
@@ -3201,7 +3229,7 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
               value={form.imageScale ?? 100}
               min={40}
               max={220}
-              onChange={(value: number) => setForm({ ...form, imageScale: value })}
+              onChange={(value: number) => setForm({ ...form, imageScale: value, imageScaleX: value })}
             />
             <FitSlider
               label="Move across"

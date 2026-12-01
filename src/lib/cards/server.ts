@@ -21,6 +21,7 @@ type CardRow = {
   is_seed: boolean;
   sort_order: number;
   image_scale: number;
+  image_scale_x: number | null;
   image_x: number;
   image_y: number;
   image_radius: number;
@@ -40,6 +41,7 @@ function toCard(row: CardRow): Card {
     isSeed: row.is_seed,
     sortOrder: row.sort_order,
     imageScale: Number(row.image_scale ?? 100),
+    imageScaleX: row.image_scale_x == null ? null : Number(row.image_scale_x),
     imageX: Number(row.image_x ?? 0),
     imageY: Number(row.image_y ?? 0),
     imageRadius: Number(row.image_radius ?? 2),
@@ -57,7 +59,7 @@ function forClient(card: Card): Card {
 }
 
 const SELECT = `id, name, suit, rank, keywords, upright, reversed, image_url,
-  is_seed, sort_order, image_scale, image_x, image_y, image_radius, created_at::text as created_at`;
+  is_seed, sort_order, image_scale, image_scale_x, image_x, image_y, image_radius, created_at::text as created_at`;
 
 async function fetchCards(): Promise<Card[]> {
   const sql = await getSql();
@@ -158,6 +160,10 @@ function parseCardInput(input: unknown): CardInput {
     imageUrl,
     sortOrder,
     imageScale: frameNumber(data.imageScale, 100, 40, 220),
+    imageScaleX:
+      data.imageScaleX == null || data.imageScaleX === ""
+        ? null
+        : frameNumber(data.imageScaleX, 100, 40, 220),
     imageX: frameNumber(data.imageX, 0, -80, 80),
     imageY: frameNumber(data.imageY, 0, -80, 80),
     imageRadius: frameNumber(data.imageRadius, 2, 0, 40),
@@ -995,8 +1001,8 @@ export const createCard = createServerFn({ method: "POST" })
     await assertOwned(data.deckId, context.userId, true);
     const sql = await getSql();
     const rows = await sql.query<CardRow>(
-      `insert into cards (name, suit, rank, keywords, upright, reversed, image_url, is_seed, sort_order, image_scale, image_x, image_y, image_radius, deck_id)
-       values ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10, $11, $12, $13)
+      `insert into cards (name, suit, rank, keywords, upright, reversed, image_url, is_seed, sort_order, image_scale, image_scale_x, image_x, image_y, image_radius, deck_id)
+       values ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10, $11, $12, $13, $14)
        returning ${SELECT}`,
       [
         data.name,
@@ -1008,6 +1014,7 @@ export const createCard = createServerFn({ method: "POST" })
         data.imageUrl,
         data.sortOrder ?? defaultSort(data.suit),
         data.imageScale ?? 100,
+        data.imageScaleX ?? null,
         data.imageX ?? 0,
         data.imageY ?? 0,
         data.imageRadius ?? 2,
@@ -1047,9 +1054,10 @@ export const updateCard = createServerFn({ method: "POST" })
              image_url = coalesce($8, image_url),
              sort_order = coalesce($9, sort_order),
              image_scale = $10,
-             image_x = $11,
-             image_y = $12,
-             image_radius = $13
+             image_scale_x = $11,
+             image_x = $12,
+             image_y = $13,
+             image_radius = $14
        where id = $1
        returning ${SELECT}`,
       [
@@ -1063,6 +1071,7 @@ export const updateCard = createServerFn({ method: "POST" })
         data.imageUrl,
         data.sortOrder ?? null,
         data.imageScale ?? 100,
+        data.imageScaleX ?? null,
         data.imageX ?? 0,
         data.imageY ?? 0,
         data.imageRadius ?? 2,
@@ -1155,9 +1164,10 @@ export const importCards = createServerFn({ method: "POST" })
                  image_url = coalesce($6, image_url),
                  sort_order = coalesce($7, sort_order),
                  image_scale = $8,
-                 image_x = $9,
-                 image_y = $10,
-                 image_radius = $11
+                 image_scale_x = $9,
+                 image_x = $10,
+                 image_y = $11,
+                 image_radius = $12
            where id = $1`,
           [
             id,
@@ -1168,6 +1178,7 @@ export const importCards = createServerFn({ method: "POST" })
             card.imageUrl,
             card.sortOrder ?? null,
             card.imageScale ?? 100,
+            card.imageScaleX ?? null,
             card.imageX ?? 0,
             card.imageY ?? 0,
             card.imageRadius ?? 2,
@@ -1176,8 +1187,8 @@ export const importCards = createServerFn({ method: "POST" })
         updated += 1;
       } else {
         await sql.query(
-          `insert into cards (name, suit, rank, keywords, upright, reversed, image_url, is_seed, sort_order, image_scale, image_x, image_y, image_radius, deck_id)
-           values ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10, $11, $12, $13)`,
+          `insert into cards (name, suit, rank, keywords, upright, reversed, image_url, is_seed, sort_order, image_scale, image_scale_x, image_x, image_y, image_radius, deck_id)
+           values ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10, $11, $12, $13, $14)`,
           [
             card.name,
             card.suit,
@@ -1188,6 +1199,7 @@ export const importCards = createServerFn({ method: "POST" })
             card.imageUrl,
             card.sortOrder ?? defaultSort(card.suit),
             card.imageScale ?? 100,
+            card.imageScaleX ?? null,
             card.imageX ?? 0,
             card.imageY ?? 0,
             card.imageRadius ?? 2,

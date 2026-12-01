@@ -1534,6 +1534,7 @@ export function ReadingTable() {
                 style={drawnStyle}
                 frame={{
                   scale: drawn.card.imageScale,
+                  scaleX: drawn.card.imageScaleX,
                   x: drawn.card.imageX,
                   y: drawn.card.imageY,
                   radius: cardRadius ?? 7,
