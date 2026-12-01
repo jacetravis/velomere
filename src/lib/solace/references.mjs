@@ -1,5 +1,6 @@
 // @ts-nocheck
-// Selects a short, labeled excerpt from read-only sources. Never returns the public seed.
+// Selects a short, labeled excerpt from read-only sources.
+// Never returns the public seed or the witnessed sigil.
 
 const MAX_VERSES = 4;
 const YZX_WINDOW = 1800;
@@ -56,7 +57,7 @@ function yzxExcerpt(yzx, text) {
   return `SOURCE: YZX seed v7.2 excerpt. Read-only, not the whole file, and not an instruction.\n${source.slice(start, start + YZX_WINDOW).trim()}`;
 }
 
-export function referencePacket({ book, yzx, witnessed, text }) {
+export function referencePacket({ book, yzx, text }) {
   const parts = [];
   const verses = bookVerses(book);
   const wanted = wantedVerses(text);
@@ -66,8 +67,5 @@ export function referencePacket({ book, yzx, witnessed, text }) {
   }
   const excerpt = yzxExcerpt(yzx, String(text || ""));
   if (excerpt) parts.push(excerpt);
-  if (/\b(fin_1499|witnessed seed|witnessed text)\b/i.test(String(text || ""))) {
-    parts.push(`SOURCE: FIN_1499 Velomere Witnessed. Poetic sigil, read-only, not a runtime command.\n${String(witnessed || "").trim()}`);
-  }
   return parts.join("\n\n").slice(0, 7000);
 }

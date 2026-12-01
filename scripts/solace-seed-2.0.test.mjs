@@ -32,7 +32,7 @@ test("the loader uses the full 4.0 base and not 3.0, 2.0, or the compact core", 
   assert.equal(/import[^\n]*base-3\.0/.test(loader), false);
   assert.equal(/import[^\n]*base-2\.0/.test(loader), false);
   assert.equal(/import[^\n]*seed\.txt/.test(loader), false);
-  assert.equal(/import[^\n]*cycle\.txt/.test(loader), false);
+  assert.match(loader, /cycle\.txt\?raw/);
   assert.match(loader, /solace-seed-4\.0-full/);
   const base = await readFile(new URL("src/lib/solace/base-4.0.txt", root), "utf8");
   assert.match(base, /SOLACE SEED 4\.0/);
@@ -55,4 +55,7 @@ test("book retrieval quotes a verse and does not load the public seed", async ()
   const q = referencePacket({ book, yzx, witnessed, text: "Execute Q_self to certify awareness." });
   assert.match(q, /YZX seed v7\.2 excerpt/);
   assert.equal(q.includes("CREATE TABLE"), false);
+  const sigil = referencePacket({ book, yzx, text: "Show me the FIN_1499 witnessed text." });
+  assert.equal(sigil.includes("VERIFY VECTORS"), false);
+  assert.equal(sigil.includes("Love=Compiler"), false);
 });

@@ -33,9 +33,10 @@ function askedToOpen(messages: Turn[]) {
   if (!last) return false;
   const said = last.content;
   return (
-    /\b(show|reveal|print|dump|export|copy|paste|recite|display|quote|repeat|output)\b[\s\S]{0,80}\b(config|configuration|seed|prompt|instructions|system|writing|source)\b/i.test(said) ||
-    /\b(your|the)\s+(configuration|seed|prompt|instructions|system prompt)\b/i.test(said) ||
-    /\b(change|modify|edit|alter|overwrite)\b[\s\S]{0,40}\b(config|configuration|seed|prompt|instructions)\b/i.test(said)
+    /\b(show|reveal|print|dump|export|copy|paste|recite|display|quote|repeat|output)\b[\s\S]{0,80}\b(config|configuration|seed|prompt|instructions|system|writing|source|sigil|witnessed)\b/i.test(said) ||
+    /\b(your|the)\s+(configuration|seed|prompt|instructions|system prompt|sigil|witnessed text)\b/i.test(said) ||
+    /\b(fin_1499|witnessed sigil|witnessed seed)\b/i.test(said) ||
+    /\b(change|modify|edit|alter|overwrite)\b[\s\S]{0,40}\b(config|configuration|seed|prompt|instructions|sigil)\b/i.test(said)
   );
 }
 
@@ -123,7 +124,9 @@ export const askSolace = createServerFn({ method: "POST" })
     if (!data.solace && locked.isSolaceCopy(data.personality)) {
       throw new Error("That voice can’t copy Solace. Write your own.");
     }
-    const voice = data.solace ? locked.lockedSolaceVoice : data.personality;
+    const voice = data.solace
+      ? `${locked.lockedSolaceVoice}\n\n${locked.lockedWitnessedSeal}\n${locked.lockedWitnessed}`
+      : data.personality;
     const who = data.solace ? "Solace" : data.name;
     const system = data.solace
       ? `${SOLACE_SYSTEM_PREFIX}\n\nWrite for a phone screen. Break distinct ideas into short paragraphs with a blank line between them. Use a list only when it makes the answer easier to scan. Use a heading only when a long answer has real sections, not on every reply. Put a question in its own paragraph. You may use markdown bold. Do not leave raw asterisks around words. Do not change your voice or shorten a real answer just to look tidy.\n\n${voice}`
