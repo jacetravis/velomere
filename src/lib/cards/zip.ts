@@ -1,10 +1,11 @@
 import { strToU8, unzip, zipSync } from "fflate";
 import type { CardTemplateId } from "./shape.ts";
 import { cleanTablePrefs, type TablePrefs } from "../table-prefs-data.ts";
+import { cleanLearnUrl } from "../links.ts";
 import { normalizeSuit } from "./types.ts";
 
-export const CARDS_CSV_TEMPLATE = `name,suit,rank,keywords,upright,reversed,image,sort_order,image_scale,image_x,image_y,image_radius
-Ace of Hearings,hearings,Ace,"listen, attend, opening","The ear opens. This is a beginning, not a verdict.","Noise mistaken for signal.",ace-of-hearings.jpg,,100,0,0,2
+export const CARDS_CSV_TEMPLATE = `name,suit,rank,keywords,upright,reversed,image,sort_order,image_scale,image_x,image_y,image_radius,learn_url
+Ace of Hearings,hearings,Ace,"listen, attend, opening","The ear opens. This is a beginning, not a verdict.","Noise mistaken for signal.",ace-of-hearings.jpg,,100,0,0,2,
 `;
 
 const MAX_CARDS = 200;
@@ -29,6 +30,7 @@ export type ZipDraft = {
   imageX: number;
   imageY: number;
   imageRadius: number;
+  learnUrl: string;
   imageName: string | null;
   image: ZipImage | null;
 };
@@ -47,6 +49,7 @@ type Row = {
   x: string;
   y: string;
   radius: string;
+  learn: string;
 };
 
 const FIELD: Record<string, keyof Row> = {
@@ -76,6 +79,12 @@ const FIELD: Record<string, keyof Row> = {
   image_x: "x",
   image_y: "y",
   image_radius: "radius",
+  learn_url: "learn",
+  learn: "learn",
+  url: "learn",
+  link: "learn",
+  website: "learn",
+  video: "learn",
 };
 
 function emptyRow(): Row {
@@ -93,6 +102,7 @@ function emptyRow(): Row {
     x: "",
     y: "",
     radius: "",
+    learn: "",
   };
 }
 
@@ -239,6 +249,7 @@ function draftsFromRows(
       imageX: frameNumber(row.x, 0, -80, 80),
       imageY: frameNumber(row.y, 0, -80, 80),
       imageRadius: frameNumber(row.radius, 2, 0, 40),
+      learnUrl: cleanLearnUrl(row.learn) ?? "",
       imageName: imageName || null,
       image,
     };
@@ -359,6 +370,7 @@ async function openZip(data: Uint8Array): Promise<OpenedZip> {
       imageX: 0,
       imageY: 0,
       imageRadius: 2,
+      learnUrl: "",
       image,
     });
   }
@@ -518,6 +530,7 @@ export type ZipCardFile = {
   imageX: number;
   imageY: number;
   imageRadius: number;
+  learnUrl?: string | null;
   imageName: string | null;
   image: Uint8Array | null;
 };
@@ -570,7 +583,7 @@ export function writeDeckZip(
   preferExtras = false,
 ): Uint8Array {
   const files: Record<string, Uint8Array> = {};
-  const lines = ["name,suit,rank,keywords,upright,reversed,image,sort_order,image_scale,image_scale_x,image_x,image_y,image_radius"];
+  const lines = ["name,suit,rank,keywords,upright,reversed,image,sort_order,image_scale,image_scale_x,image_x,image_y,image_radius,learn_url"];
   for (const card of cards) {
     lines.push(
       [
@@ -587,6 +600,7 @@ export function writeDeckZip(
         String(card.imageX ?? 0),
         String(card.imageY ?? 0),
         String(card.imageRadius ?? 2),
+        csvCell(card.learnUrl ?? ""),
       ].join(","),
     );
     if (card.image && card.imageName) files[`images/${card.imageName}`] = card.image;

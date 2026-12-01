@@ -80,6 +80,7 @@ const EMPTY = {
   imageX: 0,
   imageY: 0,
   imageRadius: 2,
+  learnUrl: "",
 };
 function sameLook(a: any, b: any) {
   return Object.keys(DEFAULT_LOOK).every((key: any) => a[key] === b[key]);
@@ -100,6 +101,7 @@ function cardText(card: any) {
     card.imageX ?? 0,
     card.imageY ?? 0,
     card.imageRadius ?? 2,
+    card.learnUrl ?? "",
   ].join("\u0001");
 }
 function sameCards(a: any, b: any) {
@@ -121,6 +123,7 @@ function toInput(card: any) {
     imageX: card.imageX ?? 0,
     imageY: card.imageY ?? 0,
     imageRadius: card.imageRadius ?? 2,
+    learnUrl: card.learnUrl ?? "",
   };
 }
 function withPicture(saved: any, local: any) {
@@ -158,6 +161,7 @@ function fromInput(input: any, id: any, sortOrder: any) {
     imageX: input.imageX ?? 0,
     imageY: input.imageY ?? 0,
     imageRadius: input.imageRadius ?? 2,
+    learnUrl: input.learnUrl ?? "",
     createdAt: /* @__PURE__ */ new Date().toISOString(),
   };
 }
@@ -798,6 +802,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
           imageX: card.imageX ?? 0,
           imageY: card.imageY ?? 0,
           imageRadius: card.imageRadius ?? 2,
+          learnUrl: card.learnUrl ?? "",
           imageName,
           image: artwork?.bytes ?? null,
         });
@@ -1517,6 +1522,16 @@ export function DeckPage({ deckId, focusCardId }: any) {
                   />
                 </div>
               </div>
+              {previewCard.learnUrl ? (
+                <a
+                  href={previewCard.learnUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm text-fg underline decoration-border underline-offset-4"
+                >
+                  Learn more
+                </a>
+              ) : null}
             </div>
           ) : null}
           {previewCard ? (
@@ -2865,6 +2880,7 @@ function ZipImport({ open, onOpenChange, onStage, deckId }: any) {
           imageX: draft.imageX,
           imageY: draft.imageY,
           imageRadius: draft.imageRadius,
+          learnUrl: draft.learnUrl || null,
         }));
         const suits = [...new Set(prepared.map((card) => card.suit).filter((suit) => suit && !isSuit(suit)))];
         onStage(prepared, null, suits, overwrite);
@@ -2910,6 +2926,7 @@ function ZipImport({ open, onOpenChange, onStage, deckId }: any) {
           imageX: draft.imageX,
           imageY: draft.imageY,
           imageRadius: draft.imageRadius,
+          learnUrl: draft.learnUrl || null,
         });
       }
       let imported = null;
@@ -3086,6 +3103,7 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
         imageX: card.imageX ?? 0,
         imageY: card.imageY ?? 0,
         imageRadius: card.imageRadius ?? 2,
+        learnUrl: card.learnUrl ?? "",
       });
     else
       setForm({
@@ -3237,6 +3255,20 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
               }
             />
             <p className="text-xs text-subtle">A new line is a break. Start a line with - for a bullet.</p>
+          </Field>
+          <Field label="Learn more" htmlFor="card-learn">
+            <Input
+              id="card-learn"
+              value={form.learnUrl ?? ""}
+              onChange={(e: any) =>
+                setForm({
+                  ...form,
+                  learnUrl: e.target.value,
+                })
+              }
+              placeholder="https://… or a YouTube link"
+            />
+            <p className="text-xs text-subtle">A website or a YouTube video. Leave it blank if there isn’t one.</p>
           </Field>
           <Field label="Card image" htmlFor="card-image">
             <FilePicker

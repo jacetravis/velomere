@@ -59,6 +59,12 @@ export function cleanWebsite(value: string): string | null {
   return url.toString();
 }
 
+export function cleanLearnUrl(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 2000) return null;
+  return cleanYoutube(trimmed) ?? cleanWebsite(trimmed);
+}
+
 export function readLinks(
   website: string,
   video: string,

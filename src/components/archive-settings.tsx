@@ -178,7 +178,7 @@ export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
     try {
       const cards = await listCards({ data: { deckId: readingDeckId } });
       const deck = readingDecks.find((row) => row.id === readingDeckId);
-      const lines = ["name,suit,rank,keywords,upright,reversed,image,sort_order,image_scale,image_x,image_y,image_radius"];
+      const lines = ["name,suit,rank,keywords,upright,reversed,image,sort_order,image_scale,image_x,image_y,image_radius,learn_url"];
       for (const card of cards) {
         lines.push(
           [
@@ -194,6 +194,7 @@ export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
             String(card.imageX),
             String(card.imageY),
             String(card.imageRadius),
+            csvCell(card.learnUrl ?? ""),
           ].join(","),
         );
       }

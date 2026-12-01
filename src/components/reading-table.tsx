@@ -76,6 +76,7 @@ import { LIBRARY_LOOK_STAMP } from "@/lib/cards/library";
 import { readingHand, setReadingHand, subscribeHands } from "@/lib/table-hands";
 import { subscribeTheme, themeById, themeId, DEFAULT_THEME } from "@/lib/themes";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -306,6 +307,7 @@ export function ReadingTable() {
   const [descEdit, setDescEdit] = useState(false);
   const [descUpright, setDescUpright] = useState("");
   const [descReversed, setDescReversed] = useState("");
+  const [descLearn, setDescLearn] = useState("");
   const [savingMeaning, setSavingMeaning] = useState(false);
   const questionRef = useRef("");
   const reasonField = useRef<HTMLTextAreaElement>(null);
@@ -1963,7 +1965,14 @@ export function ReadingTable() {
                       <Textarea id="desc-upright" value={descUpright} onChange={(event) => setDescUpright(event.target.value)} />
                       <Label htmlFor="desc-reversed">Reversed</Label>
                       <Textarea id="desc-reversed" value={descReversed} onChange={(event) => setDescReversed(event.target.value)} />
-                      <p className="text-xs text-subtle">A new line is a break. Start a line with - for a bullet.</p>
+                      <Label htmlFor="desc-learn">Learn more</Label>
+                      <Input
+                        id="desc-learn"
+                        value={descLearn}
+                        placeholder="https://… or a YouTube link"
+                        onChange={(event) => setDescLearn(event.target.value)}
+                      />
+                      <p className="text-xs text-subtle">A website or a YouTube video. A new line in a meaning is a break. Start a line with - for a bullet.</p>
                       <div className="flex gap-2">
                         <Button
                           type="button"
@@ -1972,12 +1981,12 @@ export function ReadingTable() {
                             if (!drawn) return;
                             setSavingMeaning(true);
                             void updateCardMeaning({
-                              data: { id: drawn.card.id, upright: descUpright, reversed: descReversed },
+                              data: { id: drawn.card.id, upright: descUpright, reversed: descReversed, learnUrl: descLearn },
                             })
                               .then((saved) => {
                                 setDrawn({
                                   ...drawn,
-                                  card: { ...drawn.card, upright: saved.upright, reversed: saved.reversed },
+                                  card: { ...drawn.card, upright: saved.upright, reversed: saved.reversed, learnUrl: saved.learnUrl },
                                 });
                                 setDescEdit(false);
                                 void queryClient.invalidateQueries({ queryKey: ["cards"] });
@@ -2018,6 +2027,16 @@ export function ReadingTable() {
                                 <p className="mt-2 text-xs text-subtle">The original meaning stays canonical.</p>
                               </>
                             ) : null}
+                            {drawn.card.learnUrl ? (
+                              <a
+                                href={drawn.card.learnUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-4 inline-block text-sm text-fg underline decoration-border underline-offset-4"
+                              >
+                                Learn more
+                              </a>
+                            ) : null}
                           </>
                         );
                       })()}
@@ -2028,6 +2047,7 @@ export function ReadingTable() {
                         onClick={() => {
                           setDescUpright(drawn.card.upright ?? "");
                           setDescReversed(drawn.card.reversed ?? "");
+                          setDescLearn(drawn.card.learnUrl ?? "");
                           setDescEdit(true);
                         }}
                       >
@@ -2890,6 +2910,16 @@ function MeaningPanel({
             </>
           ) : null}
         </div>
+      ) : null}
+      {card.learnUrl ? (
+        <a
+          href={card.learnUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-6 text-sm text-fg underline decoration-border underline-offset-4"
+        >
+          Learn more
+        </a>
       ) : null}
     </div>
   );

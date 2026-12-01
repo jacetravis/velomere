@@ -74,6 +74,7 @@ test("an exported deck zip round-trips cards and settings", async () => {
         imageX: -4,
         imageY: 6,
         imageRadius: 8,
+        learnUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         imageName: "01-the-fool.jpg",
         image: picture,
       },
@@ -129,6 +130,7 @@ test("an exported deck zip round-trips cards and settings", async () => {
   assert.equal(archive.cards[0]?.imageX, -4);
   assert.equal(archive.cards[0]?.imageY, 6);
   assert.equal(archive.cards[0]?.imageRadius, 8);
+  assert.equal(archive.cards[0]?.learnUrl, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
   assert.equal(archive.cards[0]?.image?.name, "01-the-fool.jpg");
   assert.equal(archive.settings?.cardThickness, 75);
   assert.equal(archive.settings?.edge, 82);

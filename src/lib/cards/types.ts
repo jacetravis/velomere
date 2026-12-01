@@ -26,6 +26,7 @@ export type Card = {
   imageX: number;
   imageY: number;
   imageRadius: number;
+  learnUrl: string | null;
   createdAt: string;
 };
 
@@ -43,6 +44,7 @@ export type CardInput = {
   imageX?: number;
   imageY?: number;
   imageRadius?: number;
+  learnUrl?: string | null;
 };
 
 export const SUIT_LABEL: Record<Suit, string> = {

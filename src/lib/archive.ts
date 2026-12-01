@@ -160,6 +160,7 @@ export async function buildArchive(): Promise<Uint8Array> {
         imageX: card.imageX ?? 0,
         imageY: card.imageY ?? 0,
         imageRadius: card.imageRadius ?? 2,
+        learnUrl: card.learnUrl ?? "",
         imageName: artwork ? artworkName(cardIndex, card.name, artwork.ext) : null,
         image: artwork?.bytes ?? null,
       });
@@ -271,6 +272,7 @@ async function cardsFromArchive(cards: Awaited<ReturnType<typeof readDeckArchive
       imageX: card.imageX,
       imageY: card.imageY,
       imageRadius: card.imageRadius,
+      learnUrl: card.learnUrl || null,
     });
   }
   return prepared;

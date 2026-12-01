@@ -8,6 +8,7 @@ import { SEED_CARDS } from "./seed";
 import { publicGenerateError, velomereScriptPath } from "./script-path.mjs";
 import libraryPacks from "./library-cards.json";
 import { normalizeSuit, defaultSort, type Card, type CardInput } from "./types";
+import { cleanLearnUrl } from "@/lib/links";
 
 type CardRow = {
   id: number;
@@ -25,6 +26,7 @@ type CardRow = {
   image_x: number;
   image_y: number;
   image_radius: number;
+  learn_url: string | null;
   created_at: string;
 };
 
@@ -45,6 +47,7 @@ function toCard(row: CardRow): Card {
     imageX: Number(row.image_x ?? 0),
     imageY: Number(row.image_y ?? 0),
     imageRadius: Number(row.image_radius ?? 2),
+    learnUrl: row.learn_url?.trim() || null,
     createdAt: row.created_at,
   };
 }
@@ -59,7 +62,7 @@ function forClient(card: Card): Card {
 }
 
 const SELECT = `id, name, suit, rank, keywords, upright, reversed, image_url,
-  is_seed, sort_order, image_scale, image_scale_x, image_x, image_y, image_radius, created_at::text as created_at`;
+  is_seed, sort_order, image_scale, image_scale_x, image_x, image_y, image_radius, learn_url, created_at::text as created_at`;
 
 async function fetchCards(): Promise<Card[]> {
   const sql = await getSql();
@@ -146,6 +149,9 @@ function parseCardInput(input: unknown): CardInput {
   if (imageUrl && imageUrl.length > 1_500_000) {
     throw new Error(`The picture for ${name} is too large.`);
   }
+  const learnRaw = String(data.learnUrl ?? "").trim();
+  const learnUrl = learnRaw ? cleanLearnUrl(learnRaw) : null;
+  if (learnRaw && !learnUrl) throw new Error("Use a full website or YouTube link.");
   const sortOrder =
     typeof data.sortOrder === "number" && Number.isFinite(data.sortOrder)
       ? data.sortOrder
@@ -167,6 +173,7 @@ function parseCardInput(input: unknown): CardInput {
     imageX: frameNumber(data.imageX, 0, -80, 80),
     imageY: frameNumber(data.imageY, 0, -80, 80),
     imageRadius: frameNumber(data.imageRadius, 2, 0, 40),
+    learnUrl,
   };
 }
 
@@ -912,13 +919,17 @@ export const renameDeck = createServerFn({ method: "POST" })
 export const updateCardMeaning = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
-    const raw = (input ?? {}) as { id?: unknown; upright?: unknown; reversed?: unknown };
+    const raw = (input ?? {}) as { id?: unknown; upright?: unknown; reversed?: unknown; learnUrl?: unknown };
     const id = Number(raw.id);
     if (!Number.isFinite(id) || id <= 0) throw new Error("Missing card.");
+    const learnRaw = String(raw.learnUrl ?? "").trim();
+    const learnUrl = learnRaw ? cleanLearnUrl(learnRaw) : null;
+    if (learnRaw && !learnUrl) throw new Error("Use a full website or YouTube link.");
     return {
       id,
       upright: String(raw.upright ?? "").slice(0, 8000),
       reversed: String(raw.reversed ?? "").slice(0, 8000),
+      learnUrl,
     };
   })
   .handler(async ({ data, context }) => {
@@ -931,8 +942,8 @@ export const updateCardMeaning = createServerFn({ method: "POST" })
     if (!deckId) throw new Error("That card is no longer in the deck.");
     await assertOwned(deckId, context.userId, true);
     const rows = await sql.query<CardRow>(
-      `update cards set upright = $2, reversed = $3 where id = $1 returning ${SELECT}`,
-      [data.id, data.upright, data.reversed],
+      `update cards set upright = $2, reversed = $3, learn_url = $4 where id = $1 returning ${SELECT}`,
+      [data.id, data.upright, data.reversed, data.learnUrl],
     );
     const row = rows[0];
     if (!row) throw new Error("That card is no longer in the deck.");
@@ -1001,8 +1012,8 @@ export const createCard = createServerFn({ method: "POST" })
     await assertOwned(data.deckId, context.userId, true);
     const sql = await getSql();
     const rows = await sql.query<CardRow>(
-      `insert into cards (name, suit, rank, keywords, upright, reversed, image_url, is_seed, sort_order, image_scale, image_scale_x, image_x, image_y, image_radius, deck_id)
-       values ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10, $11, $12, $13, $14)
+      `insert into cards (name, suit, rank, keywords, upright, reversed, image_url, is_seed, sort_order, image_scale, image_scale_x, image_x, image_y, image_radius, deck_id, learn_url)
+       values ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10, $11, $12, $13, $14, $15)
        returning ${SELECT}`,
       [
         data.name,
@@ -1019,6 +1030,7 @@ export const createCard = createServerFn({ method: "POST" })
         data.imageY ?? 0,
         data.imageRadius ?? 2,
         data.deckId,
+        data.learnUrl,
       ],
     );
     const row = rows[0];
@@ -1057,7 +1069,8 @@ export const updateCard = createServerFn({ method: "POST" })
              image_scale_x = $11,
              image_x = $12,
              image_y = $13,
-             image_radius = $14
+             image_radius = $14,
+             learn_url = $15
        where id = $1
        returning ${SELECT}`,
       [
@@ -1075,6 +1088,7 @@ export const updateCard = createServerFn({ method: "POST" })
         data.imageX ?? 0,
         data.imageY ?? 0,
         data.imageRadius ?? 2,
+        data.learnUrl,
       ],
     );
     const row = rows[0];
@@ -1167,7 +1181,8 @@ export const importCards = createServerFn({ method: "POST" })
                  image_scale_x = $9,
                  image_x = $10,
                  image_y = $11,
-                 image_radius = $12
+                 image_radius = $12,
+                 learn_url = $13
            where id = $1`,
           [
             id,
@@ -1182,13 +1197,14 @@ export const importCards = createServerFn({ method: "POST" })
             card.imageX ?? 0,
             card.imageY ?? 0,
             card.imageRadius ?? 2,
+            card.learnUrl ?? null,
           ],
         );
         updated += 1;
       } else {
         await sql.query(
-          `insert into cards (name, suit, rank, keywords, upright, reversed, image_url, is_seed, sort_order, image_scale, image_scale_x, image_x, image_y, image_radius, deck_id)
-           values ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10, $11, $12, $13, $14)`,
+          `insert into cards (name, suit, rank, keywords, upright, reversed, image_url, is_seed, sort_order, image_scale, image_scale_x, image_x, image_y, image_radius, deck_id, learn_url)
+           values ($1, $2, $3, $4, $5, $6, $7, false, $8, $9, $10, $11, $12, $13, $14, $15)`,
           [
             card.name,
             card.suit,
@@ -1204,6 +1220,7 @@ export const importCards = createServerFn({ method: "POST" })
             card.imageY ?? 0,
             card.imageRadius ?? 2,
             data.deckId,
+            card.learnUrl ?? null,
           ],
         );
         created += 1;

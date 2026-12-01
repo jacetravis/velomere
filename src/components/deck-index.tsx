@@ -218,6 +218,7 @@ export function DeckIndex() {
             imageX: draft.imageX,
             imageY: draft.imageY,
             imageRadius: draft.imageRadius,
+            learnUrl: draft.learnUrl || null,
           });
         }
         await importCards({ data: { deckId: deck.id, cards: batch } });
