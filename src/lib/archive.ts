@@ -230,6 +230,7 @@ export async function buildArchive(): Promise<Uint8Array> {
       velomereHand: window.localStorage.getItem("velomere-hand"),
       shuffleAnimation: window.localStorage.getItem("solace-shuffle-style"),
       enterSends: window.localStorage.getItem("solace-enter-send") === "on",
+      journalAccess: window.localStorage.getItem("solace-journal-access") === "on",
       ...captureTableLibrary({
         overlays: useSpreads.getState().overlays,
         custom: useSpreads.getState().custom,
@@ -306,6 +307,7 @@ export async function restoreArchive(data: Uint8Array) {
     velomereHand?: string | null;
     shuffleAnimation?: string | null;
     enterSends?: boolean;
+    journalAccess?: boolean;
     theme?: string;
     cutStyle?: string;
     spreadOverlay?: string;
@@ -381,6 +383,7 @@ export async function restoreArchive(data: Uint8Array) {
   if (library.velomereHand === "left" || library.velomereHand === "right") setVelomereHand(library.velomereHand);
   if (isShuffleAnimation(library.shuffleAnimation)) setShuffleAnimation(library.shuffleAnimation);
   if (typeof library.enterSends === "boolean") window.localStorage.setItem("solace-enter-send", library.enterSends ? "on" : "off");
+  if (typeof library.journalAccess === "boolean") window.localStorage.setItem("solace-journal-access", library.journalAccess ? "on" : "off");
   const table = parseTableLibrary(library);
   applyTableLibrary(table);
   if (table.spreads) {

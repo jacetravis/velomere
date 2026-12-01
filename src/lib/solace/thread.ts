@@ -1,6 +1,7 @@
 import { cleanConversationTurns, useJournal, type ConversationTurn, type Reading } from "@/lib/journal/store";
 import { cleanOrigin, sameOrigin, type CardOrigin, type ConversationOrigin } from "@/lib/solace/origin";
 import { requestFlipSave } from "@/lib/solace/flip-prompt";
+import { journalAccess } from "@/lib/solace/speech";
 import { useSolace, type SolaceTurn } from "@/lib/solace/store";
 
 export function threadNeedsSave(messages: SolaceTurn[], journalId: string | null): boolean {
@@ -10,6 +11,47 @@ export function threadNeedsSave(messages: SolaceTurn[], journalId: string | null
   const saved = (useJournal.getState().conversations ?? []).find((conversation) => conversation.id === journalId);
   if (!saved) return true;
   return !sameTurns(saved.turns, turns);
+}
+
+function clip(value: string | undefined, max: number) {
+  return (value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+export function journalForSolace() {
+  if (!journalAccess()) return "";
+  const state = useJournal.getState();
+  const lines: string[] = [];
+  for (const reading of [...(state.readings ?? [])].reverse().slice(0, 40)) {
+    lines.push(
+      [
+        "Draw",
+        reading.pulledAt || reading.updatedAt,
+        reading.deckName,
+        reading.cardName,
+        reading.orientation,
+        clip(reading.question, 180),
+        clip(reading.notes, 360),
+        clip(reading.spreadName, 80),
+        clip(reading.spreadJournal, 240),
+      ]
+        .filter(Boolean)
+        .join(" — "),
+    );
+  }
+  for (const dream of [...(state.dreams ?? [])].reverse().slice(0, 40)) {
+    lines.push(["Dream", dream.dreamedOn, dream.dreamedTime, dream.title, clip(dream.body, 500)].filter(Boolean).join(" — "));
+  }
+  for (const ritual of [...(state.rituals ?? [])].reverse().slice(0, 40)) {
+    lines.push(["Ritual", ritual.heldOn, ritual.heldTime, ritual.title, clip(ritual.body, 500)].filter(Boolean).join(" — "));
+  }
+  for (const conversation of [...(state.conversations ?? [])].reverse().slice(0, 20)) {
+    const turns = conversation.turns
+      .slice(-6)
+      .map((turn) => `${turn.role === "assistant" ? "Solace" : "You"}: ${clip(turn.content, 220)}`)
+      .join(" ");
+    if (turns) lines.push(`Chat ${conversation.updatedAt || conversation.savedAt} — ${turns}`);
+  }
+  return lines.join("\n").slice(0, 14000);
 }
 
 export function keepCurrentThread(origin?: ConversationOrigin | null): "saved" | "updated" | "empty" {

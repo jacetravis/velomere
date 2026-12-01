@@ -33,10 +33,12 @@ import {
   openVoiceDownload,
   rememberRate,
   rememberEnterSend,
+  rememberJournalAccess,
   rememberSpeak,
   rememberVoice,
   rememberedVoice,
   enterSends,
+  journalAccess,
   speakAloud,
   speakEnabled,
   spokenRate,
@@ -341,6 +343,26 @@ function EnterToSend() {
         onCheckedChange={(on) => {
           setEnabled(on);
           rememberEnterSend(on);
+        }}
+      />
+    </div>
+  );
+}
+
+function JournalAccess() {
+  const [enabled, setEnabled] = useState(journalAccess);
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+      <div>
+        <Label htmlFor="solace-journal" className="text-sm text-fg">Journal access</Label>
+        <p className="mt-1 text-xs text-subtle">Off by default. When on, Solace can read the journal entries saved on this phone.</p>
+      </div>
+      <Switch
+        id="solace-journal"
+        checked={enabled}
+        onCheckedChange={(on) => {
+          setEnabled(on);
+          rememberJournalAccess(on);
         }}
       />
     </div>
@@ -686,6 +708,7 @@ export function SettingsPage() {
             summary="How a message is sent."
           >
             <EnterToSend />
+            <JournalAccess />
           </Section>
           <Section
             title="Solace Voice"

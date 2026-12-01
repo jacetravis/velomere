@@ -22,6 +22,7 @@ import {
 import { originLabel } from "@/lib/encounters/draft-fields.mjs";
 import { useJournal } from "@/lib/journal/store";
 import { askSolace } from "@/lib/solace/server";
+import { journalForSolace } from "@/lib/solace/thread";
 import { useSolace } from "@/lib/solace/store";
 import { NOTE_LIMIT } from "@/lib/solace/voice";
 
@@ -156,6 +157,7 @@ export function EncounterAdoption({ draftId, cardId }: { draftId: string; cardId
         draftId,
         cardId,
         messages: history.filter((turn) => turn.role === "user" || turn.role === "assistant").map((turn) => ({ role: turn.role, content: turn.content })),
+        journal: journalForSolace(),
       },
     });
     return reply.text;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useBlocker } from "@tanstack/react-router";
 import { ChevronDown, Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +9,6 @@ import { AppShell } from "@/components/app-shell";
 import { SolaceMarkdown } from "@/components/solace-markdown";
 import { ArtZoom } from "@/components/art-zoom";
 import { MiniCard, VelomereBorder } from "@/components/tarot-card";
-import { UnsavedChatDialog } from "@/components/unsaved-chat";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,7 +27,7 @@ import type { CardOrigin, ConversationOrigin } from "@/lib/solace/origin";
 import { setTableReturn } from "@/lib/table-return";
 import { useSolace } from "@/lib/solace/store";
 import { askSolace } from "@/lib/solace/server";
-import { saveCurrentThread, threadNeedsSave } from "@/lib/solace/thread";
+import { journalForSolace, saveCurrentThread, threadNeedsSave } from "@/lib/solace/thread";
 import { NOTE_LIMIT, THREAD_LIMIT } from "@/lib/solace/voice";
 import {
   canHear,
@@ -83,6 +82,16 @@ export function SolacePage() {
   const [remap, setRemap] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const unsaved = threadNeedsSave(messages, journalId);
+  const unsavedRef = useRef(unsaved);
+  unsavedRef.current = unsaved;
+  const bypass = useRef(false);
+  const blocker = useBlocker({
+    shouldBlockFn: () => !bypass.current && unsavedRef.current,
+    withResolver: true,
+    enableBeforeUnload: () => !bypass.current && unsavedRef.current,
+    disabled: !unsaved,
+  });
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(speakEnabled);
   const enterToSend = enterSends();
@@ -172,6 +181,7 @@ export function SolacePage() {
           name: "Solace",
           personality: "",
           context: sitting ? [sitting.title, sitting.detail].filter(Boolean).join("\n") : "",
+          journal: journalForSolace(),
           messages: history.slice(-THREAD_LIMIT),
         },
       });
@@ -192,11 +202,8 @@ export function SolacePage() {
   };
 
   const clear = () => {
-    if (threadNeedsSave(messages, journalId)) {
-      setConfirmClear(true);
-      return;
-    }
-    clearMessages();
+    if (messages.length === 0 && !shared) return;
+    setConfirmClear(true);
   };
 
   const placeOnTable = async (
@@ -259,6 +266,7 @@ export function SolacePage() {
     const deckId = source.deckId != null && source.deckId > 0 ? source.deckId : null;
     const cardId = source.cardId > 0 ? source.cardId : null;
     if (!deckId || !cardId) {
+      bypass.current = false;
       setRemap(true);
       return;
     }
@@ -266,11 +274,13 @@ export function SolacePage() {
     try {
       const cards = await listCards({ data: { deckId } });
       if (!cards.some((card) => card.id === cardId)) {
+        bypass.current = false;
         setRemap(true);
         return;
       }
       await placeOnTable(deckId, cardId);
     } catch {
+      bypass.current = false;
       setRemap(true);
     } finally {
       setReturning(false);
@@ -279,6 +289,7 @@ export function SolacePage() {
 
   const leave = () => {
     if (!back) return;
+    bypass.current = true;
     if (back.kind === "table") {
       void beginTable();
       return;
@@ -291,17 +302,33 @@ export function SolacePage() {
   };
 
   const askLeave = () => {
-    if (resumed && threadNeedsSave(useSolace.getState().messages, useSolace.getState().journalId)) {
+    if (threadNeedsSave(useSolace.getState().messages, useSolace.getState().journalId)) {
       setConfirmLeave(true);
       return;
     }
     leave();
   };
 
+  const stayHere = () => {
+    setConfirmLeave(false);
+    if (blocker.status === "blocked") blocker.reset?.();
+  };
+
+  const depart = () => {
+    setConfirmLeave(false);
+    bypass.current = true;
+    if (blocker.status === "blocked") blocker.proceed?.();
+    else leave();
+  };
+
   const goBack = () => {
     if (returning) return;
     askLeave();
   };
+
+  useEffect(() => {
+    if (blocker.status === "blocked") setConfirmLeave(true);
+  }, [blocker.status]);
 
   return (
     <AppShell>
@@ -448,7 +475,12 @@ export function SolacePage() {
             void send();
           }}
         />
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className="mt-2 flex justify-end">
+          <Button type="submit" className="min-w-40 px-8" disabled={!canSpeak || sending || !draft.trim()}>
+            {sending ? "Sending…" : "Send"}
+          </Button>
+        </div>
+        <div className="mt-10 mb-1 flex flex-wrap items-center gap-2">
           <button
               type="button"
               className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40"
@@ -476,51 +508,67 @@ export function SolacePage() {
               Save to journal
             </button>
         </div>
-        <div className="mt-2 flex justify-end">
-          <Button type="submit" className="min-w-40 px-8" disabled={!canSpeak || sending || !draft.trim()}>
-            {sending ? "Sending…" : "Send"}
-          </Button>
-        </div>
       </form>
-      <UnsavedChatDialog
-        open={confirmClear}
-        onCancel={() => setConfirmClear(false)}
-        onDiscard={() => {
-          setConfirmClear(false);
-          clearMessages();
-        }}
-        onSave={() => {
-          void (async () => {
-            const result = await saveCurrentThread();
-            if (result === "cancelled") return;
-            if (result === "saved") toast("Saved to the journal");
-            else if (result === "updated") toast("Journal entry updated");
-            setConfirmClear(false);
-            clearMessages();
-          })();
-        }}
-      />
-      <Dialog open={confirmLeave} onOpenChange={(next) => !next && setConfirmLeave(false)}>
+      <Dialog open={confirmClear} onOpenChange={(next) => !next && setConfirmClear(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Clear this thread?</DialogTitle>
+            <DialogDescription>
+              {unsaved
+                ? "This conversation is not saved. Clear it, or save it to the journal first."
+                : "The conversation leaves this page. A journal entry you already saved stays."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setConfirmClear(false)}>
+              Cancel
+            </Button>
+            {unsaved ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  void (async () => {
+                    const result = await saveCurrentThread();
+                    if (result === "cancelled") return;
+                    if (result === "saved") toast("Saved to the journal");
+                    else if (result === "updated") toast("Journal entry updated");
+                    setConfirmClear(false);
+                    clearMessages();
+                  })();
+                }}
+              >
+                Save to journal
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              onClick={() => {
+                setConfirmClear(false);
+                clearMessages();
+              }}
+            >
+              Clear the thread
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={confirmLeave} onOpenChange={(next) => !next && stayHere()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Update this chat?</DialogTitle>
             <DialogDescription>
-              This continues a journal entry. Add this chat to that entry, or leave it as it was.
+              {journalId
+                ? "This continues a journal entry. Add this chat to that entry, or leave it as it was."
+                : "This conversation is not saved. Save it to the journal, or leave without saving."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setConfirmLeave(false)}>
+            <Button type="button" variant="ghost" onClick={stayHere}>
               Cancel
             </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                setConfirmLeave(false);
-                leave();
-              }}
-            >
-              Leave without updating
+            <Button type="button" variant="secondary" onClick={depart}>
+              {journalId ? "Leave without updating" : "Leave without saving"}
             </Button>
             <Button
               type="button"
@@ -530,12 +578,11 @@ export function SolacePage() {
                   if (result === "cancelled") return;
                   if (result === "updated") toast("Journal entry updated");
                   else if (result === "saved") toast("Saved to the journal");
-                  setConfirmLeave(false);
-                  leave();
+                  depart();
                 })();
               }}
             >
-              Update entry
+              {journalId ? "Update entry" : "Save to journal"}
             </Button>
           </DialogFooter>
         </DialogContent>
