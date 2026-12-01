@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { SaveButton } from "@/components/ui/button";
 import { readArtPreferences, saveArtPreferences } from "@/lib/encounters/server";
 import { freedomDescription } from "@/lib/encounters/interpretive-freedom.mjs";
 import { DEFAULT_ENCOUNTER_STYLE, ENCOUNTER_STYLE_CHOICES } from "@/lib/encounters/style-default.mjs";
@@ -86,9 +86,9 @@ export function ArtPreferences({ embedded = false }: { embedded?: boolean }) {
         {STYLES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
       </select>
       <FreedomControl id="reader-freedom" value={freedom} onChange={setFreedom} />
-      <Button type="button" className="w-full sm:w-auto" disabled={!dirty || save.isPending} onClick={() => save.mutate({ style, freedom })}>
+      <SaveButton dirty={dirty} pending={save.isPending} className="w-full sm:w-auto" onClick={() => save.mutate({ style, freedom })}>
         {save.isPending ? "Saving…" : "Save preferences"}
-      </Button>
+      </SaveButton>
     </div>
   );
   if (embedded) return form;

@@ -33,6 +33,7 @@ import { NOTE_LIMIT, THREAD_LIMIT } from "@/lib/solace/voice";
 import {
   canHear,
   canSpeakAloud,
+  enterSends,
   hear,
   speakAloud,
   speakEnabled,
@@ -84,6 +85,7 @@ export function SolacePage() {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(speakEnabled);
+  const enterToSend = enterSends();
   const [hearing, setHearing] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const spokenRef = useRef(messages[messages.length - 1]?.id ?? "");
@@ -93,7 +95,8 @@ export function SolacePage() {
   const back = wayBack(shared?.source ?? null, journalId, resumed === true);
   const canSpeak = resumed === true || Boolean(vowAt);
   const vowed = Boolean(vowAt);
-  const backBesideVow = !resumed && vowed && back != null;
+  const settled = (vowed || resumed === true) && messages.length > 0;
+  const backBesideVow = !settled && !resumed && vowed && back != null;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
@@ -304,10 +307,25 @@ export function SolacePage() {
     <AppShell>
       <div>
         <h1 className="font-display text-4xl font-medium tracking-tight">Solace</h1>
-        <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">
-          Write what you’re sitting with. The thread stays on this phone until you save it.
-        </p>
-        {resumed ? null : vowed ? (
+        {settled ? (
+          back ? (
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                className="shrink-0 rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40"
+                disabled={returning}
+                onClick={goBack}
+              >
+                {back.label}
+              </button>
+            </div>
+          ) : null
+        ) : (
+          <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">
+            Write what you’re sitting with. The thread stays on this phone until you save it.
+          </p>
+        )}
+        {settled || resumed ? null : vowed ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <label className="flex min-w-0 items-start gap-2 text-xs leading-snug text-subtle">
               <input
@@ -346,7 +364,7 @@ export function SolacePage() {
 
       {shared || (back && !backBesideVow) ? (
         <div className="mt-4 rounded-xl bg-surface px-4 py-3 shadow-border">
-          {back && !backBesideVow ? (
+          {back && !backBesideVow && !settled ? (
             <div className="mb-3 flex justify-end">
               <button
                 type="button"
@@ -388,7 +406,7 @@ export function SolacePage() {
       ) : null}
 
       <div className="mt-6 flex flex-col gap-3">
-        {messages.length === 0 && !sending ? (
+        {messages.length === 0 && !sending && !settled ? (
           <p className="text-sm leading-relaxed text-muted">The threshold is open. Ask, or set down what is on your mind.</p>
         ) : null}
         {messages.map((turn) => (
@@ -401,15 +419,6 @@ export function SolacePage() {
             >
               {turn.role === "assistant" ? <p className="mb-1 font-display text-base tracking-tight">Solace</p> : null}
               {turn.role === "assistant" ? <SolaceMarkdown text={turn.content} /> : turn.content}
-              {turn.role === "assistant" && canSpeakAloud() ? (
-                <button
-                  type="button"
-                  className="mt-2 text-xs text-subtle underline-offset-2 hover:underline"
-                  onClick={() => speakAloud(turn.content)}
-                >
-                  Read this aloud
-                </button>
-              ) : null}
             </div>
           </div>
         ))}
@@ -433,10 +442,14 @@ export function SolacePage() {
           aria-label="Write to Solace"
           disabled={!canSpeak || sending}
           onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (!enterToSend || event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            void send();
+          }}
         />
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
               type="button"
               className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40"
               disabled={!canSpeak || sending}
@@ -462,8 +475,9 @@ export function SolacePage() {
             >
               Save to journal
             </button>
-          </div>
-          <Button type="submit" size="sm" disabled={!canSpeak || sending || !draft.trim()}>
+        </div>
+        <div className="mt-2 flex justify-end">
+          <Button type="submit" className="min-w-40 px-8" disabled={!canSpeak || sending || !draft.trim()}>
             {sending ? "Sending…" : "Send"}
           </Button>
         </div>

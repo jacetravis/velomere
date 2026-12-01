@@ -116,7 +116,7 @@ for (const dir of [
     names = [];
   }
   for (const name of names) {
-    if (!name.endsWith(".zip") || name === "velomere-pencil-cards.zip") continue;
+    if (!name.endsWith(".zip")) continue;
     const file = path.join(dir, name);
     if ((await stat(file)).size > 90 * 1024 * 1024) await rm(file, { force: true });
   }
@@ -155,7 +155,7 @@ for (const dir of [path.join(staticRoot, "downloads"), path.join(root, "public",
     names = [];
   }
   for (const name of names) {
-    if (name.endsWith(".zip") && name !== "velomere-pencil-cards.zip") await rm(path.join(dir, name), { force: true });
+    if (name.endsWith(".zip")) await rm(path.join(dir, name), { force: true });
   }
   for (const name of downloadNames) {
     await writeFile(path.join(dir, `${name}.txt`), placeholder);
@@ -167,8 +167,6 @@ await mkdir(path.join(root, "public", "velomere-bench"), { recursive: true });
 await mkdir(path.join(staticRoot, "velomere-bench"), { recursive: true });
 await writeFile(path.join(root, "public", "velomere-bench", "null_on_purpose.txt"), placeholder);
 await writeFile(path.join(staticRoot, "velomere-bench", "null_on_purpose.txt"), placeholder);
-await rm(path.join(staticRoot, "downloads", "velomere-pencil-cards.zip"), { force: true });
-await rm(path.join(func, "public", "downloads", "velomere-pencil-cards.zip"), { force: true });
 console.log(`[velomere] table downloads and workbench are placeholders (${identity.VERSION})`);
 
 async function directoryBytes(dir) {

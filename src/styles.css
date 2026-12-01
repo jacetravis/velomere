@@ -425,9 +425,9 @@ html[data-theme="numen"] .marble-slab {
   position: relative;
   width: 100%;
   aspect-ratio: 2 / 3;
-  transform: rotateX(3deg) rotateY(-10deg) rotateZ(7deg);
+  transform: rotateX(3deg) rotateY(-10deg) rotateZ(7deg) translateZ(var(--pile-z, 0px));
   transform-origin: 50% 50%;
-  transform-style: preserve-3d;
+  transform-style: flat;
   transition: transform 480ms var(--ease-smooth-out);
 }
 
@@ -468,7 +468,7 @@ html[data-theme="numen"] .marble-slab {
 }
 
 .deck-table[data-hand="left"] .deck-pile {
-  transform: rotateX(3deg) rotateY(10deg) rotateZ(-7deg);
+  transform: rotateX(3deg) rotateY(10deg) rotateZ(-7deg) translateZ(var(--pile-z, 0px));
   transform-origin: 50% 50%;
 }
 
@@ -1020,13 +1020,13 @@ html[data-theme="numen"] .marble-slab {
 
 .deck-table.is-approach .deck-pile {
   z-index: 1;
-  transform: translateY(-8%) scale(0.84) rotateX(12deg) rotateY(-7deg) rotateZ(7deg);
+  transform: translateY(-8%) scale(0.84) rotateX(12deg) rotateY(-7deg) rotateZ(7deg) translateZ(var(--pile-z, 0px));
   transform-origin: 50% 50%;
   transition-duration: 680ms;
 }
 
 .deck-table.is-approach[data-hand="left"] .deck-pile {
-  transform: translateY(-8%) scale(0.84) rotateX(12deg) rotateY(7deg) rotateZ(-7deg);
+  transform: translateY(-8%) scale(0.84) rotateX(12deg) rotateY(7deg) rotateZ(-7deg) translateZ(var(--pile-z, 0px));
 }
 
 .deck-table.is-approach .deck-pile.is-lifted {
@@ -1505,6 +1505,30 @@ html[data-theme="numen"] .marble-slab {
   overflow: hidden;
   margin-top: 0.35rem;
   touch-action: none;
+}
+
+@keyframes section-glow {
+  0%,
+  100% {
+    border-color: color-mix(in oklab, var(--color-accent) 40%, var(--color-border));
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent) 0%, transparent);
+  }
+  50% {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 28px 1px color-mix(in oklab, var(--color-accent) 55%, transparent);
+  }
+}
+
+.section-glow {
+  animation: section-glow 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-glow {
+    animation: none;
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-accent) 70%, transparent);
+  }
 }
 
 .tutorial-track {

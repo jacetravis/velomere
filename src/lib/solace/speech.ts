@@ -1,6 +1,16 @@
+const ENTER_KEY = "solace-enter-send";
 const VOICE_KEY = "solace-spoken-voice";
 const SPEAK_KEY = "solace-speak-replies";
 const RATE_KEY = "solace-speak-rate";
+
+export function enterSends() {
+  if (typeof window === "undefined") return false;
+  return window.localStorage.getItem(ENTER_KEY) === "on";
+}
+
+export function rememberEnterSend(on: boolean) {
+  window.localStorage.setItem(ENTER_KEY, on ? "on" : "off");
+}
 
 export function plainSpeech(value: string) {
   return value

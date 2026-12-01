@@ -1,5 +1,6 @@
 import { strToU8, unzip, zipSync } from "fflate";
 import type { CardTemplateId } from "./shape.ts";
+import { cleanTablePrefs, type TablePrefs } from "../table-prefs-data.ts";
 import { normalizeSuit } from "./types.ts";
 
 export const CARDS_CSV_TEMPLATE = `name,suit,rank,keywords,upright,reversed,image,sort_order,image_scale,image_x,image_y,image_radius
@@ -402,6 +403,8 @@ export type ZipDeckSettings = {
   tableLight: number;
   tableContrast: number;
   tableVignette: number;
+  deckScale: number;
+  tablePrefs: TablePrefs | null;
 };
 
 function frameNumber(value: unknown, fallback: number, min: number, max: number) {
@@ -487,6 +490,8 @@ function settingsFrom(text: string, images: Map<string, ZipImage>): ZipDeckSetti
     tableLight: frameNumber(raw.tableLight, 100, 40, 180),
     tableContrast: frameNumber(raw.tableContrast, 100, 60, 160),
     tableVignette: frameNumber(raw.tableVignette, 18, 0, 80),
+    deckScale: frameNumber(raw.deckScale, 100, 60, 160),
+    tablePrefs: cleanTablePrefs(raw.tablePrefs),
   };
 }
 
@@ -549,6 +554,8 @@ export type ZipLookFile = {
   tableLight: number;
   tableContrast: number;
   tableVignette: number;
+  deckScale: number;
+  tablePrefs?: TablePrefs | null;
 };
 
 function csvCell(value: string) {
@@ -613,6 +620,8 @@ export function writeDeckZip(
       tableLight: look.tableLight ?? 100,
       tableContrast: look.tableContrast ?? 100,
       tableVignette: look.tableVignette ?? 18,
+      deckScale: look.deckScale ?? 100,
+      ...(look.tablePrefs ? { tablePrefs: look.tablePrefs } : {}),
       stockBack: look.stockBackName,
       stockBackPath: look.stockBackPath,
     }),

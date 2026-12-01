@@ -3,11 +3,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { Check, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { DeckSections } from "@/components/deck-sections";
 import { DeckTabs } from "@/components/deck-tabs";
-import { ConsentChecks } from "@/components/upload-consent";
+import { ConsentChecks, requestUploadConsent } from "@/components/upload-consent";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,10 +21,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createDeck, deleteDeck, listDecks, type DeckRecord } from "@/lib/cards/server";
+import { createDeck, deleteDeck, importCards, listDecks, type DeckRecord } from "@/lib/cards/server";
+import { fileToDataUrl } from "@/lib/cards/image";
+import { readDeckArchive } from "@/lib/cards/zip";
+import { isSuit } from "@/lib/cards/types";
 import { LIBRARY, LIBRARY_LOOK_STAMP } from "@/lib/cards/library";
 import type { UploadConsent } from "@/lib/consent";
-import { DEFAULT_LOOK, applyStarterDecks, useJournal } from "@/lib/journal/store";
+import { DEFAULT_LOOK, applyStarterDecks, completeLook, useJournal, BUILTIN_SECTION_TITLES, cleanCollectionLayout } from "@/lib/journal/store";
 import { DECK_BACKS, FRESH_DECK_BACK } from "@/lib/deck-backs";
 import { deleteEncounterCollection } from "@/lib/encounters/server";
 
@@ -40,6 +44,8 @@ export function DeckIndex() {
   const queryClient = useQueryClient();
   const deckLooks = useJournal((s) => s.deckLooks);
   const deckOrder = useJournal((s) => s.deckOrder);
+  const collectionSections = useJournal((s) => s.collectionSections ?? []);
+  const collectionSectionOrder = useJournal((s) => s.collectionSectionOrder ?? []);
   const setDeckOrder = useJournal((s) => s.setDeckOrder);
   const ensureActiveLook = useJournal((s) => s.ensureActiveLook);
   const saveDeckLook = useJournal((s) => s.saveDeckLook);
@@ -54,6 +60,7 @@ export function DeckIndex() {
 
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
+  const [home, setHome] = useState("yours");
   const [theming, setTheming] = useState(false);
   const [back, setBack] = useState(FRESH_DECK_BACK);
   const [terms, setTerms] = useState(false);
@@ -63,6 +70,8 @@ export function DeckIndex() {
   const [liveIds, setLiveIds] = useState<number[] | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DeckRecord | null>(null);
   const [arranging, setArranging] = useState(false);
+  const [importingZip, setImportingZip] = useState(false);
+  const zipInput = useRef<HTMLInputElement>(null);
   const arrangeControls = useRef<{ startArrange: () => void; finishArrange: () => void } | null>(null);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const [pendingCollection, setPendingCollection] = useState<{ id: string; name: string } | null>(null);
@@ -84,6 +93,12 @@ export function DeckIndex() {
     const active = decks.find((item) => item.active);
     if (active) ensureActiveLook(active.id);
   }, [decks, ensureActiveLook, LIBRARY_LOOK_STAMP]);
+
+  const sectionChoices = useMemo(() => {
+    const clean = cleanCollectionLayout(collectionSections, collectionSectionOrder);
+    const names = new Map(clean.sections.map((section) => [section.id, section.name]));
+    return clean.order.map((id) => ({ id, name: BUILTIN_SECTION_TITLES[id] ?? names.get(id) ?? "Section" }));
+  }, [collectionSections, collectionSectionOrder]);
 
   const ordered = useMemo(() => {
     const list = [...(decks ?? [])];
@@ -138,13 +153,14 @@ export function DeckIndex() {
   }, [orderKey]);
 
   const create = useMutation({
-    mutationFn: (input: { name: string; back: string; consent: UploadConsent }) => createDeck({ data: { name: input.name } }),
+    mutationFn: (input: { name: string; back: string; consent: UploadConsent; section: string }) => createDeck({ data: { name: input.name } }),
     onSuccess: (deck, input) => {
       useJournal.getState().setDeckConsent(deck.id, input.consent);
       saveDeckLook(deck.id, { ...DEFAULT_LOOK, cardBack: input.back });
       const current = useJournal.getState().deckOrder ?? [];
       const visual = current.length ? current : ordered.map((item) => item.id);
       setDeckOrder([...visual.filter((id) => id !== deck.id), deck.id]);
+      if (input.section && input.section !== "yours") useJournal.getState().setDeckSection(deck.id, input.section);
       void queryClient.invalidateQueries({ queryKey: ["decks"] });
       setNaming(false);
       setTheming(false);
@@ -154,6 +170,136 @@ export function DeckIndex() {
     },
     onError: (err: Error) => toast(err.message),
   });
+
+  const uploadZip = async (file: File) => {
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      toast("Choose a deck .zip.");
+      return;
+    }
+    const deckName = file.name.replace(/\.zip$/i, "").trim().slice(0, 60) || "Deck";
+    if (deckName.toLowerCase() === "velomere") {
+      toast("Velomere is already on the Decks page.");
+      return;
+    }
+    const consent = await requestUploadConsent();
+    if (!consent) return;
+    setImportingZip(true);
+    try {
+      const archive = await readDeckArchive(new Uint8Array(await file.arrayBuffer()));
+      if (archive.cards.length === 0) throw new Error("No cards in that zip.");
+      const deck = await createDeck({ data: { name: deckName } });
+      const journal = useJournal.getState();
+      journal.setDeckConsent(deck.id, consent);
+      for (const suit of archive.settings?.customSuits ?? []) journal.rememberSuit(suit);
+      for (let index = 0; index < archive.cards.length; index += 8) {
+        const batch = [];
+        for (const draft of archive.cards.slice(index, index + 8)) {
+          let imageUrl: string | null = null;
+          if (draft.image) {
+            try {
+              imageUrl = await fileToDataUrl(new File([draft.image.bytes], draft.image.name, { type: draft.image.type }));
+            } catch {
+              imageUrl = null;
+            }
+          }
+          if (draft.suit && !isSuit(draft.suit)) journal.rememberSuit(draft.suit);
+          journal.setCardConsent(deck.id, draft.name, consent);
+          batch.push({
+            name: draft.name,
+            suit: draft.suit,
+            rank: draft.rank,
+            keywords: draft.keywords,
+            upright: draft.upright,
+            reversed: draft.reversed,
+            imageUrl,
+            sortOrder: draft.sortOrder,
+            imageScale: draft.imageScale,
+            imageScaleX: draft.imageScaleX ?? null,
+            imageX: draft.imageX,
+            imageY: draft.imageY,
+            imageRadius: draft.imageRadius,
+          });
+        }
+        await importCards({ data: { deckId: deck.id, cards: batch } });
+      }
+      const settings = archive.settings;
+      let cardBack: string | null = null;
+      let tableImage: string | null = null;
+      if (settings?.cardBack) {
+        try {
+          cardBack = await fileToDataUrl(new File([settings.cardBack.bytes], settings.cardBack.name, { type: settings.cardBack.type }), 480);
+        } catch {
+          cardBack = null;
+        }
+      }
+      if (settings?.tableImage) {
+        try {
+          tableImage = await fileToDataUrl(new File([settings.tableImage.bytes], settings.tableImage.name, { type: settings.tableImage.type }), 1280);
+        } catch {
+          tableImage = null;
+        }
+      }
+      const stockPath = settings?.stockBackPath ?? null;
+      let stockBack: string | null = stockPath;
+      if (settings?.stockBack) {
+        try {
+          stockBack = await fileToDataUrl(new File([settings.stockBack.bytes], settings.stockBack.name, { type: settings.stockBack.type }), 480);
+        } catch {
+          stockBack = stockPath;
+        }
+      }
+      journal.commitDeckLook(
+        deck.id,
+        completeLook({
+          ...(settings
+            ? {
+                edge: settings.edge,
+                edgeColor: settings.edgeColor,
+                edgeSat: settings.edgeSat,
+                edgeLight: settings.edgeLight,
+                cardThickness: settings.cardThickness,
+                cardRadius: settings.cardRadius,
+                cardWidth: settings.cardWidth,
+                cardLength: settings.cardLength,
+                cardLocked: settings.cardLocked,
+                cardTemplate: settings.cardTemplate,
+                backX: settings.backX,
+                backY: settings.backY,
+                backScale: settings.backScale,
+                backRotate: settings.backRotate,
+                tableX: settings.tableX,
+                tableY: settings.tableY,
+                tableScale: settings.tableScale,
+                tableRotate: settings.tableRotate,
+                tableColor: settings.tableColor,
+                tableSat: settings.tableSat,
+                tableLight: settings.tableLight,
+                tableContrast: settings.tableContrast,
+                tableVignette: settings.tableVignette,
+                deckScale: settings.deckScale,
+              }
+            : {}),
+          cardBack: cardBack ?? FRESH_DECK_BACK,
+          ...(stockBack != null ? { stockBack } : {}),
+          tableImage,
+        }),
+      );
+      if (settings?.tablePrefs) journal.saveTableDefaults({ deckId: deck.id, deck: settings.tablePrefs });
+      const current = journal.deckOrder ?? [];
+      journal.setDeckOrder([...current.filter((id) => id !== deck.id), deck.id]);
+      if (home !== "yours") journal.setDeckSection(deck.id, home);
+      void queryClient.invalidateQueries({ queryKey: ["decks"] });
+      setNaming(false);
+      setName("");
+      toast(`${deckName} imported.`);
+      void navigate({ to: "/deck/$deckId", params: { deckId: String(deck.id) } });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not import that zip.");
+    } finally {
+      setImportingZip(false);
+      if (zipInput.current) zipInput.current.value = "";
+    }
+  };
 
   const remove = useMutation({
     mutationFn: (deck: DeckRecord) => deleteDeck({ data: { id: deck.id } }),
@@ -398,18 +544,19 @@ export function DeckIndex() {
       <DeckTabs current="collection" />
       <div className="mt-6 flex items-center justify-between gap-3">
         <h1 className="font-display text-4xl font-medium tracking-tight">Deck Collection</h1>
-        <Button
+        <button
           type="button"
-          variant="secondary"
+          aria-label={arranging ? "Done editing sections" : "Edit sections"}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-fg"
           onClick={() => {
             if (arranging) arrangeControls.current?.finishArrange();
             else arrangeControls.current?.startArrange();
           }}
         >
-          {arranging ? "Done" : "Arrange"}
-        </Button>
+          {arranging ? <Check className="size-5" /> : <Pencil className="size-5" />}
+        </button>
       </div>
-      {arranging ? <p className="mt-2 text-xs text-subtle">Use the arrows to order the categories. Nothing is kept until you commit.</p> : null}
+      {arranging ? <p className="mt-2 text-xs text-subtle">Use the order arrows to arrange the sections. Add a section at the bottom. Nothing is kept until you commit.</p> : null}
       {isError ? (
         <button
           type="button"
@@ -432,6 +579,7 @@ export function DeckIndex() {
           onOrderDecks={setDeckOrder}
           onNewDeck={() => {
             setName("");
+            setHome("yours");
             setNaming(true);
           }}
         />
@@ -468,6 +616,32 @@ export function DeckIndex() {
               }}
             />
           </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="deck-section">Section</Label>
+            <select
+              id="deck-section"
+              className="h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
+              value={home}
+              onChange={(event) => setHome(event.target.value)}
+            >
+              {sectionChoices.map((section) => (
+                <option key={section.id} value={section.id}>{section.name}</option>
+              ))}
+            </select>
+          </div>
+          <input
+            ref={zipInput}
+            type="file"
+            accept=".zip,application/zip"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void uploadZip(file);
+            }}
+          />
+          <Button type="button" variant="secondary" disabled={importingZip} onClick={() => zipInput.current?.click()}>
+            {importingZip ? "Importing…" : "Upload a deck zip"}
+          </Button>
           <DialogFooter>
             <Button
               variant="ghost"
@@ -551,6 +725,7 @@ export function DeckIndex() {
                 create.mutate({
                   name: name.trim(),
                   back,
+                  section: home,
                   consent: { terms: true, rights: true, at: new Date().toISOString() },
                 })
               }

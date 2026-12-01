@@ -13,11 +13,12 @@ const SIZE: Record<Size, string> = {
   lg: "max-w-[78vw]",
 };
 
-/** Position the art inside the card. 0, 0 is centered. Height scale is `scale`; width scale defaults to it. */
+/** Position the art inside the card. 0, 0 is centered. The picture keeps its shape. */
 export function placedArtStyle(scale = 100, x = 0, y = 0, scaleX?: number | null): CSSProperties {
-  const sx = (scaleX == null || Number.isNaN(scaleX) ? scale : scaleX) / 100;
-  const sy = scale / 100;
-  return { transform: `translate(${x}%, ${y}%) scale(${sx}, ${sy})`, transformOrigin: "center center" };
+  const sy = Number.isFinite(scale) ? scale : 100;
+  const sx = scaleX == null || Number.isNaN(scaleX) ? sy : scaleX;
+  const s = Math.min(sx, sy) / 100;
+  return { transform: `translate(${x}%, ${y}%) scale(${s})`, transformOrigin: "center center" };
 }
 
 export function VelomereBorder({

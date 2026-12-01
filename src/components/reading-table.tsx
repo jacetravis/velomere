@@ -68,7 +68,8 @@ import {
   noteTableReturnUnmounted,
   peekTableReturn,
 } from "@/lib/table-return";
-import { applyStarterDecks, useJournal, type Orientation, type Reading } from "@/lib/journal/store";
+import { applyStarterDecks, completeLook, useJournal, type Orientation, type Reading } from "@/lib/journal/store";
+import { applyTablePrefs, captureTablePrefs, cleanTablePrefs, resolveTablePrefs, type TablePrefs } from "@/lib/table-prefs";
 import { useSpreads } from "@/lib/spreads/store";
 import { FRESH_DECK_BACK } from "@/lib/deck-backs";
 import { LIBRARY_LOOK_STAMP } from "@/lib/cards/library";
@@ -370,6 +371,24 @@ export function ReadingTable() {
   const [panel, setPanel] = useState<"meaning" | "journal" | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [deckScale, setDeckScale] = useState(100);
+  const [savePrefsOpen, setSavePrefsOpen] = useState(false);
+  const [saveGlobal, setSaveGlobal] = useState(false);
+  const [saveDeck, setSaveDeck] = useState(false);
+  const tableBaseline = useRef<TablePrefs | null>(null);
+  useEffect(() => {
+    const id = active?.id ?? activeDeckId;
+    if (id == null) return;
+    const stored = useJournal.getState().deckLooks[String(id)]?.deckScale;
+    const base = resolveTablePrefs(id, stored);
+    tableBaseline.current = base;
+    setDeckScale(base.deckScale);
+    applyTablePrefs(base);
+    return () => {
+      const restore = tableBaseline.current;
+      if (restore) applyTablePrefs(restore);
+    };
+  }, [active?.id, activeDeckId]);
   const [spreadGuides, setSpreadGuides] = useState(() => {
     if (typeof window === "undefined") return true;
     return window.localStorage.getItem("solace-spread-overlay") !== "off";
@@ -1298,7 +1317,7 @@ export function ReadingTable() {
   };
 
   const sized = cardFrame(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55);
-  const frame = { ...sized, width: `calc((${sized.width}) * 0.8)` };
+  const frame = { ...sized, width: `calc((${sized.width}) * ${(0.96 * deckScale / 100).toFixed(4)})` };
   const backStyle = {
     transform: `translate(${backX ?? 0}%, ${backY ?? 0}%) rotate(${backRotate ?? 0}deg) scale(${(backScale ?? 100) / 100})`,
   };
@@ -1416,7 +1435,11 @@ export function ReadingTable() {
 
   useLayoutEffect(() => {
     if (phase === "drawn" || spreadLaid || !tableBand.current) return;
-    const next = tableBand.current.offsetHeight;
+    const node = tableBand.current;
+    const locked = node.style.height;
+    node.style.height = "auto";
+    const next = node.offsetHeight;
+    node.style.height = locked;
     if (next > 0) setTableBandHeight(next);
   }, [phase, frame.width, frame.aspect, spreadLaid]);
 
@@ -1560,6 +1583,7 @@ export function ReadingTable() {
               thickness={cardThickness ?? 75}
               radius={cardRadius ?? 5}
               frame={frame}
+              scale={deckScale}
               approach
               backSrc={backSrc}
               backStyle={backStyle}
@@ -1851,11 +1875,6 @@ export function ReadingTable() {
                 </span>
               </div>
             </div>
-            {animationChoice === "original" || animationChoice === "three_packet_cut" ? (
-              <p className="px-6 text-center text-[10px] leading-relaxed tracking-wide text-subtle">
-                Thickness does not move this cut. Depth stays on the deck.
-              </p>
-            ) : null}
             {slip?.landed ? (
               <p className="text-center text-xs text-subtle">A card slipped out. Tap it.</p>
             ) : null}
@@ -2260,6 +2279,32 @@ export function ReadingTable() {
                   ))}
                 </select>
               </div>
+              <div>
+                <div className="flex items-center justify-between">
+                  <label htmlFor="deck-scale" className="text-xs text-subtle">Deck scale</label>
+                  <span className="text-xs text-subtle">{deckScale}</span>
+                </div>
+                <input
+                  id="deck-scale"
+                  type="range"
+                  min={60}
+                  max={160}
+                  value={deckScale}
+                  className="mt-2 w-full accent-fg"
+                  onChange={(event) => setDeckScale(Math.min(160, Math.max(60, Math.round(Number(event.target.value)))))}
+                />
+              </div>
+              <p className="text-xs text-subtle">These changes last while you stay on the table. Leave without saving and they return to the deck default, or the global default if this deck has none.</p>
+              <Button
+                type="button"
+                onClick={() => {
+                  setSaveGlobal(false);
+                  setSaveDeck(false);
+                  setSavePrefsOpen(true);
+                }}
+              >
+                Save
+              </Button>
             </div>
           ) : null}
         </section>
@@ -2276,6 +2321,67 @@ export function ReadingTable() {
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setPendingSpread(null)}>Keep this table</Button>
             <Button type="button" onClick={() => pendingSpread && applySpread(pendingSpread)}>Clear and change</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={savePrefsOpen} onOpenChange={setSavePrefsOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Save table preferences</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <label className="flex items-start gap-3 text-sm text-fg">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-fg"
+                checked={saveGlobal}
+                onChange={(event) => setSaveGlobal(event.target.checked)}
+              />
+              <span>
+                <span className="block">Global default</span>
+                <span className="mt-1 block text-xs text-subtle">Used only by decks that do not have their own saved table settings.</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 text-sm text-fg">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-fg"
+                checked={saveDeck}
+                onChange={(event) => setSaveDeck(event.target.checked)}
+              />
+              <span>
+                <span className="block">Save as deck default</span>
+                <span className="mt-1 block text-xs text-subtle">Saved for this deck only. It is included when this deck is exported.</span>
+              </span>
+            </label>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setSavePrefsOpen(false)}>Cancel</Button>
+            <Button
+              type="button"
+              disabled={!saveGlobal && !saveDeck}
+              onClick={() => {
+                const id = active?.id ?? activeDeckId;
+                const prefs = captureTablePrefs(deckScale);
+                const state = useJournal.getState();
+                const hadDeck = id != null && cleanTablePrefs(state.deckTablePrefs?.[String(id)]) != null;
+                state.saveTableDefaults({
+                  ...(saveGlobal ? { global: prefs } : null),
+                  ...(saveDeck && id != null ? { deckId: id, deck: prefs } : null),
+                });
+                if (saveDeck && id != null) {
+                  const base = completeLook(state.deckLooks[String(id)] ?? state);
+                  state.commitDeckLook(id, { ...base, deckScale: prefs.deckScale });
+                  tableBaseline.current = prefs;
+                } else if (saveGlobal && !hadDeck) {
+                  tableBaseline.current = prefs;
+                }
+                setSavePrefsOpen(false);
+                toast("Table preferences saved.");
+              }}
+            >
+              Save
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -2475,6 +2581,7 @@ export function DeckStack({
   thickness,
   radius,
   frame,
+  scale = 100,
   backSrc,
   backStyle,
   hand,
@@ -2502,6 +2609,7 @@ export function DeckStack({
   thickness: number;
   radius: number;
   frame: { width: string; aspect: number };
+  scale?: number;
   backSrc: string;
   backStyle: CSSProperties;
   hand: "right" | "left";
@@ -2546,7 +2654,7 @@ export function DeckStack({
       data-hand={hand}
       data-deck=""
       data-shuffle-style={shuffleStyle}
-      style={{ width: frame.width, ["--radius-lg" as string]: `${radius}px` }}
+      style={{ width: frame.width, ["--radius-lg" as string]: `${radius}px`, ["--pile-z" as string]: `${(scale * 0.001).toFixed(3)}px` }}
     >
       <div className="deck-ground" style={{ aspectRatio: frame.aspect }} aria-hidden />
       <div

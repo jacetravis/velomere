@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useBlocker } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
-import { Button } from "@/components/ui/button";
+import { Button, SaveButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -92,12 +92,12 @@ export function SpreadEditor({ spreadId }: { spreadId: string }) {
             past.current.push(draft);
             setDraft(next);
           }}>Redo</Button>
-          <Button type="button" onClick={() => {
+          <SaveButton dirty={dirty} onClick={() => {
             const positions = renumber(draft.positions);
             saveSpread({ ...draft, positions });
             setDirty(false);
             dirtyRef.current = false;
-          }}>Save</Button>
+          }}>Save</SaveButton>
         </div>
       </div>
       <div className="mt-4 grid gap-3">

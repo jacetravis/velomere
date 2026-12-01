@@ -133,8 +133,29 @@ export function withBleed(
 }
 
 /**
- * Height crops the art vertically and width crops it across. 50 fills the card
- * on that side. Dragging is a separate pan. The card frame does not change size.
+ * Space around the picture. 50 sits the edge on the picture.
+ * Lower adds a white border. Higher crops into the picture so extra space can be cut off.
+ * The picture is never stretched.
+ */
+export function artMargins(widthValue: number, heightValue: number, border = 100) {
+  const clamp = (value: number) => Math.min(100, Math.max(0, Number.isFinite(value) ? value : 50));
+  const edge = (value: number) => {
+    const v = clamp(value);
+    return v <= 50 ? ((50 - v) / 50) * 0.42 : -((v - 50) / 50) * 0.27;
+  };
+  const keep = clamp(border) / 100;
+  return { marginX: edge(widthValue) * keep, marginY: edge(heightValue) * keep };
+}
+
+/** Card shape that puts `marginX` and `marginY` around an unchanged picture. */
+export function paddedAspect(imageAspect: number, marginX: number, marginY: number) {
+  const picture = imageAspect > 0 ? imageAspect : 0.58;
+  return (picture * (1 + 2 * marginX)) / (1 + 2 * marginY);
+}
+
+/**
+ * Height sets the white border or crop above and below. Width does the same on the sides.
+ * 50 shows the whole picture. Higher crops into it. The picture keeps its ratio.
  */
 export function cropPlace(
   widthValue: number,
@@ -147,17 +168,22 @@ export function cropPlace(
 ) {
   const aspect = frameAspect > 0 ? frameAspect : 0.58;
   const picture = imageAspect > 0 ? imageAspect : aspect;
+  const { marginX, marginY } = artMargins(widthValue, heightValue, border);
+  const displayedW = 1 / (1 + 2 * marginX);
+  const displayedH = 1 / (1 + 2 * marginY);
   const drawn =
     picture >= aspect
       ? { drawnW: 1, drawnH: Math.max(0.05, aspect / picture) }
       : { drawnW: Math.max(0.05, picture / aspect), drawnH: 1 };
-  const span = (value: number) => 0.5 + Math.min(100, Math.max(0, Number.isFinite(value) ? value : 50)) / 100;
-  const borderScale = 1 + (1 - Math.min(100, Math.max(0, Number.isFinite(border) ? border : 100)) / 100) * 0.2;
   const clampScale = (value: number) => Math.min(220, Math.max(40, Math.round(value)));
   const clampPan = (value: number) => Math.min(80, Math.max(-80, Math.round(Number.isFinite(value) ? value : 0)));
+  const widthFit = displayedW / drawn.drawnW;
+  const heightFit = displayedH / drawn.drawnH;
+  const fitted = marginX < 0 || marginY < 0 ? Math.max(widthFit, heightFit) : Math.min(widthFit, heightFit);
+  const scale = clampScale(fitted * 100);
   return {
-    imageScale: clampScale((1 / drawn.drawnH) * span(heightValue) * borderScale * 100),
-    imageScaleX: clampScale((1 / drawn.drawnW) * span(widthValue) * borderScale * 100),
+    imageScale: scale,
+    imageScaleX: scale,
     imageX: clampPan(panX),
     imageY: clampPan(panY),
   };

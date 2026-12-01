@@ -110,6 +110,15 @@ test("an exported deck zip round-trips cards and settings", async () => {
       tableLight: 90,
       tableContrast: 110,
       tableVignette: 30,
+      deckScale: 120,
+      tablePrefs: {
+        spreadId: "std-one-card",
+        deckScale: 110,
+        hand: "left",
+        includeReversals: false,
+        shuffleStyle: "hindu",
+        cutStyle: "quick",
+      },
     },
   );
   const archive = await readDeckArchive(zipped);
@@ -130,6 +139,11 @@ test("an exported deck zip round-trips cards and settings", async () => {
   assert.deepEqual(archive.settings?.customSuits, ["stars"]);
   assert.equal(archive.settings?.tableScale, 120);
   assert.equal(archive.settings?.tableVignette, 30);
+  assert.equal(archive.settings?.deckScale, 120);
+  assert.equal(archive.settings?.tablePrefs?.hand, "left");
+  assert.equal(archive.settings?.tablePrefs?.deckScale, 110);
+  assert.equal(archive.settings?.tablePrefs?.shuffleStyle, "hindu");
+  assert.equal(archive.settings?.tablePrefs?.includeReversals, false);
   assert.equal(archive.settings?.tableImage?.name, "table.jpg");
 });
 
@@ -148,6 +162,8 @@ test("deck settings without luminous fall back to the darker default, and an exp
   assert.equal((await readDeckArchive(missing)).cards[0]?.imageScale, 100);
   assert.equal((await readDeckArchive(missing)).cards[0]?.imageRadius, 2);
   assert.equal((await readDeckArchive(missing)).settings?.tableScale, 100);
+  assert.equal((await readDeckArchive(missing)).settings?.deckScale, 100);
+  assert.equal((await readDeckArchive(missing)).settings?.tablePrefs, null);
   assert.equal((await readDeckArchive(missing)).settings?.tableImage, null);
 });
 

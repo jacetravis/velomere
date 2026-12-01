@@ -50,4 +50,25 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 );
 Button.displayName = "Button";
 
-export { Button, buttonVariants };
+function SaveButton({
+  dirty,
+  pending = false,
+  className,
+  children,
+  disabled,
+  ...props
+}: ButtonProps & { dirty: boolean; pending?: boolean }) {
+  return (
+    <Button
+      type="button"
+      variant={dirty ? "default" : "secondary"}
+      disabled={disabled || !dirty || pending}
+      className={cn(!dirty && "disabled:opacity-100", className)}
+      {...props}
+    >
+      {children}
+    </Button>
+  );
+}
+
+export { Button, SaveButton, buttonVariants };

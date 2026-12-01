@@ -8,8 +8,11 @@ import { shrinkDataUrl } from "@/lib/cards/image";
 import { consentFrom, keptConsents } from "@/lib/consent";
 import { cleanWebsite, cleanYoutube } from "@/lib/links";
 import { conversationFromBackup } from "@/lib/journal/backup";
-import { DEFAULT_LOOK, useJournal, type Conversation, type DeckLook, type Dream, type JournalLabel, type Reading, type Ritual } from "@/lib/journal/store";
+import { DEFAULT_LOOK, useJournal, cleanCollectionLayout, cleanCollectionMembers, cleanPageOrder, type Conversation, type DeckLook, type Dream, type JournalLabel, type Reading, type Ritual } from "@/lib/journal/store";
+import { cleanTablePrefs, type TablePrefs } from "@/lib/table-prefs-data";
+import type { CollectionSection } from "@/lib/journal/store";
 import { readingHand, setReadingHand, setVelomereHand, velomereHand, type TableHand } from "@/lib/table-hands";
+import { enterSends, rememberEnterSend } from "@/lib/solace/speech";
 import type { UploadConsent } from "@/lib/consent";
 
 const CLAIM_KEY = "lumen-library-claimed";
@@ -21,6 +24,12 @@ type LibraryData = {
   conversations?: Conversation[];
   deckLooks: Record<string, DeckLook>;
   deckOrder: number[];
+  tableGlobal?: TablePrefs | null;
+  deckTablePrefs?: Record<string, TablePrefs>;
+  collectionSections?: CollectionSection[];
+  collectionSectionOrder?: string[];
+  collectionMembers?: Record<string, number[]>;
+  pageOrder?: Record<string, string[]>;
   labels?: JournalLabel[];
   customSuits?: string[];
   suitOrders?: Record<string, string[]>;
@@ -56,9 +65,11 @@ type LibraryData = {
   tableLight: number;
   tableContrast: number;
   tableVignette: number;
+  deckScale: number;
   lookVersion?: number;
   readingHand?: TableHand;
   velomereHand?: TableHand;
+  enterSends?: boolean;
 };
 
 let readyUserId: string | null = null;
@@ -90,6 +101,12 @@ function blankLibrary(): LibraryData {
     conversations: [],
     deckLooks: {},
     deckOrder: [],
+    tableGlobal: null,
+    deckTablePrefs: {},
+    collectionSections: [],
+    collectionSectionOrder: [],
+    collectionMembers: {},
+    pageOrder: {},
     labels: [],
     customSuits: [],
     suitOrders: {},
@@ -102,6 +119,7 @@ function blankLibrary(): LibraryData {
     lookVersion: 1,
     readingHand: "right",
     velomereHand: "right",
+    enterSends: false,
   };
 }
 
@@ -114,6 +132,12 @@ function snapshot(): LibraryData {
     conversations: state.conversations ?? [],
     deckLooks: state.deckLooks ?? {},
     deckOrder: state.deckOrder ?? [],
+    tableGlobal: state.tableGlobal ?? null,
+    deckTablePrefs: state.deckTablePrefs ?? {},
+    collectionSections: state.collectionSections ?? [],
+    collectionSectionOrder: state.collectionSectionOrder ?? [],
+    collectionMembers: state.collectionMembers ?? {},
+    pageOrder: state.pageOrder ?? {},
     labels: state.labels ?? [],
     customSuits: state.customSuits ?? [],
     suitOrders: keptSuitOrders(state.suitOrders),
@@ -149,9 +173,11 @@ function snapshot(): LibraryData {
     tableLight: state.tableLight,
     tableContrast: state.tableContrast,
     tableVignette: state.tableVignette,
+    deckScale: state.deckScale,
     lookVersion: 1,
     readingHand: readingHand(),
     velomereHand: velomereHand(),
+    enterSends: enterSends(),
   };
 }
 
@@ -272,7 +298,18 @@ function asLibrary(saved: unknown): Partial<LibraryData> | null {
   return value as Partial<LibraryData>;
 }
 
+function cleanedDeckPrefs(value: unknown) {
+  const prefs: Record<string, TablePrefs> = {};
+  if (!value || typeof value !== "object") return prefs;
+  for (const [id, raw] of Object.entries(value as Record<string, unknown>)) {
+    const next = cleanTablePrefs(raw);
+    if (next) prefs[id] = next;
+  }
+  return prefs;
+}
+
 function applyLibrary(data: Partial<LibraryData>) {
+  const layout = cleanCollectionLayout(data.collectionSections, data.collectionSectionOrder);
   useJournal.setState({
     readings: Array.isArray(data.readings)
       ? data.readings.map((reading) => ({
@@ -338,6 +375,12 @@ function applyLibrary(data: Partial<LibraryData>) {
     ...(typeof data.shuffleLocked === "boolean" ? { shuffleLocked: data.shuffleLocked } : {}),
     deckLooks: data.deckLooks && typeof data.deckLooks === "object" ? data.deckLooks : {},
     deckOrder: Array.isArray(data.deckOrder) ? data.deckOrder : [],
+    tableGlobal: cleanTablePrefs(data.tableGlobal),
+    deckTablePrefs: cleanedDeckPrefs(data.deckTablePrefs),
+    collectionSections: layout.sections,
+    collectionSectionOrder: layout.order,
+    collectionMembers: cleanCollectionMembers(data.collectionMembers),
+    pageOrder: cleanPageOrder(data.pageOrder),
     includeReversals: data.includeReversals === true,
     activeDeckId: typeof data.activeDeckId === "number" ? data.activeDeckId : null,
     ...(typeof data.edge === "number" ? { edge: data.edge } : null),
@@ -366,9 +409,11 @@ function applyLibrary(data: Partial<LibraryData>) {
     ...(typeof data.tableLight === "number" ? { tableLight: data.tableLight } : null),
     ...(typeof data.tableContrast === "number" ? { tableContrast: data.tableContrast } : null),
     ...(typeof data.tableVignette === "number" ? { tableVignette: data.tableVignette } : null),
+    ...(typeof data.deckScale === "number" ? { deckScale: data.deckScale } : null),
   });
   if (data.readingHand === "left" || data.readingHand === "right") setReadingHand(data.readingHand);
   if (data.velomereHand === "left" || data.velomereHand === "right") setVelomereHand(data.velomereHand);
+  if (typeof data.enterSends === "boolean") rememberEnterSend(data.enterSends);
 }
 
 function waitForHydration() {

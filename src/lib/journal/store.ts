@@ -7,6 +7,98 @@ import { isSuit, normalizeSuit } from "@/lib/cards/types";
 import type { CardTemplateId } from "@/lib/cards/shape";
 import type { UploadConsent } from "@/lib/consent";
 import { cleanOrigin, type ConversationOrigin } from "@/lib/solace/origin";
+import type { TablePrefs } from "@/lib/table-prefs-data";
+
+export type CollectionSection = { id: string; name: string };
+
+export const BUILTIN_SECTIONS = ["velomere", "reference", "yours", "oracle"];
+
+export const BUILTIN_SECTION_TITLES: Record<string, string> = {
+  velomere: "Velomere",
+  reference: "Standard decks",
+  yours: "Tarot",
+  oracle: "Oracle",
+};
+
+export function cleanCollectionLayout(sections: unknown, order: unknown) {
+  const nextSections: CollectionSection[] = [];
+  const seen = new Set<string>();
+  if (Array.isArray(sections)) {
+    for (const item of sections) {
+      if (!item || typeof item !== "object") continue;
+      const raw = item as { id?: unknown; name?: unknown };
+      const id = typeof raw.id === "string" ? raw.id.trim() : "";
+      const name = typeof raw.name === "string" ? raw.name.trim().slice(0, 40) : "";
+      if (!/^custom-[a-z0-9-]{4,48}$/.test(id) || !name || seen.has(id)) continue;
+      seen.add(id);
+      nextSections.push({ id, name });
+      if (nextSections.length >= 24) break;
+    }
+  }
+  const allowed = new Set([...BUILTIN_SECTIONS, ...nextSections.map((section) => section.id)]);
+  const nextOrder: string[] = [];
+  const used = new Set<string>();
+  if (Array.isArray(order)) {
+    for (const item of order) {
+      if (typeof item !== "string" || !allowed.has(item) || used.has(item)) continue;
+      used.add(item);
+      nextOrder.push(item);
+    }
+  }
+  for (const id of [...BUILTIN_SECTIONS, ...nextSections.map((section) => section.id)]) {
+    if (!used.has(id)) nextOrder.push(id);
+  }
+  return { sections: nextSections, order: nextOrder };
+}
+
+export function cleanCollectionMembers(value: unknown, idMap?: Map<number, number>) {
+  const members: Record<string, number[]> = {};
+  if (!value || typeof value !== "object") return members;
+  const seen = new Set<number>();
+  for (const [section, ids] of Object.entries(value as Record<string, unknown>)) {
+    if (!/^(velomere|reference|oracle|custom-[a-z0-9-]{4,48})$/.test(section) || !Array.isArray(ids)) continue;
+    const next: number[] = [];
+    for (const id of ids) {
+      const raw = Number(id);
+      if (!Number.isInteger(raw) || raw <= 0) continue;
+      const deckId = idMap ? idMap.get(raw) : raw;
+      if (deckId == null || seen.has(deckId)) continue;
+      seen.add(deckId);
+      next.push(deckId);
+    }
+    if (next.length) members[section] = next.slice(0, 200);
+  }
+  return members;
+}
+
+const PAGE_SECTION = /^(velomere|reference|yours|oracle|custom-[a-z0-9-]{4,48})$/;
+
+export function cleanPageOrder(value: unknown, idMap?: Map<number, number>) {
+  const order: Record<string, string[]> = {};
+  if (!value || typeof value !== "object") return order;
+  for (const [section, ids] of Object.entries(value as Record<string, unknown>)) {
+    if (!PAGE_SECTION.test(section) || !Array.isArray(ids)) continue;
+    const remap = section !== "velomere";
+    const next: string[] = [];
+    const seen = new Set<string>();
+    for (const id of ids) {
+      const raw = String(id ?? "").trim();
+      if (!raw) continue;
+      let kept = raw;
+      if (remap && /^\d+$/.test(raw)) {
+        const num = Number(raw);
+        const mapped = idMap ? idMap.get(num) : num;
+        if (mapped == null) continue;
+        kept = String(mapped);
+      }
+      if (seen.has(kept)) continue;
+      seen.add(kept);
+      next.push(kept);
+    }
+    if (next.length) order[section] = next.slice(0, 200);
+  }
+  return order;
+}
 
 export type Orientation = "upright" | "reversed";
 
@@ -37,6 +129,7 @@ export type DeckLook = {
   tableLight: number;
   tableContrast: number;
   tableVignette: number;
+  deckScale: number;
 };
 
 export type Reading = {
@@ -142,6 +235,7 @@ export const DEFAULT_LOOK: DeckLook = {
   tableLight: 100,
   tableContrast: 100,
   tableVignette: 18,
+  deckScale: 100,
 };
 
 export const LIGHT_LOOK: DeckLook = {
@@ -186,6 +280,7 @@ function lookFrom(state: DeckLook): DeckLook {
     tableLight: state.tableLight,
     tableContrast: state.tableContrast,
     tableVignette: state.tableVignette,
+    deckScale: state.deckScale,
   };
 }
 
@@ -268,6 +363,12 @@ type JournalData = {
   cardConsents: Record<string, UploadConsent>;
   deckLooks: Record<string, DeckLook>;
   deckOrder: number[];
+  tableGlobal: TablePrefs | null;
+  deckTablePrefs: Record<string, TablePrefs>;
+  collectionSections: CollectionSection[];
+  collectionSectionOrder: string[];
+  collectionMembers: Record<string, number[]>;
+  pageOrder: Record<string, string[]>;
   shuffleLocked: boolean;
   includeReversals: boolean;
   activeDeckId: number | null;
@@ -347,6 +448,10 @@ type JournalState = JournalData & {
   setSuitOrder: (deckId: number, order: string[]) => void;
   setDeckConsent: (deckId: number, consent: UploadConsent) => void;
   setCardConsent: (deckId: number, cardName: string, consent: UploadConsent) => void;
+  saveTableDefaults: (input: { global?: TablePrefs | null; deckId?: number; deck?: TablePrefs | null }) => void;
+  setCollectionLayout: (sections: CollectionSection[], order: string[]) => void;
+  setDeckSection: (deckId: number, sectionId: string) => void;
+  setPageOrder: (section: string, order: string[]) => void;
 };
 
 function fresh(): JournalData {
@@ -362,6 +467,12 @@ function fresh(): JournalData {
     cardConsents: {},
     deckLooks: {},
     deckOrder: [],
+    tableGlobal: null,
+    deckTablePrefs: {},
+    collectionSections: [],
+    collectionSectionOrder: [],
+    collectionMembers: {},
+    pageOrder: {},
     shuffleLocked: true,
     includeReversals: true,
     activeDeckId: null,
@@ -686,6 +797,41 @@ export const useJournal = create<JournalState>()(
         set((state) => ({
           cardConsents: { ...state.cardConsents, [`${deckId}:${cardName}`]: consent },
         })),
+      saveTableDefaults: ({ global, deckId, deck }) =>
+        set((state) => ({
+          ...(global !== undefined ? { tableGlobal: global } : null),
+          ...(deckId != null && deck !== undefined
+            ? { deckTablePrefs: { ...state.deckTablePrefs, [String(deckId)]: deck as TablePrefs } }
+            : null),
+        })),
+      setCollectionLayout: (sections, order) =>
+        set((state) => {
+          const clean = cleanCollectionLayout(sections, order);
+          const allowed = new Set(clean.order);
+          const collectionMembers: Record<string, number[]> = {};
+          for (const [section, ids] of Object.entries(state.collectionMembers ?? {})) {
+            if (allowed.has(section) && section !== "yours" && Array.isArray(ids) && ids.length) collectionMembers[section] = ids;
+          }
+          return { collectionSections: clean.sections, collectionSectionOrder: clean.order, collectionMembers };
+        }),
+      setDeckSection: (deckId, sectionId) =>
+        set((state) => {
+          const collectionMembers: Record<string, number[]> = {};
+          for (const [section, ids] of Object.entries(state.collectionMembers ?? {})) {
+            const next = (ids ?? []).filter((id) => id !== deckId);
+            if (next.length) collectionMembers[section] = next;
+          }
+          if (sectionId && sectionId !== "yours") {
+            collectionMembers[sectionId] = [...(collectionMembers[sectionId] ?? []), deckId];
+          }
+          return { collectionMembers };
+        }),
+      setPageOrder: (section, order) =>
+        set((state) => {
+          if (!/^(velomere|reference|yours|oracle|custom-[a-z0-9-]{4,48})$/.test(section)) return {};
+          const next = order.map(String).filter(Boolean).slice(0, 200);
+          return { pageOrder: { ...(state.pageOrder ?? {}), [section]: next } };
+        }),
     }),
     {
       name: "lumen-journal",
@@ -703,6 +849,12 @@ export const useJournal = create<JournalState>()(
         cardConsents: state.cardConsents,
         deckLooks: state.deckLooks,
         deckOrder: state.deckOrder,
+        tableGlobal: state.tableGlobal,
+        deckTablePrefs: state.deckTablePrefs,
+        collectionSections: state.collectionSections,
+        collectionSectionOrder: state.collectionSectionOrder,
+        collectionMembers: state.collectionMembers,
+        pageOrder: state.pageOrder,
         shuffleLocked: state.shuffleLocked,
         includeReversals: state.includeReversals,
         activeDeckId: state.activeDeckId,

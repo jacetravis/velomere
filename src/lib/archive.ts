@@ -11,12 +11,12 @@ import {
 import { readDeckArchive, writeDeckZip, type ZipDeckSettings } from "@/lib/cards/zip";
 import { keptConsents, type UploadConsent } from "@/lib/consent";
 import { conversationFromBackup, dreamFromBackup, labelFromBackup, readingFromBackup, ritualFromBackup } from "@/lib/journal/backup";
-import { completeLook, useJournal, type Conversation, type DeckLook, type Dream, type Reading, type Ritual } from "@/lib/journal/store";
+import { cleanCollectionLayout, cleanCollectionMembers, cleanPageOrder, completeLook, useJournal, type Conversation, type DeckLook, type Dream, type Reading, type Ritual } from "@/lib/journal/store";
+import { cleanTablePrefs } from "@/lib/table-prefs-data";
 import { setReadingHand, setVelomereHand } from "@/lib/table-hands";
 import { isShuffleAnimation, setShuffleAnimation } from "@/lib/shuffle-animation";
 import { useSpreads } from "@/lib/spreads/store";
 import { applyTableLibrary, captureTableLibrary, parseTableLibrary } from "@/lib/table-backup";
-import { LIBRARY } from "@/lib/cards/library";
 
 const KIND = "solace-archive";
 
@@ -131,6 +131,7 @@ function lookFromSettings(settings: ZipDeckSettings, cardBack: string | null, ta
     tableLight: settings.tableLight,
     tableContrast: settings.tableContrast,
     tableVignette: settings.tableVignette,
+    deckScale: settings.deckScale,
   });
 }
 
@@ -140,8 +141,7 @@ export async function buildArchive(): Promise<Uint8Array> {
   const files: Record<string, Uint8Array> = {};
   const index: DeckIndex[] = [];
   for (const deck of decks) {
-    if (deck.locked) continue;
-    const cards = await listCards({ data: { deckId: deck.id } });
+    const cards = deck.locked ? [] : await listCards({ data: { deckId: deck.id } });
     const look = completeLook(state.deckLooks[String(deck.id)] ?? (deck.active ? state : undefined));
     const packed = [];
     for (const [cardIndex, card] of cards.entries()) {
@@ -199,6 +199,8 @@ export async function buildArchive(): Promise<Uint8Array> {
       tableLight: look.tableLight,
       tableContrast: look.tableContrast,
       tableVignette: look.tableVignette,
+      deckScale: look.deckScale,
+      tablePrefs: state.deckTablePrefs?.[String(deck.id)] ?? null,
     });
     const file = `decks/${deck.id}.zip`;
     files[file] = zipped;
@@ -217,10 +219,17 @@ export async function buildArchive(): Promise<Uint8Array> {
       cardConsents: keptConsents(state.cardConsents),
       shuffleLocked: state.shuffleLocked !== false,
       includeReversals: state.includeReversals === true,
+      tableGlobal: state.tableGlobal ?? null,
+      collectionSections: state.collectionSections ?? [],
+      collectionSectionOrder: state.collectionSectionOrder ?? [],
+      collectionMembers: state.collectionMembers ?? {},
+      deckOrder: state.deckOrder ?? [],
+      pageOrder: state.pageOrder ?? {},
       hand: window.localStorage.getItem("lumen-hand"),
       readingHand: window.localStorage.getItem("lumen-hand"),
       velomereHand: window.localStorage.getItem("velomere-hand"),
       shuffleAnimation: window.localStorage.getItem("solace-shuffle-style"),
+      enterSends: window.localStorage.getItem("solace-enter-send") === "on",
       ...captureTableLibrary({
         overlays: useSpreads.getState().overlays,
         custom: useSpreads.getState().custom,
@@ -256,6 +265,7 @@ async function cardsFromArchive(cards: Awaited<ReturnType<typeof readDeckArchive
       imageUrl,
       sortOrder: card.sortOrder,
       imageScale: card.imageScale,
+      imageScaleX: card.imageScaleX ?? null,
       imageX: card.imageX,
       imageY: card.imageY,
       imageRadius: card.imageRadius,
@@ -285,10 +295,17 @@ export async function restoreArchive(data: Uint8Array) {
     cardConsents?: unknown;
     shuffleLocked?: boolean;
     includeReversals?: boolean;
+    tableGlobal?: unknown;
+    collectionSections?: unknown;
+    collectionSectionOrder?: unknown;
+    collectionMembers?: unknown;
+    deckOrder?: unknown;
+    pageOrder?: unknown;
     hand?: string | null;
     readingHand?: string | null;
     velomereHand?: string | null;
     shuffleAnimation?: string | null;
+    enterSends?: boolean;
     theme?: string;
     cutStyle?: string;
     spreadOverlay?: string;
@@ -303,6 +320,7 @@ export async function restoreArchive(data: Uint8Array) {
   }
   const idMap = new Map<number, number>();
   const looks = new Map<number, DeckLook>();
+  const tablePrefs = new Map<number, NonNullable<ReturnType<typeof cleanTablePrefs>>>();
   const created: number[] = [];
   let activeId = current.find((deck) => deck.active)?.id ?? lockedByName.get("rider-waite-smith")?.id ?? null;
 
@@ -317,11 +335,13 @@ export async function restoreArchive(data: Uint8Array) {
     let stockBack: string | null = archive.settings?.stockBackPath ?? null;
     if (archive.settings?.stockBack) stockBack = await pictureUrl(archive.settings.stockBack, 480);
     const look = archive.settings ? lookFromSettings(archive.settings, cardBack, tableImage, stockBack) : completeLook(null);
+    const prefs = cleanTablePrefs(archive.settings?.tablePrefs);
     if (deck.locked) {
       const match = lockedByName.get(deck.name.trim().toLowerCase());
       if (!match) continue;
       idMap.set(deck.id, match.id);
       looks.set(match.id, look);
+      if (prefs) tablePrefs.set(match.id, prefs);
       if (deck.active) activeId = match.id;
       continue;
     }
@@ -334,6 +354,7 @@ export async function restoreArchive(data: Uint8Array) {
     }
     idMap.set(deck.id, made.id);
     looks.set(made.id, look);
+    if (prefs) tablePrefs.set(made.id, prefs);
     created.push(made.id);
     if (deck.active) activeId = made.id;
   }
@@ -344,7 +365,9 @@ export async function restoreArchive(data: Uint8Array) {
   if (activeId) await setActiveDeck({ data: { id: activeId } });
 
   const deckLooks: Record<string, DeckLook> = {};
+  const deckTablePrefs: Record<string, NonNullable<ReturnType<typeof cleanTablePrefs>>> = {};
   for (const [id, look] of looks) deckLooks[String(id)] = look;
+  for (const [id, prefs] of tablePrefs) deckTablePrefs[String(id)] = prefs;
   const activeLook = activeId != null ? deckLooks[String(activeId)] : undefined;
   const readings = (Array.isArray(library.readings) ? library.readings : [])
     .map(readingFromBackup)
@@ -357,6 +380,7 @@ export async function restoreArchive(data: Uint8Array) {
   if (readingHand === "left" || readingHand === "right") setReadingHand(readingHand);
   if (library.velomereHand === "left" || library.velomereHand === "right") setVelomereHand(library.velomereHand);
   if (isShuffleAnimation(library.shuffleAnimation)) setShuffleAnimation(library.shuffleAnimation);
+  if (typeof library.enterSends === "boolean") window.localStorage.setItem("solace-enter-send", library.enterSends ? "on" : "off");
   const table = parseTableLibrary(library);
   applyTableLibrary(table);
   if (table.spreads) {
@@ -388,24 +412,35 @@ export async function restoreArchive(data: Uint8Array) {
     shuffleLocked: library.shuffleLocked !== false,
     includeReversals: library.includeReversals === true,
     deckLooks,
-    deckOrder: [
-      ...current
-        .filter((deck) => deck.locked)
-        .sort((a, b) => {
-          const rank = (name: string) => {
-            const key = name.trim().toLowerCase();
-            if (key === "rider-waite-smith") return 0;
-            const index = LIBRARY.findIndex((item) => item.name.toLowerCase() === key);
-            return index >= 0 ? index + 1 : 50;
-          };
-          return rank(a.name) - rank(b.name) || a.id - b.id;
-        })
-        .map((deck) => deck.id),
-      ...created,
-    ],
+    deckTablePrefs,
+    tableGlobal: cleanTablePrefs(library.tableGlobal),
+    collectionSections: cleanCollectionLayout(library.collectionSections, library.collectionSectionOrder).sections,
+    collectionSectionOrder: cleanCollectionLayout(library.collectionSections, library.collectionSectionOrder).order,
+    collectionMembers: cleanCollectionMembers(library.collectionMembers, idMap),
+    deckOrder: remappedDeckOrder(library.deckOrder, idMap, current, created),
+    pageOrder: cleanPageOrder(library.pageOrder, idMap),
     activeDeckId: activeId,
     ...(activeLook ?? {}),
   });
+}
+
+function remappedDeckOrder(value: unknown, idMap: Map<number, number>, current: { id: number; locked: boolean; name: string }[], created: number[]) {
+  const next: number[] = [];
+  const seen = new Set<number>();
+  const push = (id: number | null | undefined) => {
+    if (id == null || seen.has(id)) return;
+    seen.add(id);
+    next.push(id);
+  };
+  if (Array.isArray(value) && value.length) {
+    for (const id of value) push(idMap.get(Number(id)));
+  } else {
+    for (const deck of current) if (deck.locked) push(deck.id);
+    for (const id of created) push(id);
+  }
+  for (const deck of current) if (deck.locked) push(deck.id);
+  for (const id of created) push(id);
+  return next;
 }
 
 function remapConversationDeck(conversation: Conversation, idMap: Map<number, number>): Conversation {

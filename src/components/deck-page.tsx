@@ -14,7 +14,7 @@ import { ChatWithSolace, ConsentLine } from "@/components/entry-links";
 import { FilePicker } from "@/components/file-picker";
 import { MeaningText } from "@/components/meaning-text";
 import { TarotCardFace, VelomereBorder, cardImageSrc, placedArtStyle } from "@/components/tarot-card";
-import { Button } from "@/components/ui/button";
+import { Button, SaveButton } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -36,7 +36,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { requestUploadConsent } from "@/components/upload-consent";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { colorName, colorTrack, edgeLook, edgeTrack } from "@/lib/cards/edge";
-import { cropPlace } from "@/lib/cards/fit";
+import { artMargins, cropPlace, paddedAspect } from "@/lib/cards/fit";
 import { fileToDataUrl, shrinkDataUrl, svgToPng } from "@/lib/cards/image";
 import {
   createCard,
@@ -59,6 +59,7 @@ import {
 } from "@/lib/cards/types";
 import { unzipSync } from "fflate";
 import { CARDS_CSV_TEMPLATE, cardsFromSpreadsheet, readDeckArchive, writeDeckZip } from "@/lib/cards/zip";
+import { cleanTablePrefs } from "@/lib/table-prefs-data";
 import { DEFAULT_LOOK, applyStarterDecks, completeLook, useJournal, type Orientation } from "@/lib/journal/store";
 import { cardSitting } from "@/lib/solace/sitting";
 import { cn } from "@/lib/utils";
@@ -272,6 +273,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
               tableLight: state.tableLight,
               tableContrast: state.tableContrast,
               tableVignette: state.tableVignette,
+              deckScale: state.deckScale,
             })
           : DEFAULT_LOOK;
       return {
@@ -522,13 +524,16 @@ export function DeckPage({ deckId, focusCardId }: any) {
       if (fitToken.current === token) setFitting(false);
     }
   };
-  const applyFit = async (frame: { widthCrop: number; heightCrop: number; panX: number; panY: number; radius: number }) => {
+  const applyFit = async (frame: { widthCrop: number; heightCrop: number; panX: number; panY: number; radius: number; matchBack: boolean }) => {
     const current = sessionRef.current;
     const example = fitMeasures.find((item) => item.id === exampleId) ?? fitMeasures[0];
     if (!current || current.id !== deckId || !example || fitting || locked) return;
     const token = fitToken.current;
     const byId = new Map(fitMeasures.map((item) => [item.id, item.picture]));
-    const frameAspect = cardFrame(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55).aspect;
+    const margins = artMargins(frame.widthCrop, frame.heightCrop, border);
+    const wanted = paddedAspect(example.picture.imageAspect, margins.marginX, margins.marginY);
+    const dims = frame.matchBack ? dimsForAspect(cardTemplate ?? "tarot", wanted, cardWidth ?? 100) : null;
+    const frameAspect = dims?.aspect ?? cardFrame(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55).aspect;
     const nextCards = current.cards.map((card: any) => {
       const picture = byId.get(card.id);
       if (!picture) return card;
@@ -541,6 +546,8 @@ export function DeckPage({ deckId, focusCardId }: any) {
         imageY: place.imageY,
       };
     });
+    const backMeasured = frame.matchBack ? await measurePicture(current.look?.cardBack || plainBack) : null;
+    const backPlace = backMeasured ? fitPicture("cover", frameAspect, backMeasured) : null;
     setFitting(true);
     try {
       if (fitToken.current !== token) return;
@@ -552,13 +559,19 @@ export function DeckPage({ deckId, focusCardId }: any) {
           look: {
             ...session.look,
             cardRadius: frame.radius,
+            ...(dims
+              ? { cardWidth: dims.cardWidth, cardLength: dims.cardLength, cardLocked: false }
+              : null),
+            ...(backPlace
+              ? { backScale: backPlace.imageScale, backX: backPlace.imageX, backY: backPlace.imageY }
+              : null),
           },
         };
         sessionRef.current = next;
         return next;
       });
       setFitOpen(false);
-      toast("Card art fitted. Save to keep it.");
+      toast(frame.matchBack ? "Faces fitted, and the card back matches that size. Save to keep it." : "Card art fitted. Save to keep it.");
     } finally {
       if (fitToken.current === token) setFitting(false);
     }
@@ -691,9 +704,13 @@ export function DeckPage({ deckId, focusCardId }: any) {
     for (const card of inputs) {
       if (card?.suit && !isSuit(card.suit)) rememberSuit(card.suit);
     }
+    const tablePrefs = cleanTablePrefs(imported?.tablePrefs);
+    const look = imported ? { ...imported } : null;
+    if (look) delete look.tablePrefs;
+    if (tablePrefs) useJournal.getState().saveTableDefaults({ deckId, deck: tablePrefs });
     if (!overwrite) {
       stageCards(inputs);
-      if (imported) patchLook(imported);
+      if (look) patchLook(look);
       return;
     }
     setSession((current: any) => {
@@ -738,7 +755,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
         ...current,
         cards: nextCards,
         remaps,
-        ...(imported ? { look: { ...current.look, ...imported } } : null),
+        ...(look ? { look: { ...current.look, ...look } } : null),
       };
     });
   };
@@ -828,6 +845,8 @@ export function DeckPage({ deckId, focusCardId }: any) {
         tableLight: look.tableLight ?? 100,
         tableContrast: look.tableContrast ?? 100,
         tableVignette: look.tableVignette ?? 18,
+        deckScale: look.deckScale ?? 100,
+        tablePrefs: useJournal.getState().deckTablePrefs?.[String(deckId)] ?? null,
       }, extras, Boolean(extras?.["manifest.json"]));
       const blob = new Blob([new Uint8Array(zipped)], {
         type: "application/zip",
@@ -1034,6 +1053,9 @@ export function DeckPage({ deckId, focusCardId }: any) {
             <ArrowDownUp />
             {exporting ? "Exporting…" : "Export / Import"}
           </Button>
+          <SaveButton dirty={dirty} pending={saving} onClick={() => void persist()}>
+            {saving ? "Saving…" : "Save"}
+          </SaveButton>
           <Button onClick={() => setEditing("new")}>
             <Plus />
             Add a card
@@ -1255,14 +1277,9 @@ export function DeckPage({ deckId, focusCardId }: any) {
           >
             Discard changes
           </Button>
-          <Button
-            type="button"
-            className="flex-1"
-            disabled={!dirty || saving}
-            onClick={() => void persist()}
-          >
+          <SaveButton dirty={dirty} pending={saving} className="flex-1" onClick={() => void persist()}>
             {saving ? "Saving…" : "Save"}
-          </Button>
+          </SaveButton>
         </div>
       ) : null}
       <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
@@ -1669,7 +1686,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
         aspect={cardFrame(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55).aspect}
         onExample={setExampleId}
         onBorder={setBorder}
-        onApply={(frame: { widthCrop: number; heightCrop: number; panX: number; panY: number; radius: number }) => void applyFit(frame)}
+        onApply={(frame: { widthCrop: number; heightCrop: number; panX: number; panY: number; radius: number; matchBack: boolean }) => void applyFit(frame)}
         onOpenChange={setFitOpen}
       />
     </AppShell>
@@ -2360,11 +2377,11 @@ function LengthRail({ value, min, max, onChange }: { value: number; min: number;
       <div
         ref={ref}
         role="slider"
-        aria-label="Crop height"
+        aria-label="White border above and below"
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
-        aria-valuetext={`Crop height ${value}`}
+        aria-valuetext={`White border above and below ${value}`}
         tabIndex={0}
         className="relative w-10 flex-1 touch-none"
         onPointerDown={(event) => {
@@ -2410,6 +2427,7 @@ function FitDeckDialog({
   const [panX, setPanX] = useState(0);
   const [panY, setPanY] = useState(0);
   const [radius, setRadius] = useState(0);
+  const [matchBack, setMatchBack] = useState(false);
   const seeded = useRef(false);
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   useEffect(() => {
@@ -2423,19 +2441,22 @@ function FitDeckDialog({
     setPanX(0);
     setPanY(0);
     setRadius(0);
+    setMatchBack(false);
     seeded.current = true;
   }, [open]);
   const frameAspect = typeof aspect === "number" && aspect > 0 ? aspect : 0.58;
   const imageAspect = example?.picture?.imageAspect || frameAspect;
-  const place = cropPlace(widthCrop, heightCrop, panX, panY, frameAspect, imageAspect, border);
-  const previewHeight = 220;
-  const previewWidth = Math.round(previewHeight * frameAspect);
+  const artHeight = 176;
+  const artWidth = Math.max(48, Math.round(artHeight * (imageAspect > 0 ? imageAspect : frameAspect)));
+  const { marginX, marginY } = artMargins(widthCrop, heightCrop, border);
+  const previewWidth = Math.max(36, Math.round(artWidth * (1 + 2 * marginX)));
+  const previewHeight = Math.max(36, Math.round(artHeight * (1 + 2 * marginY)));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Fit the deck</DialogTitle>
-          <DialogDescription>The card stays the same size. Height crops up and down. Width crops across. Drag the art to place it.</DialogDescription>
+          <DialogDescription>The picture keeps its shape. Height changes the space above and below. Width changes the sides. Above 50 crops into the picture to cut off extra space. Drag to place it.</DialogDescription>
         </DialogHeader>
         {fitting && measures.length === 0 ? (
           <p className="text-sm text-subtle">Reading the cards…</p>
@@ -2490,8 +2511,16 @@ function FitDeckDialog({
                   src={cardImageSrc(example.imageUrl)}
                   alt=""
                   draggable={false}
-                  className="pointer-events-none h-full w-full object-contain"
-                  style={placedArtStyle(place.imageScale, place.imageX, place.imageY, place.imageScaleX)}
+                  className="pointer-events-none absolute max-h-none max-w-none object-cover"
+                  style={{
+                    width: artWidth,
+                    height: artHeight,
+                    maxWidth: "none",
+                    maxHeight: "none",
+                    left: "50%",
+                    top: "50%",
+                    transform: `translate(-50%, -50%) translate(${(panX / 100) * previewWidth}px, ${(panY / 100) * previewHeight}px)`,
+                  }}
                 />
               </div>
               <LengthRail value={heightCrop} min={0} max={100} onChange={setHeightCrop} />
@@ -2503,7 +2532,19 @@ function FitDeckDialog({
               <span>Full card</span>
             </div>
             <FitSlider label="Corners" value={radius} min={0} max={40} onChange={setRadius} />
-            <p className="mt-3 text-xs text-subtle">50 fills the card. A higher number crops tighter. Drag the art to move it.</p>
+            <p className="mt-3 text-xs text-subtle">50 shows the whole picture. Lower adds a white border. Higher crops into the picture and removes extra space. The picture is not stretched.</p>
+            <label className="mt-4 flex items-start gap-3 text-sm text-fg">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-fg"
+                checked={matchBack}
+                onChange={(event) => setMatchBack(event.target.checked)}
+              />
+              <span>
+                <span className="block">Match the card back to the face art</span>
+                <span className="mt-1 block text-xs text-subtle">Sets the deck height and width from the faces, and fits the back art to that same size.</span>
+              </span>
+            </label>
           </div>
         ) : (
           <p className="text-sm text-subtle">This deck has no card art yet.</p>
@@ -2515,7 +2556,7 @@ function FitDeckDialog({
           <Button
             type="button"
             disabled={fitting || !example}
-            onClick={() => onApply({ widthCrop, heightCrop, panX, panY, radius })}
+            onClick={() => onApply({ widthCrop, heightCrop, panX, panY, radius, matchBack })}
           >
             {fitting ? "Fitting…" : "Fit the deck"}
           </Button>
@@ -2900,14 +2941,28 @@ function ZipImport({ open, onOpenChange, onStage, deckId }: any) {
         const {
           cardBack: _file,
           tableImage: _table,
+          stockBack: _stockFile,
           customSuits: suits,
           ...settings
         } = archive.settings;
         importedSuits = suits ?? [];
+        const stockPath = settings.stockBackPath ?? null;
+        let stockBack: string | null = stockPath;
+        if (_stockFile) {
+          try {
+            stockBack = await fileToDataUrl(
+              new File([_stockFile.bytes], _stockFile.name, { type: _stockFile.type }),
+              480,
+            );
+          } catch {
+            warnings.push("The original card back could not be read.");
+          }
+        }
         imported = {
           ...settings,
           cardBack,
           tableImage,
+          ...(stockBack != null ? { stockBack } : {}),
         };
       }
       onStage(prepared, imported, importedSuits, overwrite);

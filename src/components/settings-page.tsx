@@ -32,9 +32,11 @@ import {
   isElevenVoice,
   openVoiceDownload,
   rememberRate,
+  rememberEnterSend,
   rememberSpeak,
   rememberVoice,
   rememberedVoice,
+  enterSends,
   speakAloud,
   speakEnabled,
   spokenRate,
@@ -325,6 +327,26 @@ function LibraryBackup() {
   );
 }
 
+function EnterToSend() {
+  const [enabled, setEnabled] = useState(enterSends);
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div>
+        <Label htmlFor="solace-enter" className="text-sm text-fg">Enter sends the message</Label>
+        <p className="mt-1 text-xs text-subtle">Off by default. Shift+Enter still starts a new line.</p>
+      </div>
+      <Switch
+        id="solace-enter"
+        checked={enabled}
+        onCheckedChange={(on) => {
+          setEnabled(on);
+          rememberEnterSend(on);
+        }}
+      />
+    </div>
+  );
+}
+
 function SolaceVoice() {
   const [enabled, setEnabled] = useState(speakEnabled);
   const [rate, setRate] = useState(spokenRate);
@@ -555,13 +577,6 @@ export function SettingsPage() {
             startOpen={false}
           >
             {/* New Settings items go at the top of Developer's Workbench. */}
-            <div className="rounded-2xl bg-surface p-3">
-              <h2 className="font-display text-lg">Pencil Art Deck</h2>
-              <p className="mt-2 text-sm text-subtle">
-                Two full Velomere decks in the pencil line: Vectari and The Dance. 156 pictures. This does not replace a deck on the table.
-              </p>
-              <DownloadLink href="https://raw.githubusercontent.com/jacetravis/velomere/main/public/downloads/velomere-pencil-cards.zip" download="Pencil Art Deck.zip">Download Pencil Art Deck</DownloadLink>
-            </div>
             <Link to="/guide" className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-border px-4 py-4">
               <span className="min-w-0">
                 <span className="block font-display text-xl">Guide</span>
@@ -665,6 +680,12 @@ export function SettingsPage() {
             summary="The Velomere Table keeps its own hand. The Reading Table hand and reversals are on the table."
           >
             <TablePreferences />
+          </Section>
+          <Section
+            title="Solace"
+            summary="How a message is sent."
+          >
+            <EnterToSend />
           </Section>
           <Section
             title="Solace Voice"
