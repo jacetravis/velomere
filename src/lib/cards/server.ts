@@ -9,6 +9,7 @@ import { publicGenerateError, velomereScriptPath } from "./script-path.mjs";
 import libraryPacks from "./library-cards.json";
 import { normalizeSuit, defaultSort, type Card, type CardInput } from "./types";
 import { cleanLearnUrl } from "@/lib/links";
+import { isDeveloperEmail } from "@/lib/auth/developer";
 
 type CardRow = {
   id: number;
@@ -392,7 +393,7 @@ async function assertFreshName(sql: Awaited<ReturnType<typeof getSql>>, userId: 
   if (rows.some((row) => Number(row.id) !== exceptId)) throw new Error("A deck already has that name.");
 }
 
-async function assertOwned(deckId: number, userId: string, writable: boolean): Promise<void> {
+async function assertOwned(deckId: number, userId: string, writable: boolean, email?: string | null): Promise<void> {
   const sql = await getSql();
   const rows = await sql.query<{ locked: boolean; user_id: string | null }>(
     `select locked, user_id from decks where id = $1`,
@@ -400,7 +401,7 @@ async function assertOwned(deckId: number, userId: string, writable: boolean): P
   );
   const deck = rows[0];
   if (!deck || deck.user_id !== userId) throw new Error("That deck is gone.");
-  if (writable && deck.locked === true) throw new Error("This deck is locked.");
+  if (writable && deck.locked === true && !isDeveloperEmail(email)) throw new Error("This deck is locked.");
 }
 
 /** Faces belong only on the locked Default deck. Other decks keep the copy they were given. */
@@ -906,7 +907,7 @@ export const renameDeck = createServerFn({ method: "POST" })
       `select locked from decks where id = $1 and user_id = $2`,
       [data.id, context.userId],
     );
-    if (rows[0]?.locked === true) throw new Error("A standard deck keeps its name.");
+    if (rows[0]?.locked === true && !isDeveloperEmail(context.email)) throw new Error("A standard deck keeps its name.");
     await assertFreshName(sql, context.userId, data.name, data.id);
     await sql.query(`update decks set name = $2 where id = $1 and user_id = $3`, [
       data.id,
@@ -940,7 +941,7 @@ export const updateCardMeaning = createServerFn({ method: "POST" })
     );
     const deckId = home[0]?.deck_id;
     if (!deckId) throw new Error("That card is no longer in the deck.");
-    await assertOwned(deckId, context.userId, true);
+    await assertOwned(deckId, context.userId, true, context.email);
     const rows = await sql.query<CardRow>(
       `update cards set upright = $2, reversed = $3, learn_url = $4 where id = $1 returning ${SELECT}`,
       [data.id, data.upright, data.reversed, data.learnUrl],
@@ -1009,7 +1010,7 @@ export const createCard = createServerFn({ method: "POST" })
     return { deckId, ...parseCardInput(data) };
   })
   .handler(async ({ data, context }) => {
-    await assertOwned(data.deckId, context.userId, true);
+    await assertOwned(data.deckId, context.userId, true, context.email);
     const sql = await getSql();
     const rows = await sql.query<CardRow>(
       `insert into cards (name, suit, rank, keywords, upright, reversed, image_url, is_seed, sort_order, image_scale, image_scale_x, image_x, image_y, image_radius, deck_id, learn_url)
@@ -1054,7 +1055,7 @@ export const updateCard = createServerFn({ method: "POST" })
     );
     const deckId = home[0]?.deck_id;
     if (!deckId) throw new Error("That card is no longer in the deck.");
-    await assertOwned(deckId, context.userId, true);
+    await assertOwned(deckId, context.userId, true, context.email);
     const rows = await sql.query<CardRow>(
       `update cards
          set name = $2,
@@ -1111,7 +1112,7 @@ export const deleteCard = createServerFn({ method: "POST" })
     );
     const deckId = home[0]?.deck_id;
     if (!deckId) throw new Error("That card is no longer in the deck.");
-    await assertOwned(deckId, context.userId, true);
+    await assertOwned(deckId, context.userId, true, context.email);
     await sql.query(`delete from cards where id = $1 and deck_id = $2`, [data.id, deckId]);
     return { ok: true as const };
   });
@@ -1129,7 +1130,7 @@ export const reorderCards = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const sql = await getSql();
-    await assertOwned(data.deckId, context.userId, true);
+    await assertOwned(data.deckId, context.userId, true, context.email);
     for (const [index, id] of data.ids.entries()) {
       await sql.query(`update cards set sort_order = $3 where id = $1 and deck_id = $2`, [
         id,
@@ -1158,7 +1159,7 @@ export const importCards = createServerFn({ method: "POST" })
     return { deckId, cards: list.map(parseCardInput) };
   })
   .handler(async ({ data, context }) => {
-    await assertOwned(data.deckId, context.userId, true);
+    await assertOwned(data.deckId, context.userId, true, context.email);
     const sql = await getSql();
     let created = 0;
     let updated = 0;

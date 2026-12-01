@@ -62,6 +62,7 @@ import { CARDS_CSV_TEMPLATE, cardsFromSpreadsheet, readDeckArchive, writeDeckZip
 import { cleanTablePrefs } from "@/lib/table-prefs-data";
 import { DEFAULT_LOOK, applyStarterDecks, completeLook, useJournal, type Orientation } from "@/lib/journal/store";
 import { cardSitting } from "@/lib/solace/sitting";
+import { isDeveloperEmail } from "@/lib/auth/developer";
 import { cn } from "@/lib/utils";
 
 function Skeleton({ className, ...props }: any) {
@@ -196,7 +197,8 @@ export function DeckPage({ deckId, focusCardId }: any) {
     enabled: user !== null,
   });
   const deck = decks?.find((item: any) => item.id === deckId);
-  const locked = deck?.locked ?? false;
+  const developer = isDeveloperEmail(user?.primaryEmail);
+  const locked = (deck?.locked ?? false) && !developer;
   const plainBack = (deck?.name ?? "").trim().toLowerCase() === "velomere" ? "/card-back.jpg" : FRESH_DECK_BACK;
   const [session, setSession] = useState<any>(null);
   const sessionRef = useRef<any>(null);
@@ -235,7 +237,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
     const active = decks.find((item: any) => item.active);
     if (active) ensureActiveLook(active.id);
     setSession((current: any) => {
-      const isLocked = decks.some((item: any) => item.id === deckId && item.locked);
+      const isLocked = !developer && decks.some((item: any) => item.id === deckId && item.locked);
       if (current?.id === deckId) {
         if (isLocked && !sameCards(current.cards, cards))
           return {
@@ -288,7 +290,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
         cards,
       };
     });
-  }, [cards, deckId, decks, ensureActiveLook]);
+  }, [cards, deckId, decks, developer, ensureActiveLook]);
   const ready = session?.id === deckId ? session : null;
   const look = ready?.look ?? DEFAULT_LOOK;
   const shownCards = ready?.cards ?? cards ?? [];

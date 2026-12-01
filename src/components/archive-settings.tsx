@@ -19,6 +19,8 @@ import { readingHand, setReadingHand, setVelomereHand, velomereHand } from "@/li
 import { cutStyle, isCutStyle, setCutStyle } from "@/lib/cut-style";
 import { isShuffleAnimation, setShuffleAnimation, shuffleAnimation } from "@/lib/shuffle-animation";
 import { isThemeId, setThemeId, themeId } from "@/lib/themes";
+import { isDeveloperEmail } from "@/lib/auth/developer";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 
 type Manifest = {
   label?: string;
@@ -99,6 +101,8 @@ function Report({ manifest }: { manifest: Manifest | null }) {
 }
 
 export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
+  const { user } = useCurrentUserState();
+  const developer = isDeveloperEmail(user?.primaryEmail);
   const [busy, setBusy] = useState(false);
   const [decks, setDecks] = useState<{ id: string; name: string; landing: boolean }[]>([]);
   const [deckId, setDeckId] = useState("");
@@ -123,7 +127,7 @@ export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
   };
 
   const loadReadingDecks = async () => {
-    const rows = (await listDecks()).filter((row) => !row.locked);
+    const rows = (await listDecks()).filter((row) => developer || !row.locked);
     setReadingDecks(rows);
     setReadingDeckId((current) => (rows.some((row) => row.id === current) ? current : rows[0]?.id || 0));
   };

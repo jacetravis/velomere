@@ -18,6 +18,8 @@ import { isShuffleAnimation, setShuffleAnimation } from "@/lib/shuffle-animation
 import { useSpreads } from "@/lib/spreads/store";
 import { applyTableLibrary, captureTableLibrary, parseTableLibrary } from "@/lib/table-backup";
 import { applyJournalAccess, journalAccess } from "@/lib/solace/speech";
+import { isDeveloperEmail } from "@/lib/auth/developer";
+import { authClient, authEnabled } from "@/lib/auth/client";
 
 const KIND = "solace-archive";
 
@@ -139,10 +141,19 @@ function lookFromSettings(settings: ZipDeckSettings, cardBack: string | null, ta
 export async function buildArchive(): Promise<Uint8Array> {
   const state = useJournal.getState();
   const decks = await listDecks();
+  let includeLocked = false;
+  if (authEnabled) {
+    try {
+      const session = await authClient.getSession();
+      includeLocked = isDeveloperEmail(session.data?.user?.email);
+    } catch {
+      includeLocked = false;
+    }
+  }
   const files: Record<string, Uint8Array> = {};
   const index: DeckIndex[] = [];
   for (const deck of decks) {
-    const cards = deck.locked ? [] : await listCards({ data: { deckId: deck.id } });
+    const cards = deck.locked && !includeLocked ? [] : await listCards({ data: { deckId: deck.id } });
     const look = completeLook(state.deckLooks[String(deck.id)] ?? (deck.active ? state : undefined));
     const packed = [];
     for (const [cardIndex, card] of cards.entries()) {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
 import { toast } from "sonner";
@@ -10,11 +10,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Textarea } from "@/components/ui/textarea";
 import { ChatWithSolace } from "@/components/entry-links";
 import { MeaningText } from "@/components/meaning-text";
+import { ArtZoom } from "@/components/art-zoom";
+import { TarotCardFace, VelomereBorder, cardImageSrc } from "@/components/tarot-card";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { listCards, listDecks } from "@/lib/cards/server";
 import { suitLabel } from "@/lib/cards/types";
-import labels from "@/lib/cards/d3-labels.json";
-import { project, SpreadCommandError, type Assignment, type Session } from "@/lib/spreads/engine";
+import { project, SpreadCommandError, type Assignment, type Session, type SpreadPosition } from "@/lib/spreads/engine";
 import { fittedCardWidth, expandedPositions } from "@/lib/spreads/fit";
 import { PhysicalCard } from "@/components/tarot-card";
 import { useSpreads } from "@/lib/spreads/store";
@@ -28,17 +29,6 @@ function meaningFor(angle: number, upright: string, reversed: string) {
   if (angle === 180) return reversed.trim() ? reversed : "This deck has no separate reversed meaning for this card.";
   if (angle === 90 || angle === 270) return upright;
   return upright;
-}
-
-function splitMeaning(text: string | null | undefined) {
-  const raw = text ?? "";
-  const match = raw.match(/\n\n\[PERSONALIZED (CONTEXT|COUNTERREADING) — ([^\]]+)\]\n([\s\S]*)$/);
-  if (!match || match.index == null) return { canon: raw, proposal: "", affinity: null as string | null };
-  return { canon: raw.slice(0, match.index).trim(), proposal: match[3].trim(), affinity: match[2].trim() };
-}
-
-function storyNumber(name: string) {
-  return labels.findIndex((row) => row.name === name) + 1;
 }
 
 function alignSpread() {
@@ -76,36 +66,145 @@ function sameCardNotes(saved: Record<string, string> | undefined, current: Recor
   return true;
 }
 
+function HoldArt({ onHold, children }: { onHold: () => void; children: ReactNode }) {
+  const press = useRef<{ x: number; y: number; moved: boolean; timer: number } | null>(null);
+  const clear = () => {
+    const active = press.current;
+    if (active) window.clearTimeout(active.timer);
+    press.current = null;
+  };
+  return (
+    <div
+      className="touch-none select-none"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        const active = { x: event.clientX, y: event.clientY, moved: false, timer: 0 };
+        active.timer = window.setTimeout(() => {
+          if (!press.current || press.current.moved) return;
+          onHold();
+        }, 360);
+        press.current = active;
+      }}
+      onPointerMove={(event) => {
+        const active = press.current;
+        if (!active || active.moved) return;
+        if (Math.hypot(event.clientX - active.x, event.clientY - active.y) > 8) {
+          active.moved = true;
+          window.clearTimeout(active.timer);
+        }
+      }}
+      onPointerUp={clear}
+      onPointerCancel={clear}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      {children}
+    </div>
+  );
+}
+
+function SpreadCardRead({ card, position }: { card: Assignment; position: SpreadPosition | null }) {
+  const [zoom, setZoom] = useState(false);
+  const angle = card.physicalAngle;
+  const turned = angle === 180;
+  const angleNote = position?.angleNotes[String(angle) as "0" | "90" | "180" | "270"];
+  const face = {
+    name: card.cardName,
+    suit: card.suit,
+    rank: card.rank,
+    keywords: card.keywords,
+    imageUrl: card.imageUrl,
+    imageScale: 100,
+    imageX: 0,
+    imageY: 0,
+    imageRadius: 2,
+  };
+  return (
+    <>
+      <div className="flex flex-col items-center">
+        <HoldArt onHold={() => setZoom(true)}>
+          {card.imageUrl ? (
+            <div
+              className="relative mx-auto w-fit transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{ transform: turned ? "rotate(180deg)" : "rotate(0deg)" }}
+            >
+              <img
+                src={cardImageSrc(card.imageUrl)}
+                alt={card.cardName}
+                draggable={false}
+                className="mx-auto max-h-[34dvh] w-auto max-w-full rounded-md object-contain"
+              />
+              <VelomereBorder src={card.imageUrl} suit={card.suit} className="rounded-md" />
+            </div>
+          ) : (
+            <div
+              className="mx-auto w-full max-w-[12rem] overflow-hidden rounded-md bg-[#f7f3ea] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{ aspectRatio: "2 / 3", transform: turned ? "rotate(180deg)" : "rotate(0deg)" }}
+            >
+              <TarotCardFace card={face} />
+            </div>
+          )}
+        </HoldArt>
+        <p className="mt-2 text-center text-xs text-subtle">Hold the card to enlarge.</p>
+      </div>
+      <div>
+        <p className="font-display text-2xl font-medium tracking-tight">{position?.name ?? "Position"}</p>
+        <p className="mt-1 text-xs tracking-[0.16em] text-subtle uppercase">{angle}°</p>
+        {position?.question ? <p className="mt-3 text-sm leading-relaxed text-fg">{position.question}</p> : null}
+        {position?.meaningApplication ? (
+          <MeaningText className="mt-2 text-sm leading-relaxed text-muted" text={position.meaningApplication} />
+        ) : null}
+        {angleNote ? <p className="mt-2 text-sm leading-relaxed text-subtle">{angleNote}</p> : null}
+      </div>
+      <div className="flex flex-col gap-4 border-t border-border pt-4">
+        <p className="font-display text-3xl font-medium tracking-tight">{card.cardName}</p>
+        {card.keywords ? <p className="text-sm leading-relaxed text-muted">{card.keywords}</p> : null}
+        <div>
+          <p className="text-xs tracking-[0.16em] text-subtle uppercase">Upright</p>
+          <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={card.upright || "No upright meaning yet."} />
+        </div>
+        <div>
+          <p className="text-xs tracking-[0.16em] text-subtle uppercase">Reversed</p>
+          <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={card.reversed || "No reversed meaning yet."} />
+        </div>
+      </div>
+      {zoom ? (
+        <ArtZoom
+          card={face}
+          orientation={turned ? "reversed" : "upright"}
+          onClose={() => setZoom(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function CardPullNote({
-  order,
-  label,
-  meaning,
+  card,
+  position,
   value,
 }: {
-  order: number;
-  label: string;
-  meaning: string;
+  card: Assignment;
+  position: SpreadPosition | null;
   value: string;
 }) {
   const noteCard = useSpreads((s) => s.noteCard);
   const [text, setText] = useState(value);
   return (
-    <div className="grid gap-3 text-sm">
-      <p>{label}</p>
-      <p className="leading-relaxed">{meaning}</p>
+    <div className="grid gap-4 text-sm">
+      <SpreadCardRead card={card} position={position} />
       <div>
-        <label htmlFor={`spread-card-note-${order}`} className="text-xs tracking-[0.16em] text-subtle uppercase">
+        <label htmlFor={`spread-card-note-${card.positionOrder}`} className="text-xs tracking-[0.16em] text-subtle uppercase">
           Notes
         </label>
         <Textarea
-          id={`spread-card-note-${order}`}
+          id={`spread-card-note-${card.positionOrder}`}
           value={text}
           placeholder="Notes on this card"
           className="mt-2 min-h-24"
           onChange={(event) => {
             const next = event.target.value;
             setText(next);
-            noteCard(order, next);
+            noteCard(card.positionOrder, next);
           }}
         />
       </div>
@@ -115,45 +214,23 @@ function CardPullNote({
 
 function CardOverview({
   card,
-  positionName,
+  position,
   onClose,
 }: {
   card: Assignment;
-  positionName: string;
+  position: SpreadPosition | null;
   onClose: () => void;
 }) {
   const navigate = useNavigate();
   const reversed = card.physicalAngle === 180;
-  const shown = splitMeaning(reversed ? card.reversed : card.upright);
   const orientation = reversed ? "reversed" : "upright";
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
+        <DialogHeader className="sr-only">
           <DialogTitle>{card.cardName}</DialogTitle>
         </DialogHeader>
-        <div className="flex flex-col items-center text-center">
-          <p className="text-xs tracking-[0.18em] text-muted uppercase">
-            {reversed ? "Reversed" : "Upright"} · {suitLabel(card.suit)}
-          </p>
-          <p className="mt-1 text-sm text-subtle">{positionName}</p>
-          {storyNumber(card.cardName) > 0 ? (
-            <Link to="/guide" search={{ card: card.cardName }} className="mt-2 text-sm text-subtle underline decoration-border underline-offset-4">
-              Living Meanings
-            </Link>
-          ) : null}
-          {card.keywords ? <p className="mt-2 text-sm text-muted">{card.keywords}</p> : null}
-        </div>
-        <div className="rounded-xl bg-bg/40 p-4 text-left">
-          <p className="text-xs tracking-[0.16em] text-subtle uppercase">Canonical</p>
-          <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={shown.canon || "No description written yet."} />
-          {shown.proposal ? (
-            <>
-              <p className="mt-4 text-xs tracking-[0.16em] text-subtle uppercase">Proposed context · affinity {shown.affinity} · draft</p>
-              <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={shown.proposal} />
-            </>
-          ) : null}
-        </div>
+        <SpreadCardRead card={card} position={position} />
         <Button
           variant="secondary"
           onClick={() =>
@@ -464,15 +541,14 @@ export function SpreadTable() {
       </Dialog>
       <Dialog open={revealed != null} onOpenChange={(open) => !open && setDetailOrder(null)}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{revealed?.cardName}</DialogTitle>
+          <DialogHeader className="sr-only">
+            <DialogTitle>{revealed?.cardName ?? "Card"}</DialogTitle>
           </DialogHeader>
           {revealed && live ? (
             <CardPullNote
               key={revealed.positionOrder}
-              order={revealed.positionOrder}
-              label={`${live.spread.positions.find((item) => item.id === revealed.positionId)?.name ?? "Position"} · ${revealed.physicalAngle}°`}
-              meaning={meaningFor(revealed.physicalAngle, revealed.upright, revealed.reversed)}
+              card={revealed}
+              position={live.spread.positions.find((item) => item.id === revealed.positionId) ?? null}
               value={live.cardNotes?.[String(revealed.positionOrder)] ?? ""}
             />
           ) : null}
@@ -817,13 +893,12 @@ export function SpreadLay({
       </Dialog>
       <Dialog open={revealed != null} onOpenChange={(open) => !open && setDetailOrder(null)}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{revealed?.cardName}</DialogTitle></DialogHeader>
+          <DialogHeader className="sr-only"><DialogTitle>{revealed?.cardName ?? "Card"}</DialogTitle></DialogHeader>
           {revealed ? (
             <CardPullNote
               key={revealed.positionOrder}
-              order={revealed.positionOrder}
-              label={`${session.spread.positions.find((item) => item.id === revealed.positionId)?.name ?? "Position"} · ${revealed.physicalAngle}°`}
-              meaning={meaningFor(revealed.physicalAngle, revealed.upright, revealed.reversed)}
+              card={revealed}
+              position={session.spread.positions.find((item) => item.id === revealed.positionId) ?? null}
               value={session.cardNotes?.[String(revealed.positionOrder)] ?? ""}
             />
           ) : null}
@@ -832,7 +907,7 @@ export function SpreadLay({
       {overview ? (
         <CardOverview
           card={overview}
-          positionName={session.spread.positions.find((item) => item.id === overview.positionId)?.name ?? "Position"}
+          position={session.spread.positions.find((item) => item.id === overview.positionId) ?? null}
           onClose={() => setOverview(null)}
         />
       ) : null}
