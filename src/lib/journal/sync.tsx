@@ -14,7 +14,7 @@ import type { CollectionSection } from "@/lib/journal/store";
 import { readingHand, setReadingHand, setVelomereHand, velomereHand, type TableHand } from "@/lib/table-hands";
 import { applyJournalAccess, confirmJournalAccount, enterSends, journalAccess, prepareJournalAccount, rememberEnterSend } from "@/lib/solace/speech";
 import { libraryAttempt, libraryPhase, libraryReadyAccount, setLibraryPhase, setLibraryReady, subscribeLibraryReady } from "@/lib/journal/ready";
-import { cancelBackup } from "@/lib/backup/run";
+import { cancelBackup, noteAccount } from "@/lib/backup/run";
 import { disconnectDrive } from "@/lib/backup/drive";
 import type { UploadConsent } from "@/lib/consent";
 
@@ -441,6 +441,7 @@ export function LibrarySync() {
   const attempt = useSyncExternalStore(subscribeLibraryReady, libraryAttempt, () => 0);
 
   useEffect(() => {
+    noteAccount(isPending ? null : userId);
     if (isPending || !userId) {
       ready.current = null;
       syncAccount = null;

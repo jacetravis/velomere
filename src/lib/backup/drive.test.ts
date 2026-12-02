@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { uploadDriveBytes } from "./drive.ts";
+import { classifyBackupName, listAppBackupFolders, uploadDriveBytes } from "./drive.ts";
 import { writeBackupFile, type BackupFolder } from "./folder.ts";
 
 test("a Drive upload is recorded only when the API returns a file id", async () => {
@@ -57,4 +57,16 @@ test("a selected folder write finishes only when the saved file matches", async 
   const bytes = new Uint8Array([9, 8, 7, 6]);
   await writeBackupFile(folder, "solace-journal-test.zip", bytes);
   assert.equal(written, bytes.byteLength);
+});
+
+test("app backup folders are listed without picking a file, and names are classified", async () => {
+  assert.equal(classifyBackupName("threshold-settings.zip"), "settings");
+  assert.equal(classifyBackupName("solace-journal-2026.zip"), "journal");
+  assert.equal(classifyBackupName("velomere-library.zip"), "library");
+  const folders = await listAppBackupFolders("token", async (url) => {
+    assert.match(String(url), /mimeType/);
+    assert.match(String(url), /Threshold%20of%20Solace%20backups/);
+    return new Response(JSON.stringify({ files: [{ id: "folder-1", name: "Threshold of Solace backups" }] }), { status: 200 });
+  });
+  assert.equal(folders[0]?.id, "folder-1");
 });

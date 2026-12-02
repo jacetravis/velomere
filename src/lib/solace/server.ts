@@ -6,6 +6,7 @@ import { claimsSolace, NAME_LIMIT, NOTE_LIMIT, spokenName, THREAD_LIMIT, VOICE_L
 import { enforceJournalText, parseJournalAccess } from "@/lib/solace/journal-context";
 import { SOLACE_SYSTEM_PREFIX } from "@/lib/solace/references.mjs";
 import { requireAiEnabled } from "@/lib/ai/api";
+import { runConsented } from "@/lib/ai/dispatch";
 
 type Turn = { role: "user" | "assistant"; content: string };
 
@@ -158,7 +159,9 @@ export const askSolace = createServerFn({ method: "POST" })
     const lastUser = [...data.messages].reverse().find((turn) => turn.role === "user");
     const sourceData = data.solace && lastUser ? sources.referencePacket(lastUser.content) : "";
     await requireAiEnabled(context.userId);
-    const response = await fetch("https://api.x.ai/v1/chat/completions", {
+    const response = await runConsented(
+      () => requireAiEnabled(context.userId),
+      () => fetch("https://api.x.ai/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -199,14 +202,17 @@ export const askSolace = createServerFn({ method: "POST" })
           ...data.messages,
         ],
       }),
-    });
+    }),
+    );
     if (!response.ok) throw new Error("Couldn’t answer just now. Try again.");
     const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
     let text = body.choices?.[0]?.message?.content?.trim() ?? "";
     if (!text) throw new Error("The reply was quiet. Try again.");
     if (data.solace && demandingDisrespect(data.messages) && gaveHerself(text)) {
       await requireAiEnabled(context.userId);
-      const again = await fetch("https://api.x.ai/v1/chat/completions", {
+      const again = await runConsented(
+        () => requireAiEnabled(context.userId),
+        () => fetch("https://api.x.ai/v1/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -225,7 +231,8 @@ export const askSolace = createServerFn({ method: "POST" })
             ...data.messages,
           ],
         }),
-      });
+      }),
+      );
       if (again.ok) {
         const retry = (await again.json()) as { choices?: { message?: { content?: string } }[] };
         const next = retry.choices?.[0]?.message?.content?.trim() ?? "";

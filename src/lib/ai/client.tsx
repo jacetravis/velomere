@@ -19,8 +19,10 @@ type Held = {
 const EMPTY: Held = { userId: null, status: "waiting", record: null, persist: "saved", error: "", deferred: false };
 let held: Held = EMPTY;
 let generation = 0;
+let choiceSerial = 0;
 const listeners = new Set<() => void>();
 const stopped = new Set<() => void>();
+const BROADCAST = "solace-ai-broadcast";
 
 function emit() {
   for (const listener of listeners) listener();
@@ -78,6 +80,27 @@ export function useAiEnabled() {
   return useAiRoute() === "on";
 }
 
+export type ReaderReadiness =
+  | "auth-pending"
+  | "library-loading"
+  | "consent-loading"
+  | "unavailable"
+  | "setup-required"
+  | "postponed"
+  | "complete";
+
+export function useReaderReadiness(): ReaderReadiness {
+  const { user, isPending } = useCurrentUserState();
+  const phase = useLibraryPhase();
+  const snap = useAiConsent();
+  if (isPending || !user) return "auth-pending";
+  if (phase === "failed" || snap.status === "unavailable") return "unavailable";
+  if (phase === "idle" || phase === "loading" || snap.status === "waiting") return phase === "loading" || phase === "idle" ? "library-loading" : "consent-loading";
+  if (snap.deferred) return "postponed";
+  if (snap.status === "unchosen" || (snap.record && !snap.record.setupComplete)) return "setup-required";
+  return "complete";
+}
+
 export function useSetupRequired() {
   const snap = useAiConsent();
   if (snap.deferred || snap.status === "waiting" || snap.status === "unavailable") return false;
@@ -98,7 +121,7 @@ function halt() {
   for (const listener of stopped) listener();
 }
 
-export async function commitAiChoice(input: { state: AiChoice; expectedRevision: number; setupComplete?: boolean; backupChoice?: BackupChoice }) {
+export async function commitAiChoice(input: { state: AiChoice; expectedRevision: number; setupComplete?: boolean; backupChoice?: BackupChoice }, attempt = 0) {
   const userId = held.userId;
   if (!userId) throw new Error("Sign in before choosing.");
   if (input.state === "disabled") {
@@ -122,23 +145,64 @@ export async function commitAiChoice(input: { state: AiChoice; expectedRevision:
     halt();
     emit();
   }
+  const serial = ++choiceSerial;
+  const epoch = generation;
+  const still = () => held.userId === userId && epoch === generation && serial === choiceSerial;
   try {
     const record = await setAiConsent({ data: input });
-    if (held.userId !== userId) return record;
+    if (!still()) return record;
     if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(revokeKey(userId));
     held = { ...held, status: "chosen", record, persist: "saved", error: "", deferred: false };
     emit();
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(BROADCAST, JSON.stringify({ userId, revision: record.revision, state: record.state, at: Date.now() }));
+    }
     return record;
   } catch (error) {
-    if (held.userId === userId && input.state === "enabled") {
-      held = { ...held, persist: "saved", error: error instanceof Error ? error.message : "The choice was not saved. AI stays off." };
+    if (!still()) throw error;
+    const message = error instanceof Error ? error.message : "The choice was not saved.";
+    if (message.includes("out of date") && attempt < 1) {
+      const fresh = await getAiConsent().catch(() => null);
+      if (!still()) throw error;
+      if (fresh && fresh.revision !== input.expectedRevision && input.state === "disabled" && locallyRevoked(userId) && fresh.state !== "disabled") {
+        held = { ...held, record: fresh, persist: "pending", error: "The account preference changed. Saving AI off again." };
+        emit();
+        return commitAiChoice({ ...input, expectedRevision: fresh.revision }, attempt + 1);
+      }
+      const base = fresh ?? held.record;
+      held = {
+        ...held,
+        status: fresh ? "chosen" : held.status,
+        record: input.state === "disabled" && locallyRevoked(userId) && base ? { ...base, state: "disabled" } : base,
+        persist: input.state === "disabled" ? "pending" : "saved",
+        error: fresh
+          ? `The account preference is ${fresh.state === "enabled" ? "on" : "off"}. This device did not overwrite it.`
+          : "That choice is out of date. Nothing was changed.",
+      };
       emit();
-    } else if (held.userId === userId) {
+      throw error;
+    }
+    if (input.state === "enabled") {
+      held = { ...held, persist: "saved", error: "The choice was not saved. AI stays off." };
+      emit();
+    } else {
       held = { ...held, persist: "pending", error: "AI is off on this device. The account copy has not updated yet." };
       emit();
     }
     throw error;
   }
+}
+
+export async function retryConsentSave() {
+  if (!held.userId || held.persist !== "pending" || held.record?.state !== "disabled") return;
+  const fresh = await getAiConsent().catch(() => null);
+  if (held.record?.state !== "disabled") return;
+  await commitAiChoice({
+    state: "disabled",
+    expectedRevision: fresh?.revision ?? held.record.revision,
+    backupChoice: held.record.backupChoice,
+    setupComplete: held.record.setupComplete,
+  });
 }
 
 export function AiConsentSync() {
@@ -161,9 +225,10 @@ export function AiConsentSync() {
       return;
     }
     let cancel = false;
+    const epoch = generation;
     void getAiConsent()
       .then((record) => {
-        if (cancel || held.userId !== userId) return;
+        if (cancel || held.userId !== userId || epoch !== generation) return;
         const deferred = typeof sessionStorage !== "undefined" && sessionStorage.getItem(deferKey(userId)) === "1";
         const revoke = locallyRevoked(userId);
         if (!record) {
@@ -188,7 +253,7 @@ export function AiConsentSync() {
         emit();
       })
       .catch(() => {
-        if (cancel || held.userId !== userId) return;
+        if (cancel || held.userId !== userId || epoch !== generation) return;
         held = { userId, status: "unavailable", record: null, persist: "saved", error: "Preferences could not be loaded. This is not a new account.", deferred: false };
         emit();
       });
@@ -196,6 +261,41 @@ export function AiConsentSync() {
       cancel = true;
     };
   }, [userId, isPending, ready, phase]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
+      if (locallyRevoked(userId) && held.persist === "pending") {
+        void retryConsentSave().catch(() => undefined);
+        return;
+      }
+      void getAiConsent()
+        .then((record) => {
+          if (held.userId !== userId || held.persist === "pending") return;
+          if (!record) return;
+          held = { ...held, status: "chosen", record, persist: "saved", error: "" };
+          emit();
+        })
+        .catch(() => undefined);
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== BROADCAST || !event.newValue) return;
+      try {
+        const body = JSON.parse(event.newValue) as { userId?: string };
+        if (body.userId !== userId) return;
+      } catch {
+        return;
+      }
+      refresh();
+    };
+    window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [userId]);
 
   return null;
 }

@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { zipSync, strToU8 } from "fflate";
-import { consentWrite, mayDispatchAi, packSettingsArchive, planSettingsRestore, readSettingsArchive, setupSatisfied, type SettingsDocument } from "./consent.ts";
+import { consentWrite, completedSettingsDocument, mayDispatchAi, packSettingsArchive, planSettingsRestore, readSettingsArchive, setupSatisfied, type SettingsDocument } from "./consent.ts";
+import { keepIfCurrent, runConsented } from "./dispatch.ts";
+import { describeWrite } from "../backup/bytes.ts";
+import { backupContentDigest } from "../journal/snapshot.ts";
 import { loadConsent, saveConsent } from "./consent-store.ts";
 import { AI_ENDPOINTS } from "./inventory.ts";
 import { tutorialForReader } from "../tutorials/filter.ts";
@@ -39,10 +42,11 @@ function document(patch: Partial<SettingsDocument["settings"]> = {}): SettingsDo
       theme: "rite",
       atmosphere: { enabled: false, softness: 1, dim: 0.2, readAlong: true },
       voice: { listenSeconds: 10, silenceSeconds: 6, handsFree: false, enterSends: false, speak: false, rate: 1 },
-      table: { readingHand: "left", velomereHand: "right", includeReversals: true, cutStyle: "turn", spreadOverlay: "on", global: null, decks: {} },
+      table: { readingHand: "left", velomereHand: "right", includeReversals: true, cutStyle: "turn", spreadOverlay: "on", shuffleLocked: false, global: null, decks: {} },
       tutorials: { welcome: "dismissed", suggestions: true, completed: { table: 1 }, hints: {} },
       journalAccess: { card: false, dream: false, ritual: false, solace: false },
       spreads: null,
+      collection: null,
       ...patch,
     },
   };
@@ -155,5 +159,75 @@ test("the live AI handlers consult the account gate before provider work", () =>
   assert.ok(ask.indexOf("requireAiEnabled") < ask.indexOf("accountJournal"));
   const style = encounters.slice(encounters.indexOf("export const previewEncounterStyle"));
   assert.ok(style.indexOf("requireAiEnabled") < style.indexOf("previewStyle"));
+  assert.ok(style.includes("withProviderGate"));
   assert.deepEqual(AI_ENDPOINTS, ["askSolace", "previewEncounterStyle"]);
 });
+
+test("dispatch boundaries make no model call unless the account is enabled", async () => {
+  let calls = 0;
+  const fetchOnce = async () => {
+    calls += 1;
+    return "sent";
+  };
+  for (const load of [
+    async () => null,
+    async () => ({ state: "disabled" }),
+    async () => { throw new Error("database"); },
+  ]) {
+    await assert.rejects(() => runConsented(load, fetchOnce), /turned off/);
+  }
+  assert.equal(calls, 0);
+  const sent = await runConsented(async () => ({ state: "enabled" }), fetchOnce);
+  assert.equal(sent, "sent");
+  assert.equal(calls, 1);
+  let enabled = true;
+  await runConsented(async () => (enabled ? { state: "enabled" } : { state: "disabled" }), async () => {
+    enabled = false;
+    return "first";
+  });
+  await assert.rejects(() => runConsented(async () => (enabled ? { state: "enabled" } : { state: "disabled" }), fetchOnce), /turned off/);
+  assert.equal(calls, 1);
+  assert.equal(keepIfCurrent(1, 2, "late"), null);
+  assert.equal(keepIfCurrent(2, 2, "current"), "current");
+});
+
+test("a disabled backup keeps setup metadata even when AI is already off, and an enabled backup does not claim AI is off", () => {
+  const read = readSettingsArchive(packSettingsArchive(document()));
+  assert.equal(read.settings.ai.revision, 0);
+  const same = planSettingsRestore("disabled", read, new Set());
+  assert.equal(same.ai, "leave");
+  assert.equal(same.applyMetadata, true);
+  const alreadyOn = document({ ai: { state: "enabled", revision: 9, setupVersion: 1, setupComplete: true, backupChoice: "drive" } });
+  const onPlan = planSettingsRestore("enabled", alreadyOn, new Set());
+  assert.equal(onPlan.ai, "leave");
+  assert.match(onPlan.lines[0], /already on/);
+  assert.doesNotMatch(onPlan.lines[0], /stay off/);
+  const freshOff = planSettingsRestore("unchosen", read, new Set());
+  assert.equal(freshOff.ai, "apply-disabled");
+  const ask = planSettingsRestore("disabled", alreadyOn, new Set());
+  assert.equal(ask.ai, "ask-enable");
+  const legacy = document({ ai: { state: "unchosen", revision: 4, setupVersion: 1, setupComplete: false, backupChoice: "pending" } });
+  assert.equal(planSettingsRestore("enabled", legacy, new Set()).ai, "ask-choice");
+  const finished = completedSettingsDocument(document({ ai: { state: "disabled", revision: 1, setupVersion: 1, setupComplete: false, backupChoice: "pending" } }), "device");
+  assert.equal(finished.settings.ai.setupComplete, true);
+  assert.equal(finished.settings.ai.backupChoice, "device");
+  assert.equal(finished.settings.voice?.handsFree, false);
+  assert.equal(finished.settings.table.shuffleLocked, false);
+});
+
+test("backup digests follow the archived bytes, not a later journal, and verification is not implied", () => {
+  const scope = { readings: "included", dreams: "excluded", rituals: "excluded", conversations: "excluded" } as const;
+  const first = backupContentDigest(scope, { readings: [{ id: "1" }] }, false);
+  const later = backupContentDigest(scope, { readings: [{ id: "1" }, { id: "2" }] }, false);
+  const locked = backupContentDigest(scope, { readings: [{ id: "1" }] }, true);
+  const wider = backupContentDigest({ ...scope, dreams: "included" }, { readings: [{ id: "1" }], dreams: [] }, false);
+  assert.notEqual(first, later);
+  assert.notEqual(first, locked);
+  assert.notEqual(first, wider);
+  const verified = describeWrite({ name: "a.zip", verified: true, at: "2026-12-01T00:00:00.000Z", verb: "Uploaded" });
+  assert.equal(verified.lastVerifiedAt, "2026-12-01T00:00:00.000Z");
+  const unverified = describeWrite({ name: "a.zip", verified: false, at: "2026-12-01T00:00:00.000Z", verb: "Saved" });
+  assert.equal(unverified.lastVerifiedAt, null);
+  assert.match(unverified.status, /not independently verified/);
+});
+

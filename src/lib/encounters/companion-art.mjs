@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Image-conditioned companion art. The geometric PNG is an input, not a texture to redraw.
 import { createHash } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 import sharp from "sharp";
 import { clampFreedom, fidelityInstruction, freedomBand, freedomDescription, referenceConditioning } from "./interpretive-freedom.mjs";
 import { buildScenePlan, planToPrompt } from "./scene-plan.mjs";
@@ -14,6 +15,17 @@ export const IMAGE_ENDPOINT = "https://api.x.ai/v1/images/edits";
 export const IMAGE_GENERATIONS = "https://api.x.ai/v1/images/generations";
 export const CARD_W = 1400;
 export const CARD_H = 2300;
+
+const providerGate = new AsyncLocalStorage();
+
+export function withProviderGate(gate, work) {
+  return providerGate.run(gate, work);
+}
+
+async function assertProviderGate() {
+  const gate = providerGate.getStore();
+  if (typeof gate === "function") await gate();
+}
 
 const STYLE_DIRECTION = {
   veiled_luminescence:
@@ -213,6 +225,7 @@ export async function frameCard(bytes) {
 }
 
 async function postJson(url, body, key) {
+  await assertProviderGate();
   const started = Date.now();
   const response = await fetch(url, {
     method: "POST",

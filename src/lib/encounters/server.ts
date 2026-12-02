@@ -497,8 +497,9 @@ export const previewEncounterStyle = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     await requireAiEnabled(context.userId);
+    const { withProviderGate } = await import("./companion-art.mjs");
     const sql = await getSql();
-    return withTransaction((tx) => previewStyle(tx, context.userId, data));
+    return withProviderGate(() => requireAiEnabled(context.userId), () => withTransaction((tx) => previewStyle(tx, context.userId, data)));
   });
 
 export const publishEncounterStyle = createServerFn({ method: "POST" })

@@ -109,7 +109,17 @@ export function connectDrive(accountId: string) {
   );
 }
 
-export type DriveFile = { id: string; name: string; modifiedTime?: string };
+export type DriveFile = { id: string; name: string; modifiedTime?: string; size?: string };
+
+export type BackupKind = "settings" | "journal" | "library" | "unknown";
+
+export function classifyBackupName(name: string): BackupKind {
+  const lower = name.toLowerCase();
+  if (lower.includes("settings")) return "settings";
+  if (lower.includes("library") || lower.includes("archive") || lower.includes("velomere-full")) return "library";
+  if (lower.includes("journal")) return "journal";
+  return "unknown";
+}
 
 async function driveFetch(token: string, url: string, init: RequestInit, fetchImpl: typeof fetch) {
   const response = await fetchImpl(url, {
@@ -167,11 +177,23 @@ export async function uploadDriveBytes({
   return { id: body.id, name: body.name || name };
 }
 
+export async function listAppBackupFolders(token: string, fetchImpl: typeof fetch = fetch) {
+  const query = encodeURIComponent(`mimeType = '${FOLDER_MIME}' and name = '${FOLDER_NAME.replace(/'/g, "\\'")}' and trashed = false`);
+  const response = await driveFetch(
+    token,
+    `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)&pageSize=20`,
+    { method: "GET" },
+    fetchImpl,
+  );
+  const body = (await response.json()) as { files?: DriveFile[] };
+  return Array.isArray(body.files) ? body.files.filter((file) => file.id && file.name) : [];
+}
+
 export async function listDriveBackups(token: string, folderId: string, fetchImpl: typeof fetch = fetch) {
   const query = encodeURIComponent(`'${folderId.replace(/'/g, "\\'")}' in parents and trashed = false`);
   const response = await driveFetch(
     token,
-    `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)&pageSize=40`,
+    `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime,size)&pageSize=40`,
     { method: "GET" },
     fetchImpl,
   );

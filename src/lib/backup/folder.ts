@@ -3,9 +3,11 @@ export type WritableFile = {
   close: () => Promise<void>;
 };
 
+export type FolderSaved = { size: number; arrayBuffer?: () => Promise<ArrayBuffer> };
+
 export type FolderFile = {
   createWritable: () => Promise<WritableFile>;
-  getFile: () => Promise<{ size: number }>;
+  getFile: () => Promise<FolderSaved>;
 };
 
 export type BackupFolder = {
@@ -69,6 +71,14 @@ export function backupFileName(now = new Date()) {
   const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
   const suffix = Math.random().toString(36).slice(2, 6);
   return `solace-journal-${stamp}-${suffix}.zip`;
+}
+
+export async function readBackupFile(folder: BackupFolder, name: string): Promise<Uint8Array | null> {
+  if (!name.endsWith(".zip") || name.includes("/") || name.includes("\\")) return null;
+  const handle = await folder.getFileHandle(name, { create: false });
+  const saved = await handle.getFile();
+  if (typeof saved.arrayBuffer !== "function") return null;
+  return new Uint8Array(await saved.arrayBuffer());
 }
 
 export async function writeBackupFile(folder: BackupFolder, name: string, bytes: Uint8Array) {

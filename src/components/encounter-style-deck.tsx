@@ -22,6 +22,7 @@ import {
   setEncounterLock,
 } from "@/lib/encounters/server";
 import { DEFAULT_ENCOUNTER_STYLE, ENCOUNTER_STYLE_CHOICES } from "@/lib/encounters/style-default.mjs";
+import { aiDispatchAllowed } from "@/lib/ai/client";
 import { freedomDescription } from "@/lib/encounters/interpretive-freedom.mjs";
 import { useAiEnabled } from "@/lib/ai/client";
 
@@ -100,24 +101,31 @@ export function EncounterStyleDeck({ collectionId }: { collectionId: string }) {
   }, [deck.data, lock]);
 
   const preview = useMutation({
-    mutationFn: () => previewEncounterStyle({
-      data: {
-        collectionId,
-        scope,
-        presetId: preset,
-        styleTouched: presetTouched,
-        interpretiveFreedom: freedom,
-        freedomTouched,
-        key: key(),
-        confirmUnlockAll: scope === "unlock_all" ? confirmAll : false,
-      },
-    }),
-    onSuccess: (value) => setJob({ jobId: value.jobId, candidates: value.candidates }),
+    mutationFn: () => {
+      if (!aiDispatchAllowed()) throw new Error("AI is turned off for this account.");
+      return previewEncounterStyle({
+        data: {
+          collectionId,
+          scope,
+          presetId: preset,
+          styleTouched: presetTouched,
+          interpretiveFreedom: freedom,
+          freedomTouched,
+          key: key(),
+          confirmUnlockAll: scope === "unlock_all" ? confirmAll : false,
+        },
+      });
+    },
+    onSuccess: (value) => {
+      if (!aiDispatchAllowed()) return;
+      setJob({ jobId: value.jobId, candidates: value.candidates });
+    },
     onError: (err: Error) => toast(err.message),
   });
 
   const publish = useMutation({
     mutationFn: () => {
+      if (!aiDispatchAllowed()) throw new Error("AI is turned off for this account.");
       if (!job) throw new Error("Preview the style first.");
       return publishEncounterStyle({ data: { jobId: job.jobId, approved: true } });
     },

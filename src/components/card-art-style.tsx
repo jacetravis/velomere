@@ -75,7 +75,10 @@ export function CardArtStyle({ deckId }: { deckId: string }) {
       },
     });
     },
-    onSuccess: (value) => setJob({ jobId: value.jobId, candidates: value.candidates }),
+    onSuccess: (value) => {
+      if (!aiDispatchAllowed()) return;
+      setJob({ jobId: value.jobId, candidates: value.candidates });
+    },
     onError: (err: Error) => toast(err.message),
   });
   const publish = useMutation({

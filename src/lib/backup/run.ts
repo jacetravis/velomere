@@ -1,56 +1,107 @@
 import { archiveIsEncrypted, encryptArchive, sessionPassword } from "@/lib/backup/crypto";
+import { bytesEqual, describeWrite } from "@/lib/backup/bytes";
 import { connectDrive, createDriveFolder, disconnectDrive, downloadDriveFile, driveConfigured, driveToken, listDriveBackups, uploadDriveBytes } from "@/lib/backup/drive";
-import { backupFileName, readFolder, writeBackupFile } from "@/lib/backup/folder";
+import { backupFileName, readBackupFile, readFolder, writeBackupFile } from "@/lib/backup/folder";
 import { backupPrefs, rememberBackupPrefs, type BackupPrefs } from "@/lib/backup/prefs";
 import { libraryReadyFor } from "@/lib/journal/ready";
-import { buildJournalSnapshot, journalRevision, scopeFromToggles } from "@/lib/journal/snapshot";
+import { backupContentDigest, buildJournalSnapshot, captureJournalLibrary, scopeFromToggles } from "@/lib/journal/snapshot";
 
 let running = false;
 let jobSerial = 0;
-let activeJob: BackupJob | null = null;
+let accountGeneration = 0;
+let boundAccount: string | null = null;
+
+type LiveJob = { accountId: string; generation: number; aborted: boolean };
+const liveJobs = new Map<number, LiveJob>();
 
 export type BackupJob = {
+  id: string;
   accountId: string;
   token: number;
+  generation: number;
   prefs: BackupPrefs;
 };
+
+export type SettingsJob<T> = {
+  id: string;
+  accountId: string;
+  token: number;
+  generation: number;
+  snapshot: T;
+};
+
+export function accountGenerationNow() {
+  return accountGeneration;
+}
+
+export function boundAccountId() {
+  return boundAccount;
+}
+
+export function noteAccount(accountId: string | null) {
+  if (accountId === boundAccount) return accountGeneration;
+  boundAccount = accountId;
+  accountGeneration += 1;
+  cancelBackup();
+  return accountGeneration;
+}
 
 export function backupBusy() {
   return running;
 }
 
 export function cancelBackup(accountId?: string) {
-  if (!accountId || activeJob?.accountId === accountId) {
-    jobSerial += 1;
-    activeJob = null;
+  for (const [token, job] of liveJobs) {
+    if (!accountId || job.accountId === accountId) {
+      job.aborted = true;
+      liveJobs.delete(token);
+    }
   }
+}
+
+function openJob(accountId: string) {
+  if (!accountId || boundAccount !== accountId) throw new Error("This was cancelled because the account changed.");
+  const token = ++jobSerial;
+  liveJobs.set(token, { accountId, generation: accountGeneration, aborted: false });
+  return token;
+}
+
+function assertLive(accountId: string, token: number, generation: number) {
+  const live = liveJobs.get(token);
+  if (!live || live.aborted || live.accountId !== accountId || live.generation !== generation || boundAccount !== accountId || accountGeneration !== generation) {
+    throw new Error("This was cancelled because the account changed.");
+  }
+}
+
+export function finishJob(token: number) {
+  liveJobs.delete(token);
 }
 
 export function startBackupJob(accountId: string, prefs: BackupPrefs): BackupJob {
   if (!libraryReadyFor(accountId)) throw new Error("The journal is still loading for this account.");
-  const job: BackupJob = {
+  const token = openJob(accountId);
+  return {
+    id: crypto.randomUUID(),
     accountId,
-    token: ++jobSerial,
+    token,
+    generation: accountGeneration,
     prefs: { ...prefs, journals: { ...prefs.journals } },
   };
-  activeJob = job;
-  return job;
+}
+
+export function startSettingsJob<T>(accountId: string, snapshot: T): SettingsJob<T> {
+  if (!libraryReadyFor(accountId)) throw new Error("This account is still loading.");
+  const token = openJob(accountId);
+  return { id: crypto.randomUUID(), accountId, token, generation: accountGeneration, snapshot };
+}
+
+export function assertSettingsJob(job: { accountId: string; token: number; generation: number }) {
+  assertLive(job.accountId, job.token, job.generation);
 }
 
 function assertJob(job: BackupJob) {
-  if (!activeJob || activeJob.token !== job.token || activeJob.accountId !== job.accountId || !libraryReadyFor(job.accountId)) {
-    throw new Error("This backup was cancelled because the account changed.");
-  }
-}
-
-async function protectBytes(accountId: string, bytes: Uint8Array, prefs: BackupPrefs) {
-  if (!prefs.protect) return bytes;
-  const password = sessionPassword(accountId);
-  if (!password) {
-    rememberBackupPrefs(accountId, { status: "Waiting for unlock" });
-    throw new Error("Waiting for unlock. Automatic backups stay protected and are not saved without the password.");
-  }
-  return encryptArchive(bytes, password);
+  assertLive(job.accountId, job.token, job.generation);
+  if (!libraryReadyFor(job.accountId)) throw new Error("This backup was cancelled because the account changed.");
 }
 
 export async function prepareJournalBytes(job: BackupJob, password?: string) {
@@ -60,13 +111,24 @@ export async function prepareJournalBytes(job: BackupJob, password?: string) {
   if (Object.values(scope).every((value) => value === "excluded")) throw new Error("Choose at least one journal to back up.");
   const secret = password || sessionPassword(job.accountId);
   if (prefs.protect && !secret) throw new Error("Enter the backup password. It is not saved on this device.");
-  const snapshot = buildJournalSnapshot(scope, new Date(), job.accountId);
+  const snapshot = buildJournalSnapshot(scope, new Date(), job.accountId, prefs.protect);
   assertJob(job);
   const bytes = prefs.protect ? await encryptArchive(snapshot.bytes, secret) : snapshot.bytes;
   assertJob(job);
   if (prefs.protect && !(await archiveIsEncrypted(bytes))) throw new Error("The backup was not encrypted.");
   rememberBackupPrefs(job.accountId, { lastPreparedAt: snapshot.createdAt, status: "Backup prepared" });
-  return { bytes, createdAt: snapshot.createdAt, encrypted: prefs.protect };
+  return { bytes, createdAt: snapshot.createdAt, encrypted: prefs.protect, contentDigest: snapshot.contentDigest };
+}
+
+async function rememberTransfer(job: BackupJob, input: { name: string; digest: string; verified: boolean; verb: "Saved" | "Uploaded"; whenKey: "lastLocalWriteAt" | "lastDriveUploadAt"; driveFolderId?: string }) {
+  const described = describeWrite({ name: input.name, verified: input.verified, at: new Date().toISOString(), verb: input.verb });
+  rememberBackupPrefs(job.accountId, {
+    [input.whenKey]: new Date().toISOString(),
+    lastVerifiedAt: described.lastVerifiedAt,
+    contentDigest: input.digest,
+    status: described.status,
+    ...(input.driveFolderId ? { driveFolderId: input.driveFolderId } : null),
+  });
 }
 
 export async function saveJournalToFolder(job: BackupJob, password?: string) {
@@ -81,14 +143,16 @@ export async function saveJournalToFolder(job: BackupJob, password?: string) {
   const name = backupFileName();
   await writeBackupFile(folder, name, prepared.bytes);
   assertJob(job);
-  const verified = await archiveIsEncrypted(prepared.bytes);
-  if (prepared.encrypted !== verified) throw new Error("The saved backup did not match its protection.");
-  rememberBackupPrefs(job.accountId, {
-    lastLocalWriteAt: new Date().toISOString(),
-    lastVerifiedAt: new Date().toISOString(),
-    contentDigest: journalRevision(),
-    status: `Saved ${name}`,
-  });
+  let verified = false;
+  try {
+    const back = await readBackupFile(folder, name);
+    assertJob(job);
+    verified = Boolean(back && bytesEqual(back, prepared.bytes));
+  } catch {
+    verified = false;
+  }
+  if (prepared.encrypted && !(await archiveIsEncrypted(prepared.bytes))) throw new Error("The backup was not encrypted.");
+  await rememberTransfer(job, { name, digest: prepared.contentDigest, verified, verb: "Saved", whenKey: "lastLocalWriteAt" });
   return name;
 }
 
@@ -106,13 +170,15 @@ export async function uploadJournalToDrive(job: BackupJob, password?: string) {
   const prepared = await prepareJournalBytes(job, password);
   const uploaded = await uploadDriveBytes({ token, folderId, name: backupFileName(), bytes: prepared.bytes });
   assertJob(job);
-  rememberBackupPrefs(job.accountId, {
-    lastDriveUploadAt: new Date().toISOString(),
-    lastVerifiedAt: new Date().toISOString(),
-    contentDigest: journalRevision(),
-    driveFolderId: folderId,
-    status: `Uploaded ${uploaded.name}`,
-  });
+  let verified = false;
+  try {
+    const back = await downloadDriveFile(token, uploaded.id);
+    assertJob(job);
+    verified = bytesEqual(back, prepared.bytes);
+  } catch {
+    verified = false;
+  }
+  await rememberTransfer(job, { name: uploaded.name, digest: prepared.contentDigest, verified, verb: "Uploaded", whenKey: "lastDriveUploadAt", driveFolderId: folderId });
   return uploaded;
 }
 
@@ -131,14 +197,20 @@ export async function driveBackupBytes(accountId: string, fileId: string) {
 
 export async function runAutomaticBackup(accountId: string) {
   if (running) return;
-  if (!libraryReadyFor(accountId)) return;
+  if (!libraryReadyFor(accountId) || boundAccount !== accountId) return;
   const prefs = backupPrefs(accountId);
   if (!prefs.auto || prefs.destination === "download") return;
   const last = prefs.destination === "folder" ? prefs.lastLocalWriteAt : prefs.lastDriveUploadAt;
   if (last && Date.now() - new Date(last).getTime() < prefs.cadenceMinutes * 60_000) return;
   if (typeof document !== "undefined" && document.hidden) return;
-  const revision = journalRevision();
-  if (prefs.onlyWhenChanged && prefs.contentDigest === revision && (prefs.lastLocalWriteAt || prefs.lastDriveUploadAt)) return;
+  const scope = scopeFromToggles(prefs.journals);
+  let digest = prefs.contentDigest;
+  try {
+    digest = backupContentDigest(scope, captureJournalLibrary(scope, accountId), prefs.protect);
+  } catch {
+    return;
+  }
+  if (prefs.onlyWhenChanged && prefs.contentDigest === digest && (prefs.lastLocalWriteAt || prefs.lastDriveUploadAt)) return;
   const job = startBackupJob(accountId, prefs);
   running = true;
   try {
@@ -146,15 +218,18 @@ export async function runAutomaticBackup(accountId: string) {
     else if (prefs.destination === "drive") await uploadJournalToDrive(job);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Backup did not finish.";
-    if (libraryReadyFor(accountId)) rememberBackupPrefs(accountId, { status: message });
+    if (libraryReadyFor(accountId) && boundAccount === accountId) rememberBackupPrefs(accountId, { status: message });
     if (message.includes("authorization")) disconnectDrive(accountId);
   } finally {
+    finishJob(job.token);
     running = false;
   }
 }
 
 export async function ensureDrive(accountId: string) {
   if (!driveConfigured()) throw new Error("Google Drive is not configured.");
+  if (boundAccount !== accountId) throw new Error("This was cancelled because the account changed.");
   if (!driveToken(accountId)) await connectDrive(accountId);
+  if (boundAccount !== accountId) throw new Error("This was cancelled because the account changed.");
   return driveToken(accountId);
 }

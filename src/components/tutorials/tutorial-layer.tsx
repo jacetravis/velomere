@@ -7,7 +7,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { advancedTutorials, pageTutorials, tutorialById } from "@/lib/tutorials/catalog";
 import { tutorialForReader } from "@/lib/tutorials/filter";
 import { tutorialForLocation } from "@/lib/tutorials/match";
-import { useAiEnabled, useSetupRequired } from "@/lib/ai/client";
+import { useAiEnabled, useReaderReadiness } from "@/lib/ai/client";
 import {
   dismissHint,
   isTutorialCurrent,
@@ -38,16 +38,17 @@ export function TutorialChrome() {
   const request = useRequest();
   const pageId = tutorialForLocation(pathname, search);
   const ai = useAiEnabled();
-  const setup = useSetupRequired();
+  const readiness = useReaderReadiness();
   const page = tutorialForReader(pageId ? tutorialById(pageId) : null, ai);
   const [openId, setOpenId] = useState<string | null>(null);
   const [welcome, setWelcome] = useState(false);
 
   useEffect(() => {
-    if (setup || progress.welcome !== "pending") return;
+    if (readiness !== "complete" && readiness !== "postponed") return;
+    if (progress.welcome !== "pending") return;
     setOpenId("welcome");
     setWelcome(true);
-  }, [progress.welcome, setup]);
+  }, [progress.welcome, readiness]);
 
   useEffect(() => {
     if (!request.id) return;

@@ -158,11 +158,29 @@ export function packJournalSnapshot({
   return bytes;
 }
 
-export function buildJournalSnapshot(scope: JournalScope, now = new Date(), accountId?: string) {
+export function backupContentDigest(
+  scope: JournalScope,
+  library: { readings?: unknown; dreams?: unknown; rituals?: unknown; conversations?: unknown },
+  protect = false,
+) {
+  const parts = categories.map((key) => {
+    const included = scope[key] === "included";
+    const body = included ? (library[key] ?? []) : [];
+    return `${key}:${included ? "in" : "out"}:${contentRevision(body)}`;
+  });
+  return `${protect ? "locked" : "open"}:${parts.join(".")}`;
+}
+
+export function buildJournalSnapshot(scope: JournalScope, now = new Date(), accountId?: string, protect = false) {
   const createdAt = now.toISOString();
   const id = crypto.randomUUID();
   const library = captureJournalLibrary(scope, accountId);
-  return { bytes: packJournalSnapshot({ createdAt, id, scope, library }), createdAt, id };
+  return {
+    bytes: packJournalSnapshot({ createdAt, id, scope, library }),
+    createdAt,
+    id,
+    contentDigest: backupContentDigest(scope, library, protect),
+  };
 }
 
 export function zipEntryNames(data: Uint8Array) {
