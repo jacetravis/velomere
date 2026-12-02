@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 import { LibrarySync } from "@/lib/journal/sync";
 import { AiConsentSync } from "@/lib/ai/client";
 import { BackupScheduler } from "@/components/journal-backup";
+import { SolaceSessionProvider } from "@/components/solace-session";
 import { useJournal } from "@/lib/journal/store";
 import { FRESH_DECK_BACK } from "@/lib/deck-backs";
 import { subscribeTheme, themeById, themeId, DEFAULT_THEME } from "@/lib/themes";
@@ -78,7 +79,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <LibrarySync />
       <AiConsentSync />
       <BackupScheduler />
-      {children}
+      <SolaceSessionProvider>
+        {children}
+      </SolaceSessionProvider>
       <ThemedToaster />
     </QueryClientProvider>
   );

@@ -411,7 +411,19 @@ export const TUTORIALS: Tutorial[] = [
       {
         title: "The thread",
         demo: "revisit",
-        body: "The thread stays on this phone until you save it. Saving a personal card does not save the conversation, and saving the conversation is a separate act.",
+        body: "The thread stays with you until you save it. Saving a personal card does not save the conversation, and saving the conversation is a separate act.",
+      },
+      {
+        title: "Beside the page",
+        demo: "thread",
+        requiresAi: true,
+        body: "A small Solace control sits at the lower right of other pages. Open it to keep this same conversation beside the table, a deck, or a journal. It does not start a second chat, and it does not read the page on its own.",
+      },
+      {
+        title: "Close and return",
+        demo: "solace",
+        requiresAi: true,
+        body: "Minimize keeps the thread. Expand opens this page without placing a card or sending a message. Listening starts only when you choose Speak, and it stops when the window closes.",
       },
       {
         title: "A card from a conversation",

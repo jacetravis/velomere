@@ -5,6 +5,7 @@ import { persist } from "zustand/middleware";
 import { NAME_LIMIT, THREAD_LIMIT, VOICE_LIMIT } from "@/lib/solace/voice";
 import { SOLACE_CONTEXT_LIMIT } from "@/lib/solace/sitting";
 import { carryReadingId, cleanOrigin, sameOrigin, type ConversationOrigin } from "@/lib/solace/origin";
+import { EMPTY_SEAT, reseat, type Seat } from "@/lib/solace/seat";
 
 export type SolaceTurn = {
   id: string;
@@ -141,3 +142,61 @@ export const useSolace = create<SolaceState>()(
     },
   ),
 );
+
+const SEAT_OWNER = "solace-seat-owner";
+let boundAccount: string | null = null;
+
+function seatKey(id: string) {
+  return `solace-seat:${id}`;
+}
+
+function captureSeat(): Seat {
+  const state = useSolace.getState();
+  return {
+    messages: state.messages,
+    shared: state.shared,
+    journalId: state.journalId,
+    resumed: state.resumed,
+    vowAt: state.vowAt,
+  };
+}
+
+function readSeat(id: string): Seat | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(seatKey(id));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Seat;
+    if (!parsed || !Array.isArray(parsed.messages)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function bindSolaceAccount(next: string | null) {
+  if (typeof localStorage === "undefined") return;
+  const owner = localStorage.getItem(SEAT_OWNER);
+  const result = reseat({
+    bound: boundAccount,
+    next,
+    live: captureSeat(),
+    stored: next ? readSeat(next) : null,
+    owner,
+  });
+  if (result.savePrevious) localStorage.setItem(seatKey(result.savePrevious.id), JSON.stringify(result.savePrevious.seat));
+  if (result.saveCurrent) localStorage.setItem(seatKey(result.saveCurrent.id), JSON.stringify(result.saveCurrent.seat));
+  if (result.owner && result.owner !== owner) localStorage.setItem(SEAT_OWNER, result.owner);
+  boundAccount = result.bound;
+  if (result.action === "apply" && result.seat) {
+    useSolace.setState({
+      messages: result.seat.messages,
+      shared: result.seat.shared,
+      journalId: result.seat.journalId,
+      resumed: result.seat.resumed,
+      vowAt: result.seat.vowAt,
+    });
+  }
+}
+
+export { EMPTY_SEAT };

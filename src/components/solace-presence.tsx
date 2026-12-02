@@ -50,6 +50,8 @@ const LABEL: Partial<Record<PresenceMode, string>> = {
   error: "Not available",
 };
 
+let carriedField: FieldState | null = null;
+
 export function SolacePresence({
   mode,
   line,
@@ -67,7 +69,7 @@ export function SolacePresence({
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const fieldRef = useRef<FieldState>(createField(mode));
+  const fieldRef = useRef<FieldState>(carriedField ?? createField(mode));
   const modeRef = useRef(mode);
   const lineRef = useRef(line);
   const forcedRef = useRef(forced);
@@ -214,6 +216,7 @@ export function SolacePresence({
     start();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      carriedField = fieldRef.current;
       running = false;
       kickRef.current = () => {};
       cancelAnimationFrame(raf);

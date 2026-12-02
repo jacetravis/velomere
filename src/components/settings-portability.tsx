@@ -19,6 +19,7 @@ import {
 } from "@/lib/ai/consent";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { describeWrite, operationCancelled } from "@/lib/backup/bytes";
+import { assertCommitIdentity, assertPreviewFresh, consentIntent, restoredConsentMatches, type RestorePreview } from "@/lib/backup/restore-guard";
 import { archiveIsEncrypted, decryptArchive, encryptArchive } from "@/lib/backup/crypto";
 import {
   classifyBackupName,
@@ -484,15 +485,28 @@ export function SettingsRestorePanel({ onRestored }: { onRestored?: () => void }
 
   const freshEnough = () => {
     const job = inspectRef.current;
-    if (!job) throw new Error("That preview belongs to another session. Open the file again.");
-    assertSettingsJob(job);
-    if (!binding || binding.accountId !== accountId || binding.generation !== job.generation || binding.generation !== accountGenerationNow()) {
+    if (!job || !binding || binding.accountId !== accountId || binding.generation !== job.generation) {
       throw new Error("That preview belongs to another session. Open the file again.");
     }
-    if (binding.password !== password.trim()) throw new Error("The password changed. Open the file again.");
-    if ((aiSnapshot().record?.revision ?? 0) !== binding.consentRevision) throw new Error("The AI record changed. Open the file again.");
-    if (journalRevision() !== binding.journalRevision) throw new Error("Journals changed after this preview. Open the file again.");
-    if (fingerprint() !== binding.fingerprint) throw new Error("Settings changed after this preview. Open the file again.");
+    assertSettingsJob(job);
+    assertPreviewFresh(
+      {
+        accountId: binding.accountId,
+        generation: binding.generation,
+        password: binding.password,
+        journalRevision: binding.journalRevision,
+        consentRevision: binding.consentRevision,
+        fingerprint: binding.fingerprint,
+      },
+      {
+        accountId: accountId ?? "",
+        generation: accountGenerationNow(),
+        password: password.trim(),
+        journalRevision: journalRevision(),
+        consentRevision: aiSnapshot().record?.revision ?? 0,
+        fingerprint: fingerprint(),
+      },
+    );
     return job;
   };
 
@@ -501,9 +515,19 @@ export function SettingsRestorePanel({ onRestored }: { onRestored?: () => void }
     setBusy(true);
     let preferencesApplied = false;
     try {
-      freshEnough();
+      const job = freshEnough();
       const index = deckIndex(decksOf());
       const archived = preview.document.settings.ai;
+      const before = aiSnapshot();
+      const beforeState = before.record?.state ?? "unchosen";
+      const intent = consentIntent({
+        ai: preview.ai,
+        applyMetadata: preview.applyMetadata,
+        choice,
+        enableAi,
+        liveState: beforeState === "enabled" || beforeState === "disabled" ? beforeState : "unchosen",
+      });
+      if (preview.ai === "ask-choice" && !intent) throw new Error("Choose whether AI is on or off. Nothing was inferred.");
       const applied = applyNonAiSettings(preview.document, index.keys, accountId, index.idForKey);
       preferencesApplied = true;
       const live = aiSnapshot();
@@ -512,23 +536,37 @@ export function SettingsRestorePanel({ onRestored }: { onRestored?: () => void }
       const backupChoice = archived.backupChoice === "pending" ? live.record?.backupChoice ?? "skipped" : archived.backupChoice;
       const setupComplete = archived.setupComplete || live.record?.setupComplete === true;
       const actor = { expectedAccount: accountId };
-      if (preview.ai === "apply-disabled") {
-        await commitAiChoice({ state: "disabled", expectedRevision: expected, backupChoice, setupComplete, ...actor });
-      } else if (preview.ai === "ask-enable" && enableAi) {
-        await commitAiChoice({ state: "enabled", expectedRevision: expected, backupChoice, setupComplete, ...actor });
-      } else if (preview.ai === "ask-choice") {
-        if (choice !== "enabled" && choice !== "disabled") throw new Error("Choose whether AI is on or off. Nothing was inferred.");
-        await commitAiChoice({ state: choice, expectedRevision: expected, backupChoice: backupChoice === "pending" ? "skipped" : backupChoice, setupComplete: true, ...actor });
-      } else if (preview.applyMetadata && (live.record?.state === "enabled" || live.record?.state === "disabled")) {
+      if (intent) {
+        const choosing = preview.ai === "ask-choice";
         await commitAiChoice({
-          state: live.record.state,
+          state: intent,
           expectedRevision: expected,
-          backupChoice,
-          setupComplete,
+          backupChoice: choosing && backupChoice === "pending" ? "skipped" : backupChoice,
+          setupComplete: choosing ? true : setupComplete,
           ...actor,
         });
       }
-      freshEnough();
+      if (inspectRef.current !== job) throw new Error("That preview belongs to another session. Open the file again.");
+      assertSettingsJob(job);
+      assertCommitIdentity(
+        {
+          accountId: binding.accountId,
+          generation: binding.generation,
+          password: binding.password,
+          journalRevision: binding.journalRevision,
+        },
+        {
+          accountId,
+          generation: accountGenerationNow(),
+          password: password.trim(),
+          journalRevision: journalRevision(),
+        },
+      );
+      const after = aiSnapshot();
+      if (after.userId !== accountId) throw new Error("This was cancelled because the account changed.");
+      if (!restoredConsentMatches(intent, beforeState === "enabled" || beforeState === "disabled" || beforeState === "unchosen" ? beforeState : null, after.record?.state ?? "unchosen")) {
+        throw new Error("The restored AI choice did not match what was confirmed.");
+      }
       clearHeld();
       const skipped = applied.unknownDecks.length ? ` ${applied.unknownDecks.length} deck preferences had no matching deck here.` : "";
       toast(`Settings restored. Journals and decks were not replaced.${skipped}`);

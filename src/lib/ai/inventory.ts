@@ -13,7 +13,7 @@ export const AI_CAPABILITIES: AiCapability[] = [
     id: "solace-chat",
     name: "Conversation with Solace",
     uses: "A chat completion on xAI when you send or regenerate a message.",
-    data: "The message thread, any reading or note you attached, and journal text only from journals you already chose to share.",
+    data: "The message thread, any reading or note you chose to share, and journal text only from journals you already allowed. Opening the conversation does not send a message, and it does not read the page you are on.",
   },
   {
     id: "card-conversation",
