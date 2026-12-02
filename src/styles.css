@@ -468,6 +468,18 @@ html[data-theme="numen"] body {
   }
 }
 
+.solace-dock__composer {
+  padding: 0.4rem 0.7rem 0.4rem 0.75rem;
+}
+
+.solace-dock[data-edge="right"] .solace-dock__composer {
+  padding-right: calc(2.5rem + 0.9rem);
+}
+
+.solace-dock[data-edge="left"] .solace-dock__composer {
+  padding-left: calc(2.5rem + 0.9rem);
+}
+
 .solace-dock__handle {
   height: 0.45rem;
   flex: 0 0 auto;

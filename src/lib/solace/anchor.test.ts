@@ -31,7 +31,7 @@ test("a drag settles to an edge without treating the gesture as a tap, and the p
   assert.ok((lower?.along ?? 1) < 1);
 });
 
-test("the compact panel stays with the anchor and a narrow screen does not cover it when there is room above", () => {
+test("the open panel tucks the bubble onto its lower corner instead of leaving a gap under the thread", () => {
   const low = placeAnchor({ preference: DEFAULT_ANCHOR, viewport, insets, anchor });
   const wide = placePanel({
     anchor: { ...low, ...anchor, edge: "right" },
@@ -40,8 +40,10 @@ test("the compact panel stays with the anchor and a narrow screen does not cover
     panel: { width: 384, height: 260 },
     narrow: false,
   });
-  assert.equal(wide.placement, "above");
-  assert.ok(wide.top + 260 <= low.y);
+  assert.equal(wide.placement, "overlay");
+  assert.ok(wide.top < low.y);
+  assert.ok(wide.top + 260 >= low.y + anchor.height);
+  assert.ok(wide.top + 260 - (wide.bubble.y + anchor.height) <= 8);
   const sheet = placePanel({
     anchor: { ...low, ...anchor, edge: "right" },
     viewport,
@@ -49,9 +51,10 @@ test("the compact panel stays with the anchor and a narrow screen does not cover
     panel: { width: 384, height: 220 },
     narrow: true,
   });
-  assert.equal(sheet.placement, "above");
-  assert.ok(sheet.top + 220 <= low.y);
-  assert.ok(low.y - (sheet.top + 220) <= 8);
+  assert.equal(sheet.placement, "overlay");
+  assert.ok(sheet.bubble.y + anchor.height <= sheet.top + 220);
+  assert.ok(sheet.top + 220 - (sheet.bubble.y + anchor.height) <= 8);
+  assert.ok(sheet.bubble.x + anchor.width <= sheet.left + sheet.width);
   assert.ok(sheet.left >= 8);
   assert.ok(sheet.left + sheet.width <= viewport.width - 8);
   const stored = parseAnchor({ edge: "left", along: 2 });
@@ -60,7 +63,7 @@ test("the compact panel stays with the anchor and a narrow screen does not cover
   assert.deepEqual(parseAnchor(null), DEFAULT_ANCHOR);
 });
 
-test("a high anchor keeps the panel directly under the bubble", () => {
+test("a high anchor still keeps the open bubble on the panel's lower corner", () => {
   const high = placeAnchor({ preference: { edge: "right", along: 0 }, viewport, insets, anchor });
   const panel = placePanel({
     anchor: { ...high, ...anchor, edge: "right" },
@@ -69,8 +72,10 @@ test("a high anchor keeps the panel directly under the bubble", () => {
     panel: { width: 384, height: 220 },
     narrow: true,
   });
-  assert.equal(panel.placement, "below");
-  assert.ok(Math.abs(panel.top - (high.y + anchor.height + 4)) < 1);
+  assert.equal(panel.placement, "overlay");
+  assert.ok(panel.bubble.y > high.y);
+  assert.ok(panel.top + 220 - (panel.bubble.y + anchor.height) <= 8);
+  assert.ok(panel.bubble.y >= panel.top);
   assert.ok(panel.left >= 8);
   assert.ok(panel.left + panel.width <= viewport.width - 8);
 });

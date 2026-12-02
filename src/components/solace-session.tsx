@@ -928,6 +928,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const presence: PresenceMode = presenceFault ? "error" : sending ? "considering" : voicing ? "speaking" : hearing ? "listening" : earStatus === "Paused" ? "paused" : "idle";
   const showLauncher = Boolean(seated && user && ready && ai && !setup && !onSolace);
   const dockOpen = showLauncher && (panel || bridge.current === "compact");
+  const shownBubble = dockOpen ? panelAt.bubble : anchorAt;
   const unsaved = threadNeedsSave(messages, journalId);
 
   const value: SessionValue = {
@@ -984,7 +985,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           aria-label={panel ? "Collapse Solace" : runtime.unread ? "Open Solace. A reply is ready." : "Open Solace"}
           aria-expanded={panel}
           aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home"
-          style={{ transform: `translate3d(${anchorAt.x}px, ${anchorAt.y}px, 0)` }}
+          style={{ transform: `translate3d(${shownBubble.x}px, ${shownBubble.y}px, 0)` }}
           onKeyDown={(event) => {
             const next = nudgeAnchor(anchorPrefRef.current, event.key);
             if (!next) return;
@@ -996,7 +997,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             if (event.button !== 0) return;
             const node = event.currentTarget;
             node.setPointerCapture(event.pointerId);
-            dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: anchorAt.x, oy: anchorAt.y, moved: false, point: null };
+            dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: shownBubble.x, oy: shownBubble.y, moved: false, point: null };
             window.clearTimeout(holdTimer.current);
             holdTimer.current = window.setTimeout(() => {
               const drag = dragRef.current;
@@ -1085,9 +1086,9 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           role="menu"
           aria-label="Solace options"
           style={{
-            top: anchorAt.y > 240 ? undefined : anchorAt.y + anchorSize.height + 8,
-            bottom: anchorAt.y > 240 ? metrics.height - anchorAt.y + 8 : undefined,
-            left: Math.max(8, Math.min(anchorAt.x + anchorSize.width - 208, metrics.width - 216)),
+            top: shownBubble.y > 240 ? undefined : shownBubble.y + anchorSize.height + 8,
+            bottom: shownBubble.y > 240 ? metrics.height - shownBubble.y + 8 : undefined,
+            left: Math.max(8, Math.min(shownBubble.x + anchorSize.width - 208, metrics.width - 216)),
           }}
         >
           <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); listen(); }}>{hearing ? "Pause listening" : "Speak"}</button>
@@ -1110,6 +1111,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           className="solace-dock solace-dock--anchored"
           data-size={dockSpan}
           data-placement={panelAt.placement}
+          data-edge={liveEdge}
           data-dim={dimmed ? "true" : "false"}
           aria-label="Solace"
           tabIndex={-1}
@@ -1485,7 +1487,7 @@ export function SolaceComposer({ variant }: { variant: "page" | "dock" }) {
       ref={session.composerRef}
       className={cn(
         variant === "page" && "sticky bottom-0 z-20 -mx-4 mt-6 scroll-mb-6 border-t border-border bg-bg/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm",
-        variant === "dock" && "solace-dock__composer shrink-0 border-t border-border px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+        variant === "dock" && "solace-dock__composer shrink-0 border-t border-border",
       )}
       style={variant === "page" && session.keyboardInset > 0 ? { transform: `translateY(-${session.keyboardInset}px)` } : undefined}
       onSubmit={(event) => {
@@ -1501,46 +1503,48 @@ export function SolaceComposer({ variant }: { variant: "page" | "dock" }) {
           </button>
         </div>
       ) : null}
-      <Textarea
-        ref={session.boxRef}
-        value={session.draft}
-        maxLength={NOTE_LIMIT}
-        rows={variant === "dock" ? 1 : 3}
-        className={variant === "dock" ? "max-h-24 min-h-10" : "min-h-24"}
-        placeholder="Write to Solace"
-        aria-label="Write to Solace"
-        disabled={!session.canSpeak || session.sending}
-        readOnly={session.hearing}
-        inputMode={session.hearing ? "none" : "text"}
-        onPointerDown={(event) => {
-          if (!session.hearing) return;
-          event.preventDefault();
-          session.boxRef.current?.blur();
-        }}
-        onFocus={() => {
-          if (session.hearing) {
-            session.boxRef.current?.blur();
-            return;
-          }
-          if (variant === "page") window.setTimeout(() => session.composerRef.current?.scrollIntoView({ block: "end" }), 280);
-        }}
-        onChange={(event) => session.setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (!enterToSend || event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          session.send();
-        }}
-      />
-      {variant === "dock" && !enterToSend ? (
-        <div className="mt-2 flex items-center gap-2">
-          <button type="button" className="inline-flex size-11 items-center justify-center rounded-full border border-border disabled:opacity-40" disabled={!session.canSpeak || session.sending} aria-pressed={session.hearing} aria-label={session.hearing ? "Pause listening" : "Speak"} onClick={session.listen}>
+      <div className={cn(variant === "dock" && "flex items-center gap-2")}>
+        {variant === "dock" && !enterToSend ? (
+          <button type="button" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border disabled:opacity-40" disabled={!session.canSpeak || session.sending} aria-pressed={session.hearing} aria-label={session.hearing ? "Pause listening" : "Speak"} onClick={session.listen}>
             {session.hearing ? <Square className="size-4" /> : <Mic className="size-4" />}
           </button>
-          <button type="submit" className="inline-flex size-11 items-center justify-center rounded-full border border-border disabled:opacity-40" disabled={!session.canSpeak || session.sending || !session.draft.trim()} aria-label={session.sending ? "Sending" : "Send"}>
+        ) : null}
+        <Textarea
+          ref={session.boxRef}
+          value={session.draft}
+          maxLength={NOTE_LIMIT}
+          rows={variant === "dock" ? 1 : 3}
+          className={variant === "dock" ? "max-h-24 min-h-10 w-auto min-w-0 flex-1 py-2" : "min-h-24"}
+          placeholder="Write to Solace"
+          aria-label="Write to Solace"
+          disabled={!session.canSpeak || session.sending}
+          readOnly={session.hearing}
+          inputMode={session.hearing ? "none" : "text"}
+          onPointerDown={(event) => {
+            if (!session.hearing) return;
+            event.preventDefault();
+            session.boxRef.current?.blur();
+          }}
+          onFocus={() => {
+            if (session.hearing) {
+              session.boxRef.current?.blur();
+              return;
+            }
+            if (variant === "page") window.setTimeout(() => session.composerRef.current?.scrollIntoView({ block: "end" }), 280);
+          }}
+          onChange={(event) => session.setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (!enterToSend || event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            session.send();
+          }}
+        />
+        {variant === "dock" && !enterToSend ? (
+          <button type="submit" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border disabled:opacity-40" disabled={!session.canSpeak || session.sending || !session.draft.trim()} aria-label={session.sending ? "Sending" : "Send"}>
             <Send className="size-4" />
           </button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
       {variant === "page" ? (
         <>
           <div className="mt-2 flex items-center justify-between gap-3">

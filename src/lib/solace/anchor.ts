@@ -69,7 +69,9 @@ export function preferenceFromPoint(input: {
   return { edge, along };
 }
 
-export type PanelPlacement = "above" | "below" | "inward" | "sheet";
+export type PanelPlacement = "overlay" | "inward";
+
+const OVERLAY = 6;
 
 export function placePanel(input: {
   anchor: { x: number; y: number; width: number; height: number; edge: AnchorEdge };
@@ -77,25 +79,23 @@ export function placePanel(input: {
   insets: { top: number; bottom: number };
   panel: { width: number; height: number };
   narrow: boolean;
-}): { left: number; top: number; width: number; placement: PanelPlacement } {
-  const gap = 4;
-  const bottomLimit = input.viewport.height - input.insets.bottom;
+}): { left: number; top: number; width: number; placement: PanelPlacement; bubble: { x: number; y: number } } {
   const margin = input.narrow ? 8 : 12;
   const width = Math.min(input.panel.width, Math.max(160, input.viewport.width - margin * 2));
-  const aligned = input.anchor.edge === "right" ? input.anchor.x + input.anchor.width - width : input.anchor.x;
-  const left = Math.max(margin, Math.min(aligned, input.viewport.width - width - margin));
-  const above = input.anchor.y - gap - input.panel.height;
-  const below = input.anchor.y + input.anchor.height + gap;
-  const fitsAbove = above >= input.insets.top;
-  const fitsBelow = below + input.panel.height <= bottomLimit;
-  if ((input.anchor.y > input.viewport.height * 0.38 && fitsAbove) || (fitsAbove && !fitsBelow)) {
-    return { left, top: above, width, placement: "above" };
-  }
-  if (fitsBelow) return { left, top: below, width, placement: "below" };
-  return {
-    left,
-    top: Math.max(input.insets.top, Math.min(above, bottomLimit - input.panel.height)),
-    width,
-    placement: "inward",
+  const edge = input.anchor.edge;
+  let left = edge === "right"
+    ? input.anchor.x + input.anchor.width + OVERLAY - width
+    : input.anchor.x - OVERLAY;
+  let top = input.anchor.y + input.anchor.height + OVERLAY - input.panel.height;
+  left = Math.max(margin, Math.min(left, input.viewport.width - width - margin));
+  const minTop = input.insets.top;
+  const maxTop = input.viewport.height - input.insets.bottom + OVERLAY - input.panel.height;
+  if (top < minTop) top = minTop;
+  if (top > maxTop) top = Math.max(minTop, maxTop);
+  const bubble = {
+    x: edge === "right" ? left + width - input.anchor.width - OVERLAY : left + OVERLAY,
+    y: top + input.panel.height - input.anchor.height - OVERLAY,
   };
+  const inside = input.anchor.y >= top - 1 && input.anchor.y + input.anchor.height <= top + input.panel.height + 1;
+  return { left, top, width, placement: inside ? "overlay" : "inward", bubble };
 }
