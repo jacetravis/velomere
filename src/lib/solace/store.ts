@@ -5,7 +5,8 @@ import { persist } from "zustand/middleware";
 import { NAME_LIMIT, THREAD_LIMIT, VOICE_LIMIT } from "@/lib/solace/voice";
 import { SOLACE_CONTEXT_LIMIT } from "@/lib/solace/sitting";
 import { carryReadingId, cleanOrigin, sameOrigin, type ConversationOrigin } from "@/lib/solace/origin";
-import { persistRecord, resolveAccountThread } from "@/lib/solace/continuity";
+import { persistRecord, planLegacyClaim, resolveAccountThread } from "@/lib/solace/continuity";
+import { useJournal } from "@/lib/journal/store";
 import { EMPTY_SEAT, reseat, type Seat, type SeatTurn } from "@/lib/solace/seat";
 
 export type SolaceTurn = {
@@ -165,6 +166,7 @@ export const useSolace = create<SolaceState>()(
       continueThread: (value) => {
         const previous = get().conversationId;
         const sameJournal = Boolean(value.journalId) && get().journalId === value.journalId;
+        const conversationId = sameJournal ? get().conversationId || freshId() : freshId();
         set({
           journalId: value.journalId,
           messages: keptTurns(value.turns),
@@ -173,7 +175,8 @@ export const useSolace = create<SolaceState>()(
             : null,
           resumed: true,
           vowAt: null,
-          conversationId: sameJournal ? get().conversationId || freshId() : freshId(),
+          draft: conversationId === previous ? get().draft : "",
+          conversationId,
           revision: get().revision + 1,
         });
         noteIdentity(previous, get().conversationId);
@@ -268,27 +271,45 @@ export function legacyConversationWaiting() {
   return Boolean(readUnowned()?.messages.length);
 }
 
-export function claimLegacyConversation(accountId: string) {
-  if (!accountId || boundAccount !== accountId || typeof localStorage === "undefined") return false;
+function ownsJournal(id: string) {
+  try {
+    return (useJournal.getState().conversations ?? []).some((item) => item.id === id);
+  } catch {
+    return false;
+  }
+}
+
+export function claimLegacyConversation(accountId: string, options?: { replace?: boolean }): { ok: boolean; reason: string } {
+  if (!accountId || boundAccount !== accountId || typeof localStorage === "undefined") {
+    return { ok: false, reason: "This account is not ready for that conversation." };
+  }
   const legacy = readUnowned();
-  if (!legacy?.messages.length) return false;
-  const previous = useSolace.getState().conversationId;
-  writing = true;
-  useSolace.setState({
-    messages: legacy.messages,
-    shared: legacy.shared,
-    journalId: legacy.journalId,
-    resumed: legacy.resumed,
-    vowAt: legacy.vowAt,
-    draft: legacy.draft ?? "",
-    conversationId: legacy.conversationId || freshId(),
-    revision: Math.max(useSolace.getState().revision, legacy.revision ?? 0) + 1,
-    persistFault: "",
-  });
-  writing = false;
+  if (!legacy?.messages.length) return { ok: false, reason: "There is no conversation waiting." };
+  const active = captureSeat();
+  const plan = planLegacyClaim({ active, legacy, ownsJournal, replace: options?.replace === true });
+  if (plan.action === "need-choice") return { ok: false, reason: "needs-choice" };
+  if (plan.action !== "apply" || !plan.seat) return { ok: false, reason: "There is no conversation waiting." };
+  const activeHas = active.messages.length > 0 || Boolean(active.draft?.trim());
+  if (activeHas) {
+    const parked = persistRecord((value) => localStorage.setItem(`solace-preserved:${accountId}`, value), JSON.stringify(active));
+    if (!parked.ok) return { ok: false, reason: parked.reason };
+  }
+  const seat: Seat = {
+    ...plan.seat,
+    conversationId: plan.seat.conversationId || freshId(),
+    revision: Math.max(active.revision ?? 0, plan.seat.revision ?? 0) + 1,
+    updatedAt: Date.now(),
+  };
+  const saved = saveSeat(accountId, seat);
+  if (!saved.ok) {
+    rememberFault(saved.reason);
+    return { ok: false, reason: saved.reason };
+  }
   localStorage.removeItem(LEGACY_KEY);
+  const previous = useSolace.getState().conversationId;
+  applySeat(seat);
   noteIdentity(previous, useSolace.getState().conversationId);
-  return saveSeat(accountId, captureSeat()).ok;
+  return { ok: true, reason: "" };
 }
 
 function saveSeat(id: string, seat: Seat) {

@@ -47,22 +47,18 @@ export function reseat(input: {
   if (!input.next) {
     return { bound: null, action: "apply", seat: EMPTY_SEAT, savePrevious, saveCurrent: null, owner: input.owner };
   }
-  const ownedLive = !input.owner || input.owner === input.next ? input.live : null;
-  if (input.stored && ownedLive && preferLiveSeat(ownedLive, input.stored)) {
-    return { bound: input.next, action: "keep", seat: null, savePrevious, saveCurrent: { id: input.next, seat: ownedLive }, owner: input.next };
+  // The live conversation belongs to the account it is already bound to.
+  // The legacy owner marker must not hand it to a different account, even when
+  // that marker still names the account being entered and the revisions differ.
+  const unboundSameAccount = input.bound == null && input.owner === input.next;
+  if (unboundSameAccount && input.stored && preferLiveSeat(input.live, input.stored)) {
+    return { bound: input.next, action: "keep", seat: null, savePrevious, saveCurrent: { id: input.next, seat: input.live }, owner: input.next };
+  }
+  if (unboundSameAccount && !input.stored && (input.live.messages.length > 0 || Boolean(input.live.draft?.trim()))) {
+    return { bound: input.next, action: "keep", seat: null, savePrevious, saveCurrent: { id: input.next, seat: input.live }, owner: input.next };
   }
   if (input.stored) {
-    return { bound: input.next, action: "apply", seat: input.stored, savePrevious, saveCurrent: null, owner: input.owner ?? input.next };
+    return { bound: input.next, action: "apply", seat: input.stored, savePrevious, saveCurrent: null, owner: input.next };
   }
-  if (ownedLive) {
-    return {
-      bound: input.next,
-      action: "keep",
-      seat: null,
-      savePrevious,
-      saveCurrent: { id: input.next, seat: ownedLive },
-      owner: input.next,
-    };
-  }
-  return { bound: input.next, action: "apply", seat: EMPTY_SEAT, savePrevious, saveCurrent: { id: input.next, seat: EMPTY_SEAT }, owner: input.owner };
+  return { bound: input.next, action: "apply", seat: EMPTY_SEAT, savePrevious, saveCurrent: { id: input.next, seat: EMPTY_SEAT }, owner: input.next };
 }

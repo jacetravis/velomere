@@ -20,6 +20,7 @@ import {
   readEncounterAdoption,
 } from "@/lib/encounters/server";
 import { originLabel } from "@/lib/encounters/draft-fields.mjs";
+import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { useJournal } from "@/lib/journal/store";
 import { askSolace } from "@/lib/solace/server";
 import { journalForSolace } from "@/lib/solace/thread";
@@ -111,6 +112,7 @@ function storageKey(draftId: string) {
 }
 
 export function EncounterAdoption({ draftId, cardId }: { draftId: string; cardId: string }) {
+  const user = useCurrentUser();
   const vowAt = useSolace((s) => s.vowAt);
   const [packet, setPacket] = useState<Packet | null>(null);
   const [kept] = useState(() => loadKept(draftId));
@@ -149,6 +151,7 @@ export function EncounterAdoption({ draftId, cardId }: { draftId: string; cardId
 
   const speak = async (note: string, prior: Turn[]) => {
     const history = [...prior, { role: "user" as const, content: note }];
+    if (!user?.id) throw new Error("This conversation is no longer signed in to that account.");
     const reply = await askSolace({
       data: {
         name: "Solace",
@@ -158,13 +161,14 @@ export function EncounterAdoption({ draftId, cardId }: { draftId: string; cardId
         cardId,
         messages: history.filter((turn) => turn.role === "user" || turn.role === "assistant").map((turn) => ({ role: turn.role, content: turn.content })),
         journal: journalForSolace(),
+        expectedAccount: user.id,
       },
     });
     return reply.text;
   };
 
   useEffect(() => {
-    if (!packet || packet.status === "APPROVED" || !vowAt || started.current || turns.length > 0) return;
+    if (!packet || packet.status === "APPROVED" || !vowAt || !user?.id || started.current || turns.length > 0) return;
     started.current = true;
     let cancelled = false;
     setSending(true);
@@ -181,7 +185,7 @@ export function EncounterAdoption({ draftId, cardId }: { draftId: string; cardId
     return () => {
       cancelled = true;
     };
-  }, [packet, vowAt, turns.length, draftId, cardId]);
+  }, [packet, vowAt, turns.length, draftId, cardId, user?.id]);
 
   const send = async () => {
     const note = draft.trim();

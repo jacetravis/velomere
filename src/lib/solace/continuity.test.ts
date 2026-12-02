@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  classifySendFailure,
+  commitLegacyRecovery,
+  conversationReady,
   dockSpanHeight,
   initialDockSpan,
   linkJournal,
   markInterrupted,
   persistRecord,
+  planLegacyClaim,
   prepareOutgoing,
   recoverFailedDraft,
   rejectForeignAccount,
@@ -121,7 +125,8 @@ test("an obsolete dispatch makes no provider call, and a mismatched account is r
   assert.equal(sameDispatch(bound, identity({ permitted: false })), false);
   assert.equal(rejectForeignAccount("reader", "other"), true);
   assert.equal(rejectForeignAccount("reader", "reader"), false);
-  assert.equal(rejectForeignAccount(undefined, "reader"), false);
+  assert.equal(rejectForeignAccount(undefined, "reader"), true);
+  assert.equal(rejectForeignAccount("", "reader"), true);
 });
 
 test("a failed send can be retried once, and a newer draft is left alone", () => {
@@ -161,4 +166,122 @@ test("storage failure is reported and a portrait dock stays compact", () => {
   assert.equal(safeReturnPath("/table?card=1"), "/table?card=1");
   assert.equal(safeReturnPath("https://example.com"), null);
   assert.equal(safeReturnPath("//evil"), null);
+});
+
+test("switching accounts never copies one conversation onto the other, even if the owner marker and revision disagree", () => {
+  const alpha = seat("alpha", { conversationId: "a", revision: 2, updatedAt: 20, draft: "from a" });
+  const beta = seat("beta", { conversationId: "b", revision: 1, updatedAt: 10, draft: "from b" });
+  const toB = reseat({ bound: "a", next: "b", live: alpha, stored: beta, owner: "a" });
+  assert.equal(toB.action, "apply");
+  assert.equal(toB.seat?.messages[0]?.content, "beta");
+  assert.equal(toB.seat?.draft, "from b");
+  assert.equal(toB.savePrevious?.id, "a");
+  assert.equal(toB.savePrevious?.seat.messages[0]?.content, "alpha");
+  assert.equal(toB.saveCurrent, null);
+
+  const betaLive = seat("beta-live", { conversationId: "b", revision: 9, updatedAt: 90, draft: "b draft" });
+  const back = reseat({ bound: "b", next: "a", live: betaLive, stored: alpha, owner: "a" });
+  assert.equal(back.seat?.messages[0]?.content, "alpha");
+  assert.equal(back.seat?.draft, "from a");
+  assert.equal(back.savePrevious?.id, "b");
+  assert.equal(back.savePrevious?.seat.draft, "b draft");
+  assert.notEqual(back.saveCurrent?.seat.messages[0]?.content, "beta-live");
+
+  const same = reseat({ bound: "a", next: "a", live: alpha, stored: beta, owner: "b" });
+  assert.equal(same.action, "keep");
+  assert.equal(same.savePrevious, null);
+});
+
+test("conversation contents stay hidden until the loaded session matches", () => {
+  assert.equal(conversationReady({ pending: true, accountId: "a", sessionId: "1", loadedAccountId: "a", loadedSessionId: "1" }), false);
+  assert.equal(conversationReady({ pending: false, accountId: "a", sessionId: "2", loadedAccountId: "a", loadedSessionId: "1" }), false);
+  assert.equal(conversationReady({ pending: false, accountId: null, sessionId: null, loadedAccountId: null, loadedSessionId: null }), false);
+  assert.equal(conversationReady({ pending: false, accountId: "a", sessionId: "1", loadedAccountId: "a", loadedSessionId: "1" }), true);
+});
+
+test("legacy recovery keeps the original until the new seat is stored, and drops a foreign journal", () => {
+  const active = seat("current", { conversationId: "live", draft: "still writing" });
+  const legacy = seat("recovered", { conversationId: "old", journalId: "foreign" });
+  const held = planLegacyClaim({ active, legacy, ownsJournal: () => false, replace: false });
+  assert.equal(held.action, "need-choice");
+  assert.equal(held.seat, null);
+  const replaced = planLegacyClaim({ active, legacy, ownsJournal: () => false, replace: true });
+  assert.equal(replaced.action, "apply");
+  assert.equal(replaced.seat?.messages[0]?.content, "recovered");
+  assert.equal(replaced.seat?.journalId, null);
+  const keptLink = planLegacyClaim({
+    active: seat("", { messages: [], draft: "" }),
+    legacy,
+    ownsJournal: (id) => id === "foreign",
+    replace: false,
+  });
+  assert.equal(keptLink.action, "apply");
+  assert.equal(keptLink.seat?.journalId, "foreign");
+  let removed = false;
+  const failed = commitLegacyRecovery({
+    writeSeat: () => {
+      throw new Error("quota");
+    },
+    removeLegacy: () => {
+      removed = true;
+    },
+    seatJson: "{}",
+  });
+  assert.equal(failed.ok, false);
+  assert.equal(removed, false);
+  const saved = commitLegacyRecovery({
+    writeSeat: () => undefined,
+    removeLegacy: () => {
+      removed = true;
+    },
+    seatJson: "{}",
+  });
+  assert.equal(saved.ok, true);
+  assert.equal(removed, true);
+});
+
+test("a current provider failure can be recovered, and an account or consent change cannot", () => {
+  const ticket = { op: 3, generation: 2, accountId: "a", conversationKey: "conv", revision: 4 };
+  assert.equal(
+    classifySendFailure({
+      ticket,
+      live: { op: 3, generation: 2, accountId: "a", conversationId: "conv", revision: 4, permitted: true },
+    }),
+    "failed",
+  );
+  assert.equal(
+    classifySendFailure({
+      ticket,
+      live: { op: 3, generation: 2, accountId: "b", conversationId: "conv", revision: 4, permitted: true },
+    }),
+    "stale",
+  );
+  assert.equal(
+    classifySendFailure({
+      ticket,
+      live: { op: 4, generation: 2, accountId: "a", conversationId: "conv", revision: 4, permitted: true },
+    }),
+    "stale",
+  );
+  assert.equal(
+    classifySendFailure({
+      ticket,
+      live: { op: 3, generation: 9, accountId: "a", conversationId: "conv", revision: 4, permitted: true },
+    }),
+    "stale",
+  );
+  assert.equal(
+    classifySendFailure({
+      ticket,
+      live: { op: 3, generation: 2, accountId: "a", conversationId: "conv", revision: 4, permitted: false },
+    }),
+    "stale",
+  );
+  assert.equal(
+    classifySendFailure({
+      ticket,
+      live: { op: 3, generation: 2, accountId: "a", conversationId: "other", revision: 4, permitted: true },
+    }),
+    "stale",
+  );
 });

@@ -302,6 +302,11 @@ html[data-theme="numen"] body {
   height: 64px;
 }
 
+.solace-dock[data-size="voice"] .solace-presence[data-live="open"],
+.solace-dock[data-size="voice"] .solace-presence[data-live="compact"] {
+  height: 72px;
+}
+
 .solace-dock .solace-air {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -309,9 +314,9 @@ html[data-theme="numen"] body {
 
 .solace-launcher {
   position: fixed;
-  z-index: 35;
-  right: max(0.9rem, env(safe-area-inset-right));
-  bottom: max(5.25rem, calc(env(safe-area-inset-bottom) + 4.75rem));
+  z-index: 38;
+  left: 0;
+  top: 0;
   display: grid;
   place-items: center;
   width: 3rem;
@@ -321,6 +326,44 @@ html[data-theme="numen"] body {
   background: color-mix(in oklab, var(--color-bg) 88%, transparent);
   color: var(--color-fg);
   box-shadow: 0 8px 24px color-mix(in oklab, var(--color-bg) 55%, transparent);
+  touch-action: none;
+  user-select: none;
+  transition: transform 180ms ease;
+}
+
+.solace-launcher[data-dragging="true"] {
+  transition: none;
+}
+
+.solace-launcher[data-presence="considering"] .solace-launcher__mark {
+  animation: solace-anchor-wait 1.8s ease-in-out infinite;
+}
+
+.solace-launcher[data-presence="listening"] .solace-launcher__mark,
+.solace-launcher[data-presence="speaking"] .solace-launcher__mark {
+  box-shadow:
+    inset 0 0 0 4px color-mix(in oklab, var(--color-accent) 28%, transparent),
+    0 0 0 3px color-mix(in oklab, var(--color-accent) 45%, transparent);
+}
+
+.solace-launcher[data-presence="error"] {
+  border-color: color-mix(in oklab, #c46b6b 70%, var(--color-fg));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .solace-launcher,
+  .solace-dock--anchored {
+    transition: none;
+  }
+
+  .solace-launcher[data-presence="considering"] .solace-launcher__mark {
+    animation: none;
+    opacity: 0.72;
+  }
+}
+
+@keyframes solace-anchor-wait {
+  50% { opacity: 0.45; }
 }
 
 .solace-launcher__mark {
@@ -370,7 +413,21 @@ html[data-theme="numen"] body {
 
   .solace-dock[data-size="voice"] {
     height: auto;
-    max-height: 11rem;
+    max-height: 18rem;
+  }
+
+  .solace-dock--anchored {
+    right: auto;
+    bottom: auto;
+    max-height: min(65dvh, calc(100dvh - 4.5rem));
+  }
+
+  .solace-dock--anchored[data-size="compact"] {
+    max-height: min(36dvh, calc(100dvh - 4.5rem));
+  }
+
+  .solace-dock--anchored[data-size="voice"] {
+    max-height: min(18rem, calc(100dvh - 4.5rem));
   }
 }
 

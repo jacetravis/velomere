@@ -53,7 +53,7 @@ export function sameDispatch(bound: DispatchIdentity, live: DispatchIdentity) {
 }
 
 export function rejectForeignAccount(expected: string | null | undefined, actual: string | null | undefined) {
-  if (!expected) return false;
+  if (!expected) return true;
   return !actual || expected !== actual;
 }
 
@@ -93,7 +93,10 @@ export function markInterrupted(messages: SeatTurn[], turnId: string): SeatTurn[
 }
 
 export function dockSpanHeight(span: DockSpan, visibleHeight: number) {
-  if (span === "voice") return Math.min(148, Math.max(96, Math.round(visibleHeight * 0.2)));
+  if (span === "voice") {
+    const room = Math.max(0, visibleHeight);
+    return Math.min(room, Math.max(Math.min(248, room), Math.round(room * 0.3)));
+  }
   const fraction = span === "compact" ? 0.32 : 0.58;
   const height = Math.round(Math.max(0, visibleHeight) * fraction);
   const min = span === "compact" ? 168 : 240;
@@ -114,6 +117,56 @@ export function shouldFollowTranscript(distanceFromBottom: number) {
 export function safeReturnPath(path: string | null | undefined) {
   if (!path || !path.startsWith("/") || path.startsWith("//") || path.includes("://") || path.includes("\\")) return null;
   return path;
+}
+
+export function conversationReady(input: {
+  pending: boolean;
+  accountId: string | null;
+  sessionId: string | null;
+  loadedAccountId: string | null;
+  loadedSessionId: string | null;
+}) {
+  return !input.pending && Boolean(input.accountId && input.sessionId) && input.accountId === input.loadedAccountId && input.sessionId === input.loadedSessionId;
+}
+
+export function classifySendFailure(input: {
+  ticket: { op: number; generation: number; accountId: string | null; conversationKey: string; revision: number };
+  live: { op: number; generation: number; accountId: string | null; conversationId: string; revision: number; permitted: boolean };
+}): "failed" | "stale" {
+  const current =
+    input.live.permitted &&
+    Boolean(input.ticket.accountId) &&
+    input.ticket.op === input.live.op &&
+    input.ticket.generation === input.live.generation &&
+    input.ticket.accountId === input.live.accountId &&
+    input.ticket.conversationKey === input.live.conversationId &&
+    input.ticket.revision === input.live.revision;
+  return current ? "failed" : "stale";
+}
+
+export function planLegacyClaim(input: {
+  active: Seat;
+  legacy: Seat;
+  ownsJournal: (id: string) => boolean;
+  replace: boolean;
+}): { action: "need-choice" | "apply" | "empty"; seat: Seat | null } {
+  if (input.legacy.messages.length === 0) return { action: "empty", seat: null };
+  const journalId = input.legacy.journalId && input.ownsJournal(input.legacy.journalId) ? input.legacy.journalId : null;
+  const seat: Seat = { ...input.legacy, journalId, draft: input.legacy.draft ?? "" };
+  const activeHas = input.active.messages.length > 0 || Boolean(input.active.draft?.trim());
+  if (activeHas && !input.replace) return { action: "need-choice", seat: null };
+  return { action: "apply", seat };
+}
+
+export function commitLegacyRecovery(input: {
+  writeSeat: (value: string) => void;
+  removeLegacy: () => void;
+  seatJson: string;
+}): { ok: true } | { ok: false; reason: string } {
+  const saved = persistRecord(input.writeSeat, input.seatJson);
+  if (!saved.ok) return saved;
+  input.removeLegacy();
+  return { ok: true };
 }
 
 export function persistRecord(write: (value: string) => void, value: string): { ok: true } | { ok: false; reason: string } {

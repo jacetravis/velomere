@@ -12,12 +12,12 @@ function seat(text: string): Seat {
   };
 }
 
-test("the first account keeps the conversation already on this device", () => {
+test("an unbound conversation is not given to the first account that arrives", () => {
   const live = seat("hello");
   const moved = reseat({ bound: null, next: "a", live, stored: null, owner: null });
-  assert.equal(moved.action, "keep");
-  assert.equal(moved.owner, "a");
-  assert.equal(moved.saveCurrent?.seat.messages[0]?.content, "hello");
+  assert.equal(moved.action, "apply");
+  assert.equal(moved.seat?.messages.length, 0);
+  assert.notEqual(moved.saveCurrent?.seat.messages[0]?.content, "hello");
 });
 
 test("signing out parks the seat and a different account does not inherit it", () => {

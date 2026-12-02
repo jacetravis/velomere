@@ -52,6 +52,11 @@ const LABEL: Partial<Record<PresenceMode, string>> = {
 
 const fields = new Map<string, FieldState>();
 
+export function releasePresence(scope: string) {
+  if (!scope || scope === "bench") return;
+  fields.delete(scope);
+}
+
 export function SolacePresence({
   mode,
   line,

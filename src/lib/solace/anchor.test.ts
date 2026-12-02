@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  DEFAULT_ANCHOR,
+  dragExceeded,
+  nudgeAnchor,
+  parseAnchor,
+  placeAnchor,
+  placePanel,
+  preferenceFromPoint,
+} from "./anchor.ts";
+
+const viewport = { width: 390, height: 800 };
+const insets = { top: 68, right: 12, bottom: 84, left: 12 };
+const anchor = { width: 48, height: 48 };
+
+test("a drag settles to an edge without treating the gesture as a tap, and the preference survives a keyboard", () => {
+  assert.equal(dragExceeded(2, 3), false);
+  assert.equal(dragExceeded(12, 0), true);
+  const from = preferenceFromPoint({ x: 20, y: 300, viewport, insets, anchor });
+  assert.equal(from.edge, "left");
+  const placed = placeAnchor({ preference: from, viewport, insets, anchor });
+  assert.equal(placed.x, insets.left);
+  const keyboard = placeAnchor({ preference: from, viewport, insets: { ...insets, bottom: 84 + 320 }, anchor });
+  assert.ok(keyboard.y + anchor.height <= viewport.height - (84 + 320) + 0.5);
+  assert.equal(from.along, preferenceFromPoint({ x: 20, y: 300, viewport, insets, anchor }).along);
+  const reset = nudgeAnchor({ edge: "left", along: 0.2 }, "Home");
+  assert.deepEqual(reset, DEFAULT_ANCHOR);
+  const lower = nudgeAnchor(DEFAULT_ANCHOR, "ArrowUp");
+  assert.equal(lower?.edge, "right");
+  assert.ok((lower?.along ?? 1) < 1);
+});
+
+test("the compact panel stays with the anchor and a narrow screen does not cover it when there is room above", () => {
+  const low = placeAnchor({ preference: DEFAULT_ANCHOR, viewport, insets, anchor });
+  const wide = placePanel({
+    anchor: { ...low, ...anchor, edge: "right" },
+    viewport: { width: 900, height: 800 },
+    insets: { top: insets.top, bottom: insets.bottom },
+    panel: { width: 384, height: 260 },
+    narrow: false,
+  });
+  assert.equal(wide.placement, "above");
+  assert.ok(wide.top + 260 <= low.y);
+  const sheet = placePanel({
+    anchor: { ...low, ...anchor, edge: "right" },
+    viewport,
+    insets: { top: insets.top, bottom: insets.bottom },
+    panel: { width: 384, height: 220 },
+    narrow: true,
+  });
+  assert.equal(sheet.placement, "sheet");
+  assert.equal(sheet.left, 0);
+  assert.ok(sheet.top + 220 <= low.y);
+  const stored = parseAnchor({ edge: "left", along: 2 });
+  assert.equal(stored.edge, "left");
+  assert.equal(stored.along, 1);
+  assert.deepEqual(parseAnchor(null), DEFAULT_ANCHOR);
+});
