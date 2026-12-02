@@ -79,3 +79,29 @@ test("a high anchor still keeps the open bubble on the panel's lower corner", ()
   assert.ok(panel.left >= 8);
   assert.ok(panel.left + panel.width <= viewport.width - 8);
 });
+
+test("with no page inset the open panel can sit on the top and bottom edges", () => {
+  const screen = { width: 390, height: 800 };
+  const bubble = { width: 40, height: 40 };
+  const edge = { top: 0, right: 8, bottom: 0, left: 8 };
+  const low = placeAnchor({ preference: DEFAULT_ANCHOR, viewport: screen, insets: edge, anchor: bubble });
+  assert.ok(low.y + bubble.height >= screen.height - 1);
+  const open = placePanel({
+    anchor: { ...low, ...bubble, edge: "right" },
+    viewport: screen,
+    insets: { top: 0, bottom: 0 },
+    panel: { width: 384, height: 260 },
+    narrow: true,
+  });
+  assert.ok(Math.abs(open.top + 260 - screen.height) <= 1);
+  const high = placeAnchor({ preference: { edge: "right", along: 0 }, viewport: screen, insets: edge, anchor: bubble });
+  assert.ok(high.y <= 1);
+  const raised = placePanel({
+    anchor: { ...high, ...bubble, edge: "right" },
+    viewport: screen,
+    insets: { top: 0, bottom: 0 },
+    panel: { width: 384, height: 260 },
+    narrow: true,
+  });
+  assert.ok(raised.top <= 1);
+});

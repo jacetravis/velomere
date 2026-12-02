@@ -455,7 +455,17 @@ html[data-theme="numen"] body {
 }
 
 .solace-dock[data-dim="true"] {
-  opacity: 0.3;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.solace-dock[data-dim="true"] > :not(.solace-dock__composer) {
+  opacity: 0.4;
+}
+
+.solace-dock__composer {
+  background: var(--color-bg);
 }
 
 .solace-dock.solace-dock--anchored {

@@ -832,10 +832,10 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
 
   const anchorSize = { width: 40, height: 40 };
   const anchorInsets = {
-    top: 68,
-    right: 12,
-    bottom: 84 + metrics.keyboard,
-    left: 12,
+    top: 0,
+    right: 8,
+    bottom: metrics.keyboard,
+    left: 8,
   };
   const settledAnchor = placeAnchor({
     preference: anchorPref,

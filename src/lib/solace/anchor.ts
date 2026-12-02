@@ -89,7 +89,8 @@ export function placePanel(input: {
   let top = input.anchor.y + input.anchor.height + OVERLAY - input.panel.height;
   left = Math.max(margin, Math.min(left, input.viewport.width - width - margin));
   const minTop = input.insets.top;
-  const maxTop = input.viewport.height - input.insets.bottom + OVERLAY - input.panel.height;
+  const limitBottom = input.viewport.height - input.insets.bottom;
+  const maxTop = limitBottom - input.panel.height;
   if (top < minTop) top = minTop;
   if (top > maxTop) top = Math.max(minTop, maxTop);
   const bubble = {
