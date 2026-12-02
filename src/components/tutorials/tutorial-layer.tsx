@@ -17,6 +17,7 @@ import {
   tutorialRequest,
   updateTutorialProgress,
 } from "@/lib/tutorials/progress";
+import { useDraftValue } from "@/lib/settings-draft";
 
 const TutorialPlayer = lazy(() => import("@/components/tutorials/tutorial-player").then((mod) => ({ default: mod.TutorialPlayer })));
 
@@ -104,6 +105,9 @@ export function TutorialSettings() {
   const progress = useTutorials();
   const pages = pageTutorials();
   const advanced = advancedTutorials();
+  const [suggestions, setSuggestionDraft] = useDraftValue("tutorial-suggestions", progress.suggestions, (on) => {
+    updateTutorialProgress((current) => setSuggestions(current, on));
+  });
   return (
     <div className="grid gap-3 px-1 pb-2">
       <div className="flex flex-wrap gap-2">
@@ -123,8 +127,8 @@ export function TutorialSettings() {
         <input
           type="checkbox"
           className="size-4 accent-current"
-          checked={progress.suggestions}
-          onChange={(event) => updateTutorialProgress((current) => setSuggestions(current, event.target.checked))}
+          checked={suggestions}
+          onChange={(event) => setSuggestionDraft(event.target.checked)}
         />
       </label>
       <div>

@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { SaveButton } from "@/components/ui/button";
+import { useDraftValue, useSettingsDraft } from "@/lib/settings-draft";
 import { readArtPreferences, saveArtPreferences } from "@/lib/encounters/server";
 import { freedomDescription } from "@/lib/encounters/interpretive-freedom.mjs";
-import { DEFAULT_ENCOUNTER_STYLE, ENCOUNTER_STYLE_CHOICES } from "@/lib/encounters/style-default.mjs";
+import { ENCOUNTER_STYLE_CHOICES } from "@/lib/encounters/style-default.mjs";
 
 const STYLES = ENCOUNTER_STYLE_CHOICES;
 
@@ -53,15 +53,23 @@ export function FreedomControl({
 }
 
 export function ArtPreferences({ embedded = false }: { embedded?: boolean }) {
-  const queryClient = useQueryClient();
   const prefs = useQuery({ queryKey: ["art-preferences"], queryFn: () => readArtPreferences() });
-  const [style, setStyle] = useState(DEFAULT_ENCOUNTER_STYLE);
-  const [freedom, setFreedom] = useState(50);
-  useEffect(() => {
-    if (!prefs.data) return;
-    setStyle(prefs.data.style);
-    setFreedom(prefs.data.freedom);
-  }, [prefs.data]);
+  if (!prefs.data) return <p className="text-sm text-subtle">Loading art preferences…</p>;
+  return <ArtPreferenceFields embedded={embedded} saved={prefs.data} />;
+}
+
+function ArtPreferenceFields({ embedded, saved }: { embedded: boolean; saved: { style: string; freedom: number } }) {
+  const queryClient = useQueryClient();
+  const session = useSettingsDraft();
+  const [draft, setDraft, dirty] = useDraftValue(
+    "art-preferences",
+    saved,
+    async (next) => {
+      const value = await saveArtPreferences({ data: next });
+      queryClient.setQueryData(["art-preferences"], value);
+    },
+    (left, right) => left.style === right.style && left.freedom === right.freedom,
+  );
   const save = useMutation({
     mutationFn: (input: { style: string; freedom: number }) => saveArtPreferences({ data: input }),
     onSuccess: (value) => {
@@ -70,9 +78,8 @@ export function ArtPreferences({ embedded = false }: { embedded?: boolean }) {
     },
     onError: (err: Error) => toast(err.message),
   });
-  const dirty = Boolean(prefs.data && (prefs.data.style !== style || prefs.data.freedom !== freedom));
-  const label = STYLES.find((item) => item.id === style)?.label ?? "Veiled Luminescence";
-  const desc = freedomDescription(freedom);
+  const label = STYLES.find((item) => item.id === draft.style)?.label ?? "Veiled Luminescence";
+  const desc = freedomDescription(draft.freedom);
   const form = (
     <div className={embedded ? "mt-3 grid gap-3" : "mt-3 grid gap-3"}>
         <p className="text-sm text-subtle">Your default for companion art. A deck’s saved style still wins until you pick a style on that deck. Geometry stays. Locked cards stay locked. Saving this does not rewrite pictures you already approved. Codex of Becoming is personal and opt-in. Veiled Luminescence remains the default until you choose otherwise.</p>
@@ -80,22 +87,24 @@ export function ArtPreferences({ embedded = false }: { embedded?: boolean }) {
       <select
         id="reader-default-style"
         className="min-h-11 w-full rounded-xl border border-border bg-bg px-3 py-3"
-        value={style}
-        onChange={(event) => setStyle(event.target.value)}
+        value={draft.style}
+        onChange={(event) => setDraft({ ...draft, style: event.target.value })}
       >
         {STYLES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
       </select>
-      <FreedomControl id="reader-freedom" value={freedom} onChange={setFreedom} />
-      <SaveButton dirty={dirty} pending={save.isPending} className="w-full sm:w-auto" onClick={() => save.mutate({ style, freedom })}>
-        {save.isPending ? "Saving…" : "Save preferences"}
-      </SaveButton>
+      <FreedomControl id="reader-freedom" value={draft.freedom} onChange={(freedom) => setDraft({ ...draft, freedom })} />
+      {session ? null : (
+        <SaveButton dirty={dirty} pending={save.isPending} className="w-full sm:w-auto" onClick={() => save.mutate(draft)}>
+          {save.isPending ? "Saving…" : "Save preferences"}
+        </SaveButton>
+      )}
     </div>
   );
   if (embedded) return form;
   return (
     <details className="mt-4 rounded-2xl bg-surface p-3">
       <summary className="flex min-h-11 cursor-pointer items-center text-sm">
-        Art Preferences · {label} · {desc.label} {freedom}
+        Art Preferences · {label} · {desc.label} {draft.freedom}
       </summary>
       {form}
     </details>

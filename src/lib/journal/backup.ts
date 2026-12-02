@@ -224,14 +224,18 @@ export function conversationToBackup(conversation: Conversation) {
   };
 }
 
-export function conversationFromBackup(value: unknown): Conversation | null {
+export function conversationFromBackup(value: unknown, options?: { turnLimit?: number; strict?: boolean } | number): Conversation | null {
+  const limits = typeof options === "number" || options == null ? undefined : options;
   if (!value || typeof value !== "object") return null;
   const raw = value as Partial<Conversation>;
   if (typeof raw.id !== "string" || !Array.isArray(raw.turns)) return null;
   const turns = raw.turns.flatMap((turn) => {
     if (!turn || typeof turn !== "object") return [];
     const role = turn.role;
-    const content = typeof turn.content === "string" ? turn.content.trim().slice(0, 4000) : "";
+    const rawText = typeof turn.content === "string" ? turn.content.trim() : "";
+    const turnLimit = limits?.turnLimit ?? 4000;
+    if (limits?.strict && rawText.length > turnLimit) throw new Error("A conversation turn is longer than this backup can restore.");
+    const content = rawText.slice(0, turnLimit);
     if ((role !== "user" && role !== "assistant") || !content) return [];
     return [{ role, content }];
   });

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useSyncExternalStore, useEffect, type ReactNode } from "react";
+import { useState, useSyncExternalStore, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Lock } from "lucide-react";
-import { Link } from "@tanstack/react-router";
+import { Link, useBlocker } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { AccountSignOut, AppShell } from "@/components/app-shell";
 import { TutorialSettings } from "@/components/tutorials/tutorial-layer";
@@ -24,21 +24,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { buildArchive, restoreArchive } from "@/lib/archive";
-import {
-  clearPassword,
-  currentCounts,
-  describeChanges,
-  drivePrefs,
-  encryptArchive,
-  isEncrypted,
-  JOURNAL_BACKUP_LABELS,
-  previewArchive,
-  rememberDrivePrefs,
-  rememberPassword,
-  storedPassword,
-  type BackupPreview,
-  type JournalBackupKey,
-} from "@/lib/drive-sync";
+import { JournalBackup } from "@/components/journal-backup";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import {
@@ -50,6 +36,8 @@ import {
   rememberEnterSend,
   rememberJournalAccess,
   rememberListenSeconds,
+  rememberSilenceSeconds,
+  rememberHandsFree,
   rememberSpeak,
   rememberVoice,
   rememberedVoice,
@@ -57,9 +45,14 @@ import {
   journalAccess,
   journalAccountVerified,
   listenSeconds,
+  silenceSeconds,
+  handsFreeEnabled,
   clampListenSeconds,
   LISTEN_SECONDS_MAX,
   LISTEN_SECONDS_MIN,
+  SILENCE_SECONDS_MAX,
+  SILENCE_SECONDS_MIN,
+  SILENCE_SECONDS_DEFAULT,
   speakAloud,
   speakEnabled,
   spokenRate,
@@ -86,6 +79,8 @@ import {
   subscribeInstall,
 } from "@/lib/install-app";
 import { GRAMMAR_VERSION, VERSION } from "../../velomere-crystal/engine/export-identity.mjs";
+import { SettingsDraftProvider, useDraftValue, useSettingsDraft } from "@/lib/settings-draft";
+import type { JournalAccess } from "@/lib/solace/speech";
 
 function Section({
   title,
@@ -192,277 +187,6 @@ function DownloadLink({ href, download, children }: { href: string; download: st
       {children}
     </a>
   );
-}
-
-function DriveSync() {
-  const [prefs, setPrefs] = useState(drivePrefs);
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<BackupPreview | null>(null);
-  const [pendingFile, setPendingFile] = useState<File | null>(null);
-  const [pendingEncrypted, setPendingEncrypted] = useState(false);
-  const [restorePassword, setRestorePassword] = useState("");
-  const [showRestore, setShowRestore] = useState(false);
-  const queryClient = useQueryClient();
-
-  const savePrefs = (patch: Parameters<typeof rememberDrivePrefs>[0]) => {
-    setPrefs(rememberDrivePrefs(patch));
-  };
-
-  const pickFolder = async () => {
-    const picker = (window as Window & { showDirectoryPicker?: () => Promise<{ name: string }> }).showDirectoryPicker;
-    if (!picker) {
-      toast("This browser cannot choose a folder. Download a backup and save it to Drive yourself.");
-      return;
-    }
-    try {
-      const handle = await picker();
-      savePrefs({ folderName: handle.name, folderId: handle.name });
-      toast(`Backups will use ${handle.name}`);
-    } catch {
-      /* picker cancelled */
-    }
-  };
-
-  const setBackupPassword = () => {
-    if (password !== confirm) {
-      toast("The passwords do not match.");
-      return;
-    }
-    if (password && password.length < 8) {
-      toast("Use at least 8 characters. There is no recovery if you forget it.");
-      return;
-    }
-    rememberPassword(password);
-    setPrefs(drivePrefs());
-    setPassword("");
-    setConfirm("");
-    toast(password ? "Backup password saved on this device." : "Backup password cleared.");
-  };
-
-  const syncNow = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const zipped = await buildArchive();
-      const filtered = await filterJournals(zipped, prefs.journals);
-      const passwordValue = storedPassword();
-      const payload = passwordValue ? await encryptArchive(filtered, passwordValue) : filtered;
-      const blob = new Blob([new Uint8Array(payload)], { type: "application/zip" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = prefs.folderName ? `solace-${prefs.folderName}.zip` : "threshold-of-solace.zip";
-      link.click();
-      URL.revokeObjectURL(url);
-      savePrefs({ lastSync: new Date().toISOString() });
-      toast(passwordValue ? "Protected backup downloaded." : "Backup downloaded.");
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Could not prepare the backup.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const beginRestore = async (file: File) => {
-    if (!file.name.toLowerCase().endsWith(".zip")) {
-      toast("Choose a .zip file.");
-      return;
-    }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const encrypted = isEncrypted(bytes);
-    setPendingFile(file);
-    setPendingEncrypted(encrypted);
-    setRestorePassword("");
-    setPreview(null);
-    setShowRestore(true);
-    if (!encrypted) {
-      try {
-        setPreview(await previewArchive(bytes));
-      } catch (err) {
-        toast(err instanceof Error ? err.message : "Could not read that backup.");
-      }
-    }
-  };
-
-  const confirmRestore = async () => {
-    if (!pendingFile || busy) return;
-    setBusy(true);
-    try {
-      const bytes = new Uint8Array(await pendingFile.arrayBuffer());
-      const plain = isEncrypted(bytes) ? await decryptNeeded(bytes, restorePassword) : bytes;
-      await restoreArchive(plain);
-      await queryClient.invalidateQueries();
-      toast("Backup restored");
-      setShowRestore(false);
-      setPendingFile(null);
-      setPreview(null);
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Could not restore that backup.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const loadPreview = async () => {
-    if (!pendingFile) return;
-    try {
-      const bytes = new Uint8Array(await pendingFile.arrayBuffer());
-      setPreview(await previewArchive(bytes, restorePassword || undefined));
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "Could not open that backup.");
-    }
-  };
-
-  const now = currentCounts();
-  return (
-    <div className="grid gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <Label htmlFor="drive-sync" className="text-sm text-fg">Back up to Google Drive</Label>
-          <p className="mt-1 text-xs text-subtle">When on, a backup can be written to the folder you choose. Automatic upload to the Google Drive API needs a Drive scope that the current sign-in does not request. Download the backup and save it to Drive, or choose a folder on this device.</p>
-        </div>
-        <Switch id="drive-sync" checked={prefs.enabled} onCheckedChange={(on) => savePrefs({ enabled: on })} />
-      </div>
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-        <div>
-          <p className="text-sm text-fg">Backup folder</p>
-          <p className="mt-1 text-xs text-subtle">{prefs.folderName || "No folder chosen yet."}</p>
-        </div>
-        <Button type="button" variant="secondary" onClick={() => void pickFolder()}>
-          Choose folder
-        </Button>
-      </div>
-      <div className="grid gap-3 border-t border-border pt-4">
-        <p className="text-sm text-fg">Automatic backup</p>
-        <p className="text-xs text-subtle">Each journal can be included or left out. Locked standard decks stay either way.</p>
-        {(Object.keys(JOURNAL_BACKUP_LABELS) as JournalBackupKey[]).map((key) => (
-          <div key={key} className="flex items-center justify-between gap-3">
-            <Label htmlFor={`drive-${key}`} className="text-sm text-fg">{JOURNAL_BACKUP_LABELS[key]}</Label>
-            <Switch
-              id={`drive-${key}`}
-              checked={prefs.journals[key]}
-              onCheckedChange={(on) => savePrefs({ journals: { ...prefs.journals, [key]: on } })}
-            />
-          </div>
-        ))}
-      </div>
-      <div className="grid gap-3 border-t border-border pt-4">
-        <p className="text-sm text-fg">Backup password</p>
-        <p className="text-xs text-subtle">Optional. A password protects the file if it leaks. There is no recovery if you forget it. Leave both fields empty to clear it.</p>
-        <input
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          placeholder={prefs.passwordSet ? "Password is set" : "New password"}
-          className="h-11 rounded-xl border border-border bg-bg px-3 text-sm"
-          autoComplete="new-password"
-        />
-        <input
-          type="password"
-          value={confirm}
-          onChange={(event) => setConfirm(event.target.value)}
-          placeholder="Confirm password"
-          className="h-11 rounded-xl border border-border bg-bg px-3 text-sm"
-          autoComplete="new-password"
-        />
-        <Button type="button" variant="secondary" onClick={setBackupPassword}>
-          {password ? "Save password" : "Clear password"}
-        </Button>
-      </div>
-      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-        <Button type="button" variant="secondary" disabled={busy} onClick={() => void syncNow()}>
-          {busy ? "Preparing…" : "Download backup"}
-        </Button>
-        <label className="inline-flex h-11 cursor-pointer items-center rounded-xl border border-border px-4 text-sm">
-          Restore from file
-          <input
-            type="file"
-            accept=".zip,application/zip"
-            className="sr-only"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void beginRestore(file);
-              event.target.value = "";
-            }}
-          />
-        </label>
-      </div>
-      {prefs.lastSync ? <p className="text-xs text-subtle">Last backup prepared {new Date(prefs.lastSync).toLocaleString()}.</p> : null}
-      <Dialog open={showRestore} onOpenChange={setShowRestore}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Restore this backup?</DialogTitle>
-            <DialogDescription>
-              {preview?.updatedAt
-                ? `Last updated ${new Date(preview.updatedAt).toLocaleString()}.`
-                : "The backup date could not be read."}
-            </DialogDescription>
-          </DialogHeader>
-          {pendingEncrypted && !preview ? (
-            <div className="grid gap-2">
-              <Label htmlFor="restore-password" className="text-sm text-fg">Password</Label>
-              <p className="text-xs text-subtle">This backup is protected. There is no recovery if the password is forgotten.</p>
-              <input
-                id="restore-password"
-                type="password"
-                value={restorePassword}
-                onChange={(event) => setRestorePassword(event.target.value)}
-                className="h-11 rounded-xl border border-border bg-bg px-3 text-sm"
-              />
-              <Button type="button" variant="secondary" onClick={() => void loadPreview()}>
-                Open backup
-              </Button>
-            </div>
-          ) : null}
-          {preview ? (
-            <div className="grid gap-2 text-sm">
-              <p className="text-subtle">This will replace what is on this device.</p>
-              <ul className="list-disc pl-5 text-subtle">
-                {describeChanges(preview).map((line) => <li key={line}>{line}</li>)}
-              </ul>
-              <p className="text-xs text-muted">
-                Now: {now.readings} cards, {now.dreams} dreams, {now.rituals} rituals, {now.conversations} conversations.
-              </p>
-            </div>
-          ) : null}
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setShowRestore(false)}>
-              Cancel
-            </Button>
-            <Button type="button" disabled={busy || !preview} onClick={() => void confirmRestore()}>
-              {busy ? "Restoring…" : "Restore"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
-
-async function decryptNeeded(data: Uint8Array, password: string) {
-  const { decryptArchive } = await import("@/lib/drive-sync");
-  return decryptArchive(data, password);
-}
-
-async function filterJournals(data: Uint8Array, journals: Record<JournalBackupKey, boolean>) {
-  const { unzip, zipSync, strToU8 } = await import("fflate");
-  const files = await new Promise<Record<string, Uint8Array>>((resolve, reject) => {
-    unzip(data, (error, result) => {
-      if (error || !result) reject(error ?? new Error("Could not read the backup."));
-      else resolve(result);
-    });
-  });
-  const libraryText = new TextDecoder().decode(files["library.json"] ?? new Uint8Array());
-  if (!libraryText) return data;
-  const library = JSON.parse(libraryText) as Record<string, unknown>;
-  if (!journals.card) library.readings = [];
-  if (!journals.dream) library.dreams = [];
-  if (!journals.ritual) library.rituals = [];
-  if (!journals.solace) library.conversations = [];
-  files["library.json"] = strToU8(JSON.stringify(library));
-  return zipSync(files);
 }
 
 function LibraryBackup() {
@@ -663,17 +387,20 @@ function LibraryBackup() {
 }
 
 function ListenTimeout() {
-  const [seconds, setSeconds] = useState(String(listenSeconds()));
-  const commit = (value: string) => {
+  const saved = listenSeconds();
+  const [seconds, setSeconds] = useDraftValue("listen-seconds", saved, rememberListenSeconds);
+  const [text, setText] = useState(String(seconds));
+  useEffect(() => setText(String(seconds)), [seconds]);
+  const apply = (value: string) => {
     const next = clampListenSeconds(value);
-    setSeconds(String(next));
-    rememberListenSeconds(next);
+    setText(String(next));
+    setSeconds(next);
   };
   return (
     <div className="flex items-center justify-between gap-3">
       <div>
         <Label htmlFor="solace-listen" className="text-sm text-fg">Listening timeout</Label>
-        <p className="mt-1 text-xs text-subtle">Solace keeps listening at least this long. The default is 10 seconds. If you speak, she sends once you have been quiet for three seconds, and not before this time is up. After she finishes answering, she listens again.</p>
+        <p className="mt-1 text-xs text-subtle">How long she keeps listening if you have not started. The default is 10 seconds. It does not hold a message you have already begun.</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <input
@@ -683,15 +410,18 @@ function ListenTimeout() {
           min={LISTEN_SECONDS_MIN}
           max={LISTEN_SECONDS_MAX}
           step={1}
-          value={seconds}
+          value={text}
           aria-label="Listening timeout in seconds"
           className="h-11 w-20 rounded-xl border border-border bg-bg px-3 text-sm tabular-nums"
-          onChange={(event) => setSeconds(event.target.value)}
-          onBlur={() => commit(seconds)}
+          onChange={(event) => {
+            setText(event.target.value);
+            if (event.target.value.trim()) setSeconds(clampListenSeconds(event.target.value));
+          }}
+          onBlur={() => apply(text)}
           onKeyDown={(event) => {
             if (event.key !== "Enter") return;
             event.preventDefault();
-            commit(seconds);
+            apply(text);
           }}
         />
         <span className="text-xs text-subtle">sec</span>
@@ -700,8 +430,76 @@ function ListenTimeout() {
   );
 }
 
+function SilenceTimeout() {
+  const saved = silenceSeconds();
+  const [seconds, setSeconds] = useDraftValue("silence-seconds", saved, rememberSilenceSeconds);
+  const [text, setText] = useState(String(seconds));
+  useEffect(() => setText(String(seconds)), [seconds]);
+  const apply = (value: string) => {
+    const next = Math.min(SILENCE_SECONDS_MAX, Math.max(SILENCE_SECONDS_MIN, Math.round(Number(value)) || SILENCE_SECONDS_DEFAULT));
+    setText(String(next));
+    setSeconds(next);
+  };
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+      <div>
+        <Label htmlFor="solace-silence" className="text-sm text-fg">Silence before sending</Label>
+        <p className="mt-1 text-xs text-subtle">After you stop, this countdown runs and then the message sends. The default is 6 seconds. Speaking again starts it over.</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <input
+          id="solace-silence"
+          type="number"
+          inputMode="numeric"
+          min={SILENCE_SECONDS_MIN}
+          max={SILENCE_SECONDS_MAX}
+          step={1}
+          value={text}
+          aria-label="Silence before sending in seconds"
+          className="h-11 w-20 rounded-xl border border-border bg-bg px-3 text-sm tabular-nums"
+          onChange={(event) => {
+            setText(event.target.value);
+            if (event.target.value.trim()) {
+              const next = Math.min(SILENCE_SECONDS_MAX, Math.max(SILENCE_SECONDS_MIN, Math.round(Number(event.target.value)) || SILENCE_SECONDS_DEFAULT));
+              setSeconds(next);
+            }
+          }}
+          onBlur={() => apply(text)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            apply(text);
+          }}
+        />
+        <span className="text-xs text-subtle">sec</span>
+      </div>
+    </div>
+  );
+}
+
+function HandsFree() {
+  const { user } = useCurrentUserState();
+  const accountId = user?.id ?? null;
+  const saved = handsFreeEnabled(accountId);
+  const [enabled, setEnabled] = useDraftValue(`hands-free:${accountId ?? "none"}`, saved, (on) => rememberHandsFree(accountId, on));
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+      <div>
+        <Label htmlFor="solace-hands-free" className="text-sm text-fg">Hands-free conversation</Label>
+        <p className="mt-1 text-xs text-subtle">Off until you turn it on. The microphone button still works for one turn. Spoken replies stay a separate switch.</p>
+      </div>
+      <Switch
+        id="solace-hands-free"
+        checked={enabled}
+        onCheckedChange={setEnabled}
+      />
+    </div>
+  );
+}
+
 function EnterToSend() {
-  const [enabled, setEnabled] = useState(enterSends);
+  const saved = enterSends();
+  const [enabled, setEnabled] = useDraftValue("enter-send", saved, rememberEnterSend);
   return (
     <div className="flex items-center justify-between gap-3">
       <div>
@@ -711,24 +509,23 @@ function EnterToSend() {
       <Switch
         id="solace-enter"
         checked={enabled}
-        onCheckedChange={(on) => {
-          setEnabled(on);
-          rememberEnterSend(on);
-        }}
+        onCheckedChange={setEnabled}
       />
     </div>
   );
 }
 
-function JournalAccess() {
+function sameAccess(left: JournalAccess, right: JournalAccess) {
+  return left.card === right.card && left.dream === right.dream && left.ritual === right.ritual && left.solace === right.solace;
+}
+
+function JournalAccessSettings() {
   const { user } = useCurrentUserState();
   const ready = useLibraryReady(user?.id ?? null);
   const tick = useJournal((state) => state.accessTick ?? 0);
   const verified = ready && journalAccountVerified();
-  const [access, setAccess] = useState(journalAccess);
-  useEffect(() => {
-    setAccess(journalAccess());
-  }, [tick, ready, user?.id]);
+  const saved = useMemo(() => journalAccess(), [tick, ready, user?.id]);
+  const [access, setAccess] = useDraftValue(`journal-access:${user?.id ?? "none"}`, saved, (next) => rememberJournalAccess(next), sameAccess);
   const rows = [
     ["card", "Card journal", "Draws, questions, and notes you saved."],
     ["dream", "Dream journal", "Dreams you wrote."],
@@ -752,11 +549,7 @@ function JournalAccess() {
             id={`solace-journal-${key}`}
             checked={access[key]}
             disabled={!verified}
-            onCheckedChange={(on) => {
-              const next = { ...access, [key]: on };
-              setAccess(next);
-              rememberJournalAccess({ [key]: on });
-            }}
+            onCheckedChange={(on) => setAccess({ ...access, [key]: on })}
           />
         </div>
       ))}
@@ -765,9 +558,15 @@ function JournalAccess() {
 }
 
 function SolaceVoice() {
-  const [enabled, setEnabled] = useState(speakEnabled);
-  const [rate, setRate] = useState(spokenRate);
-  const [voiceURI, setVoiceURI] = useState(rememberedVoice);
+  const savedSpeak = speakEnabled();
+  const savedRate = spokenRate();
+  const savedVoice = rememberedVoice();
+  const [enabled, setEnabled] = useDraftValue("speak-replies", savedSpeak, (on) => {
+    rememberSpeak(on);
+    if (!on) stopSpeaking();
+  });
+  const [rate, setRate] = useDraftValue("speak-rate", savedRate, rememberRate);
+  const [voiceURI, setVoiceURI] = useDraftValue("speak-voice", savedVoice, rememberVoice);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [installNote, setInstallNote] = useState(false);
   useEffect(() => {
@@ -777,6 +576,7 @@ function SolaceVoice() {
     window.speechSynthesis.addEventListener("voiceschanged", load);
     return () => window.speechSynthesis.removeEventListener("voiceschanged", load);
   }, []);
+  const preview = { rate, voice: voiceURI };
   return (
     <div className="grid gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -788,11 +588,7 @@ function SolaceVoice() {
           id="solace-speak"
           checked={enabled}
           disabled={!canSpeakAloud()}
-          onCheckedChange={(on) => {
-            setEnabled(on);
-            rememberSpeak(on);
-            if (!on) stopSpeaking();
-          }}
+          onCheckedChange={setEnabled}
         />
       </div>
       <div className="border-t border-border pt-4">
@@ -808,17 +604,13 @@ function SolaceVoice() {
           step={0.05}
           value={rate}
           className="mt-3 w-full"
-          onChange={(event) => {
-            const next = Number(event.target.value);
-            setRate(next);
-            rememberRate(next);
-          }}
+          onChange={(event) => setRate(Number(event.target.value))}
         />
         <div className="mt-1 flex justify-between text-[11px] text-subtle">
           <span>Slower</span>
           <span>Faster</span>
         </div>
-        <Button type="button" variant="secondary" className="mt-3" disabled={!canSpeakAloud()} onClick={() => speakAloud("I'm here.")}>
+        <Button type="button" variant="secondary" className="mt-3" disabled={!canSpeakAloud()} onClick={() => speakAloud("I'm here.", undefined, undefined, preview)}>
           Hear this speed
         </Button>
       </div>
@@ -831,8 +623,7 @@ function SolaceVoice() {
             className={`flex w-full items-center justify-between gap-3 border-b border-border px-3 py-3 text-left ${voiceURI === "" || voiceURI === "eleven" ? "bg-surface" : ""}`}
             onClick={() => {
               setVoiceURI("eleven");
-              rememberVoice("eleven");
-              speakAloud("This is ElevenReader.");
+              speakAloud("This is ElevenReader.", undefined, undefined, { ...preview, voice: "eleven" });
             }}
           >
             <span>
@@ -852,8 +643,7 @@ function SolaceVoice() {
                 className={`flex w-full items-center justify-between gap-3 border-b border-border px-3 py-3 text-left last:border-b-0 ${selected ? "bg-surface" : ""}`}
                 onClick={() => {
                   setVoiceURI(key);
-                  rememberVoice(key);
-                  speakAloud(`This is ${voice.name}.`);
+                  speakAloud(`This is ${voice.name}.`, undefined, undefined, { ...preview, voice: key });
                 }}
               >
                 <span>
@@ -892,7 +682,8 @@ function SolaceVoice() {
 }
 
 function TablePreferences() {
-  const velomere = useSyncExternalStore(subscribeHands, velomereHand, () => "right" as const);
+  const saved = useSyncExternalStore(subscribeHands, velomereHand, () => "right" as const);
+  const [velomere, setVelomere] = useDraftValue("velomere-hand", saved, setVelomereHand);
   return (
     <div className="grid gap-4">
       <HandChoice
@@ -900,14 +691,21 @@ function TablePreferences() {
         label="Velomere Table hand"
         note={velomere === "left" ? "Left hand lifts the left side. The top card is still the one above." : "Right hand lifts the right side. The top card is still the one above."}
         value={velomere}
-        onChange={setVelomereHand}
+        onChange={setVelomere}
       />
     </div>
   );
 }
 
 function RoomThemes() {
-  const current = useSyncExternalStore(subscribeTheme, themeId, () => DEFAULT_THEME);
+  const saved = useSyncExternalStore(subscribeTheme, themeId, () => DEFAULT_THEME);
+  const [current, setCurrent] = useDraftValue("room-theme", saved, setThemeId);
+  useEffect(() => {
+    document.documentElement.dataset.theme = current;
+  }, [current]);
+  useEffect(() => () => {
+    document.documentElement.dataset.theme = themeId();
+  }, []);
   return (
     <div className="grid gap-3">
       {THEMES.map((theme) => {
@@ -917,7 +715,7 @@ function RoomThemes() {
             key={theme.id}
             type="button"
             aria-pressed={selected}
-            onClick={() => setThemeId(theme.id as ThemeId)}
+            onClick={() => setCurrent(theme.id as ThemeId)}
             className={`flex items-center gap-3 rounded-2xl border p-2 text-left ${selected ? "border-accent bg-surface" : "border-border"}`}
           >
             <img src={theme.table} alt="" className="h-16 w-24 shrink-0 rounded-xl object-cover" />
@@ -980,12 +778,64 @@ function InstallApp() {
 }
 
 export function SettingsPage() {
+  return (
+    <SettingsDraftProvider>
+      <SettingsBody />
+    </SettingsDraftProvider>
+  );
+}
+
+function SettingsBody() {
   const { user, isPending } = useCurrentUserState();
   const showBuiltTools = !isPending && isDeveloperEmail(user?.primaryEmail);
+  const session = useSettingsDraft();
+  const dirty = session?.dirty ?? false;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const bypass = useRef(false);
+  const blocker = useBlocker({
+    shouldBlockFn: () => !bypass.current && dirtyRef.current,
+    withResolver: true,
+    enableBeforeUnload: () => !bypass.current && dirtyRef.current,
+  });
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  useEffect(() => {
+    if (blocker.status === "blocked") setConfirmLeave(true);
+  }, [blocker.status]);
+  const stay = () => {
+    setConfirmLeave(false);
+    if (blocker.status === "blocked") blocker.reset?.();
+  };
+  const commit = async () => {
+    try {
+      await session?.commitAll();
+      toast("Settings saved.");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Some settings could not be saved.");
+    }
+  };
+  const leaveWith = async (kind: "commit" | "discard") => {
+    try {
+      if (kind === "commit") await session?.commitAll();
+      else session?.discardAll();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Some settings could not be saved.");
+      return;
+    }
+    setConfirmLeave(false);
+    bypass.current = true;
+    if (blocker.status === "blocked") blocker.proceed?.();
+  };
   return (
     <AppShell>
+      {dirty ? (
+        <div className="sticky top-[5.75rem] z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 border-b border-border bg-bg/95 px-4 py-3 backdrop-blur-sm">
+          <Button type="button" onClick={() => void commit()}>Commit changes</Button>
+          <Button type="button" variant="secondary" onClick={() => session?.discardAll()}>Discard changes</Button>
+        </div>
+      ) : null}
       <h1 className="font-display text-4xl">Settings</h1>
-      <p className="mt-2 text-sm text-subtle">Configuration and the tools that built the tables. Open a section when you need it.</p>
+      <p className="mt-2 text-sm text-subtle">Configuration and the tools that built the tables. Open a section when you need it. Changes wait until you commit them.</p>
       <div className="mt-6 grid gap-3">
         {showBuiltTools ? (
           <SettingsGroup
@@ -1104,7 +954,9 @@ export function SettingsPage() {
           >
             <EnterToSend />
             <ListenTimeout />
-            <JournalAccess />
+            <SilenceTimeout />
+            <HandsFree />
+            <JournalAccessSettings />
           </Section>
           <Section
             title="Solace Voice"
@@ -1113,10 +965,10 @@ export function SettingsPage() {
             <SolaceVoice />
           </Section>
           <Section
-            title="Google Drive"
-            summary="Automatic backups to a folder you choose, with an optional password. Restore from a file or from that folder."
+            title="Backups"
+            summary="Journal backups stay on this device unless you download them, save them to a folder, or connect Google Drive. A full library archive is still under Import & Export."
           >
-            <DriveSync />
+            <JournalBackup />
           </Section>
           <Section
             title="Import & Export"
@@ -1129,6 +981,19 @@ export function SettingsPage() {
           </Section>
         </SettingsGroup>
       </div>
+      <Dialog open={confirmLeave} onOpenChange={(next) => !next && stay()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Unsaved settings</DialogTitle>
+            <DialogDescription>These changes are not committed yet. Commit them, or discard them, before leaving.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={stay}>Stay</Button>
+            <Button type="button" variant="secondary" onClick={() => void leaveWith("discard")}>Discard changes</Button>
+            <Button type="button" onClick={() => void leaveWith("commit")}>Commit changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

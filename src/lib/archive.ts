@@ -255,7 +255,7 @@ export async function buildArchive(): Promise<Uint8Array> {
       }),
     }),
   );
-  files["manifest.json"] = strToU8(JSON.stringify({ kind: KIND, version: 1, decks: index }));
+  files["manifest.json"] = strToU8(JSON.stringify({ kind: KIND, version: 1, createdAt: new Date().toISOString(), decks: index }));
   return zipSync(files);
 }
 

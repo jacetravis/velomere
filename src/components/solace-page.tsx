@@ -2,11 +2,12 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useBlocker } from "@tanstack/react-router";
-import { ChevronDown, Mic, Square } from "lucide-react";
+import { ChevronDown, ChevronUp, Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { SolaceMarkdown } from "@/components/solace-markdown";
+import { SolacePresence, type PresenceMode } from "@/components/solace-presence";
 import { ArtZoom } from "@/components/art-zoom";
 import { MiniCard, VelomereBorder } from "@/components/tarot-card";
 import { Button } from "@/components/ui/button";
@@ -37,12 +38,15 @@ import {
   canHear,
   canSpeakAloud,
   enterSends,
+  handsFreeEnabled,
   hear,
   speakAloud,
   speakEnabled,
   rememberSpeak,
   stopSpeaking,
+  type SpokenMark,
 } from "@/lib/solace/speech";
+import { mayResume } from "@/lib/solace/voice-timing";
 import { cn } from "@/lib/utils";
 
 type WayBack =
@@ -116,14 +120,27 @@ export function SolacePage() {
   const [speakReplies, setSpeakReplies] = useState(speakEnabled);
   const enterToSend = enterSends();
   const [hearing, setHearing] = useState(false);
+  const [voicing, setVoicing] = useState(false);
+  const [spokenMark, setSpokenMark] = useState<SpokenMark | null>(null);
+  const [spokenLine, setSpokenLine] = useState("");
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  const [earStatus, setEarStatus] = useState("Idle");
   const endRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLFormElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
   const spokenRef = useRef(messages[messages.length - 1]?.id ?? "");
-  const speakNext = useRef(false);
-  const followVoice = useRef(true);
+  const handsFreeRef = useRef(false);
+  const pausedRef = useRef(false);
+  const speakingRef = useRef(false);
   const hearingRef = useRef(false);
   const resumeTimer = useRef(0);
   const startedListen = useRef(false);
+  const voiceGen = useRef(0);
+  const draftRef = useRef("");
+  const prefixRef = useRef("");
   const ear = useRef<{ stop: () => void; abort: () => void } | null>(null);
+  draftRef.current = draft;
+  handsFreeRef.current = handsFreeEnabled(user?.id ?? null);
   const back = wayBack(shared?.source ?? null, journalId, resumed === true);
   const canSpeak = resumed === true || Boolean(vowAt);
   const vowed = Boolean(vowAt);
@@ -139,6 +156,16 @@ export function SolacePage() {
     setCanUndo(false);
     busyRef.current = false;
     setSending(false);
+    voiceGen.current += 1;
+    window.clearTimeout(resumeTimer.current);
+    ear.current?.abort();
+    ear.current = null;
+    hearingRef.current = false;
+    speakingRef.current = false;
+    stopSpeaking();
+    setVoicing(false);
+    setHearing(false);
+    setEarStatus("Idle");
   }, [user?.id]);
 
   useEffect(() => {
@@ -150,6 +177,13 @@ export function SolacePage() {
     busyRef.current = false;
     setCanUndo(false);
     setSending(false);
+    voiceGen.current += 1;
+    window.clearTimeout(resumeTimer.current);
+    ear.current?.abort();
+    ear.current = null;
+    hearingRef.current = false;
+    setHearing(false);
+    setEarStatus("Idle");
   }, [threadKey]);
 
   useEffect(() => {
@@ -157,45 +191,120 @@ export function SolacePage() {
   }, [messages.length, sending]);
 
   useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      setKeyboardInset(Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)));
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
     return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hearing && keyboardInset === 0) return;
+    const frame = window.requestAnimationFrame(() => {
+      composerRef.current?.scrollIntoView({ block: "end", behavior: hearing ? "auto" : "smooth" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [draft, hearing, keyboardInset]);
+
+  const releaseKeyboard = () => {
+    boxRef.current?.blur();
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body) active.blur();
+  };
+
+  useEffect(() => {
+    const onHide = () => {
+      if (!document.hidden) return;
+      voiceGen.current += 1;
+      window.clearTimeout(resumeTimer.current);
+      ear.current?.abort();
+      ear.current = null;
+      hearingRef.current = false;
+      speakingRef.current = false;
+      stopSpeaking();
+      setVoicing(false);
+      setHearing(false);
+      setEarStatus("Paused");
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      voiceGen.current += 1;
       window.clearTimeout(resumeTimer.current);
       stopSpeaking();
+      setVoicing(false);
       ear.current?.abort();
     };
   }, []);
 
-  const resumeListening = () => {
+  const resumeListening = (token: number) => {
     window.clearTimeout(resumeTimer.current);
     resumeTimer.current = window.setTimeout(() => {
-      if (!followVoice.current || busyRef.current || hearingRef.current) return;
+      if (
+        !mayResume({
+          enabled: handsFreeRef.current && !pausedRef.current,
+          token,
+          liveToken: voiceGen.current,
+          visible: !document.hidden,
+          authorized: canSpeak,
+          busy: busyRef.current,
+          speaking: speakingRef.current,
+          listening: hearingRef.current,
+        })
+      ) {
+        return;
+      }
       openEar(false);
     }, 300);
   };
 
   const openEar = (manual: boolean) => {
-    if (hearingRef.current || ear.current || busyRef.current || !canSpeak) return;
+    if (hearingRef.current || ear.current || busyRef.current || speakingRef.current || !canSpeak || document.hidden) return;
+    releaseKeyboard();
+    const token = voiceGen.current;
+    const accountAtStart = accountRef.current;
+    prefixRef.current = draftRef.current.trim();
     const recognition = hear(
       (text, final) => {
-        setDraft(text);
-        if (!final || !text) return;
-        setDraft("");
-        void send(text);
+        if (voiceGen.current !== token || accountRef.current !== accountAtStart) return;
+        const combined = [prefixRef.current, text].filter(Boolean).join(" ").trim();
+        setDraft(combined);
+        if (!final) return;
+        if (!combined) return;
+        void send(combined);
       },
       (reason) => {
-        ear.current = null;
+        if (ear.current === recognition) ear.current = null;
         hearingRef.current = false;
         setHearing(false);
-        if (reason === "error" && manual) {
-          followVoice.current = false;
-          toast(canHear() ? "The microphone didn't open." : "This browser can't hear you yet.");
+        if (reason === "error") {
+          pausedRef.current = true;
+          setEarStatus("Microphone unavailable");
+          if (manual) toast(canHear() ? "The microphone didn't open." : "This browser can't hear you yet.");
+          return;
         }
+        if (reason === "idle") setEarStatus("Idle");
+        else if (reason === "closed") setEarStatus(pausedRef.current ? "Paused" : "Idle");
+        else setEarStatus("Idle");
+      },
+      () => voiceGen.current === token && accountRef.current === accountAtStart && !document.hidden,
+      (phase) => {
+        if (voiceGen.current !== token) return;
+        const next = phase.mode === "silence" ? `Sending in ${Math.max(0, phase.remainingMs / 1000).toFixed(1)}s` : "Listening";
+        setEarStatus((current) => (current === next ? current : next));
       },
     );
     if (!recognition) {
-      if (manual) {
-        followVoice.current = false;
-        toast(canHear() ? "The microphone didn't open." : "This browser can't hear you yet.");
-      }
+      pausedRef.current = true;
+      setEarStatus("Microphone unavailable");
+      if (manual) toast(canHear() ? "The microphone didn't open." : "This browser can't hear you yet.");
       return;
     }
     ear.current = recognition;
@@ -205,38 +314,51 @@ export function SolacePage() {
 
   const listen = () => {
     if (hearingRef.current) {
-      followVoice.current = false;
+      pausedRef.current = true;
+      setEarStatus("Paused");
+      voiceGen.current += 1;
       window.clearTimeout(resumeTimer.current);
       ear.current?.abort();
       return;
     }
-    followVoice.current = true;
+    pausedRef.current = false;
     stopSpeaking();
+    setVoicing(false);
+    speakingRef.current = false;
     openEar(true);
   };
 
   useEffect(() => {
     if (!canSpeak || startedListen.current) return;
     startedListen.current = true;
-    if (followVoice.current) openEar(false);
+    if (handsFreeRef.current && !pausedRef.current) openEar(false);
   }, [canSpeak]);
 
   useEffect(() => {
     const last = messages[messages.length - 1];
     if (!last || last.role !== "assistant" || spokenRef.current === last.id) return;
-    if (!speakNext.current) {
-      spokenRef.current = last.id;
-      return;
-    }
-    speakNext.current = false;
     spokenRef.current = last.id;
+    const token = voiceGen.current;
     if (speakReplies && canSpeakAloud()) {
-      speakAloud(last.content, () => {
-        if (followVoice.current) resumeListening();
-      });
+      speakingRef.current = true;
+      setVoicing(true);
+      setSpokenLine(last.content);
+      setSpokenMark(null);
+      setEarStatus("Speaking");
+      speakAloud(
+        last.content,
+        () => {
+          speakingRef.current = false;
+          setVoicing(false);
+          if (voiceGen.current !== token || pausedRef.current) return;
+          if (handsFreeRef.current) resumeListening(token);
+          else setEarStatus("Idle");
+        },
+        setSpokenMark,
+      );
       return;
     }
-    if (followVoice.current) resumeListening();
+    if (handsFreeRef.current && !pausedRef.current) resumeListening(token);
   }, [messages, speakReplies]);
 
   const liveOperation = (): PendingOperation => ({
@@ -268,8 +390,12 @@ export function SolacePage() {
     const note = (spoken ?? draft).trim();
     const state = useSolace.getState();
     if (!note || sending || busyRef.current || !(state.resumed || state.vowAt)) return;
+    voiceGen.current += 1;
     ear.current?.abort();
     stopSpeaking();
+    setVoicing(false);
+    speakingRef.current = false;
+    setEarStatus("Sending");
     undoRef.current = null;
     setCanUndo(false);
     busyRef.current = true;
@@ -303,13 +429,14 @@ export function SolacePage() {
       });
       if (settled.status !== "commit") {
         if (settled.reason === "invalid") toast("The reply was quiet. Nothing was added.");
+        if (operation.id === opRef.current) setDraft(note);
         return;
       }
-      speakNext.current = speakReplies;
       pushTurn("assistant", settled.messages[settled.messages.length - 1]?.content ?? reply.text, "Solace");
     } catch (err) {
       if (operation.id !== opRef.current) return;
       toast(err instanceof Error ? err.message : "Couldn’t answer just now.");
+      setDraft(note);
     } finally {
       if (operation.id === opRef.current) {
         busyRef.current = false;
@@ -323,7 +450,11 @@ export function SolacePage() {
     busyRef.current = true;
     const operation = beginOperation();
     setSending(true);
+    voiceGen.current += 1;
+    ear.current?.abort();
     stopSpeaking();
+    setVoicing(false);
+    speakingRef.current = false;
     const sitting = useSolace.getState().shared;
     const lastUser = [...proposed].reverse().find((turn) => turn.role === "user")?.content;
     try {
@@ -349,7 +480,6 @@ export function SolacePage() {
       if (settled.status !== "commit") return settled.reason;
       undoRef.current = original;
       setCanUndo(true);
-      speakNext.current = speakReplies;
       setMessages(settled.messages);
       revisionRef.current += 1;
       setMenuId(null);
@@ -386,6 +516,7 @@ export function SolacePage() {
     const index = current.findIndex((item) => item.id === id);
     if (index < 0 || current[index]?.role !== "user") return;
     stopSpeaking();
+    setVoicing(false);
     opRef.current += 1;
     revisionRef.current += 1;
     undoRef.current = null;
@@ -592,8 +723,11 @@ export function SolacePage() {
     if (blocker.status === "blocked") setConfirmLeave(true);
   }, [blocker.status]);
 
+  const presence: PresenceMode = sending ? "thinking" : voicing ? "speaking" : hearing ? "listening" : "hidden";
+
   return (
     <AppShell>
+      <SolacePresence mode={presence} line={spokenLine} mark={spokenMark} />
       <div>
         <h1 className="font-display text-4xl font-medium tracking-tight">Solace</h1>
         {settled ? (
@@ -749,7 +883,22 @@ export function SolacePage() {
                         type="button"
                         className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40"
                         disabled={!canSpeakAloud()}
-                        onClick={() => speakAloud(turn.content)}
+                        onClick={() => {
+                          voiceGen.current += 1;
+                          ear.current?.abort();
+                          speakingRef.current = true;
+                          setVoicing(true);
+                          setSpokenLine(turn.content);
+                          setSpokenMark(null);
+                          speakAloud(
+                            turn.content,
+                            () => {
+                              speakingRef.current = false;
+                              setVoicing(false);
+                            },
+                            setSpokenMark,
+                          );
+                        }}
                       >
                         Read aloud
                       </button>
@@ -767,7 +916,7 @@ export function SolacePage() {
             </div>
           );
         })}
-        {sending ? <p className="text-sm text-subtle">Solace is listening…</p> : null}
+        {sending ? <p className="sr-only">Solace is considering your message.</p> : null}
         {canUndo ? (
           <button type="button" className="text-sm text-subtle underline underline-offset-4 disabled:opacity-40" disabled={sending} onClick={restorePrevious}>
             Restore previous version
@@ -777,13 +926,26 @@ export function SolacePage() {
       </div>
 
       <form
-        className="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-border bg-bg/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm"
+        ref={composerRef}
+        className="sticky bottom-0 z-20 -mx-4 mt-6 scroll-mb-6 border-t border-border bg-bg/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm"
+        style={keyboardInset > 0 ? { transform: `translateY(-${keyboardInset}px)` } : undefined}
         onSubmit={(event) => {
           event.preventDefault();
           void send();
         }}
       >
+        <div className="mb-2 flex justify-end">
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          >
+            <ChevronUp className="size-3.5" />
+            Top
+          </button>
+        </div>
         <Textarea
+          ref={boxRef}
           value={draft}
           maxLength={NOTE_LIMIT}
           rows={3}
@@ -791,6 +953,20 @@ export function SolacePage() {
           placeholder="Write to Solace"
           aria-label="Write to Solace"
           disabled={!canSpeak || sending}
+          readOnly={hearing}
+          inputMode={hearing ? "none" : "text"}
+          onPointerDown={(event) => {
+            if (!hearing) return;
+            event.preventDefault();
+            boxRef.current?.blur();
+          }}
+          onFocus={() => {
+            if (hearing) {
+              boxRef.current?.blur();
+              return;
+            }
+            window.setTimeout(() => composerRef.current?.scrollIntoView({ block: "end" }), 280);
+          }}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (!enterToSend || event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -823,6 +999,7 @@ export function SolacePage() {
               {hearing ? <Square className="size-3.5" /> : <Mic className="size-3.5" />}
               {hearing ? "Listening" : "Speak"}
             </button>
+            <span className={cn("text-sm tabular-nums", earStatus.startsWith("Sending") ? "text-fg" : "text-xs text-subtle")}>{earStatus}</span>
             <label className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-sm text-fg/80">
               Read aloud
               <Switch
@@ -832,7 +1009,11 @@ export function SolacePage() {
                 onCheckedChange={(on) => {
                   setSpeakReplies(on);
                   rememberSpeak(on);
-                  if (!on) stopSpeaking();
+                  if (!on) {
+                    stopSpeaking();
+                    setVoicing(false);
+                    speakingRef.current = false;
+                  }
                 }}
               />
             </label>

@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { appendTranscript, clampSeconds, decideVoice, mayResume, speechHasEnded, transcriptText } from "./voice-timing.ts";
+
+const voice = (options: Partial<Parameters<typeof decideVoice>[0]> = {}) => decideVoice({ now: 0, startedAt: 0, ...options });
+
+test("a finished phrase sends after silence, not after the full listen window", () => {
+  assert.deepEqual(voice({ now: 4000, startedAt: 0, lastActivityAt: 2000, hasTranscript: true }), { action: "wait", due: 5000 });
+  assert.equal(voice({ now: 5000, startedAt: 0, lastActivityAt: 2000, hasTranscript: true }).action, "send");
+});
+
+test("late utterance waits three seconds after activity", () => {
+  assert.deepEqual(voice({ now: 10000, startedAt: 0, lastActivityAt: 9000, hasTranscript: true }), { action: "wait", due: 12000 });
+});
+
+test("sends once due", () => {
+  assert.equal(voice({ now: 12000, startedAt: 0, lastActivityAt: 9000, hasTranscript: true }).action, "send");
+});
+
+test("unchanged transcript does not end active speech", () => {
+  assert.equal(voice({ now: 20000, startedAt: 0, lastActivityAt: 1000, hasTranscript: true, speechActive: true }).action, "wait-for-activity-end");
+});
+
+test("empty speech session expires without sending", () => {
+  assert.equal(voice({ now: 10000, startedAt: 0 }).action, "idle");
+});
+
+test("cancelled session never sends", () => {
+  assert.equal(voice({ now: 20000, startedAt: 0, lastActivityAt: 1000, hasTranscript: true, active: false }).action, "cancel");
+});
+
+test("blank timing preference uses default", () => {
+  assert.equal(clampSeconds("", 10, 1, 120), 10);
+});
+
+test("voice time bounds", () => {
+  assert.equal(clampSeconds(200, 10, 1, 120), 120);
+});
+
+test("resume is independent of TTS, but gated by session and authorization", () => {
+  const ready = { enabled: true, token: 1, liveToken: 1, visible: true, authorized: true, busy: false, speaking: false, listening: false };
+  assert.equal(mayResume(ready), true);
+  for (const key of ["enabled", "visible", "authorized"] as const) assert.equal(mayResume({ ...ready, [key]: false }), false);
+  for (const key of ["busy", "speaking", "listening"] as const) assert.equal(mayResume({ ...ready, [key]: true }), false);
+  assert.equal(mayResume({ ...ready, liveToken: 2 }), false);
+});
+
+test("a stuck speech flag expires after the silence window", () => {
+  assert.equal(speechHasEnded(true, 1000, 3999, 3000), false);
+  assert.equal(speechHasEnded(true, 1000, 4000, 3000), true);
+  assert.equal(speechHasEnded(false, 1000, 1000, 3000), true);
+});
+
+test("repeated words stay in the transcript", () => {
+  const parts = appendTranscript(appendTranscript([], "hello hello"), "hello");
+  assert.equal(transcriptText(parts), "hello hello hello");
+});

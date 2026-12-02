@@ -1,5 +1,6 @@
 import { accessChange, parseJournalAccess } from "@/lib/solace/journal-context";
 import { useJournal } from "@/lib/journal/store";
+import { appendTranscript, clampSeconds, decideVoice, speechHasEnded, transcriptText } from "@/lib/solace/voice-timing";
 
 const ENTER_KEY = "solace-enter-send";
 const JOURNAL_LEGACY_KEY = "solace-journal-access";
@@ -7,11 +8,15 @@ const VOICE_KEY = "solace-spoken-voice";
 const SPEAK_KEY = "solace-speak-replies";
 const RATE_KEY = "solace-speak-rate";
 const LISTEN_KEY = "solace-listen-seconds";
+const SILENCE_KEY = "solace-silence-seconds";
+const HANDS_FREE_KEY = "solace-hands-free";
 
 export const LISTEN_SECONDS_DEFAULT = 10;
 export const LISTEN_SECONDS_MIN = 1;
 export const LISTEN_SECONDS_MAX = 120;
-export const SILENCE_TO_SEND_SECONDS = 3;
+export const SILENCE_SECONDS_DEFAULT = 6;
+export const SILENCE_SECONDS_MIN = 1;
+export const SILENCE_SECONDS_MAX = 15;
 
 export const JOURNAL_ACCESS_KEYS = ["card", "dream", "ritual", "solace"] as const;
 export type JournalAccessKey = (typeof JOURNAL_ACCESS_KEYS)[number];
@@ -160,20 +165,36 @@ export function rememberRate(rate: number) {
 }
 
 export function clampListenSeconds(value: unknown) {
-  const raw = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(raw)) return LISTEN_SECONDS_DEFAULT;
-  return Math.min(LISTEN_SECONDS_MAX, Math.max(LISTEN_SECONDS_MIN, Math.round(raw)));
+  return clampSeconds(value, LISTEN_SECONDS_DEFAULT, LISTEN_SECONDS_MIN, LISTEN_SECONDS_MAX);
 }
 
 export function listenSeconds() {
   if (typeof window === "undefined") return LISTEN_SECONDS_DEFAULT;
-  const stored = window.localStorage.getItem(LISTEN_KEY);
-  if (stored == null || stored.trim() === "") return LISTEN_SECONDS_DEFAULT;
-  return clampListenSeconds(stored);
+  return clampListenSeconds(window.localStorage.getItem(LISTEN_KEY));
 }
 
 export function rememberListenSeconds(seconds: number) {
   window.localStorage.setItem(LISTEN_KEY, String(clampListenSeconds(seconds)));
+}
+
+export function silenceSeconds() {
+  if (typeof window === "undefined") return SILENCE_SECONDS_DEFAULT;
+  return clampSeconds(window.localStorage.getItem(SILENCE_KEY), SILENCE_SECONDS_DEFAULT, SILENCE_SECONDS_MIN, SILENCE_SECONDS_MAX);
+}
+
+export function rememberSilenceSeconds(seconds: number) {
+  const next = clampSeconds(seconds, SILENCE_SECONDS_DEFAULT, SILENCE_SECONDS_MIN, SILENCE_SECONDS_MAX);
+  window.localStorage.setItem(SILENCE_KEY, String(next));
+}
+
+export function handsFreeEnabled(accountId: string | null) {
+  if (typeof window === "undefined" || !accountId) return false;
+  return window.localStorage.getItem(`${HANDS_FREE_KEY}:${accountId}`) === "on";
+}
+
+export function rememberHandsFree(accountId: string | null, on: boolean) {
+  if (!accountId) return;
+  window.localStorage.setItem(`${HANDS_FREE_KEY}:${accountId}`, on ? "on" : "off");
 }
 
 export function isElevenVoice(voice: { name?: string; voiceURI?: string; lang?: string }) {
@@ -193,6 +214,11 @@ export function canSpeakAloud() {
 }
 
 export function stopSpeaking() {
+  speakGeneration += 1;
+  window.clearTimeout(speakTimer);
+  window.clearTimeout(wordTimer);
+  speakTimer = 0;
+  wordTimer = 0;
   window.speechSynthesis?.cancel();
 }
 
@@ -203,13 +229,50 @@ export function voiceKey(voice: { name?: string; voiceURI?: string; lang?: strin
 }
 
 let speakTimer = 0;
+let wordTimer = 0;
+let speakGeneration = 0;
 
-export function speakAloud(text: string, onEnd?: () => void) {
+export type SpokenMark = {
+  kind: "word" | "sentence";
+  word: string;
+  sentence: string;
+};
+
+function sentenceAround(line: string, index: number) {
+  let start = 0;
+  const from = Math.max(0, Math.min(index, line.length));
+  for (let i = from - 1; i >= 0; i -= 1) {
+    if (".!?\n".includes(line[i] ?? "")) {
+      start = i + 1;
+      break;
+    }
+  }
+  let end = line.length;
+  for (let i = from; i < line.length; i += 1) {
+    if (".!?\n".includes(line[i] ?? "")) {
+      end = i + 1;
+      break;
+    }
+  }
+  return line.slice(start, end).trim() || line.trim();
+}
+
+function wordAt(line: string, index: number) {
+  return line.slice(index).match(/^\s*(\S+)/)?.[1] ?? "";
+}
+
+export function speakAloud(
+  text: string,
+  onEnd?: () => void,
+  onBoundary?: (mark: SpokenMark) => void,
+  preview?: { rate?: number; voice?: string },
+) {
   if (!canSpeakAloud()) return;
   const line = plainSpeech(text).slice(0, 3500);
   if (!line) return;
+  const generation = ++speakGeneration;
   const synth = window.speechSynthesis;
-  const saved = rememberedVoice();
+  const saved = preview?.voice ?? rememberedVoice();
   const voices = deviceVoices();
   const voice = saved === "eleven" ? voices.find(isElevenVoice) : voices.find((item) => voiceKey(item) === saved);
   const uttered = new SpeechSynthesisUtterance(line);
@@ -217,14 +280,48 @@ export function speakAloud(text: string, onEnd?: () => void) {
     uttered.voice = voice;
     uttered.lang = (voice.lang || "en-US").replace(/_/g, "-");
   }
-  uttered.rate = spokenRate();
-  uttered.onend = () => onEnd?.();
-  uttered.onerror = () => onEnd?.();
+  uttered.rate = preview?.rate ?? spokenRate();
+  uttered.onend = () => {
+    if (generation === speakGeneration) onEnd?.();
+  };
+  uttered.onerror = () => {
+    if (generation === speakGeneration) onEnd?.();
+  };
+  uttered.onboundary = (event) => {
+    if (generation !== speakGeneration) return;
+    window.clearTimeout(wordTimer);
+    wordTimer = 0;
+    const start = event.charIndex ?? 0;
+    const heard = event.charLength ? line.slice(start, start + event.charLength).trim() : wordAt(line, start);
+    const kind = event.name === "sentence" ? "sentence" : "word";
+    onBoundary?.({ kind, word: heard, sentence: sentenceAround(line, start) });
+  };
+  const words = line.split(/\s+/).filter(Boolean);
+  let index = 0;
+  let cursor = 0;
+  const step = Math.max(140, Math.round(320 / uttered.rate));
+  const pump = () => {
+    if (generation !== speakGeneration) return;
+    const word = words[index] ?? "";
+    const at = word ? line.indexOf(word, cursor) : cursor;
+    const from = at >= 0 ? at : cursor;
+    onBoundary?.({
+      kind: /[.!?]$/.test(word) ? "sentence" : "word",
+      word,
+      sentence: sentenceAround(line, from),
+    });
+    cursor = from + Math.max(word.length, 1);
+    index += 1;
+    if (index < words.length) wordTimer = window.setTimeout(pump, step);
+  };
   window.clearTimeout(speakTimer);
+  window.clearTimeout(wordTimer);
   synth.cancel();
   speakTimer = window.setTimeout(() => {
+    if (generation !== speakGeneration) return;
     synth.speak(uttered);
     if (synth.paused) synth.resume();
+    wordTimer = window.setTimeout(pump, step);
   }, 120);
 }
 
@@ -234,6 +331,7 @@ export function openVoiceDownload() {
   window.location.href = "intent:#Intent;action=com.android.settings.TTS_SETTINGS;end";
   return true;
 }
+
 type Heard = { transcript: string };
 type HeardResult = { isFinal: boolean; 0: Heard };
 type HeardEvent = { resultIndex: number; results: ArrayLike<HeardResult> };
@@ -245,18 +343,12 @@ type Listener = {
   onresult: ((event: HeardEvent) => void) | null;
   onerror: ((event: { error?: string }) => void) | null;
   onend: (() => void) | null;
+  onspeechstart: (() => void) | null;
+  onspeechend: (() => void) | null;
   start: () => void;
   stop: () => void;
   abort: () => void;
 };
-
-function joinedSpeech(base: string, extra: string) {
-  const left = base.replace(/\s+/g, " ").trim();
-  const right = extra.replace(/\s+/g, " ").trim();
-  if (!right) return left;
-  if (!left || right.startsWith(left) || left.endsWith(right)) return right.startsWith(left) ? right : left;
-  return `${left} ${right}`;
-}
 
 export function canHear() {
   if (typeof window === "undefined") return false;
@@ -265,32 +357,45 @@ export function canHear() {
 }
 
 export type HearEnd = "idle" | "sent" | "error" | "closed";
+export type HearPhase = { mode: "waiting" | "hearing" | "silence"; remainingMs: number };
 
-export function hear(onText: (text: string, final: boolean) => void, onEnd: (reason: HearEnd) => void) {
+const HEAR_RETRIES = 3;
+
+export function hear(
+  onText: (text: string, final: boolean) => void,
+  onEnd: (reason: HearEnd) => void,
+  isLive: () => boolean = () => true,
+  onPhase?: (phase: HearPhase) => void,
+) {
   const host = window as Window & { SpeechRecognition?: new () => Listener; webkitSpeechRecognition?: new () => Listener };
   const Ctor = host.SpeechRecognition || host.webkitSpeechRecognition;
   if (!Ctor) return null;
-  const idleWait = listenSeconds() * 1000;
-  const silenceWait = SILENCE_TO_SEND_SECONDS * 1000;
-  const startedAt = Date.now();
+  const minimumMs = listenSeconds() * 1000;
+  const silenceMs = silenceSeconds() * 1000;
+  const startedAt = performance.now();
   let stopped = false;
-  let spoke = false;
-  let committed = "";
-  let current = "";
+  let parts: string[] = [];
+  let interim = "";
+  let sessionFinals: string[] = [];
+  let lastActivityAt: number | null = null;
+  let speechActive = false;
   let session: Listener | null = null;
-  let idle = 0;
-  let silence = 0;
+  let timer = 0;
+  let clock = 0;
   let restart = 0;
+  let startFailures = 0;
+  let quietEnds = 0;
+  let sessionStartedAt = 0;
 
-  const heardNow = () => joinedSpeech(committed, current);
+  const display = () => transcriptText([...parts, ...sessionFinals, interim]);
 
   const finish = (reason: HearEnd) => {
     if (stopped) return;
     stopped = true;
-    window.clearTimeout(idle);
-    window.clearTimeout(silence);
+    window.clearTimeout(timer);
     window.clearTimeout(restart);
-    const heard = heardNow();
+    window.clearInterval(clock);
+    const heard = display();
     const live = session;
     session = null;
     try {
@@ -298,32 +403,86 @@ export function hear(onText: (text: string, final: boolean) => void, onEnd: (rea
     } catch {
       /* The browser already closed this session. */
     }
+    if (!isLive()) {
+      onEnd("closed");
+      return;
+    }
     if (reason === "sent" && heard) onText(heard, true);
     onEnd(reason);
   };
 
+  const arm = () => {
+    window.clearTimeout(timer);
+    if (stopped) return;
+    const now = performance.now();
+    if (speechHasEnded(speechActive, lastActivityAt, now, silenceMs)) speechActive = false;
+    const heard = Boolean(display());
+    const decision = decideVoice({
+      now,
+      startedAt,
+      lastActivityAt,
+      hasTranscript: heard,
+      speechActive,
+      minimumMs,
+      silenceMs,
+      active: isLive(),
+    });
+    if (onPhase) {
+      if (!heard) onPhase({ mode: "waiting", remainingMs: Math.max(0, startedAt + minimumMs - now) });
+      else if (speechActive) onPhase({ mode: "hearing", remainingMs: silenceMs });
+      else onPhase({ mode: "silence", remainingMs: Math.max(0, (lastActivityAt ?? now) + silenceMs - now) });
+    }
+    if (!isLive() || decision.action === "cancel") {
+      finish("closed");
+      return;
+    }
+    if (decision.action === "send") finish("sent");
+    else if (decision.action === "idle") finish("idle");
+    else if (decision.action === "wait") timer = window.setTimeout(arm, Math.max(40, decision.due - now));
+    else {
+      const due = (lastActivityAt ?? now) + silenceMs;
+      timer = window.setTimeout(arm, Math.max(40, due - now));
+    }
+  };
+
   const begin = () => {
-    if (stopped) return false;
+    if (stopped || !isLive()) return false;
     const recognition = new Ctor();
+    sessionStartedAt = performance.now();
     recognition.lang = "en-US";
     recognition.interimResults = true;
     recognition.continuous = true;
-    recognition.onresult = (event) => {
+    recognition.onspeechstart = () => {
       if (stopped) return;
-      let piece = "";
+      speechActive = true;
+      if (!display() && lastActivityAt == null) lastActivityAt = performance.now();
+      arm();
+    };
+    recognition.onspeechend = () => {
+      if (stopped) return;
+      speechActive = false;
+      if (lastActivityAt == null) lastActivityAt = performance.now();
+      arm();
+    };
+    recognition.onresult = (event) => {
+      if (stopped || !isLive()) return;
+      const finals: string[] = [];
+      let nextInterim = "";
       for (let index = 0; index < event.results.length; index += 1) {
-        piece += `${event.results[index]?.[0]?.transcript ?? ""} `;
+        const text = event.results[index]?.[0]?.transcript ?? "";
+        if (event.results[index]?.isFinal) finals.push(text);
+        else nextInterim = text;
       }
-      const before = heardNow();
-      current = piece.trim();
-      const heard = heardNow();
-      if (!heard || heard === before) return;
-      spoke = true;
-      window.clearTimeout(idle);
-      onText(heard, false);
-      window.clearTimeout(silence);
-      const remaining = Math.max(0, idleWait - (Date.now() - startedAt));
-      silence = window.setTimeout(() => finish("sent"), Math.max(silenceWait, remaining));
+      const before = display();
+      sessionFinals = finals;
+      interim = nextInterim;
+      const heard = display();
+      if (heard !== before || lastActivityAt == null) lastActivityAt = performance.now();
+      quietEnds = 0;
+      if (nextInterim.trim()) speechActive = true;
+      else speechActive = false;
+      if (heard) onText(heard, false);
+      arm();
     };
     recognition.onerror = (event) => {
       if (stopped) return;
@@ -332,11 +491,28 @@ export function hear(onText: (text: string, final: boolean) => void, onEnd: (rea
     };
     recognition.onend = () => {
       if (stopped) return;
-      if (current) {
-        committed = heardNow();
-        current = "";
+      const added = Boolean(sessionFinals.length || interim.trim());
+      if (added) {
+        parts = appendTranscript(parts, transcriptText([...sessionFinals, interim]));
+        sessionFinals = [];
+        interim = "";
+        quietEnds = 0;
+      } else if (performance.now() - sessionStartedAt < 500) quietEnds += 1;
+      speechActive = false;
+      if (!isLive()) {
+        finish("closed");
+        return;
       }
-      restart = window.setTimeout(begin, 200);
+      arm();
+      if (stopped) return;
+      if (quietEnds >= 6) return;
+      restart = window.setTimeout(() => {
+        if (stopped) return;
+        if (!begin()) {
+          startFailures += 1;
+          if (startFailures >= HEAR_RETRIES) finish(display() ? "sent" : "error");
+        }
+      }, 200);
     };
     session = recognition;
     try {
@@ -347,16 +523,13 @@ export function hear(onText: (text: string, final: boolean) => void, onEnd: (rea
     }
   };
 
-  idle = window.setTimeout(() => {
-    if (!spoke) finish("idle");
-  }, idleWait);
-  if (!begin()) {
-    stopped = true;
-    window.clearTimeout(idle);
-    return null;
-  }
+  if (!begin()) return null;
+  clock = window.setInterval(() => {
+    if (!stopped) arm();
+  }, 100);
+  arm();
   return {
-    stop: () => finish("sent"),
+    stop: () => finish("closed"),
     abort: () => finish("closed"),
   };
 }
