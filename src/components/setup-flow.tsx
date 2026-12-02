@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { SettingsRestorePanel, SettingsSavePanel } from "@/components/settings-portability";
 import { AI_CAPABILITIES, PROVENANCE_NOTE, REVOCATION_LIMIT, UNAFFECTED_WHEN_AI_OFF } from "@/lib/ai/inventory";
 import { aiSnapshot, commitAiChoice, deferSetup, retryConsentSave, useAiConsent, useSetupRequired } from "@/lib/ai/client";
-import { requestTutorial } from "@/lib/tutorials/progress";
+import { requestTutorial, setAutoWelcomeBlocked, updateTutorialProgress, dismissWelcome } from "@/lib/tutorials/progress";
 
 function Learn() {
   return (
@@ -48,6 +48,12 @@ export function SetupFlow() {
   useEffect(() => {
     heading.current?.focus();
   }, [step]);
+
+  useEffect(() => {
+    if (step === "done") setAutoWelcomeBlocked(true);
+  }, [step]);
+
+  useEffect(() => () => setAutoWelcomeBlocked(false), []);
 
   if (!needed && !celebrating) return null;
 
@@ -132,8 +138,8 @@ export function SetupFlow() {
           <>
             <h1 ref={heading} tabIndex={-1} className="font-display text-4xl outline-none">The room is yours.</h1>
             <p className="text-sm leading-relaxed text-subtle">You can look around with the welcome guide, or go straight to the table.</p>
-            <Button type="button" variant="secondary" onClick={() => { requestTutorial("welcome"); setCelebrating(false); }}>Show the welcome guide</Button>
-            <Button type="button" variant="ghost" onClick={() => setCelebrating(false)}>Enter the Threshold</Button>
+            <Button type="button" variant="secondary" onClick={() => { setAutoWelcomeBlocked(false); requestTutorial("welcome"); setCelebrating(false); }}>Show the welcome guide</Button>
+            <Button type="button" variant="ghost" onClick={() => { updateTutorialProgress((current) => dismissWelcome(current)); setAutoWelcomeBlocked(false); setCelebrating(false); }}>Enter the Threshold</Button>
           </>
         ) : null}
       </div>

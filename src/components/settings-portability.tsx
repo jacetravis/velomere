@@ -1,11 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { commitAiChoice, useAiConsent } from "@/lib/ai/client";
+import { aiSnapshot, commitAiChoice, useAiConsent } from "@/lib/ai/client";
 import { applyNonAiSettings } from "@/lib/ai/apply-settings";
 import {
   completedSettingsDocument,
@@ -18,7 +18,7 @@ import {
   type SettingsPreview,
 } from "@/lib/ai/consent";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { bytesEqual } from "@/lib/backup/bytes";
+import { describeWrite, operationCancelled } from "@/lib/backup/bytes";
 import { archiveIsEncrypted, decryptArchive, encryptArchive } from "@/lib/backup/crypto";
 import {
   classifyBackupName,
@@ -33,12 +33,12 @@ import {
   type DriveFile,
 } from "@/lib/backup/drive";
 import { backupPrefs, rememberBackupPrefs } from "@/lib/backup/prefs";
-import { accountGenerationNow, assertSettingsJob, finishJob, startSettingsJob } from "@/lib/backup/run";
+import { accountGenerationNow, assertSettingsJob, checkedReadBack, commitWhenFresh, continueInspection, finishJob, startSettingsJob, type SettingsJob } from "@/lib/backup/run";
 import { CATALOG_VERSION } from "@/lib/cards/catalog-version";
 import type { DeckRecord } from "@/lib/cards/server";
 import { libraryReadyFor } from "@/lib/journal/ready";
 import { useJournal } from "@/lib/journal/store";
-import { commitJournalPlan, planJournalRestore, readBackupPayload } from "@/lib/journal/snapshot";
+import { journalRevision, commitJournalPlan, planJournalRestore, readBackupPayload } from "@/lib/journal/snapshot";
 import { categories } from "@/lib/journal/restore-plan";
 import { atmospherePrefs } from "@/lib/solace/atmosphere";
 import { enterSends, handsFreeEnabled, journalAccess, listenSeconds, silenceSeconds, speakEnabled, spokenRate } from "@/lib/solace/speech";
@@ -159,7 +159,10 @@ type Binding = {
   consentRevision: number;
   fingerprint: string;
   fileKey: string;
+  journalRevision: string;
 };
+
+type InspectionSnap = { fileKey: string; password: string; journalRevision: string; consentRevision: number };
 
 function useDeckReader() {
   const client = useQueryClient();
@@ -174,6 +177,7 @@ export function SettingsSavePanel({ purpose = "settings", onFinished }: { purpos
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingSetup, setPendingSetup] = useState<"device" | "drive" | null>(null);
+  const [pendingOwner, setPendingOwner] = useState<{ accountId: string; generation: number } | null>(null);
 
   const liveAi = (): SettingsDocument["settings"]["ai"] => ({
     state: consent.record?.state ?? "unchosen",
@@ -183,15 +187,20 @@ export function SettingsSavePanel({ purpose = "settings", onFinished }: { purpos
     backupChoice: consent.record?.backupChoice ?? "pending",
   });
 
-  const commitSetup = async (choice: "device" | "drive") => {
-    const state = consent.record?.state;
+  const commitSetup = async (choice: "device" | "drive", job: { accountId: string; token: number; generation: number }) => {
+    assertSettingsJob(job);
+    const live = aiSnapshot();
+    if (live.userId !== job.accountId) throw new Error("This was cancelled because the account changed.");
+    const state = live.record?.state;
     if (state !== "enabled" && state !== "disabled") throw new Error("Choose AI before saving setup.");
     await commitAiChoice({
       state,
-      expectedRevision: consent.record?.revision ?? 0,
+      expectedRevision: live.record?.revision ?? 0,
       backupChoice: choice,
       setupComplete: true,
+      expectedAccount: job.accountId,
     });
+    assertSettingsJob(job);
   };
 
   const run = async (choice: "device" | "drive") => {
@@ -217,13 +226,15 @@ export function SettingsSavePanel({ purpose = "settings", onFinished }: { purpos
       if (choice === "device") {
         download(bytes, "threshold-settings.zip");
         try {
-          await commitSetup("device");
+          await commitSetup("device", job);
           assertSettingsJob(job);
           setPendingSetup(null);
           const message = "Download started. This does not confirm the file landed on the device. Setup was marked complete.";
           toast(message);
           onFinished?.(message);
         } catch (error) {
+          if (operationCancelled(error)) throw error;
+          setPendingOwner({ accountId: job.accountId, generation: job.generation });
           setPendingSetup("device");
           const message = `Download started. Setup was not marked complete${error instanceof Error ? `: ${error.message}` : ""}. You can finish that step without making another file.`;
           toast(message);
@@ -247,26 +258,30 @@ export function SettingsSavePanel({ purpose = "settings", onFinished }: { purpos
       const uploaded = await uploadDriveBytes({ token, folderId, name: "threshold-settings.zip", bytes });
       assertSettingsJob(job);
       if (!uploaded.id) throw new Error("Google Drive did not confirm the upload.");
-      let verified = false;
-      try {
-        const back = await downloadDriveFile(token, uploaded.id);
-        assertSettingsJob(job);
-        verified = bytesEqual(back, bytes);
-      } catch {
-        verified = false;
+      const outcome = await checkedReadBack(
+        () => assertSettingsJob(job),
+        bytes,
+        () => downloadDriveFile(token, uploaded.id),
+      );
+      assertSettingsJob(job);
+      if (outcome === "mismatch") {
+        const described = describeWrite({ name: uploaded.name, outcome, at: new Date().toISOString(), verb: "Uploaded" });
+        throw new Error(`${described.status} Setup was not marked complete.`);
       }
       try {
-        await commitSetup("drive");
+        await commitSetup("drive", job);
         assertSettingsJob(job);
         setPendingSetup(null);
-        const message = verified
+        const message = outcome === "verified"
           ? "Google Drive accepted the file and it was read back. Setup was marked complete."
           : "Google Drive accepted the file. It was not independently verified. Setup was marked complete.";
         toast(message);
         onFinished?.(message);
       } catch (error) {
+        if (operationCancelled(error)) throw error;
+        setPendingOwner({ accountId: job.accountId, generation: job.generation });
         setPendingSetup("drive");
-        const message = `Google Drive accepted the file${verified ? " and it was read back" : ""}. Setup was not marked complete${error instanceof Error ? `: ${error.message}` : ""}. You can finish that step without making another file.`;
+        const message = `Google Drive accepted the file${outcome === "verified" ? " and it was read back" : ""}. Setup was not marked complete${error instanceof Error ? `: ${error.message}` : ""}. You can finish that step without making another file.`;
         toast(message);
       }
     } catch (error) {
@@ -278,10 +293,28 @@ export function SettingsSavePanel({ purpose = "settings", onFinished }: { purpos
   };
 
   const finishOnly = async () => {
-    if (!pendingSetup) return;
+    if (!pendingSetup || !pendingOwner) return;
+    if (pendingOwner.accountId !== accountId || pendingOwner.generation !== accountGenerationNow()) {
+      toast("That step was cancelled because the account changed.");
+      setPendingSetup(null);
+      return;
+    }
     setBusy(true);
     try {
-      await commitSetup(pendingSetup);
+      const live = aiSnapshot();
+      if (live.userId !== pendingOwner.accountId) throw new Error("This was cancelled because the account changed.");
+      const state = live.record?.state;
+      if (state !== "enabled" && state !== "disabled") throw new Error("Choose AI before saving setup.");
+      await commitAiChoice({
+        state,
+        expectedRevision: live.record?.revision ?? 0,
+        backupChoice: pendingSetup,
+        setupComplete: true,
+        expectedAccount: pendingOwner.accountId,
+      });
+      if (pendingOwner.generation !== accountGenerationNow() || aiSnapshot().userId !== pendingOwner.accountId) {
+        throw new Error("This was cancelled because the account changed.");
+      }
       setPendingSetup(null);
       toast("Setup was marked complete. The earlier file was not created again.");
       onFinished?.("Setup was marked complete.");
@@ -323,15 +356,25 @@ export function SettingsRestorePanel({ onRestored }: { onRestored?: () => void }
   const [busy, setBusy] = useState(false);
   const [driveFiles, setDriveFiles] = useState<DriveFile[] | null>(null);
   const [driveNote, setDriveNote] = useState("");
-  const serial = useRef(0);
+  const inspectRef = useRef<SettingsJob<InspectionSnap> | null>(null);
 
-  const clearHeld = () => {
+  useEffect(() => () => {
+    if (inspectRef.current) finishJob(inspectRef.current.token);
+  }, []);
+
+  const dropPreview = () => {
     setPreview(null);
     setBinding(null);
     setJournalBytes(null);
     setJournalNote("");
     setEnableAi(false);
     setChoice("");
+  };
+
+  const clearHeld = () => {
+    if (inspectRef.current) finishJob(inspectRef.current.token);
+    inspectRef.current = null;
+    dropPreview();
   };
 
   const fingerprint = () => JSON.stringify(currentDocument(accountId, {
@@ -342,66 +385,115 @@ export function SettingsRestorePanel({ onRestored }: { onRestored?: () => void }
     backupChoice: consent.record?.backupChoice ?? "pending",
   }, decksOf()).settings);
 
-  const inspect = async (bytes: Uint8Array, fileKey: string, secret: string) => {
-    const mine = ++serial.current;
-    clearHeld();
-    const opened = (await archiveIsEncrypted(bytes)) ? await decryptArchive(bytes, secret) : bytes;
-    if (mine !== serial.current) return;
+  const openInspection = (fileKey: string, secret: string) => {
+    if (inspectRef.current) finishJob(inspectRef.current.token);
+    dropPreview();
+    const job = startSettingsJob<InspectionSnap>(accountId, {
+      fileKey,
+      password: secret,
+      journalRevision: journalRevision(),
+      consentRevision: consent.record?.revision ?? 0,
+    });
+    inspectRef.current = job;
+    return job;
+  };
+
+  const present = (opened: Uint8Array, job: SettingsJob<InspectionSnap>) => {
+    assertSettingsJob(job);
+    if (inspectRef.current !== job) return;
     const index = deckIndex(decksOf());
     try {
       const document = readSettingsArchive(opened);
-      if (mine !== serial.current) return;
-      const next = planSettingsRestore(consent.record?.state ?? "unchosen", document, index.keys, journalAccess());
+      if (inspectRef.current !== job) return;
+      const next = planSettingsRestore(aiSnapshot().record?.state ?? "unchosen", document, index.keys, journalAccess());
       setPreview(next);
       setBinding({
-        accountId,
-        generation: accountGenerationNow(),
-        password: secret,
-        consentRevision: consent.record?.revision ?? 0,
+        accountId: job.accountId,
+        generation: job.generation,
+        password: job.snapshot.password,
+        consentRevision: job.snapshot.consentRevision,
+        journalRevision: job.snapshot.journalRevision,
         fingerprint: fingerprint(),
-        fileKey,
+        fileKey: job.snapshot.fileKey,
       });
       return;
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       if (!message.includes("journal") && !message.includes("not a settings")) throw error;
     }
-    const payload = await readBackupPayload(opened);
-    if (mine !== serial.current) return;
-    const selected = categories.filter((key) => payload.library[key] != null);
-    setJournalBytes(opened);
-    setJournalNote(`${payload.manifest.createdAt || "Undated"} · ${payload.manifest.purpose || "journal"} · ${selected.join(", ") || "no journals"}`);
-    setBinding({
-      accountId,
-      generation: accountGenerationNow(),
-      password: secret,
-      consentRevision: consent.record?.revision ?? 0,
-      fingerprint: fingerprint(),
-      fileKey,
-    });
+    void readBackupPayload(opened)
+      .then((body) => {
+        if (inspectRef.current !== job) return;
+        try {
+          assertSettingsJob(job);
+        } catch {
+          return;
+        }
+        const selected = categories.filter((key) => body.library[key] != null);
+        setJournalBytes(opened);
+        setJournalNote(`${body.manifest.createdAt || "Undated"} · ${body.manifest.purpose || "journal"} · ${selected.join(", ") || "no journals"}`);
+        setBinding({
+          accountId: job.accountId,
+          generation: job.generation,
+          password: job.snapshot.password,
+          consentRevision: job.snapshot.consentRevision,
+          journalRevision: job.snapshot.journalRevision,
+          fingerprint: fingerprint(),
+          fileKey: job.snapshot.fileKey,
+        });
+      })
+      .catch((error) => {
+        if (inspectRef.current !== job) return;
+        clearHeld();
+        if (!operationCancelled(error)) toast(error instanceof Error ? error.message : "That file was not opened.");
+      });
+  };
+
+  const decodeHeld = async (bytes: Uint8Array, job: SettingsJob<InspectionSnap>) => {
+    assertSettingsJob(job);
+    const opened = (await archiveIsEncrypted(bytes)) ? await decryptArchive(bytes, job.snapshot.password) : bytes;
+    assertSettingsJob(job);
+    return opened;
   };
 
   const onFile = async (file: File | null) => {
-    clearHeld();
-    if (!file || !accountId) return;
+    if (!file || !accountId) {
+      clearHeld();
+      return;
+    }
+    let job: SettingsJob<InspectionSnap>;
+    try {
+      job = openInspection(`${file.name}:${file.size}:${file.lastModified}`, password.trim());
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "This account is not ready.");
+      return;
+    }
     setBusy(true);
     try {
-      await inspect(new Uint8Array(await file.arrayBuffer()), `${file.name}:${file.size}:${file.lastModified}`, password.trim());
+      const opened = await continueInspection(job, async () => new Uint8Array(await file.arrayBuffer()), decodeHeld);
+      if (inspectRef.current !== job) return;
+      present(opened, job);
     } catch (error) {
+      if (inspectRef.current !== job) return;
       clearHeld();
-      toast(error instanceof Error ? error.message : "That file was not opened.");
+      if (!operationCancelled(error)) toast(error instanceof Error ? error.message : "That file was not opened.");
     } finally {
       setBusy(false);
     }
   };
 
   const freshEnough = () => {
-    if (!binding || binding.accountId !== accountId || binding.generation !== accountGenerationNow()) {
+    const job = inspectRef.current;
+    if (!job) throw new Error("That preview belongs to another session. Open the file again.");
+    assertSettingsJob(job);
+    if (!binding || binding.accountId !== accountId || binding.generation !== job.generation || binding.generation !== accountGenerationNow()) {
       throw new Error("That preview belongs to another session. Open the file again.");
     }
     if (binding.password !== password.trim()) throw new Error("The password changed. Open the file again.");
-    if ((consent.record?.revision ?? 0) !== binding.consentRevision) throw new Error("The AI record changed. Open the file again.");
+    if ((aiSnapshot().record?.revision ?? 0) !== binding.consentRevision) throw new Error("The AI record changed. Open the file again.");
+    if (journalRevision() !== binding.journalRevision) throw new Error("Journals changed after this preview. Open the file again.");
     if (fingerprint() !== binding.fingerprint) throw new Error("Settings changed after this preview. Open the file again.");
+    return job;
   };
 
   const confirmSettings = async () => {
@@ -414,24 +506,29 @@ export function SettingsRestorePanel({ onRestored }: { onRestored?: () => void }
       const archived = preview.document.settings.ai;
       const applied = applyNonAiSettings(preview.document, index.keys, accountId, index.idForKey);
       preferencesApplied = true;
-      const expected = consent.record?.revision ?? 0;
-      const backupChoice = archived.backupChoice === "pending" ? consent.record?.backupChoice ?? "skipped" : archived.backupChoice;
-      const setupComplete = archived.setupComplete || consent.record?.setupComplete === true;
+      const live = aiSnapshot();
+      if (live.userId !== accountId) throw new Error("This was cancelled because the account changed.");
+      const expected = live.record?.revision ?? 0;
+      const backupChoice = archived.backupChoice === "pending" ? live.record?.backupChoice ?? "skipped" : archived.backupChoice;
+      const setupComplete = archived.setupComplete || live.record?.setupComplete === true;
+      const actor = { expectedAccount: accountId };
       if (preview.ai === "apply-disabled") {
-        await commitAiChoice({ state: "disabled", expectedRevision: expected, backupChoice, setupComplete });
+        await commitAiChoice({ state: "disabled", expectedRevision: expected, backupChoice, setupComplete, ...actor });
       } else if (preview.ai === "ask-enable" && enableAi) {
-        await commitAiChoice({ state: "enabled", expectedRevision: expected, backupChoice, setupComplete });
+        await commitAiChoice({ state: "enabled", expectedRevision: expected, backupChoice, setupComplete, ...actor });
       } else if (preview.ai === "ask-choice") {
         if (choice !== "enabled" && choice !== "disabled") throw new Error("Choose whether AI is on or off. Nothing was inferred.");
-        await commitAiChoice({ state: choice, expectedRevision: expected, backupChoice: backupChoice === "pending" ? "skipped" : backupChoice, setupComplete: true });
-      } else if (preview.applyMetadata && (consent.record?.state === "enabled" || consent.record?.state === "disabled")) {
+        await commitAiChoice({ state: choice, expectedRevision: expected, backupChoice: backupChoice === "pending" ? "skipped" : backupChoice, setupComplete: true, ...actor });
+      } else if (preview.applyMetadata && (live.record?.state === "enabled" || live.record?.state === "disabled")) {
         await commitAiChoice({
-          state: consent.record.state,
+          state: live.record.state,
           expectedRevision: expected,
           backupChoice,
           setupComplete,
+          ...actor,
         });
       }
+      freshEnough();
       clearHeld();
       const skipped = applied.unknownDecks.length ? ` ${applied.unknownDecks.length} deck preferences had no matching deck here.` : "";
       toast(`Settings restored. Journals and decks were not replaced.${skipped}`);
@@ -445,7 +542,8 @@ export function SettingsRestorePanel({ onRestored }: { onRestored?: () => void }
   };
 
   const confirmJournal = () => {
-    if (!journalBytes || !binding) return;
+    const job = inspectRef.current;
+    if (!journalBytes || !binding || !job) return;
     try {
       freshEnough();
     } catch (error) {
@@ -454,15 +552,23 @@ export function SettingsRestorePanel({ onRestored }: { onRestored?: () => void }
       return;
     }
     const bytes = journalBytes;
-    void (async () => {
-      const payload = await readBackupPayload(bytes);
+    void commitWhenFresh(job, () => readBackupPayload(bytes), journalRevision, (payload) => {
       const selected = categories.filter((key) => Array.isArray(payload.library[key]));
       const plans = planJournalRestore({ library: payload.library, manifest: payload.manifest, selected, replace: [] });
       commitJournalPlan(plans, {}, payload.library.labels);
-      clearHeld();
-      toast("Journals were merged. Existing entries were kept where they differed. AI was not turned on.");
-      onRestored?.();
-    })().catch((error) => toast(error instanceof Error ? error.message : "The journal restore did not finish."));
+    })
+      .then(() => {
+        clearHeld();
+        toast("Journals were merged. Existing entries were kept where they differed. AI was not turned on.");
+        onRestored?.();
+      })
+      .catch((error) => {
+        if (operationCancelled(error)) {
+          clearHeld();
+          return;
+        }
+        toast(error instanceof Error ? error.message : "The journal restore did not finish.");
+      });
   };
 
   const fromDrive = async () => {
@@ -516,16 +622,28 @@ export function SettingsRestorePanel({ onRestored }: { onRestored?: () => void }
 
   const pickDrive = async (file: DriveFile) => {
     if (!accountId) return;
+    const token = driveToken(accountId);
+    if (!token) {
+      toast("Connect Google Drive again.");
+      return;
+    }
+    let job: SettingsJob<InspectionSnap>;
+    try {
+      job = openInspection(`drive:${file.id}:${file.modifiedTime ?? ""}`, password.trim());
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "This account is not ready.");
+      return;
+    }
     setBusy(true);
     try {
-      const token = driveToken(accountId);
-      if (!token) throw new Error("Connect Google Drive again.");
-      const bytes = await downloadDriveFile(token, file.id);
-      await inspect(bytes, `drive:${file.id}:${file.modifiedTime ?? ""}`, password.trim());
+      const opened = await continueInspection(job, () => downloadDriveFile(token, file.id), decodeHeld);
+      if (inspectRef.current !== job) return;
+      present(opened, job);
       setDriveFiles(null);
     } catch (error) {
+      if (inspectRef.current !== job) return;
       clearHeld();
-      toast(error instanceof Error ? error.message : "That Drive file was not opened.");
+      if (!operationCancelled(error)) toast(error instanceof Error ? error.message : "That Drive file was not opened.");
     } finally {
       setBusy(false);
     }

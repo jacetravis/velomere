@@ -2,31 +2,33 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { getAiConsent, setAiConsent } from "@/lib/ai/api";
-import { SETUP_VERSION, type AiChoice, type BackupChoice, type ConsentRecord } from "@/lib/ai/consent";
+import {
+  EMPTY_CONSENT,
+  aiGeneration,
+  aiOpCurrent as opCurrent,
+  aiSnapshot,
+  applyRemoteConsent,
+  assertConsentActor,
+  beginConsentSession,
+  captureAiOp,
+  choiceSerialNow,
+  consentStamp,
+  dispatchAllowed,
+  nextChoiceSerial,
+  onBoundaryHalt,
+  replaceHeld,
+  retryStill,
+  stageDisable,
+  subscribeAi,
+} from "@/lib/ai/boundary";
+import type { AiChoice, BackupChoice, ConsentRecord } from "@/lib/ai/consent";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLibraryPhase, useLibraryReady } from "@/lib/journal/sync";
 import { stopSpeaking } from "@/lib/solace/speech";
 
-type Held = {
-  userId: string | null;
-  status: "waiting" | "unavailable" | "unchosen" | "chosen";
-  record: ConsentRecord | null;
-  persist: "saved" | "pending";
-  error: string;
-  deferred: boolean;
-};
+onBoundaryHalt(() => stopSpeaking());
 
-const EMPTY: Held = { userId: null, status: "waiting", record: null, persist: "saved", error: "", deferred: false };
-let held: Held = EMPTY;
-let generation = 0;
-let choiceSerial = 0;
-const listeners = new Set<() => void>();
-const stopped = new Set<() => void>();
 const BROADCAST = "solace-ai-broadcast";
-
-function emit() {
-  for (const listener of listeners) listener();
-}
 
 function revokeKey(userId: string) {
   return `solace-ai-revoke:${userId}`;
@@ -41,32 +43,22 @@ function locallyRevoked(userId: string | null) {
   return sessionStorage.getItem(revokeKey(userId)) === "1";
 }
 
-export function subscribeAi(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-export function aiSnapshot() {
-  return held;
-}
-
-export function aiGeneration() {
-  return generation;
-}
+export { subscribeAi, aiSnapshot, aiGeneration, captureAiOp, beginConsentSession, consentStamp, assertConsentActor };
 
 export function onAiStopped(listener: () => void) {
-  stopped.add(listener);
-  return () => {
-    stopped.delete(listener);
-  };
+  return onBoundaryHalt(listener);
 }
 
 export function aiDispatchAllowed() {
-  return held.status === "chosen" && held.record?.state === "enabled" && held.persist === "saved" && !locallyRevoked(held.userId);
+  return dispatchAllowed(locallyRevoked(aiSnapshot().userId));
+}
+
+export function aiOpCurrent(op: { userId: string | null; generation: number }) {
+  return opCurrent(op, locallyRevoked(aiSnapshot().userId));
 }
 
 export function useAiConsent() {
-  return useSyncExternalStore(subscribeAi, aiSnapshot, () => EMPTY);
+  return useSyncExternalStore(subscribeAi, aiSnapshot, () => EMPTY_CONSENT);
 }
 
 export function useAiRoute(): "wait" | "on" | "off" {
@@ -109,51 +101,26 @@ export function useSetupRequired() {
 }
 
 export function deferSetup() {
+  const held = aiSnapshot();
   if (!held.userId || typeof sessionStorage === "undefined") return;
   sessionStorage.setItem(deferKey(held.userId), "1");
-  held = { ...held, deferred: true };
-  emit();
+  replaceHeld({ ...held, deferred: true });
 }
 
-function halt() {
-  generation += 1;
-  stopSpeaking();
-  for (const listener of stopped) listener();
-}
-
-export async function commitAiChoice(input: { state: AiChoice; expectedRevision: number; setupComplete?: boolean; backupChoice?: BackupChoice }, attempt = 0) {
-  const userId = held.userId;
-  if (!userId) throw new Error("Sign in before choosing.");
+export async function commitAiChoice(input: { state: AiChoice; expectedRevision: number; setupComplete?: boolean; backupChoice?: BackupChoice; expectedAccount?: string }, attempt = 0) {
+  const userId = assertConsentActor(input.expectedAccount);
   if (input.state === "disabled") {
     if (typeof sessionStorage !== "undefined") sessionStorage.setItem(revokeKey(userId), "1");
-    const backupChoice = input.backupChoice ?? held.record?.backupChoice ?? "pending";
-    held = {
-      ...held,
-      status: "chosen",
-      persist: "pending",
-      error: "",
-      record: {
-        userId,
-        state: "disabled",
-        revision: held.record?.revision ?? input.expectedRevision,
-        setupVersion: SETUP_VERSION,
-        setupComplete: input.setupComplete === true && backupChoice !== "pending",
-        backupChoice,
-        updatedAt: new Date().toISOString(),
-      },
-    };
-    halt();
-    emit();
+    stageDisable(input);
   }
-  const serial = ++choiceSerial;
-  const epoch = generation;
-  const still = () => held.userId === userId && epoch === generation && serial === choiceSerial;
+  const serial = nextChoiceSerial();
+  const epoch = aiGeneration();
+  const still = () => aiSnapshot().userId === userId && aiGeneration() === epoch && choiceSerialNow() === serial;
   try {
-    const record = await setAiConsent({ data: input });
+    const record = await setAiConsent({ data: { ...input, expectedAccount: userId } });
     if (!still()) return record;
     if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(revokeKey(userId));
-    held = { ...held, status: "chosen", record, persist: "saved", error: "", deferred: false };
-    emit();
+    replaceHeld({ ...aiSnapshot(), status: "chosen", record, persist: "saved", error: "", deferred: false });
     if (typeof localStorage !== "undefined") {
       localStorage.setItem(BROADCAST, JSON.stringify({ userId, revision: record.revision, state: record.state, at: Date.now() }));
     }
@@ -161,48 +128,51 @@ export async function commitAiChoice(input: { state: AiChoice; expectedRevision:
   } catch (error) {
     if (!still()) throw error;
     const message = error instanceof Error ? error.message : "The choice was not saved.";
+    const held = aiSnapshot();
     if (message.includes("out of date") && attempt < 1) {
       const fresh = await getAiConsent().catch(() => null);
       if (!still()) throw error;
       if (fresh && fresh.revision !== input.expectedRevision && input.state === "disabled" && locallyRevoked(userId) && fresh.state !== "disabled") {
-        held = { ...held, record: fresh, persist: "pending", error: "The account preference changed. Saving AI off again." };
-        emit();
+        replaceHeld({ ...aiSnapshot(), record: fresh, persist: "pending", error: "The account preference changed. Saving AI off again." });
         return commitAiChoice({ ...input, expectedRevision: fresh.revision }, attempt + 1);
       }
       const base = fresh ?? held.record;
-      held = {
-        ...held,
+      replaceHeld({
+        ...aiSnapshot(),
         status: fresh ? "chosen" : held.status,
         record: input.state === "disabled" && locallyRevoked(userId) && base ? { ...base, state: "disabled" } : base,
         persist: input.state === "disabled" ? "pending" : "saved",
         error: fresh
           ? `The account preference is ${fresh.state === "enabled" ? "on" : "off"}. This device did not overwrite it.`
           : "That choice is out of date. Nothing was changed.",
-      };
-      emit();
+      });
       throw error;
     }
     if (input.state === "enabled") {
-      held = { ...held, persist: "saved", error: "The choice was not saved. AI stays off." };
-      emit();
+      replaceHeld({ ...aiSnapshot(), persist: "saved", error: "The choice was not saved. AI stays off." });
     } else {
-      held = { ...held, persist: "pending", error: "AI is off on this device. The account copy has not updated yet." };
-      emit();
+      replaceHeld({ ...aiSnapshot(), persist: "pending", error: "AI is off on this device. The account copy has not updated yet." });
     }
     throw error;
   }
 }
 
-export async function retryConsentSave() {
-  if (!held.userId || held.persist !== "pending" || held.record?.state !== "disabled") return;
-  const fresh = await getAiConsent().catch(() => null);
-  if (held.record?.state !== "disabled") return;
+export async function retryConsentSave(load: () => Promise<ConsentRecord | null> = () => getAiConsent().catch(() => null)) {
+  const stamp = consentStamp();
+  const held = aiSnapshot();
+  if (!stamp.userId || held.persist !== "pending" || held.record?.state !== "disabled") return "idle" as const;
+  const fresh = await load();
+  if (!retryStill(stamp)) return "cancelled" as const;
+  const current = aiSnapshot().record;
+  if (!current) return "cancelled" as const;
   await commitAiChoice({
     state: "disabled",
-    expectedRevision: fresh?.revision ?? held.record.revision,
-    backupChoice: held.record.backupChoice,
-    setupComplete: held.record.setupComplete,
+    expectedRevision: fresh?.revision ?? current.revision,
+    backupChoice: current.backupChoice,
+    setupComplete: current.setupComplete,
+    expectedAccount: stamp.userId,
   });
+  return "sent" as const;
 }
 
 export function AiConsentSync() {
@@ -212,50 +182,48 @@ export function AiConsentSync() {
   const phase = useLibraryPhase();
 
   useEffect(() => {
-    halt();
-    held = { ...EMPTY, userId };
-    emit();
+    beginConsentSession(userId);
   }, [userId]);
 
   useEffect(() => {
     if (isPending || !userId) return;
     if (!ready) {
-      held = { ...held, userId, status: phase === "failed" ? "unavailable" : "waiting", record: held.userId === userId ? held.record : null };
-      emit();
+      const held = aiSnapshot();
+      replaceHeld({ ...held, userId, status: phase === "failed" ? "unavailable" : "waiting", record: held.userId === userId ? held.record : null });
       return;
     }
     let cancel = false;
-    const epoch = generation;
+    const epoch = aiGeneration();
+    const serial = choiceSerialNow();
     void getAiConsent()
       .then((record) => {
-        if (cancel || held.userId !== userId || epoch !== generation) return;
+        const held = aiSnapshot();
+        if (cancel || held.userId !== userId || epoch !== aiGeneration() || serial !== choiceSerialNow()) return;
         const deferred = typeof sessionStorage !== "undefined" && sessionStorage.getItem(deferKey(userId)) === "1";
         const revoke = locallyRevoked(userId);
         if (!record) {
-          held = { userId, status: "unchosen", record: null, persist: revoke ? "pending" : "saved", error: "", deferred };
-          emit();
-          if (revoke) void commitAiChoice({ state: "disabled", expectedRevision: 0 }).catch(() => undefined);
+          replaceHeld({ userId, status: "unchosen", record: null, persist: revoke ? "pending" : "saved", error: "", deferred });
+          if (revoke) void commitAiChoice({ state: "disabled", expectedRevision: 0, expectedAccount: userId }).catch(() => undefined);
           return;
         }
         if (revoke && record.state !== "disabled") {
-          held = { userId, status: "chosen", record: { ...record, state: "disabled" }, persist: "pending", error: "", deferred: false };
-          emit();
+          replaceHeld({ userId, status: "chosen", record: { ...record, state: "disabled" }, persist: "pending", error: "", deferred: false });
           void commitAiChoice({
             state: "disabled",
             expectedRevision: record.revision,
             backupChoice: record.backupChoice,
             setupComplete: record.setupComplete,
+            expectedAccount: userId,
           }).catch(() => undefined);
           return;
         }
         if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(revokeKey(userId));
-        held = { userId, status: "chosen", record, persist: "saved", error: "", deferred: false };
-        emit();
+        if (record.state === "disabled" && held.record?.state === "enabled") applyRemoteConsent(record, { userId, generation: epoch, serial });
+        else replaceHeld({ userId, status: "chosen", record, persist: "saved", error: "", deferred: false });
       })
       .catch(() => {
-        if (cancel || held.userId !== userId || epoch !== generation) return;
-        held = { userId, status: "unavailable", record: null, persist: "saved", error: "Preferences could not be loaded. This is not a new account.", deferred: false };
-        emit();
+        if (cancel || aiSnapshot().userId !== userId || epoch !== aiGeneration() || serial !== choiceSerialNow()) return;
+        replaceHeld({ userId, status: "unavailable", record: null, persist: "saved", error: "Preferences could not be loaded. This is not a new account.", deferred: false });
       });
     return () => {
       cancel = true;
@@ -266,16 +234,14 @@ export function AiConsentSync() {
     if (!userId) return;
     const refresh = () => {
       if (document.visibilityState === "hidden") return;
-      if (locallyRevoked(userId) && held.persist === "pending") {
+      const stamp = consentStamp();
+      if (stamp.userId && locallyRevoked(stamp.userId) && aiSnapshot().persist === "pending") {
         void retryConsentSave().catch(() => undefined);
         return;
       }
       void getAiConsent()
         .then((record) => {
-          if (held.userId !== userId || held.persist === "pending") return;
-          if (!record) return;
-          held = { ...held, status: "chosen", record, persist: "saved", error: "" };
-          emit();
+          applyRemoteConsent(record, stamp);
         })
         .catch(() => undefined);
     };

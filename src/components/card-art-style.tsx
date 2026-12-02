@@ -16,7 +16,7 @@ import {
 } from "@/lib/encounters/server";
 import { DEFAULT_ENCOUNTER_STYLE, ENCOUNTER_STYLE_CHOICES } from "@/lib/encounters/style-default.mjs";
 import { freedomDescription } from "@/lib/encounters/interpretive-freedom.mjs";
-import { aiDispatchAllowed } from "@/lib/ai/client";
+import { aiOpCurrent, captureAiOp } from "@/lib/ai/client";
 
 const STYLES = ENCOUNTER_STYLE_CHOICES;
 
@@ -60,9 +60,10 @@ export function CardArtStyle({ deckId }: { deckId: string }) {
     void queryClient.invalidateQueries({ queryKey: ["decks"] });
   };
   const preview = useMutation({
-    mutationFn: () => {
-      if (!aiDispatchAllowed()) throw new Error("AI is turned off for this account.");
-      return previewEncounterStyle({
+    mutationFn: async () => {
+      const op = captureAiOp();
+      if (!aiOpCurrent(op)) throw new Error("AI is turned off for this account.");
+      const value = await previewEncounterStyle({
       data: {
         collectionId: match.id,
         scope,
@@ -74,16 +75,23 @@ export function CardArtStyle({ deckId }: { deckId: string }) {
         confirmUnlockAll: scope === "unlock_all" ? confirmAll : false,
       },
     });
+      return { value, op };
     },
-    onSuccess: (value) => {
-      if (!aiDispatchAllowed()) return;
+    onSuccess: ({ value, op }) => {
+      if (!aiOpCurrent(op)) return;
       setJob({ jobId: value.jobId, candidates: value.candidates });
     },
     onError: (err: Error) => toast(err.message),
   });
   const publish = useMutation({
-    mutationFn: () => publishEncounterStyle({ data: { jobId: job?.jobId || "", approved: true } }),
-    onSuccess: () => {
+    mutationFn: async () => {
+      const op = captureAiOp();
+      if (!aiOpCurrent(op)) throw new Error("AI is turned off for this account.");
+      await publishEncounterStyle({ data: { jobId: job?.jobId || "", approved: true } });
+      return op;
+    },
+    onSuccess: (op) => {
+      if (!aiOpCurrent(op)) return;
       setJob(null);
       refresh();
       toast("The styled cards were saved and locked.");

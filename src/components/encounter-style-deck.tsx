@@ -22,7 +22,7 @@ import {
   setEncounterLock,
 } from "@/lib/encounters/server";
 import { DEFAULT_ENCOUNTER_STYLE, ENCOUNTER_STYLE_CHOICES } from "@/lib/encounters/style-default.mjs";
-import { aiDispatchAllowed } from "@/lib/ai/client";
+import { aiOpCurrent, captureAiOp } from "@/lib/ai/client";
 import { freedomDescription } from "@/lib/encounters/interpretive-freedom.mjs";
 import { useAiEnabled } from "@/lib/ai/client";
 
@@ -101,9 +101,10 @@ export function EncounterStyleDeck({ collectionId }: { collectionId: string }) {
   }, [deck.data, lock]);
 
   const preview = useMutation({
-    mutationFn: () => {
-      if (!aiDispatchAllowed()) throw new Error("AI is turned off for this account.");
-      return previewEncounterStyle({
+    mutationFn: async () => {
+      const op = captureAiOp();
+      if (!aiOpCurrent(op)) throw new Error("AI is turned off for this account.");
+      const value = await previewEncounterStyle({
         data: {
           collectionId,
           scope,
@@ -115,21 +116,25 @@ export function EncounterStyleDeck({ collectionId }: { collectionId: string }) {
           confirmUnlockAll: scope === "unlock_all" ? confirmAll : false,
         },
       });
+      return { value, op };
     },
-    onSuccess: (value) => {
-      if (!aiDispatchAllowed()) return;
+    onSuccess: ({ value, op }) => {
+      if (!aiOpCurrent(op)) return;
       setJob({ jobId: value.jobId, candidates: value.candidates });
     },
     onError: (err: Error) => toast(err.message),
   });
 
   const publish = useMutation({
-    mutationFn: () => {
-      if (!aiDispatchAllowed()) throw new Error("AI is turned off for this account.");
+    mutationFn: async () => {
+      const op = captureAiOp();
+      if (!aiOpCurrent(op)) throw new Error("AI is turned off for this account.");
       if (!job) throw new Error("Preview the style first.");
-      return publishEncounterStyle({ data: { jobId: job.jobId, approved: true } });
+      await publishEncounterStyle({ data: { jobId: job.jobId, approved: true } });
+      return op;
     },
-    onSuccess: () => {
+    onSuccess: (op) => {
+      if (!aiOpCurrent(op)) return;
       setJob(null);
       setConfirmAll(false);
       refresh();

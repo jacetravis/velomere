@@ -1,5 +1,5 @@
 import { archiveIsEncrypted, encryptArchive, sessionPassword } from "@/lib/backup/crypto";
-import { bytesEqual, describeWrite } from "@/lib/backup/bytes";
+import { classifyReadback, describeWrite, operationCancelled, type Readback } from "@/lib/backup/bytes";
 import { connectDrive, createDriveFolder, disconnectDrive, downloadDriveFile, driveConfigured, driveToken, listDriveBackups, uploadDriveBytes } from "@/lib/backup/drive";
 import { backupFileName, readBackupFile, readFolder, writeBackupFile } from "@/lib/backup/folder";
 import { backupPrefs, rememberBackupPrefs, type BackupPrefs } from "@/lib/backup/prefs";
@@ -120,15 +120,64 @@ export async function prepareJournalBytes(job: BackupJob, password?: string) {
   return { bytes, createdAt: snapshot.createdAt, encrypted: prefs.protect, contentDigest: snapshot.contentDigest };
 }
 
-async function rememberTransfer(job: BackupJob, input: { name: string; digest: string; verified: boolean; verb: "Saved" | "Uploaded"; whenKey: "lastLocalWriteAt" | "lastDriveUploadAt"; driveFolderId?: string }) {
-  const described = describeWrite({ name: input.name, verified: input.verified, at: new Date().toISOString(), verb: input.verb });
-  rememberBackupPrefs(job.accountId, {
-    [input.whenKey]: new Date().toISOString(),
-    lastVerifiedAt: described.lastVerifiedAt,
-    contentDigest: input.digest,
-    status: described.status,
-    ...(input.driveFolderId ? { driveFolderId: input.driveFolderId } : null),
-  });
+export async function checkedReadBack(assertLive: () => void, prepared: Uint8Array, readBack: () => Promise<Uint8Array | null>): Promise<Readback> {
+  try {
+    const back = await readBack();
+    assertLive();
+    return classifyReadback(back, prepared);
+  } catch (error) {
+    if (operationCancelled(error)) throw error;
+    return "unverified";
+  }
+}
+
+export async function continueInspection<S, T>(job: SettingsJob<S>, read: () => Promise<Uint8Array>, decode: (bytes: Uint8Array, job: SettingsJob<S>) => Promise<T>): Promise<T> {
+  const bytes = await read();
+  assertSettingsJob(job);
+  const value = await decode(bytes, job);
+  assertSettingsJob(job);
+  return value;
+}
+
+export async function commitWhenFresh<S extends { journalRevision: string }, T>(job: SettingsJob<S>, read: () => Promise<T>, currentRevision: () => string, apply: (value: T) => void) {
+  assertSettingsJob(job);
+  const value = await read();
+  assertSettingsJob(job);
+  if (currentRevision() !== job.snapshot.journalRevision) throw new Error("Journals changed after this preview. Open the file again.");
+  assertSettingsJob(job);
+  apply(value);
+}
+
+export function outcomePatch(input: { name: string; digest: string; outcome: Readback; verb: "Saved" | "Uploaded"; whenKey: "lastLocalWriteAt" | "lastDriveUploadAt"; at: string; driveFolderId?: string }) {
+  const described = describeWrite({ name: input.name, outcome: input.outcome, at: input.at, verb: input.verb });
+  if (input.outcome === "mismatch") {
+    return {
+      patch: {
+        lastVerifiedAt: null,
+        contentDigest: "",
+        status: described.status,
+        ...(input.driveFolderId ? { driveFolderId: input.driveFolderId } : null),
+      },
+      failed: true,
+    };
+  }
+  return {
+    patch: {
+      [input.whenKey]: input.at,
+      lastVerifiedAt: described.lastVerifiedAt,
+      contentDigest: input.digest,
+      status: described.status,
+      ...(input.driveFolderId ? { driveFolderId: input.driveFolderId } : null),
+    },
+    failed: false,
+  };
+}
+
+function rememberOutcome(job: BackupJob, input: { name: string; digest: string; outcome: Readback; verb: "Saved" | "Uploaded"; whenKey: "lastLocalWriteAt" | "lastDriveUploadAt"; driveFolderId?: string }) {
+  assertJob(job);
+  const decided = outcomePatch({ ...input, at: new Date().toISOString() });
+  rememberBackupPrefs(job.accountId, decided.patch);
+  if (decided.failed) throw new Error(decided.patch.status);
 }
 
 export async function saveJournalToFolder(job: BackupJob, password?: string) {
@@ -143,16 +192,14 @@ export async function saveJournalToFolder(job: BackupJob, password?: string) {
   const name = backupFileName();
   await writeBackupFile(folder, name, prepared.bytes);
   assertJob(job);
-  let verified = false;
-  try {
-    const back = await readBackupFile(folder, name);
-    assertJob(job);
-    verified = Boolean(back && bytesEqual(back, prepared.bytes));
-  } catch {
-    verified = false;
-  }
+  const outcome = await checkedReadBack(
+    () => assertJob(job),
+    prepared.bytes,
+    async () => readBackupFile(folder, name),
+  );
   if (prepared.encrypted && !(await archiveIsEncrypted(prepared.bytes))) throw new Error("The backup was not encrypted.");
-  await rememberTransfer(job, { name, digest: prepared.contentDigest, verified, verb: "Saved", whenKey: "lastLocalWriteAt" });
+  assertJob(job);
+  rememberOutcome(job, { name, digest: prepared.contentDigest, outcome, verb: "Saved", whenKey: "lastLocalWriteAt" });
   return name;
 }
 
@@ -170,15 +217,13 @@ export async function uploadJournalToDrive(job: BackupJob, password?: string) {
   const prepared = await prepareJournalBytes(job, password);
   const uploaded = await uploadDriveBytes({ token, folderId, name: backupFileName(), bytes: prepared.bytes });
   assertJob(job);
-  let verified = false;
-  try {
-    const back = await downloadDriveFile(token, uploaded.id);
-    assertJob(job);
-    verified = bytesEqual(back, prepared.bytes);
-  } catch {
-    verified = false;
-  }
-  await rememberTransfer(job, { name: uploaded.name, digest: prepared.contentDigest, verified, verb: "Uploaded", whenKey: "lastDriveUploadAt", driveFolderId: folderId });
+  const outcome = await checkedReadBack(
+    () => assertJob(job),
+    prepared.bytes,
+    () => downloadDriveFile(token, uploaded.id),
+  );
+  assertJob(job);
+  rememberOutcome(job, { name: uploaded.name, digest: prepared.contentDigest, outcome, verb: "Uploaded", whenKey: "lastDriveUploadAt", driveFolderId: folderId });
   return uploaded;
 }
 
@@ -201,7 +246,8 @@ export async function runAutomaticBackup(accountId: string) {
   const prefs = backupPrefs(accountId);
   if (!prefs.auto || prefs.destination === "download") return;
   const last = prefs.destination === "folder" ? prefs.lastLocalWriteAt : prefs.lastDriveUploadAt;
-  if (last && Date.now() - new Date(last).getTime() < prefs.cadenceMinutes * 60_000) return;
+  const broken = prefs.status.includes("does not match");
+  if (!broken && last && Date.now() - new Date(last).getTime() < prefs.cadenceMinutes * 60_000) return;
   if (typeof document !== "undefined" && document.hidden) return;
   const scope = scopeFromToggles(prefs.journals);
   let digest = prefs.contentDigest;
@@ -210,7 +256,7 @@ export async function runAutomaticBackup(accountId: string) {
   } catch {
     return;
   }
-  if (prefs.onlyWhenChanged && prefs.contentDigest === digest && (prefs.lastLocalWriteAt || prefs.lastDriveUploadAt)) return;
+  if (!broken && prefs.onlyWhenChanged && prefs.contentDigest === digest && (prefs.lastLocalWriteAt || prefs.lastDriveUploadAt)) return;
   const job = startBackupJob(accountId, prefs);
   running = true;
   try {

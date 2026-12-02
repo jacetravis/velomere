@@ -195,26 +195,77 @@ export function packSettingsArchive(document: SettingsDocument): Uint8Array {
   });
 }
 
+function u16(bytes: Uint8Array, offset: number) {
+  return bytes[offset] | (bytes[offset + 1] << 8);
+}
+
+function u32(bytes: Uint8Array, offset: number) {
+  return (bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24)) >>> 0;
+}
+
+function findEocd(bytes: Uint8Array) {
+  const start = Math.max(0, bytes.length - 22 - 65557);
+  for (let offset = bytes.length - 22; offset >= start; offset -= 1) {
+    if (u32(bytes, offset) === 0x06054b50) return offset;
+  }
+  throw new Error("That file could not be read.");
+}
+
+export function scanZip(bytes: Uint8Array) {
+  if (bytes.byteLength < 22) throw new Error("That file could not be read.");
+  const eocd = findEocd(bytes);
+  let count = u16(bytes, eocd + 10);
+  let offset = u32(bytes, eocd + 16);
+  if (count === 0xffff || offset === 0xffffffff) throw new Error("That backup is too large.");
+  const entries: { name: string; compressed: number; uncompressed: number }[] = [];
+  const seen = new Set<string>();
+  for (let index = 0; index < count; index += 1) {
+    if (offset + 46 > bytes.length || u32(bytes, offset) !== 0x02014b50) throw new Error("That file could not be read.");
+    const compressed = u32(bytes, offset + 20);
+    const uncompressed = u32(bytes, offset + 24);
+    const nameLength = u16(bytes, offset + 28);
+    const extraLength = u16(bytes, offset + 30);
+    const commentLength = u16(bytes, offset + 32);
+    if (compressed === 0xffffffff || uncompressed === 0xffffffff) throw new Error("That backup is too large.");
+    const nameStart = offset + 46;
+    const name = new TextDecoder().decode(bytes.subarray(nameStart, nameStart + nameLength));
+    if (seen.has(name)) throw new Error("That backup repeats an entry and was not opened.");
+    seen.add(name);
+    entries.push({ name, compressed, uncompressed });
+    offset = nameStart + nameLength + extraLength + commentLength;
+    if (entries.length > 64) throw new Error("That backup is too large.");
+  }
+  return entries;
+}
+
 export function readSettingsArchive(bytes: Uint8Array): SettingsDocument {
   if (bytes.byteLength > 48_000_000) throw new Error("That backup is too large.");
+  const entries = scanZip(bytes);
+  if (entries.some((entry) => entry.name === "library.json")) throw new Error("That file is a journal backup, not a settings file.");
+  if (bytes.byteLength > MAX_ARCHIVE) throw new Error("That settings backup is too large.");
+  if (entries.length === 0 || entries.length > MAX_ENTRIES) throw new Error("That settings backup is not a file this version can restore.");
+  if (entries.some((entry) => entry.name !== "manifest.json" && entry.name !== "settings.json")) throw new Error("That file is not a settings-only backup.");
+  let inflated = 0;
+  for (const entry of entries) {
+    if (entry.uncompressed > MAX_ENTRY || entry.compressed > MAX_ENTRY) throw new Error("That settings backup is too large.");
+    inflated += entry.uncompressed;
+  }
+  if (inflated > MAX_INFLATED) throw new Error("That settings backup is too large.");
   let files: Record<string, Uint8Array>;
   try {
     files = unzipSync(bytes);
   } catch {
     throw new Error("That file could not be read.");
   }
-  if (files["library.json"]) throw new Error("That file is a journal backup, not a settings file.");
-  if (bytes.byteLength > MAX_ARCHIVE) throw new Error("That settings backup is too large.");
   const names = Object.keys(files);
-  if (names.length === 0 || names.length > MAX_ENTRIES) throw new Error("That settings backup is not a file this version can restore.");
-  if (names.some((name) => name !== "manifest.json" && name !== "settings.json")) throw new Error("That file is not a settings-only backup.");
-  let inflated = 0;
+  if (names.length !== entries.length) throw new Error("That settings backup is not a file this version can restore.");
+  let actual = 0;
   for (const name of names) {
     const size = files[name]?.byteLength ?? 0;
     if (size > MAX_ENTRY) throw new Error("That settings backup is too large.");
-    inflated += size;
+    actual += size;
   }
-  if (inflated > MAX_INFLATED) throw new Error("That settings backup is too large.");
+  if (actual > MAX_INFLATED) throw new Error("That settings backup is too large.");
   const manifestBytes = files["manifest.json"];
   const settingsBytes = files["settings.json"];
   if (!manifestBytes || !settingsBytes) throw new Error("That file is not a settings-only backup.");

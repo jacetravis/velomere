@@ -88,6 +88,23 @@ const listeners = new Set<() => void>();
 let snapshot: TutorialProgress = emptyProgress();
 let request = { id: null as string | null, nonce: 0 };
 let booted = false;
+let blockAutoWelcome = false;
+
+export function setAutoWelcomeBlocked(on: boolean) {
+  if (blockAutoWelcome === on) return;
+  blockAutoWelcome = on;
+  listeners.forEach((listener) => listener());
+}
+
+export function autoWelcomeBlocked() {
+  return blockAutoWelcome;
+}
+
+export function shouldAutoOpenWelcome(input: { blocked: boolean; readiness: string; welcome: string }) {
+  if (input.blocked) return false;
+  if (input.readiness !== "complete" && input.readiness !== "postponed") return false;
+  return input.welcome === "pending";
+}
 
 function browserStorage(): TutorialStorage | null {
   if (typeof window === "undefined") return null;

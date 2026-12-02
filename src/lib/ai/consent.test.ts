@@ -224,10 +224,14 @@ test("backup digests follow the archived bytes, not a later journal, and verific
   assert.notEqual(first, later);
   assert.notEqual(first, locked);
   assert.notEqual(first, wider);
-  const verified = describeWrite({ name: "a.zip", verified: true, at: "2026-12-01T00:00:00.000Z", verb: "Uploaded" });
+  const verified = describeWrite({ name: "a.zip", outcome: "verified", at: "2026-12-01T00:00:00.000Z", verb: "Uploaded" });
   assert.equal(verified.lastVerifiedAt, "2026-12-01T00:00:00.000Z");
-  const unverified = describeWrite({ name: "a.zip", verified: false, at: "2026-12-01T00:00:00.000Z", verb: "Saved" });
+  const unverified = describeWrite({ name: "a.zip", outcome: "unverified", at: "2026-12-01T00:00:00.000Z", verb: "Saved" });
   assert.equal(unverified.lastVerifiedAt, null);
   assert.match(unverified.status, /not independently verified/);
+  const mismatch = describeWrite({ name: "a.zip", outcome: "mismatch", at: "2026-12-01T00:00:00.000Z", verb: "Uploaded" });
+  assert.equal(mismatch.lastVerifiedAt, null);
+  assert.equal(mismatch.keepDigest, false);
+  assert.match(mismatch.status, /does not match/);
 });
 

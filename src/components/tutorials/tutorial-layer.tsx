@@ -14,9 +14,11 @@ import {
   requestTutorial,
   resetProgress,
   setSuggestions,
+  shouldAutoOpenWelcome,
   subscribeTutorials,
   tutorialProgress,
   tutorialRequest,
+  autoWelcomeBlocked,
   updateTutorialProgress,
 } from "@/lib/tutorials/progress";
 import { useDraftValue } from "@/lib/settings-draft";
@@ -39,16 +41,16 @@ export function TutorialChrome() {
   const pageId = tutorialForLocation(pathname, search);
   const ai = useAiEnabled();
   const readiness = useReaderReadiness();
+  const welcomeBlocked = useSyncExternalStore(subscribeTutorials, autoWelcomeBlocked, () => false);
   const page = tutorialForReader(pageId ? tutorialById(pageId) : null, ai);
   const [openId, setOpenId] = useState<string | null>(null);
   const [welcome, setWelcome] = useState(false);
 
   useEffect(() => {
-    if (readiness !== "complete" && readiness !== "postponed") return;
-    if (progress.welcome !== "pending") return;
+    if (!shouldAutoOpenWelcome({ blocked: welcomeBlocked, readiness, welcome: progress.welcome })) return;
     setOpenId("welcome");
     setWelcome(true);
-  }, [progress.welcome, readiness]);
+  }, [progress.welcome, readiness, welcomeBlocked]);
 
   useEffect(() => {
     if (!request.id) return;
