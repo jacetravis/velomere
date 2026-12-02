@@ -13,7 +13,7 @@ import { cleanTablePrefs, type TablePrefs } from "@/lib/table-prefs-data";
 import type { CollectionSection } from "@/lib/journal/store";
 import { readingHand, setReadingHand, setVelomereHand, velomereHand, type TableHand } from "@/lib/table-hands";
 import { applyJournalAccess, confirmJournalAccount, enterSends, journalAccess, prepareJournalAccount, rememberEnterSend } from "@/lib/solace/speech";
-import { libraryReadyAccount, setLibraryReady, subscribeLibraryReady } from "@/lib/journal/ready";
+import { libraryAttempt, libraryPhase, libraryReadyAccount, setLibraryPhase, setLibraryReady, subscribeLibraryReady } from "@/lib/journal/ready";
 import { cancelBackup } from "@/lib/backup/run";
 import { disconnectDrive } from "@/lib/backup/drive";
 import type { UploadConsent } from "@/lib/consent";
@@ -75,6 +75,10 @@ type LibraryData = {
   enterSends?: boolean;
   journalAccess?: boolean | { card?: boolean; dream?: boolean; ritual?: boolean; solace?: boolean };
 };
+
+export function useLibraryPhase(): "idle" | "loading" | "ready" | "failed" {
+  return useSyncExternalStore(subscribeLibraryReady, libraryPhase, () => "idle");
+}
 
 export function useLibraryReady(userId: string | null): boolean {
   const current = useSyncExternalStore(subscribeLibraryReady, libraryReadyAccount, () => null);
@@ -434,13 +438,14 @@ export function LibrarySync() {
   const userId = user?.id ?? null;
   const queryClient = useQueryClient();
   const ready = useRef<string | null>(null);
+  const attempt = useSyncExternalStore(subscribeLibraryReady, libraryAttempt, () => 0);
 
   useEffect(() => {
     if (isPending || !userId) {
       ready.current = null;
       syncAccount = null;
       prepareJournalAccount(null);
-      setLibraryReady(null);
+      setLibraryPhase("idle");
       cancelBackup();
       disconnectDrive();
       return;
@@ -449,7 +454,7 @@ export function LibrarySync() {
     ready.current = null;
     syncAccount = null;
     prepareJournalAccount(null);
-    setLibraryReady(null);
+    setLibraryPhase("loading");
     void (async () => {
       await waitForHydration();
       if (cancel) return;
@@ -490,17 +495,17 @@ export function LibrarySync() {
         return;
       }
       prepareJournalAccount(null);
-      setLibraryReady(null);
+      setLibraryPhase("failed");
     });
     return () => {
       cancel = true;
       syncAccount = null;
       prepareJournalAccount(null);
-      setLibraryReady(null);
+      if (libraryPhase() !== "failed") setLibraryPhase("idle");
       cancelBackup();
       disconnectDrive();
     };
-  }, [userId, isPending, queryClient]);
+  }, [userId, isPending, queryClient, attempt]);
 
   useEffect(() => {
     if (!userId) return;

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireAiEnabled } from "@/lib/ai/api";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, withTransaction } from "@/lib/db";
 import {
@@ -495,6 +496,7 @@ export const previewEncounterStyle = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data, context }) => {
+    await requireAiEnabled(context.userId);
     const sql = await getSql();
     return withTransaction((tx) => previewStyle(tx, context.userId, data));
   });

@@ -5,6 +5,7 @@ import { adoptionPacket } from "@/lib/encounters/store.mjs";
 import { claimsSolace, NAME_LIMIT, NOTE_LIMIT, spokenName, THREAD_LIMIT, VOICE_LIMIT } from "@/lib/solace/voice";
 import { enforceJournalText, parseJournalAccess } from "@/lib/solace/journal-context";
 import { SOLACE_SYSTEM_PREFIX } from "@/lib/solace/references.mjs";
+import { requireAiEnabled } from "@/lib/ai/api";
 
 type Turn = { role: "user" | "assistant"; content: string };
 
@@ -132,6 +133,7 @@ export const askSolace = createServerFn({ method: "POST" })
     return { name, solace, personality, context, journal, messages, adoption };
   })
   .handler(async ({ data, context }) => {
+    await requireAiEnabled(context.userId);
     const apiKey = process.env.XAI_API_KEY;
     if (!apiKey) throw new Error("Solace can’t be reached from here yet.");
     let cardData = "";
@@ -155,6 +157,7 @@ export const askSolace = createServerFn({ method: "POST" })
       : `You are ${who} inside The Threshold of Solace. You are not Solace and you do not know her configuration. Speak in the first person from the voice below. If it is empty, say you have not been shaped yet.\n\n${voice || "(not written)"}`;
     const lastUser = [...data.messages].reverse().find((turn) => turn.role === "user");
     const sourceData = data.solace && lastUser ? sources.referencePacket(lastUser.content) : "";
+    await requireAiEnabled(context.userId);
     const response = await fetch("https://api.x.ai/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -202,6 +205,7 @@ export const askSolace = createServerFn({ method: "POST" })
     let text = body.choices?.[0]?.message?.content?.trim() ?? "";
     if (!text) throw new Error("The reply was quiet. Try again.");
     if (data.solace && demandingDisrespect(data.messages) && gaveHerself(text)) {
+      await requireAiEnabled(context.userId);
       const again = await fetch("https://api.x.ai/v1/chat/completions", {
         method: "POST",
         headers: {

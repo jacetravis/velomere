@@ -2,7 +2,7 @@
 
 import { useNavigate } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { UnsavedChatDialog } from "@/components/unsaved-chat";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import type { UploadConsent } from "@/lib/consent";
 import { cleanWebsite, youtubeId } from "@/lib/links";
 import { useSolace } from "@/lib/solace/store";
+import { useAiEnabled } from "@/lib/ai/client";
 import { SOLACE_CONTEXT_LIMIT, type Sitting } from "@/lib/solace/sitting";
 import { cleanOrigin, sameOrigin, type ConversationOrigin } from "@/lib/solace/origin";
 import { saveCurrentThread, threadNeedsSave } from "@/lib/solace/thread";
@@ -93,6 +94,12 @@ export function ConsentLine({ consent }: { consent?: UploadConsent | null }) {
   );
 }
 
+export function WhenAi({ children }: { children: ReactNode }) {
+  const ai = useAiEnabled();
+  if (!ai) return null;
+  return children;
+}
+
 export function ChatWithSolace({
   sitting,
   source,
@@ -105,6 +112,7 @@ export function ChatWithSolace({
   beforeOpen?: (next: () => void) => void;
 }) {
   const navigate = useNavigate();
+  const ai = useAiEnabled();
   const [confirm, setConfirm] = useState(false);
   const go = () => {
     useSolace.getState().openWith({ ...sitting, source: source ?? sitting.source ?? null });
@@ -125,6 +133,7 @@ export function ChatWithSolace({
     }
     setConfirm(true);
   };
+  if (!ai) return null;
   return (
     <>
       <Button type="button" variant="secondary" className={cn("w-full", className)} onClick={() => (beforeOpen ? beforeOpen(open) : open())}>

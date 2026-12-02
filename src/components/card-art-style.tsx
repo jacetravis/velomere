@@ -16,6 +16,7 @@ import {
 } from "@/lib/encounters/server";
 import { DEFAULT_ENCOUNTER_STYLE, ENCOUNTER_STYLE_CHOICES } from "@/lib/encounters/style-default.mjs";
 import { freedomDescription } from "@/lib/encounters/interpretive-freedom.mjs";
+import { aiDispatchAllowed } from "@/lib/ai/client";
 
 const STYLES = ENCOUNTER_STYLE_CHOICES;
 
@@ -59,7 +60,9 @@ export function CardArtStyle({ deckId }: { deckId: string }) {
     void queryClient.invalidateQueries({ queryKey: ["decks"] });
   };
   const preview = useMutation({
-    mutationFn: () => previewEncounterStyle({
+    mutationFn: () => {
+      if (!aiDispatchAllowed()) throw new Error("AI is turned off for this account.");
+      return previewEncounterStyle({
       data: {
         collectionId: match.id,
         scope,
@@ -70,7 +73,8 @@ export function CardArtStyle({ deckId }: { deckId: string }) {
         key: key(),
         confirmUnlockAll: scope === "unlock_all" ? confirmAll : false,
       },
-    }),
+    });
+    },
     onSuccess: (value) => setJob({ jobId: value.jobId, candidates: value.candidates }),
     onError: (err: Error) => toast(err.message),
   });

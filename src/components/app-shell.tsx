@@ -22,8 +22,11 @@ import { UploadConsentHost } from "@/components/upload-consent";
 import { FlipSaveHost } from "@/components/flip-save";
 import { NoteConflictHost } from "@/components/note-conflict";
 import { TutorialChrome } from "@/components/tutorials/tutorial-layer";
+import { SetupFlow } from "@/components/setup-flow";
+import { useAiEnabled } from "@/lib/ai/client";
 import { buildArchive } from "@/lib/archive";
-import { useLibraryReady } from "@/lib/journal/sync";
+import { useLibraryPhase, useLibraryReady } from "@/lib/journal/sync";
+import { retryLibrarySync } from "@/lib/journal/ready";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -56,6 +59,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 function PrivateShell({ children }: { children: ReactNode }) {
   const { user } = useCurrentUserState();
   const ready = useLibraryReady(user?.id ?? null);
+  const phase = useLibraryPhase();
+  const ai = useAiEnabled();
+  const nav = ai ? NAV : NAV.filter((item) => item.to !== "/solace");
+  if (phase === "failed") {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-bg px-6 text-center">
+        <div className="grid max-w-sm gap-3">
+          <p className="font-display text-2xl">The library did not finish loading.</p>
+          <p className="text-sm text-subtle">This is not treated as a new account. Nothing was reset.</p>
+          <Button type="button" onClick={() => retryLibrarySync()}>Try again</Button>
+        </div>
+      </div>
+    );
+  }
   if (!ready) {
     return (
       <div className="grid min-h-dvh place-items-center bg-bg">
@@ -68,6 +85,7 @@ function PrivateShell({ children }: { children: ReactNode }) {
       <UploadConsentHost />
       <FlipSaveHost />
       <NoteConflictHost />
+      <SetupFlow />
       <header className="sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
           <Link to="/" className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -88,8 +106,8 @@ function PrivateShell({ children }: { children: ReactNode }) {
           </Link>
           <AccountMark />
         </div>
-        <nav className="mx-auto grid max-w-3xl grid-cols-5 px-1 pb-2">
-          {NAV.map((item) => (
+        <nav className={cn("mx-auto grid max-w-3xl px-1 pb-2", ai ? "grid-cols-5" : "grid-cols-4")}>
+          {nav.map((item) => (
             <Link
               key={item.to}
               to={item.to}

@@ -26,6 +26,9 @@ import { Switch } from "@/components/ui/switch";
 import { buildArchive, restoreArchive } from "@/lib/archive";
 import { JournalBackup } from "@/components/journal-backup";
 import { PresenceBench } from "@/components/solace-presence";
+import { AiSettings } from "@/components/setup-flow";
+import { SettingsPortability } from "@/components/settings-portability";
+import { useAiEnabled } from "@/lib/ai/client";
 import { atmospherePrefs, rememberAtmosphere, sameAtmosphere, type AtmospherePrefs } from "@/lib/solace/atmosphere";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -821,6 +824,7 @@ export function SettingsPage() {
 
 function SettingsBody() {
   const { user, isPending } = useCurrentUserState();
+  const ai = useAiEnabled();
   const showBuiltTools = !isPending && isDeveloperEmail(user?.primaryEmail);
   const session = useSettingsDraft();
   const dirty = session?.dirty ?? false;
@@ -967,6 +971,12 @@ function SettingsBody() {
         >
           <InstallApp />
           <Section
+            title="AI features"
+            summary="Optional. The table, journals, and guide stay available either way. This choice is saved immediately."
+          >
+            <AiSettings />
+          </Section>
+          <Section
             title="Room"
             summary="The whole app, and the table under the cards. A deck with its own table picture keeps that picture."
           >
@@ -989,18 +999,32 @@ function SettingsBody() {
             title="Solace"
             summary="How a message is sent, how long she listens, and which journals Solace may read."
           >
-            <EnterToSend />
-            <ListenTimeout />
-            <SilenceTimeout />
-            <HandsFree />
-            <AtmosphereSettings />
-            <JournalAccessSettings />
+            {ai ? (
+              <>
+                <EnterToSend />
+                <ListenTimeout />
+                <SilenceTimeout />
+                <HandsFree />
+                <AtmosphereSettings />
+                <JournalAccessSettings />
+              </>
+            ) : (
+              <p className="px-1 pb-2 text-sm text-subtle">These controls stay hidden while AI is off. The choice above turns them back on. Nothing already saved is deleted.</p>
+            )}
           </Section>
+          {ai ? (
+            <Section
+              title="Solace Voice"
+              summary="How Solace sounds when she reads a reply, and how fast she speaks."
+            >
+              <SolaceVoice />
+            </Section>
+          ) : null}
           <Section
-            title="Solace Voice"
-            summary="How Solace sounds when she reads a reply, and how fast she speaks."
+            title="Settings file"
+            summary="Theme, table, tutorials, and the AI choice. Journals, deck pictures, and sign-in are not included."
           >
-            <SolaceVoice />
+            <SettingsPortability />
           </Section>
           <Section
             title="Backups"

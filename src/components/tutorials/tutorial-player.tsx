@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { tutorialById } from "@/lib/tutorials/catalog";
+import { tutorialForReader } from "@/lib/tutorials/filter";
+import { useAiEnabled } from "@/lib/ai/client";
 import { completeTutorial, completeWelcome, dismissWelcome, updateTutorialProgress } from "@/lib/tutorials/progress";
 import { DemoStage } from "@/components/tutorials/demo-stage";
 
@@ -26,7 +28,8 @@ export function TutorialPlayer({
   welcome?: boolean;
   onClose: () => void;
 }) {
-  const tutorial = tutorialById(id);
+  const ai = useAiEnabled();
+  const tutorial = tutorialForReader(tutorialById(id), ai);
   const reduced = useReducedMotion();
   const titleId = useId();
   const dialog = useRef<HTMLDivElement>(null);
@@ -46,6 +49,9 @@ export function TutorialPlayer({
   tutorialRef.current = tutorial;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!tutorial) onCloseRef.current();
+  }, [tutorial]);
 
   const widthOf = () => viewportRef.current?.clientWidth || 1;
 
@@ -252,6 +258,8 @@ export function TutorialPlayer({
       </>
     );
   };
+
+  if (!tutorial) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 sm:items-center" onMouseDown={(event) => { if (event.target === event.currentTarget) finish(false); }}>

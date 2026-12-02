@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { WhenAi } from "@/components/entry-links";
 import { ArtZoom } from "@/components/art-zoom";
 import { Button } from "@/components/ui/button";
 import {
@@ -851,7 +852,9 @@ function EncounterFace({
       <div className="mt-2 flex flex-col gap-2">
         <Button type="button" variant="secondary" className="h-auto min-h-11 whitespace-normal px-2 text-xs" onClick={onPreview}>View full details</Button>
         {card.kind === "emergent" ? (
-          <Button type="button" variant="paper" className="h-auto min-h-11 whitespace-normal px-2 text-xs" disabled={adopting} onClick={onAdopt}>Save card with Solace</Button>
+          <WhenAi>
+            <Button type="button" variant="paper" className="h-auto min-h-11 whitespace-normal px-2 text-xs" disabled={adopting} onClick={onAdopt}>Save card with Solace</Button>
+          </WhenAi>
         ) : null}
       </div>
     </article>

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Toaster } from "sonner";
 import { LibrarySync } from "@/lib/journal/sync";
+import { AiConsentSync } from "@/lib/ai/client";
 import { BackupScheduler } from "@/components/journal-backup";
 import { useJournal } from "@/lib/journal/store";
 import { FRESH_DECK_BACK } from "@/lib/deck-backs";
@@ -75,6 +76,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <DeckImageWarmup />
       <ThemeRoot />
       <LibrarySync />
+      <AiConsentSync />
       <BackupScheduler />
       {children}
       <ThemedToaster />

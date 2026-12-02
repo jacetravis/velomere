@@ -31,6 +31,7 @@ import type { CardOrigin, ConversationOrigin } from "@/lib/solace/origin";
 import { setTableReturn } from "@/lib/table-return";
 import { useSolace, type SolaceTurn } from "@/lib/solace/store";
 import { askSolace } from "@/lib/solace/server";
+import { aiDispatchAllowed, aiGeneration, onAiStopped } from "@/lib/ai/client";
 import { conversationKey, proposeEdit, proposeRegen, settleReply, type PendingOperation } from "@/lib/solace/conversation";
 import type { JournalFocus } from "@/lib/solace/journal-context";
 import { journalForSolace, saveCurrentThread, savedConversation, threadNeedsSave } from "@/lib/solace/thread";
@@ -170,6 +171,21 @@ export function SolacePage() {
     setHearing(false);
     setEarStatus("Idle");
   }, [user?.id]);
+
+  useEffect(() => onAiStopped(() => {
+    voiceGen.current += 1;
+    window.clearTimeout(resumeTimer.current);
+    ear.current?.abort();
+    ear.current = null;
+    hearingRef.current = false;
+    speakingRef.current = false;
+    busyRef.current = false;
+    stopSpeaking();
+    setVoicing(false);
+    setHearing(false);
+    setSending(false);
+    setEarStatus("Idle");
+  }), []);
 
   useEffect(() => {
     if (seenThread.current === threadKey) return;
@@ -404,6 +420,11 @@ export function SolacePage() {
     const note = (spoken ?? draft).trim();
     const state = useSolace.getState();
     if (!note || sending || busyRef.current || !(state.resumed || state.vowAt)) return;
+    if (!aiDispatchAllowed()) {
+      toast("AI is turned off for this account.");
+      return;
+    }
+    const epoch = aiGeneration();
     voiceGen.current += 1;
     ear.current?.abort();
     stopSpeaking();
@@ -434,6 +455,10 @@ export function SolacePage() {
           messages: history.slice(-THREAD_LIMIT),
         },
       });
+      if (aiGeneration() !== epoch || !aiDispatchAllowed()) {
+        toast("That reply was set aside because AI was turned off.");
+        return;
+      }
       const settled = settleReply({
         operation,
         live: liveOperation(),
@@ -463,6 +488,11 @@ export function SolacePage() {
 
   const replaceFrom = async (proposed: SolaceTurn[] | null, original: SolaceTurn[]) => {
     if (!proposed || sending || busyRef.current) return null;
+    if (!aiDispatchAllowed()) {
+      toast("AI is turned off for this account.");
+      return null;
+    }
+    const epoch = aiGeneration();
     busyRef.current = true;
     const operation = beginOperation();
     setSending(true);
@@ -485,6 +515,7 @@ export function SolacePage() {
           messages: proposed.map((item) => ({ role: item.role, content: item.content })).slice(-THREAD_LIMIT),
         },
       });
+      if (aiGeneration() !== epoch || !aiDispatchAllowed()) return "stale" as const;
       const settled = settleReply({
         operation,
         live: liveOperation(),

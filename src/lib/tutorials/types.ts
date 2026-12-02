@@ -6,6 +6,8 @@ export type TutorialSlide = {
   demo: string;
   /** One deeper sentence, shown smaller. Never required to use the page. */
   aside?: string;
+  /** Hidden when the reader has not enabled AI. */
+  requiresAi?: boolean;
 };
 
 export type Tutorial = {
@@ -17,4 +19,6 @@ export type Tutorial = {
   slides: TutorialSlide[];
   /** Another tutorial offered at the end. */
   advancedId?: string;
+  /** Hidden entirely when the reader has not enabled AI. */
+  requiresAi?: boolean;
 };

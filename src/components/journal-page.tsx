@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, createContext, useCallback, useCo
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { ArtZoom } from "@/components/art-zoom";
-import { ChatWithSolace, ConsentLine, EntryMedia, LinkFields } from "@/components/entry-links";
+import { ChatWithSolace, ConsentLine, EntryMedia, LinkFields, WhenAi } from "@/components/entry-links";
 import { FilePicker } from "@/components/file-picker";
 import { MeaningText } from "@/components/meaning-text";
 import { MiniCard, VelomereBorder, cardImageSrc } from "@/components/tarot-card";
@@ -1646,12 +1646,14 @@ function SolaceJournal({ conversations, focusId }: { conversations: Conversation
             )
           }
         />
-        <Button asChild variant="secondary" className="w-full">
-          <Link to="/solace">
-            <MessageCircle />
-            Chat with Solace
-          </Link>
-        </Button>
+        <WhenAi>
+          <Button asChild variant="secondary" className="w-full">
+            <Link to="/solace">
+              <MessageCircle />
+              Chat with Solace
+            </Link>
+          </Button>
+        </WhenAi>
       </div>
       {conversations.length === 0 ? (
         <p className="mt-10 text-sm text-muted">

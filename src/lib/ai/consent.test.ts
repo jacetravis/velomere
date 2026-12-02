@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { zipSync, strToU8 } from "fflate";
+import { consentWrite, mayDispatchAi, packSettingsArchive, planSettingsRestore, readSettingsArchive, setupSatisfied, type SettingsDocument } from "./consent.ts";
+import { loadConsent, saveConsent } from "./consent-store.ts";
+import { AI_ENDPOINTS } from "./inventory.ts";
+import { tutorialForReader } from "../tutorials/filter.ts";
+import { resetProgress } from "../tutorials/progress.ts";
+import type { Tutorial } from "../tutorials/types.ts";
+
+function adapter(pg: PGlite) {
+  return {
+    query: async <T>(text: string, params: unknown[] = []) => {
+      const result = await pg.query<T>(text, params);
+      return result.rows;
+    },
+  };
+}
+
+async function database() {
+  const pg = new PGlite();
+  const sqlText = readFileSync(new URL("../../../migrations/0019_ai_consent.sql", import.meta.url), "utf8");
+  await pg.exec(sqlText);
+  return adapter(pg);
+}
+
+function document(patch: Partial<SettingsDocument["settings"]> = {}): SettingsDocument {
+  return {
+    kind: "solace-archive",
+    version: 1,
+    purpose: "settings",
+    createdAt: "2026-12-01T00:00:00.000Z",
+    id: "settings-1",
+    catalogVersion: "test",
+    settings: {
+      ai: { state: "disabled", revision: 2, setupVersion: 1, setupComplete: true, backupChoice: "device" },
+      theme: "rite",
+      atmosphere: { enabled: false, softness: 1, dim: 0.2, readAlong: true },
+      voice: { listenSeconds: 10, silenceSeconds: 6, handsFree: false, enterSends: false, speak: false, rate: 1 },
+      table: { readingHand: "left", velomereHand: "right", includeReversals: true, cutStyle: "turn", spreadOverlay: "on", global: null, decks: {} },
+      tutorials: { welcome: "dismissed", suggestions: true, completed: { table: 1 }, hints: {} },
+      journalAccess: { card: false, dream: false, ritual: false, solace: false },
+      spreads: null,
+      ...patch,
+    },
+  };
+}
+
+test("AI stays unavailable until an explicit enable is stored", () => {
+  assert.equal(mayDispatchAi("unchosen"), false);
+  assert.equal(mayDispatchAi("disabled"), false);
+  assert.equal(mayDispatchAi("waiting"), false);
+  assert.equal(mayDispatchAi("unavailable"), false);
+  assert.equal(mayDispatchAi("enabled"), true);
+});
+
+test("a stale device cannot overwrite a newer disable", () => {
+  const current = {
+    userId: "a",
+    state: "disabled" as const,
+    revision: 4,
+    setupVersion: 1,
+    setupComplete: true,
+    backupChoice: "skipped" as const,
+    updatedAt: "t",
+  };
+  assert.equal(consentWrite(current, { state: "enabled", expectedRevision: 3 }).ok, false);
+  const next = consentWrite(current, { state: "disabled", expectedRevision: 4, backupChoice: "skipped", setupComplete: true });
+  assert.equal(next.ok, true);
+  if (next.ok) assert.equal(next.next.state, "disabled");
+});
+
+test("setup is complete only after a choice and a backup decision", () => {
+  const open = consentWrite(null, { state: "disabled", expectedRevision: 0 });
+  assert.equal(open.ok, true);
+  if (!open.ok) return;
+  assert.equal(open.next.setupComplete, false);
+  assert.equal(setupSatisfied({ userId: "a", updatedAt: "t", ...open.next }), false);
+  const done = consentWrite(null, { state: "enabled", expectedRevision: 0, backupChoice: "skipped", setupComplete: true });
+  assert.equal(done.ok && done.next.setupComplete, true);
+});
+
+test("disabled is stored as disabled and a missing choice is not an enable", async () => {
+  const sql = await database();
+  const saved = await saveConsent(sql, "reader-a", { state: "disabled", expectedRevision: 0, backupChoice: "skipped", setupComplete: true });
+  assert.equal(saved.ok, true);
+  if (!saved.ok) return;
+  assert.equal(saved.record.state, "disabled");
+  assert.equal(saved.record.setupComplete, true);
+  const other = await loadConsent(sql, "reader-b");
+  assert.equal(other, null);
+  const stale = await saveConsent(sql, "reader-a", { state: "enabled", expectedRevision: 0 });
+  assert.equal(stale.ok, false);
+  const still = await loadConsent(sql, "reader-a");
+  assert.equal(still?.state, "disabled");
+});
+
+test("settings backup keeps an explicit disable and rejects journals, secrets, and card libraries", () => {
+  const bytes = packSettingsArchive(document());
+  const read = readSettingsArchive(bytes);
+  assert.equal(read.settings.ai.state, "disabled");
+  assert.equal(read.settings.atmosphere?.enabled, false);
+  assert.equal(read.settings.voice?.handsFree, false);
+  assert.equal(JSON.stringify(read).includes("password"), false);
+  const leaked = zipSync({
+    "manifest.json": strToU8(JSON.stringify({ kind: "solace-archive", version: 1, purpose: "settings", createdAt: "t", id: "x", catalogVersion: "c" })),
+    "settings.json": strToU8(JSON.stringify({ ai: { state: "disabled" }, password: "nope" })),
+  });
+  assert.throws(() => readSettingsArchive(leaked), /not allowed/);
+  const journal = zipSync({
+    "manifest.json": strToU8(JSON.stringify({ kind: "solace-archive", version: 1, purpose: "settings", createdAt: "t", id: "x", catalogVersion: "c" })),
+    "settings.json": strToU8(JSON.stringify({ readings: [] })),
+  });
+  assert.throws(() => readSettingsArchive(journal), /not a settings-only/);
+});
+
+test("restoring an enabled preference does not turn AI on, and a wider journal grant is listed", () => {
+  const enabled = document({ ai: { state: "enabled", revision: 1, setupVersion: 1, setupComplete: true, backupChoice: "drive" } });
+  const plan = planSettingsRestore("disabled", enabled, new Set(), { card: false, dream: false, ritual: false, solace: false });
+  assert.equal(plan.ai, "ask-enable");
+  const missing = document({ ai: { state: "unchosen", revision: 0, setupVersion: 1, setupComplete: false, backupChoice: "pending" } });
+  assert.equal(planSettingsRestore("unchosen", missing, new Set()).ai, "ask-choice");
+  const wider = document({ journalAccess: { card: true, dream: false, ritual: false, solace: true } });
+  const access = planSettingsRestore("disabled", wider, new Set(["9"]), { card: true, dream: false, ritual: false, solace: false });
+  assert.equal(access.ai, "leave");
+  assert.deepEqual(access.journalBlocked, ["solace"]);
+});
+
+test("tutorial reset does not invent an AI choice, and AI slides drop when AI is off", () => {
+  const cleared = resetProgress();
+  assert.equal("state" in cleared, false);
+  assert.equal(cleared.welcome, "pending");
+  const tutorial: Tutorial = {
+    id: "welcome",
+    version: 1,
+    kind: "welcome",
+    title: "Welcome",
+    description: "Hello",
+    slides: [
+      { title: "Room", body: "Yours", demo: "room" },
+      { title: "Solace", body: "Optional", demo: "solace", requiresAi: true },
+    ],
+  };
+  assert.equal(tutorialForReader(tutorial, false)?.slides.length, 1);
+  assert.equal(tutorialForReader({ ...tutorial, requiresAi: true }, false), null);
+});
+
+test("the live AI handlers consult the account gate before provider work", () => {
+  const solace = readFileSync(new URL("../solace/server.ts", import.meta.url), "utf8");
+  const encounters = readFileSync(new URL("../encounters/server.ts", import.meta.url), "utf8");
+  const ask = solace.slice(solace.indexOf("export const askSolace"));
+  assert.ok(ask.indexOf("requireAiEnabled") < ask.indexOf("chat/completions"));
+  assert.ok(ask.indexOf("requireAiEnabled") < ask.indexOf("accountJournal"));
+  const style = encounters.slice(encounters.indexOf("export const previewEncounterStyle"));
+  assert.ok(style.indexOf("requireAiEnabled") < style.indexOf("previewStyle"));
+  assert.deepEqual(AI_ENDPOINTS, ["askSolace", "previewEncounterStyle"]);
+});

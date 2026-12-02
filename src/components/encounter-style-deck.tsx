@@ -23,6 +23,7 @@ import {
 } from "@/lib/encounters/server";
 import { DEFAULT_ENCOUNTER_STYLE, ENCOUNTER_STYLE_CHOICES } from "@/lib/encounters/style-default.mjs";
 import { freedomDescription } from "@/lib/encounters/interpretive-freedom.mjs";
+import { useAiEnabled } from "@/lib/ai/client";
 
 const STYLES = ENCOUNTER_STYLE_CHOICES;
 
@@ -32,6 +33,7 @@ function key() {
 
 export function EncounterStyleDeck({ collectionId }: { collectionId: string }) {
   const queryClient = useQueryClient();
+  const ai = useAiEnabled();
   const [preset, setPreset] = useState<(typeof STYLES)[number]["id"]>(DEFAULT_ENCOUNTER_STYLE);
   const [presetTouched, setPresetTouched] = useState(false);
   const [freedom, setFreedom] = useState(50);
@@ -198,6 +200,8 @@ export function EncounterStyleDeck({ collectionId }: { collectionId: string }) {
       )}
       <div className="mt-4 grid gap-3 rounded-2xl bg-surface p-4">
         <h2 className="font-display text-2xl">{landing ? "Apply a style" : "Customize Deck"}</h2>
+        {ai ? (
+          <>
         <p className="text-sm text-subtle">{cards.length} cards · {lockedCount} locked · {unlockedCount} unlocked · {eligible} eligible for this job</p>
         <label className="flex items-center gap-2 text-sm">
           <input type="radio" name="style-scope" checked={scope === "unlocked_only"} onChange={() => setScope("unlocked_only")} />
@@ -229,8 +233,12 @@ export function EncounterStyleDeck({ collectionId }: { collectionId: string }) {
           <Button type="button" variant="secondary" disabled={!job || publish.isPending} onClick={() => publish.mutate()}>Approve and Save Styles</Button>
           <Button type="button" variant="ghost" disabled={!job || cancel.isPending} onClick={() => cancel.mutate()}>Cancel</Button>
         </div>
+          </>
+        ) : (
+          <p className="text-sm text-subtle">Companion artwork stays as it is. New image generation is off until AI is turned on in Settings. Geometry and the cards already here are unchanged.</p>
+        )}
       </div>
-      {job ? (
+      {job && ai ? (
         <div className="mt-4 grid gap-4">
           <h2 className="font-display text-2xl">Preview</h2>
           <p className="text-sm text-subtle">Nothing is published until you approve. Cancel leaves the current pictures and locks alone.</p>

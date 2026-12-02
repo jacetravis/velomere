@@ -44,6 +44,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         title: "Solace",
         demo: "solace",
+        requiresAi: true,
         body: "Solace is an optional companion for talking through a reading or a thought. She is not an authority, and you do not have to use her.",
       },
       {
@@ -393,6 +394,7 @@ export const TUTORIALS: Tutorial[] = [
     id: "solace",
     version: 1,
     kind: "page",
+    requiresAi: true,
     title: "Solace",
     description: "An optional conversation. She does not decide for you.",
     slides: [
@@ -486,6 +488,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         title: "Voice",
         demo: "solace",
+        requiresAi: true,
         body: "Solace Voice is how a reply is read aloud, and how fast. It does not change what she says.",
       },
       {

@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { ChatWithSolace } from "@/components/entry-links";
+import { ChatWithSolace, WhenAi } from "@/components/entry-links";
 import { MeaningText } from "@/components/meaning-text";
 import { ArtZoom } from "@/components/art-zoom";
 import { TarotCardFace, VelomereBorder, cardImageSrc } from "@/components/tarot-card";
@@ -565,7 +565,9 @@ export function SpreadTable() {
               <Button type="button" variant="secondary" onClick={journal}>
                 {live ? spreadJournalLabel(live, savedSpread) : "Add Journal Entry"}
               </Button>
-              <Button type="button" variant="secondary" onClick={talk}>Chat with Solace</Button>
+              <WhenAi>
+                <Button type="button" variant="secondary" onClick={talk}>Chat with Solace</Button>
+              </WhenAi>
               <Button type="button" variant="ghost" onClick={releaseReading}>Clear the table</Button>
             </div>
           ) : (
@@ -992,7 +994,9 @@ export function SpreadReadingBar({ session }: { session: Session }) {
   return (
     <div className="mt-4 grid w-full max-w-md gap-2">
       <Button type="button" variant="secondary" onClick={journal}>{spreadJournalLabel(session, saved)}</Button>
-      <Button type="button" variant="secondary" onClick={talk}>Chat with Solace</Button>
+      <WhenAi>
+        <Button type="button" variant="secondary" onClick={talk}>Chat with Solace</Button>
+      </WhenAi>
     </div>
   );
 }

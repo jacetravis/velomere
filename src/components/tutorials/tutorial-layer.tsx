@@ -5,7 +5,9 @@ import { createPortal } from "react-dom";
 import { CircleHelp } from "lucide-react";
 import { useRouterState } from "@tanstack/react-router";
 import { advancedTutorials, pageTutorials, tutorialById } from "@/lib/tutorials/catalog";
+import { tutorialForReader } from "@/lib/tutorials/filter";
 import { tutorialForLocation } from "@/lib/tutorials/match";
+import { useAiEnabled, useSetupRequired } from "@/lib/ai/client";
 import {
   dismissHint,
   isTutorialCurrent,
@@ -35,16 +37,17 @@ export function TutorialChrome() {
   const progress = useTutorials();
   const request = useRequest();
   const pageId = tutorialForLocation(pathname, search);
-  const page = pageId ? tutorialById(pageId) : null;
+  const ai = useAiEnabled();
+  const setup = useSetupRequired();
+  const page = tutorialForReader(pageId ? tutorialById(pageId) : null, ai);
   const [openId, setOpenId] = useState<string | null>(null);
   const [welcome, setWelcome] = useState(false);
 
   useEffect(() => {
-    if (progress.welcome === "pending") {
-      setOpenId("welcome");
-      setWelcome(true);
-    }
-  }, [progress.welcome]);
+    if (setup || progress.welcome !== "pending") return;
+    setOpenId("welcome");
+    setWelcome(true);
+  }, [progress.welcome, setup]);
 
   useEffect(() => {
     if (!request.id) return;
@@ -103,8 +106,15 @@ export function TutorialChrome() {
 
 export function TutorialSettings() {
   const progress = useTutorials();
-  const pages = pageTutorials();
-  const advanced = advancedTutorials();
+  const ai = useAiEnabled();
+  const pages = pageTutorials().flatMap((tutorial) => {
+    const visible = tutorialForReader(tutorial, ai);
+    return visible ? [visible] : [];
+  });
+  const advanced = advancedTutorials().flatMap((tutorial) => {
+    const visible = tutorialForReader(tutorial, ai);
+    return visible ? [visible] : [];
+  });
   const [suggestions, setSuggestionDraft] = useDraftValue("tutorial-suggestions", progress.suggestions, (on) => {
     updateTutorialProgress((current) => setSuggestions(current, on));
   });
