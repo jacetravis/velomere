@@ -6,6 +6,7 @@ const FOLDER_NAME = "Threshold of Solace backups";
 
 type MemoryToken = { accountId: string; token: string; expires: number };
 let memoryToken: MemoryToken | null = null;
+let connectSerial = 0;
 
 export function driveConfigured() {
   const clientId = import.meta.env.VITE_GOOGLE_DRIVE_CLIENT_ID;
@@ -13,6 +14,7 @@ export function driveConfigured() {
 }
 
 export function disconnectDrive(accountId?: string) {
+  connectSerial += 1;
   if (!accountId || memoryToken?.accountId === accountId) memoryToken = null;
 }
 
@@ -72,6 +74,7 @@ export function connectDrive(accountId: string) {
   if (typeof clientId !== "string" || !clientId.trim()) {
     return Promise.reject(new Error("Google Drive is not configured."));
   }
+  const serial = ++connectSerial;
   return loadGis().then(
     () =>
       new Promise<void>((resolve, reject) => {
@@ -84,6 +87,10 @@ export function connectDrive(accountId: string) {
           client_id: clientId,
           scope: DRIVE_FILE_SCOPE,
           callback: (response) => {
+            if (serial !== connectSerial) {
+              reject(new Error("Google Drive authorization is no longer for this account."));
+              return;
+            }
             if (!response.access_token) {
               reject(new Error(response.error || "Google Drive was not authorized."));
               return;

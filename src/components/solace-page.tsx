@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { SolaceMarkdown } from "@/components/solace-markdown";
 import { SolacePresence, type PresenceMode } from "@/components/solace-presence";
+import { atmospherePrefs, type AtmospherePrefs } from "@/lib/solace/atmosphere";
 import { ArtZoom } from "@/components/art-zoom";
 import { MiniCard, VelomereBorder } from "@/components/tarot-card";
 import { Button } from "@/components/ui/button";
@@ -123,6 +124,8 @@ export function SolacePage() {
   const [voicing, setVoicing] = useState(false);
   const [spokenMark, setSpokenMark] = useState<SpokenMark | null>(null);
   const [spokenLine, setSpokenLine] = useState("");
+  const [presenceFault, setPresenceFault] = useState(false);
+  const [air, setAir] = useState<AtmospherePrefs>(() => atmospherePrefs());
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [earStatus, setEarStatus] = useState("Idle");
   const endRef = useRef<HTMLDivElement>(null);
@@ -268,6 +271,7 @@ export function SolacePage() {
   const openEar = (manual: boolean) => {
     if (hearingRef.current || ear.current || busyRef.current || speakingRef.current || !canSpeak || document.hidden) return;
     releaseKeyboard();
+    setPresenceFault(false);
     const token = voiceGen.current;
     const accountAtStart = accountRef.current;
     prefixRef.current = draftRef.current.trim();
@@ -327,6 +331,16 @@ export function SolacePage() {
     speakingRef.current = false;
     openEar(true);
   };
+
+  useEffect(() => {
+    const refresh = () => setAir(atmospherePrefs());
+    window.addEventListener("solace-atmosphere", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("solace-atmosphere", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
 
   useEffect(() => {
     if (!canSpeak || startedListen.current) return;
@@ -405,6 +419,7 @@ export function SolacePage() {
     setDraft("");
     setMenuId(null);
     setSending(true);
+    setPresenceFault(false);
     const history = [...prior, { role: "user" as const, content: note }];
     pushTurn("user", note);
     try {
@@ -435,6 +450,7 @@ export function SolacePage() {
       pushTurn("assistant", settled.messages[settled.messages.length - 1]?.content ?? reply.text, "Solace");
     } catch (err) {
       if (operation.id !== opRef.current) return;
+      setPresenceFault(true);
       toast(err instanceof Error ? err.message : "Couldn’t answer just now.");
       setDraft(note);
     } finally {
@@ -723,11 +739,20 @@ export function SolacePage() {
     if (blocker.status === "blocked") setConfirmLeave(true);
   }, [blocker.status]);
 
-  const presence: PresenceMode = sending ? "thinking" : voicing ? "speaking" : hearing ? "listening" : "hidden";
+  const presence: PresenceMode = presenceFault
+    ? "error"
+    : sending
+      ? "considering"
+      : voicing
+        ? "speaking"
+        : hearing
+          ? "listening"
+          : earStatus === "Paused"
+            ? "paused"
+            : "idle";
 
   return (
     <AppShell>
-      <SolacePresence mode={presence} line={spokenLine} mark={spokenMark} />
       <div>
         <h1 className="font-display text-4xl font-medium tracking-tight">Solace</h1>
         {settled ? (
@@ -828,7 +853,16 @@ export function SolacePage() {
         </div>
       ) : null}
 
-      <div className="mt-6 flex flex-col gap-3">
+      <div
+        className="solace-stage mt-6"
+        data-presence={presence}
+        data-air={air.enabled && !air.readAlong ? "on" : "off"}
+        style={{ ["--air-soft" as string]: `${air.softness}px`, ["--air-dim" as string]: String(air.dim) }}
+      >
+        <SolacePresence mode={presence} line={spokenLine} mark={spokenMark} />
+        <div className="solace-thread">
+          <div className="solace-air" aria-hidden="true" />
+          <div className="relative z-10 flex flex-col gap-3">
         {messages.length === 0 && !sending && !settled ? (
           <p className="text-sm leading-relaxed text-muted">The threshold is open. Ask, or set down what is on your mind.</p>
         ) : null}
@@ -923,6 +957,8 @@ export function SolacePage() {
           </button>
         ) : null}
         <div ref={endRef} />
+          </div>
+        </div>
       </div>
 
       <form

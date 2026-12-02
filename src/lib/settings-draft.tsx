@@ -39,7 +39,11 @@ export function SettingsDraftProvider({ children }: { children: ReactNode }) {
   }, [publish]);
   const commitAll = useCallback(async () => {
     const pending = [...entries.current.values()];
-    await Promise.all(pending.map((entry) => entry.commit()));
+    const results = await Promise.allSettled(pending.map((entry) => entry.commit()));
+    const failed = results.filter((result) => result.status === "rejected").length;
+    if (failed) {
+      throw new Error(failed === results.length ? "Settings could not be saved." : "Some settings could not be saved.");
+    }
   }, []);
   const discardAll = useCallback(() => {
     entries.current.forEach((entry) => entry.discard());
@@ -93,8 +97,9 @@ export function useDraftValue<T>(
     if (!current) return;
     return current.register(id, {
       commit: async () => {
-        await writeRef.current(valueRef.current);
-        savedRef.current = valueRef.current;
+        const snapshot = valueRef.current;
+        await writeRef.current(snapshot);
+        savedRef.current = snapshot;
         setGeneration((item) => item + 1);
       },
       discard: () => {

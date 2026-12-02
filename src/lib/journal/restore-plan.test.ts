@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assertPreviewFresh, categories, planRestore, resolveMerge, scopeOf } from "./restore-plan.ts";
+import { assertPreviewFresh, categories, contentRevision, planRestore, resolveMerge, scopeOf } from "./restore-plan.ts";
 
 const record = (id: string, body = "local") => ({ id, body, updatedAt: "2026-12-01T00:00:00Z" });
 const current = { readings: [record("r")], dreams: [record("d")], rituals: [record("t")], conversations: [record("c")] };
@@ -72,4 +72,10 @@ test("keeping both versions does not discard either record", () => {
   const resolved = resolveMerge(planned.readings, { r: "both" });
   assert.deepEqual(resolved.map((item) => item.id), ["r", "r~restored"]);
   assert.throws(() => resolveMerge(planned.readings, {}));
+});
+
+test("a content change is visible even when the id and updated time stay the same", () => {
+  const first = contentRevision([{ id: "r", updatedAt: "2026-01-01T00:00:00.000Z", note: "before" }]);
+  const next = contentRevision([{ id: "r", updatedAt: "2026-01-01T00:00:00.000Z", note: "after" }]);
+  assert.notEqual(first, next);
 });

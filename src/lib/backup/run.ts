@@ -2,12 +2,45 @@ import { archiveIsEncrypted, encryptArchive, sessionPassword } from "@/lib/backu
 import { connectDrive, createDriveFolder, disconnectDrive, downloadDriveFile, driveConfigured, driveToken, listDriveBackups, uploadDriveBytes } from "@/lib/backup/drive";
 import { backupFileName, readFolder, writeBackupFile } from "@/lib/backup/folder";
 import { backupPrefs, rememberBackupPrefs, type BackupPrefs } from "@/lib/backup/prefs";
+import { libraryReadyFor } from "@/lib/journal/ready";
 import { buildJournalSnapshot, journalRevision, scopeFromToggles } from "@/lib/journal/snapshot";
 
 let running = false;
+let jobSerial = 0;
+let activeJob: BackupJob | null = null;
+
+export type BackupJob = {
+  accountId: string;
+  token: number;
+  prefs: BackupPrefs;
+};
 
 export function backupBusy() {
   return running;
+}
+
+export function cancelBackup(accountId?: string) {
+  if (!accountId || activeJob?.accountId === accountId) {
+    jobSerial += 1;
+    activeJob = null;
+  }
+}
+
+export function startBackupJob(accountId: string, prefs: BackupPrefs): BackupJob {
+  if (!libraryReadyFor(accountId)) throw new Error("The journal is still loading for this account.");
+  const job: BackupJob = {
+    accountId,
+    token: ++jobSerial,
+    prefs: { ...prefs, journals: { ...prefs.journals } },
+  };
+  activeJob = job;
+  return job;
+}
+
+function assertJob(job: BackupJob) {
+  if (!activeJob || activeJob.token !== job.token || activeJob.accountId !== job.accountId || !libraryReadyFor(job.accountId)) {
+    throw new Error("This backup was cancelled because the account changed.");
+  }
 }
 
 async function protectBytes(accountId: string, bytes: Uint8Array, prefs: BackupPrefs) {
@@ -20,30 +53,37 @@ async function protectBytes(accountId: string, bytes: Uint8Array, prefs: BackupP
   return encryptArchive(bytes, password);
 }
 
-export async function prepareJournalBytes(accountId: string, password?: string) {
-  const prefs = backupPrefs(accountId);
+export async function prepareJournalBytes(job: BackupJob, password?: string) {
+  assertJob(job);
+  const prefs = job.prefs;
   const scope = scopeFromToggles(prefs.journals);
   if (Object.values(scope).every((value) => value === "excluded")) throw new Error("Choose at least one journal to back up.");
-  const snapshot = buildJournalSnapshot(scope);
-  const secret = password || sessionPassword(accountId);
+  const secret = password || sessionPassword(job.accountId);
   if (prefs.protect && !secret) throw new Error("Enter the backup password. It is not saved on this device.");
+  const snapshot = buildJournalSnapshot(scope, new Date(), job.accountId);
+  assertJob(job);
   const bytes = prefs.protect ? await encryptArchive(snapshot.bytes, secret) : snapshot.bytes;
-  rememberBackupPrefs(accountId, { lastPreparedAt: snapshot.createdAt, status: "Backup prepared" });
+  assertJob(job);
+  if (prefs.protect && !(await archiveIsEncrypted(bytes))) throw new Error("The backup was not encrypted.");
+  rememberBackupPrefs(job.accountId, { lastPreparedAt: snapshot.createdAt, status: "Backup prepared" });
   return { bytes, createdAt: snapshot.createdAt, encrypted: prefs.protect };
 }
 
-export async function saveJournalToFolder(accountId: string, password?: string) {
-  const prefs = backupPrefs(accountId);
-  const folder = await readFolder(accountId);
+export async function saveJournalToFolder(job: BackupJob, password?: string) {
+  assertJob(job);
+  const folder = await readFolder(job.accountId);
+  assertJob(job);
   if (!folder) throw new Error("Choose a folder first.");
   const permission = await folder.queryPermission?.({ mode: "readwrite" });
+  assertJob(job);
   if (permission && permission !== "granted") throw new Error("Folder permission was not granted.");
-  const prepared = await prepareJournalBytes(accountId, password);
+  const prepared = await prepareJournalBytes(job, password);
   const name = backupFileName();
   await writeBackupFile(folder, name, prepared.bytes);
+  assertJob(job);
   const verified = await archiveIsEncrypted(prepared.bytes);
   if (prepared.encrypted !== verified) throw new Error("The saved backup did not match its protection.");
-  rememberBackupPrefs(accountId, {
+  rememberBackupPrefs(job.accountId, {
     lastLocalWriteAt: new Date().toISOString(),
     lastVerifiedAt: new Date().toISOString(),
     contentDigest: journalRevision(),
@@ -52,19 +92,21 @@ export async function saveJournalToFolder(accountId: string, password?: string) 
   return name;
 }
 
-export async function uploadJournalToDrive(accountId: string, password?: string) {
+export async function uploadJournalToDrive(job: BackupJob, password?: string) {
+  assertJob(job);
   if (!driveConfigured()) throw new Error("Google Drive is not configured.");
-  const token = driveToken(accountId);
+  const token = driveToken(job.accountId);
   if (!token) throw new Error("Connect Google Drive before uploading.");
-  const prefs = backupPrefs(accountId);
-  let folderId = prefs.driveFolderId;
+  let folderId = job.prefs.driveFolderId;
   if (!folderId) {
     folderId = await createDriveFolder(token);
-    rememberBackupPrefs(accountId, { driveFolderId: folderId });
+    assertJob(job);
+    rememberBackupPrefs(job.accountId, { driveFolderId: folderId });
   }
-  const prepared = await prepareJournalBytes(accountId, password);
+  const prepared = await prepareJournalBytes(job, password);
   const uploaded = await uploadDriveBytes({ token, folderId, name: backupFileName(), bytes: prepared.bytes });
-  rememberBackupPrefs(accountId, {
+  assertJob(job);
+  rememberBackupPrefs(job.accountId, {
     lastDriveUploadAt: new Date().toISOString(),
     lastVerifiedAt: new Date().toISOString(),
     contentDigest: journalRevision(),
@@ -89,6 +131,7 @@ export async function driveBackupBytes(accountId: string, fileId: string) {
 
 export async function runAutomaticBackup(accountId: string) {
   if (running) return;
+  if (!libraryReadyFor(accountId)) return;
   const prefs = backupPrefs(accountId);
   if (!prefs.auto || prefs.destination === "download") return;
   const last = prefs.destination === "folder" ? prefs.lastLocalWriteAt : prefs.lastDriveUploadAt;
@@ -96,13 +139,14 @@ export async function runAutomaticBackup(accountId: string) {
   if (typeof document !== "undefined" && document.hidden) return;
   const revision = journalRevision();
   if (prefs.onlyWhenChanged && prefs.contentDigest === revision && (prefs.lastLocalWriteAt || prefs.lastDriveUploadAt)) return;
+  const job = startBackupJob(accountId, prefs);
   running = true;
   try {
-    if (prefs.destination === "folder") await saveJournalToFolder(accountId);
-    else if (prefs.destination === "drive") await uploadJournalToDrive(accountId);
+    if (prefs.destination === "folder") await saveJournalToFolder(job);
+    else if (prefs.destination === "drive") await uploadJournalToDrive(job);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Backup did not finish.";
-    rememberBackupPrefs(accountId, { status: message });
+    if (libraryReadyFor(accountId)) rememberBackupPrefs(accountId, { status: message });
     if (message.includes("authorization")) disconnectDrive(accountId);
   } finally {
     running = false;

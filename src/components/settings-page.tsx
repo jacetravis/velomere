@@ -25,6 +25,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { buildArchive, restoreArchive } from "@/lib/archive";
 import { JournalBackup } from "@/components/journal-backup";
+import { PresenceBench } from "@/components/solace-presence";
+import { atmospherePrefs, rememberAtmosphere, sameAtmosphere, type AtmospherePrefs } from "@/lib/solace/atmosphere";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import {
@@ -497,6 +499,38 @@ function HandsFree() {
   );
 }
 
+function AtmosphereSettings() {
+  const saved = atmospherePrefs();
+  const [prefs, setPrefs] = useDraftValue("solace-atmosphere", saved, rememberAtmosphere, sameAtmosphere);
+  const set = (patch: Partial<AtmospherePrefs>) => setPrefs({ ...prefs, ...patch });
+  return (
+    <div className="grid gap-3 border-t border-border pt-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <Label htmlFor="solace-air" className="text-sm text-fg">Conversation depth</Label>
+          <p className="mt-1 text-xs text-subtle">A quiet softening behind the messages while Solace is considering or speaking. The words and controls stay sharp.</p>
+        </div>
+        <Switch id="solace-air" checked={prefs.enabled} onCheckedChange={(enabled) => set({ enabled })} />
+      </div>
+      <label className="grid gap-1 text-sm">
+        Background softness
+        <input type="range" min={0} max={6} step={0.5} value={prefs.softness} disabled={!prefs.enabled} onChange={(event) => set({ softness: Number(event.target.value) })} />
+      </label>
+      <label className="grid gap-1 text-sm">
+        Background dimming
+        <input type="range" min={0} max={0.55} step={0.01} value={prefs.dim} disabled={!prefs.enabled} onChange={(event) => set({ dim: Number(event.target.value) })} />
+      </label>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <Label htmlFor="solace-read-along" className="text-sm text-fg">Clear text</Label>
+          <p className="mt-1 text-xs text-subtle">Leaves the conversation fully clear while she speaks.</p>
+        </div>
+        <Switch id="solace-read-along" checked={prefs.readAlong} onCheckedChange={(readAlong) => set({ readAlong })} />
+      </div>
+    </div>
+  );
+}
+
 function EnterToSend() {
   const saved = enterSends();
   const [enabled, setEnabled] = useDraftValue("enter-send", saved, rememberEnterSend);
@@ -844,6 +878,9 @@ function SettingsBody() {
             startOpen={false}
           >
             {/* New Settings items go at the top of Developer's Workbench. */}
+            <Section title="Solace presence" summary="Renderer states, synthetic timing, and reduced motion. This does not call Solace or use the microphone.">
+              <PresenceBench />
+            </Section>
             <Link to="/guide" className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-border px-4 py-4">
               <span className="min-w-0">
                 <span className="block font-display text-xl">Guide</span>
@@ -956,6 +993,7 @@ function SettingsBody() {
             <ListenTimeout />
             <SilenceTimeout />
             <HandsFree />
+            <AtmosphereSettings />
             <JournalAccessSettings />
           </Section>
           <Section

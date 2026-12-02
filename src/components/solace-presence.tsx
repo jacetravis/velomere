@@ -1,146 +1,336 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import type { SpokenMark } from "@/lib/solace/speech";
+import { useEffect, useRef, useState } from "react";
+import {
+  blendExpression,
+  carryEmphasis,
+  createField,
+  expression,
+  fieldSettled,
+  filaments,
+  readExpression,
+  retarget,
+  stepField,
+  type Expression,
+  type FieldState,
+  type PresenceMode,
+} from "@/lib/solace/presence-field";
+import type { SpokenMark } from "@/lib/solace/speech-marks";
 
-export type PresenceMode = "hidden" | "listening" | "thinking" | "speaking";
+export type { PresenceMode };
 
-export type MoodName = "calm" | "warmth" | "grief" | "wonder" | "edge";
+type Rgb = { r: number; g: number; b: number };
 
-export function readMood(text: string): { name: MoodName; pace: number; tension: number } {
-  const line = text.toLowerCase();
-  const hits = (words: string[]) => words.reduce((count, word) => count + (line.includes(word) ? 1 : 0), 0);
-  const grief = hits(["grief", "grieving", "sorrow", "mourning", "ache", "lonely", "afraid", "sadness", "hurts", "loss"]);
-  const warmth = hits(["love", "gentle", "warmth", "kindness", "i am here", "i'm here", "held", "peace", "softly", "dear"]);
-  const wonder = hits(["wonder", "mystery", "threshold", "veil", "dream"]);
-  const edge = hits(["i won't", "that's enough", "boundary", "i cannot", "do not", "danger"]);
-  const asking = (text.match(/\?/g) ?? []).length;
-  if (edge > warmth && edge >= grief && edge > 0) return { name: "edge", pace: 0.72, tension: 0.86 };
-  if (grief > warmth && grief > 0) return { name: "grief", pace: 1.55, tension: 0.34 };
-  if (wonder + asking > warmth && wonder + asking > 0) return { name: "wonder", pace: 1.05, tension: 0.28 };
-  if (warmth > 0) return { name: "warmth", pace: 1.22, tension: 0.22 };
-  return { name: "calm", pace: 1.08, tension: 0.4 };
+function parseColor(value: string, fallback: Rgb): Rgb {
+  const hex = value.trim().match(/^#([0-9a-f]{6})$/i);
+  if (!hex?.[1]) return fallback;
+  return { r: parseInt(hex[1].slice(0, 2), 16), g: parseInt(hex[1].slice(2, 4), 16), b: parseInt(hex[1].slice(4, 6), 16) };
 }
 
-export function blendMood(line: string, sentence: string) {
-  const now = readMood(sentence);
-  if (now.name !== "calm") return now;
-  return readMood(line);
+function mix(a: Rgb, b: Rgb, t: number): Rgb {
+  return { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t };
 }
 
-export function wordEmphasis(word: string, kind: "word" | "sentence") {
-  const clean = word.replace(/[^a-z']/gi, "");
-  const vowels = (clean.match(/[aeiouy]/gi) ?? []).length;
-  const length = Math.min(1, clean.length / 9);
-  const punct = /[!?]/.test(word) ? 0.38 : /[,;:—]/.test(word) ? 0.14 : 0;
-  const sentence = kind === "sentence" ? 0.42 : 0;
-  const shout = clean.length > 2 && word === word.toUpperCase() && /[A-Z]/.test(word) ? 0.22 : 0;
-  return Math.min(1, 0.26 + vowels * 0.07 + length * 0.28 + punct + sentence + shout);
+function rgba(color: Rgb, alpha: number) {
+  return `rgba(${Math.round(color.r)}, ${Math.round(color.g)}, ${Math.round(color.b)}, ${alpha})`;
 }
 
-const TINT: Record<MoodName, string> = {
-  calm: "var(--color-accent)",
-  warmth: "color-mix(in oklab, var(--color-accent) 58%, #e8c4a4)",
-  grief: "color-mix(in oklab, var(--color-accent) 42%, #8ea4c9)",
-  wonder: "color-mix(in oklab, var(--color-accent) 46%, #f3f6ff)",
-  edge: "color-mix(in oklab, var(--color-accent) 38%, #a84832)",
+function themeColors(node: HTMLElement) {
+  const style = getComputedStyle(node);
+  return {
+    accent: parseColor(style.getPropertyValue("--color-accent"), { r: 228, g: 192, b: 122 }),
+    fg: parseColor(style.getPropertyValue("--color-fg"), { r: 244, g: 234, b: 210 }),
+    bg: parseColor(style.getPropertyValue("--color-bg"), { r: 7, g: 6, b: 5 }),
+  };
+}
+
+const LABEL: Partial<Record<PresenceMode, string>> = {
+  considering: "Considering",
+  paused: "Paused",
+  error: "Not available",
 };
 
-const MOTES = [
-  { angle: 0.2, orbit: 0.92 },
-  { angle: 2.3, orbit: 1.08 },
-  { angle: 4.15, orbit: 0.78 },
-];
-
-export function SolacePresence({ mode, line, mark }: { mode: PresenceMode; line: string; mark: SpokenMark | null }) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const motesRef = useRef<Array<HTMLSpanElement | null>>([]);
-  const levelRef = useRef(0.16);
-  const targetRef = useRef(0.16);
-  const rippleRef = useRef(0);
-  const spinRef = useRef(0);
-  const moodRef = useRef(readMood(""));
-  const emphasisRef = useRef(0.3);
-  const markKey = mark ? `${mark.kind}:${mark.word}:${mark.sentence}` : "";
+export function SolacePresence({
+  mode,
+  line,
+  mark,
+  forced,
+  reduced,
+  speed = 1,
+}: {
+  mode: PresenceMode;
+  line: string;
+  mark: SpokenMark | null;
+  forced?: Partial<Expression> | null;
+  reduced?: boolean;
+  speed?: number;
+}) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fieldRef = useRef<FieldState>(createField(mode));
+  const modeRef = useRef(mode);
+  const lineRef = useRef(line);
+  const forcedRef = useRef(forced);
+  const speedRef = useRef(speed);
+  const reducedRef = useRef(reduced);
+  const seenRef = useRef(0);
+  const sentenceRef = useRef("");
+  const kickRef = useRef<() => void>(() => {});
+  const sizeRef = useRef({ width: 0, height: 0 });
+  modeRef.current = mode;
+  lineRef.current = line;
+  forcedRef.current = forced;
+  speedRef.current = speed;
+  reducedRef.current = reduced;
+  const live = mode === "idle" ? "idle" : mode === "considering" || mode === "speaking" ? "open" : "compact";
 
   useEffect(() => {
-    if (mode !== "speaking" || !mark) return;
-    const mood = blendMood(line, mark.sentence || line);
-    moodRef.current = mood;
-    const emphasis = wordEmphasis(mark.word, mark.kind);
-    emphasisRef.current = emphasis;
-    targetRef.current = Math.min(1, 0.22 + emphasis * (mark.kind === "sentence" ? 0.95 : 0.78));
-    if (mark.kind === "sentence") rippleRef.current = 1;
-  }, [markKey, mode, line, mark]);
+    if (!mark || mark.seq === seenRef.current || mode !== "speaking") return;
+    seenRef.current = mark.seq;
+    sentenceRef.current = mark.sentence || line;
+    const length = Math.max(1, line.length);
+    const progress = Math.min(1, Math.max(0, mark.charIndex / length));
+    const amount = mark.kind === "sentence" ? 0.48 + Math.min(0.2, mark.word.length / 40) : 0.28 + Math.min(0.45, mark.word.length / 18);
+    fieldRef.current = carryEmphasis(fieldRef.current, progress, amount);
+  }, [mark, mode, line]);
 
   useEffect(() => {
-    if (mode === "hidden") return;
-    const root = rootRef.current;
-    if (!root) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let frame = 0;
+    const frame = frameRef.current;
+    const canvas = canvasRef.current;
+    if (!frame || !canvas) return;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    let raf = 0;
+    let running = true;
     let last = performance.now();
-    const tick = (now: number) => {
+    const colors = { current: themeColors(frame) };
+    const measure = () => {
+      const rect = frame.getBoundingClientRect();
+      sizeRef.current = { width: rect.width, height: rect.height };
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const width = Math.max(1, Math.round(rect.width * dpr));
+      const height = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    measure();
+    const theme = new MutationObserver(() => {
+      colors.current = themeColors(frame);
+    });
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const paint = (now: number) => {
+      if (!running) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      const mood = mode === "speaking" ? moodRef.current : readMood("");
-      const floor = mode === "listening" ? 0.16 : mode === "thinking" ? 0.34 + 0.16 * (0.5 + 0.5 * Math.sin(now / (900 * mood.pace))) : 0.12;
-      if (mode !== "speaking") targetRef.current = floor;
-      const target = targetRef.current;
-      const rise = mood.tension > 0.7 ? 16 : 9;
-      const fall = (mode === "speaking" ? 1.7 : 2.4) / mood.pace;
-      const rate = levelRef.current < target ? rise : fall;
-      levelRef.current += (target - levelRef.current) * (1 - Math.exp(-rate * dt));
-      if (mode === "speaking") targetRef.current += (floor - targetRef.current) * (1 - Math.exp(-(fall * 0.45) * dt));
-      rippleRef.current *= Math.exp(-2.4 * dt);
-      if (!reduce) spinRef.current += dt * (mode === "speaking" ? 16 + levelRef.current * 48 : mode === "thinking" ? 7 / mood.pace : 2.2);
-      const flicker = reduce ? 0.45 : 0.5 + 0.5 * Math.sin(now / (mode === "speaking" ? 78 / (0.55 + emphasisRef.current) : 240 * mood.pace));
-      root.dataset.mood = mood.name;
-      root.style.setProperty("--level", levelRef.current.toFixed(3));
-      root.style.setProperty("--flicker", flicker.toFixed(3));
-      root.style.setProperty("--ripple", rippleRef.current.toFixed(3));
-      root.style.setProperty("--spin", `${spinRef.current.toFixed(2)}deg`);
-      root.style.setProperty("--spin-back", `${(-spinRef.current * 1.35).toFixed(2)}deg`);
-      root.style.setProperty("--tint", TINT[mood.name]);
-      const radius = root.offsetWidth * 0.46;
-      motesRef.current.forEach((node, index) => {
-        if (!node) return;
-        const mote = MOTES[index];
-        if (!mote) return;
-        const angle = (spinRef.current * Math.PI) / 180 + mote.angle;
-        const reach = radius * mote.orbit * (0.86 + levelRef.current * 0.18);
-        node.style.transform = `translate(${Math.cos(angle) * reach}px, ${Math.sin(angle) * reach * 0.92}px)`;
-      });
-      frame = requestAnimationFrame(tick);
+      const mediaReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reduce = reducedRef.current ?? mediaReduce;
+      const spoken = modeRef.current === "speaking" ? lineRef.current : "";
+      const phrase = modeRef.current === "speaking" ? sentenceRef.current || spoken : "";
+      const felt = { ...blendExpression(readExpression(spoken), readExpression(phrase), phrase && phrase !== spoken ? 0.62 : 0), ...forcedRef.current };
+      felt.emphasis = fieldRef.current.pulse;
+      fieldRef.current = stepField(retarget(fieldRef.current, modeRef.current, felt), dt * Math.max(0.2, speedRef.current), reduce);
+      if (modeRef.current !== "idle" && !document.hidden) {
+        const { width, height } = sizeRef.current;
+        const dpr = canvas.width / Math.max(1, width);
+        context.setTransform(dpr, 0, 0, dpr, 0, 0);
+        context.clearRect(0, 0, width, height);
+        const pose = fieldRef.current.pose;
+        const ink = mix(colors.current.accent, colors.current.fg, pose.expression.warmth * 0.35);
+        const deep = mix(ink, colors.current.bg, pose.expression.weight * 0.45);
+        const wash = context.createRadialGradient(width * 0.5, height * 0.55, 4, width * 0.5, height * 0.5, width * (0.18 + pose.openness * 0.28));
+        wash.addColorStop(0, rgba(ink, 0.05 + pose.luminosity * 0.08));
+        wash.addColorStop(1, rgba(ink, 0));
+        context.fillStyle = wash;
+        context.fillRect(0, 0, width, height);
+        context.lineCap = "round";
+        context.lineJoin = "round";
+        const drawn = filaments(fieldRef.current);
+        const place = (point: { x: number; y: number }) => ({ x: width * (0.5 + point.x), y: height * (0.52 + point.y * 0.78) });
+        for (const filament of drawn) {
+          context.beginPath();
+          filament.points.forEach((point, index) => {
+            const at = place(point);
+            if (index === 0) context.moveTo(at.x, at.y);
+            else context.lineTo(at.x, at.y);
+          });
+          context.strokeStyle = rgba(ink, 0.05 + pose.luminosity * 0.08);
+          context.lineWidth = 2.4 + pose.softness * 3.2;
+          context.stroke();
+        }
+        const bridges = pose.expression.coherence;
+        for (let strand = 0; strand < drawn.length - 1; strand += 1) {
+          for (const step of [7, 13, 19]) {
+            const from = drawn[strand]?.points[step];
+            const to = drawn[strand + 1]?.points[step];
+            if (!from || !to) continue;
+            const a = place(from);
+            const b = place(to);
+            context.beginPath();
+            context.moveTo(a.x, a.y);
+            context.lineTo(b.x, b.y);
+            context.strokeStyle = rgba(deep, (0.04 + bridges * 0.08) * (0.4 + from.light));
+            context.lineWidth = 0.6;
+            context.stroke();
+          }
+        }
+        for (const filament of drawn) {
+          for (let index = 1; index < filament.points.length; index += 1) {
+            const previous = filament.points[index - 1];
+            const point = filament.points[index];
+            if (!previous || !point) continue;
+            const from = place(previous);
+            const to = place(point);
+            context.beginPath();
+            context.moveTo(from.x, from.y);
+            context.lineTo(to.x, to.y);
+            context.strokeStyle = rgba(mix(ink, deep, 0.4 - point.light * 0.25), 0.12 + point.light * (0.22 + pose.luminosity * 0.45));
+            context.lineWidth = 0.45 + point.light * (0.7 + pose.softness);
+            context.stroke();
+          }
+        }
+      }
+      const settled = fieldSettled(fieldRef.current);
+      const dormant = document.hidden || (modeRef.current === "idle" && settled);
+      if (dormant || (reduce && settled && modeRef.current !== "speaking")) {
+        raf = 0;
+        return;
+      }
+      raf = requestAnimationFrame(paint);
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [mode]);
+    const start = () => {
+      if (raf || !running) return;
+      last = performance.now();
+      colors.current = themeColors(frame);
+      raf = requestAnimationFrame(paint);
+    };
+    kickRef.current = start;
+    const onVisible = () => {
+      if (!document.hidden) start();
+    };
+    start();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      running = false;
+      kickRef.current = () => {};
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      theme.disconnect();
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
-  if (mode === "hidden") return null;
-  const caption = mode === "thinking" ? "Considering" : "";
+  useEffect(() => {
+    kickRef.current();
+  }, [mode, mark, reduced, speed, forced]);
+
+  const label = LABEL[mode] ?? "";
   return (
-    <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
-      <div className="flex flex-col items-center">
-        <div ref={rootRef} className="solace-orb" data-mode={mode} data-mood="calm">
-          <span className="solace-orb__veil" />
-          <span className="solace-orb__ground" />
-          <span className="solace-orb__halo" />
-          <span className="solace-orb__ripple" />
-          <span className="solace-orb__ring" />
-          <span className="solace-orb__ring solace-orb__ring--inner" />
-          <span className="solace-orb__core" />
-          <span className="solace-orb__filament" />
-          <span className="solace-orb__spec" />
-          {MOTES.map((mote, index) => (
-            <span key={mote.angle} ref={(node) => { motesRef.current[index] = node; }} className="solace-orb__mote" />
-          ))}
-        </div>
-        {caption ? <p className="mt-5 text-center font-display text-xl tracking-tight text-fg/80">{caption}</p> : null}
-        <p className="sr-only" role="status" aria-live="polite">
-          {mode === "thinking" ? "Solace is considering your message." : mode === "speaking" ? "Solace is speaking." : "Listening."}
-        </p>
+    <div ref={frameRef} className="solace-presence" data-live={live} aria-hidden={mode === "idle"}>
+      <canvas ref={canvasRef} className="solace-presence__canvas" />
+      {label ? <p className="solace-presence__label">{label}</p> : null}
+      <p className="sr-only" role="status">
+        {mode === "considering"
+          ? "Solace is considering your message."
+          : mode === "speaking"
+            ? "Solace is speaking."
+            : mode === "listening"
+              ? "Listening."
+              : mode === "paused"
+                ? "Listening is paused."
+                : mode === "error"
+                  ? "Solace is not available."
+                  : ""}
+      </p>
+    </div>
+  );
+}
+
+const SAMPLE = "There is grief in the leaving, and still a tenderness. Perhaps the threshold can stay quiet.";
+
+export function PresenceBench() {
+  const [mode, setMode] = useState<PresenceMode>("considering");
+  const [reduced, setReduced] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [mark, setMark] = useState<SpokenMark | null>(null);
+  const [warmth, setWarmth] = useState(0.2);
+  const [tension, setTension] = useState(0.15);
+  const [weight, setWeight] = useState(0.2);
+  const [wonder, setWonder] = useState(0.2);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearInterval(timer.current), []);
+  const speak = () => {
+    window.clearInterval(timer.current);
+    const words = SAMPLE.split(/\s+/);
+    let index = 0;
+    let cursor = 0;
+    setMode("speaking");
+    timer.current = window.setInterval(() => {
+      const word = words[index];
+      if (!word) {
+        window.clearInterval(timer.current);
+        setMode("idle");
+        return;
+      }
+      const at = SAMPLE.indexOf(word, cursor);
+      setMark({
+        seq: index + 1,
+        source: "estimate",
+        kind: /[.!?]$/.test(word) ? "sentence" : "word",
+        word,
+        sentence: SAMPLE,
+        charIndex: Math.max(0, at),
+      });
+      cursor = Math.max(0, at) + word.length;
+      index += 1;
+    }, 220);
+  };
+  const modes: PresenceMode[] = ["idle", "listening", "considering", "speaking", "paused", "error"];
+  return (
+    <div className="grid gap-3">
+      <p className="text-sm text-subtle">A local view of the presence. It does not call Solace or open the microphone.</p>
+      <SolacePresence
+        mode={mode}
+        line={SAMPLE}
+        mark={mark}
+        reduced={reduced}
+        speed={speed}
+        forced={expression({ warmth, tension, weight, wonder })}
+      />
+      <div className="flex flex-wrap gap-2">
+        {modes.map((item) => (
+          <button key={item} type="button" className="rounded-full border border-border px-3 py-1 text-sm capitalize" onClick={() => setMode(item)}>
+            {item}
+          </button>
+        ))}
+        <button type="button" className="rounded-full border border-border px-3 py-1 text-sm" onClick={speak}>
+          Synthetic speech
+        </button>
       </div>
+      <label className="flex items-center justify-between gap-3 text-sm">
+        Reduced motion
+        <input type="checkbox" checked={reduced} onChange={(event) => setReduced(event.target.checked)} />
+      </label>
+      <label className="grid gap-1 text-sm">
+        Transition speed
+        <input type="range" min={0.4} max={2} step={0.1} value={speed} onChange={(event) => setSpeed(Number(event.target.value))} />
+      </label>
+      {(
+        [
+          ["Warmth", warmth, setWarmth],
+          ["Tension", tension, setTension],
+          ["Weight", weight, setWeight],
+          ["Wonder", wonder, setWonder],
+        ] as const
+      ).map(([name, value, setValue]) => (
+        <label key={name} className="grid gap-1 text-sm">
+          {name}
+          <input type="range" min={0} max={1} step={0.01} value={value} onChange={(event) => setValue(Number(event.target.value))} />
+        </label>
+      ))}
     </div>
   );
 }

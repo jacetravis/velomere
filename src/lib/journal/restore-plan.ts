@@ -20,6 +20,13 @@ export type RestorePlans = Record<JournalCategory, CategoryPlan>;
 
 const has = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key);
 
+export function contentRevision(value: unknown) {
+  const body = canonical(value);
+  let hash = 5381;
+  for (let index = 0; index < body.length; index += 1) hash = Math.imul(hash, 33) + body.charCodeAt(index);
+  return (hash >>> 0).toString(16);
+}
+
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value && typeof value === "object") {

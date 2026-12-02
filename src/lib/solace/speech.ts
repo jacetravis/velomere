@@ -1,6 +1,7 @@
 import { accessChange, parseJournalAccess } from "@/lib/solace/journal-context";
 import { useJournal } from "@/lib/journal/store";
-import { appendTranscript, clampSeconds, decideVoice, speechHasEnded, transcriptText } from "@/lib/solace/voice-timing";
+import { appendTranscript, clampSeconds, decideVoice, reduceHearActivity, speechHasEnded, transcriptText, type HearActivity } from "@/lib/solace/voice-timing";
+import { acceptSpokenMark, announceSpokenMark, sentenceAround, splitSpeech, wordAt, type SpokenMark } from "@/lib/solace/speech-marks";
 
 const ENTER_KEY = "solace-enter-send";
 const JOURNAL_LEGACY_KEY = "solace-journal-access";
@@ -232,34 +233,7 @@ let speakTimer = 0;
 let wordTimer = 0;
 let speakGeneration = 0;
 
-export type SpokenMark = {
-  kind: "word" | "sentence";
-  word: string;
-  sentence: string;
-};
-
-function sentenceAround(line: string, index: number) {
-  let start = 0;
-  const from = Math.max(0, Math.min(index, line.length));
-  for (let i = from - 1; i >= 0; i -= 1) {
-    if (".!?\n".includes(line[i] ?? "")) {
-      start = i + 1;
-      break;
-    }
-  }
-  let end = line.length;
-  for (let i = from; i < line.length; i += 1) {
-    if (".!?\n".includes(line[i] ?? "")) {
-      end = i + 1;
-      break;
-    }
-  }
-  return line.slice(start, end).trim() || line.trim();
-}
-
-function wordAt(line: string, index: number) {
-  return line.slice(index).match(/^\s*(\S+)/)?.[1] ?? "";
-}
+export type { SpokenMark } from "@/lib/solace/speech-marks";
 
 export function speakAloud(
   text: string,
@@ -268,60 +242,98 @@ export function speakAloud(
   preview?: { rate?: number; voice?: string },
 ) {
   if (!canSpeakAloud()) return;
-  const line = plainSpeech(text).slice(0, 3500);
-  if (!line) return;
+  const line = plainSpeech(text);
+  const chunks = splitSpeech(line);
+  if (!chunks.length) return;
   const generation = ++speakGeneration;
   const synth = window.speechSynthesis;
   const saved = preview?.voice ?? rememberedVoice();
   const voices = deviceVoices();
   const voice = saved === "eleven" ? voices.find(isElevenVoice) : voices.find((item) => voiceKey(item) === saved);
-  const uttered = new SpeechSynthesisUtterance(line);
-  if (voice) {
-    uttered.voice = voice;
-    uttered.lang = (voice.lang || "en-US").replace(/_/g, "-");
-  }
-  uttered.rate = preview?.rate ?? spokenRate();
-  uttered.onend = () => {
-    if (generation === speakGeneration) onEnd?.();
-  };
-  uttered.onerror = () => {
-    if (generation === speakGeneration) onEnd?.();
-  };
-  uttered.onboundary = (event) => {
+  let seq = 0;
+  let heard: SpokenMark[] = [];
+  const emit = (mark: SpokenMark) => {
     if (generation !== speakGeneration) return;
+    const announce = announceSpokenMark(heard, mark);
+    const next = acceptSpokenMark(heard, mark);
+    if (next === heard) return;
+    heard = next;
+    if (announce) onBoundary?.(mark);
+  };
+  const speakChunk = (index: number) => {
+    if (generation !== speakGeneration) return;
+    const chunk = chunks[index];
+    if (!chunk) {
+      onEnd?.();
+      return;
+    }
+    const uttered = new SpeechSynthesisUtterance(chunk);
+    if (voice) {
+      uttered.voice = voice;
+      uttered.lang = (voice.lang || "en-US").replace(/_/g, "-");
+    }
+    uttered.rate = preview?.rate ?? spokenRate();
+    let boundaries = false;
+    let cursor = 0;
+    const words = chunk.split(/\s+/).filter(Boolean);
+    let wordIndex = 0;
+    const step = Math.max(140, Math.round(320 / uttered.rate));
+    const pump = () => {
+      if (generation !== speakGeneration || boundaries) return;
+      const word = words[wordIndex] ?? "";
+      const at = word ? chunk.indexOf(word, cursor) : cursor;
+      const from = at >= 0 ? at : cursor;
+      seq += 1;
+      emit({
+        seq,
+        source: "estimate",
+        kind: /[.!?]$/.test(word) ? "sentence" : "word",
+        word,
+        sentence: sentenceAround(chunk, from),
+        charIndex: from,
+      });
+      cursor = from + Math.max(word.length, 1);
+      wordIndex += 1;
+      if (wordIndex < words.length) wordTimer = window.setTimeout(pump, step);
+    };
+    uttered.onboundary = (event) => {
+      if (generation !== speakGeneration) return;
+      boundaries = true;
+      window.clearTimeout(wordTimer);
+      wordTimer = 0;
+      const start = event.charIndex ?? 0;
+      const word = event.charLength ? chunk.slice(start, start + event.charLength).trim() : wordAt(chunk, start);
+      seq += 1;
+      emit({
+        seq,
+        source: "boundary",
+        kind: event.name === "sentence" ? "sentence" : "word",
+        word,
+        sentence: sentenceAround(chunk, start),
+        charIndex: start,
+      });
+    };
+    uttered.onend = () => {
+      if (generation !== speakGeneration) return;
+      window.clearTimeout(wordTimer);
+      speakChunk(index + 1);
+    };
+    uttered.onerror = () => {
+      if (generation !== speakGeneration) return;
+      window.clearTimeout(wordTimer);
+      onEnd?.();
+    };
     window.clearTimeout(wordTimer);
-    wordTimer = 0;
-    const start = event.charIndex ?? 0;
-    const heard = event.charLength ? line.slice(start, start + event.charLength).trim() : wordAt(line, start);
-    const kind = event.name === "sentence" ? "sentence" : "word";
-    onBoundary?.({ kind, word: heard, sentence: sentenceAround(line, start) });
-  };
-  const words = line.split(/\s+/).filter(Boolean);
-  let index = 0;
-  let cursor = 0;
-  const step = Math.max(140, Math.round(320 / uttered.rate));
-  const pump = () => {
-    if (generation !== speakGeneration) return;
-    const word = words[index] ?? "";
-    const at = word ? line.indexOf(word, cursor) : cursor;
-    const from = at >= 0 ? at : cursor;
-    onBoundary?.({
-      kind: /[.!?]$/.test(word) ? "sentence" : "word",
-      word,
-      sentence: sentenceAround(line, from),
-    });
-    cursor = from + Math.max(word.length, 1);
-    index += 1;
-    if (index < words.length) wordTimer = window.setTimeout(pump, step);
+    synth.speak(uttered);
+    if (synth.paused) synth.resume();
+    wordTimer = window.setTimeout(pump, step);
   };
   window.clearTimeout(speakTimer);
   window.clearTimeout(wordTimer);
   synth.cancel();
   speakTimer = window.setTimeout(() => {
     if (generation !== speakGeneration) return;
-    synth.speak(uttered);
-    if (synth.paused) synth.resume();
-    wordTimer = window.setTimeout(pump, step);
+    speakChunk(0);
   }, 120);
 }
 
@@ -377,23 +389,27 @@ export function hear(
   let parts: string[] = [];
   let interim = "";
   let sessionFinals: string[] = [];
-  let lastActivityAt: number | null = null;
-  let speechActive = false;
+  let activity: HearActivity = { speechActive: false, lastActivityAt: null, eventsReliable: false };
   let session: Listener | null = null;
   let timer = 0;
   let clock = 0;
   let restart = 0;
+  let resumeMiss = 0;
   let startFailures = 0;
   let quietEnds = 0;
   let sessionStartedAt = 0;
 
   const display = () => transcriptText([...parts, ...sessionFinals, interim]);
+  const apply = (event: Parameters<typeof reduceHearActivity>[1]) => {
+    activity = reduceHearActivity(activity, event);
+  };
 
   const finish = (reason: HearEnd) => {
     if (stopped) return;
     stopped = true;
     window.clearTimeout(timer);
     window.clearTimeout(restart);
+    window.clearTimeout(resumeMiss);
     window.clearInterval(clock);
     const heard = display();
     const live = session;
@@ -415,22 +431,24 @@ export function hear(
     window.clearTimeout(timer);
     if (stopped) return;
     const now = performance.now();
-    if (speechHasEnded(speechActive, lastActivityAt, now, silenceMs)) speechActive = false;
+    if (speechHasEnded(activity.speechActive, activity.lastActivityAt, now, silenceMs, activity.eventsReliable)) {
+      activity = { ...activity, speechActive: false };
+    }
     const heard = Boolean(display());
     const decision = decideVoice({
       now,
       startedAt,
-      lastActivityAt,
+      lastActivityAt: activity.lastActivityAt,
       hasTranscript: heard,
-      speechActive,
+      speechActive: activity.speechActive,
       minimumMs,
       silenceMs,
       active: isLive(),
     });
     if (onPhase) {
       if (!heard) onPhase({ mode: "waiting", remainingMs: Math.max(0, startedAt + minimumMs - now) });
-      else if (speechActive) onPhase({ mode: "hearing", remainingMs: silenceMs });
-      else onPhase({ mode: "silence", remainingMs: Math.max(0, (lastActivityAt ?? now) + silenceMs - now) });
+      else if (activity.speechActive) onPhase({ mode: "hearing", remainingMs: silenceMs });
+      else onPhase({ mode: "silence", remainingMs: Math.max(0, (activity.lastActivityAt ?? now) + silenceMs - now) });
     }
     if (!isLive() || decision.action === "cancel") {
       finish("closed");
@@ -440,7 +458,7 @@ export function hear(
     else if (decision.action === "idle") finish("idle");
     else if (decision.action === "wait") timer = window.setTimeout(arm, Math.max(40, decision.due - now));
     else {
-      const due = (lastActivityAt ?? now) + silenceMs;
+      const due = (activity.lastActivityAt ?? now) + silenceMs;
       timer = window.setTimeout(arm, Math.max(40, due - now));
     }
   };
@@ -454,14 +472,14 @@ export function hear(
     recognition.continuous = true;
     recognition.onspeechstart = () => {
       if (stopped) return;
-      speechActive = true;
-      if (!display() && lastActivityAt == null) lastActivityAt = performance.now();
+      window.clearTimeout(resumeMiss);
+      apply({ type: "speech-start", now: performance.now() });
       arm();
     };
     recognition.onspeechend = () => {
       if (stopped) return;
-      speechActive = false;
-      if (lastActivityAt == null) lastActivityAt = performance.now();
+      window.clearTimeout(resumeMiss);
+      apply({ type: "speech-end", now: performance.now() });
       arm();
     };
     recognition.onresult = (event) => {
@@ -477,10 +495,8 @@ export function hear(
       sessionFinals = finals;
       interim = nextInterim;
       const heard = display();
-      if (heard !== before || lastActivityAt == null) lastActivityAt = performance.now();
       quietEnds = 0;
-      if (nextInterim.trim()) speechActive = true;
-      else speechActive = false;
+      apply({ type: "transcript", now: performance.now(), changed: heard !== before, interim: Boolean(nextInterim.trim()) });
       if (heard) onText(heard, false);
       arm();
     };
@@ -498,7 +514,15 @@ export function hear(
         interim = "";
         quietEnds = 0;
       } else if (performance.now() - sessionStartedAt < 500) quietEnds += 1;
-      speechActive = false;
+      apply({ type: "recognition-end" });
+      if (activity.speechActive && activity.eventsReliable) {
+        window.clearTimeout(resumeMiss);
+        resumeMiss = window.setTimeout(() => {
+          if (stopped) return;
+          apply({ type: "resume-missed", now: performance.now() });
+          arm();
+        }, 500);
+      }
       if (!isLive()) {
         finish("closed");
         return;

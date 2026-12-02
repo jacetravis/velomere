@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appendTranscript, clampSeconds, decideVoice, mayResume, speechHasEnded, transcriptText } from "./voice-timing.ts";
+import { appendTranscript, clampSeconds, decideVoice, mayResume, reduceHearActivity, speechHasEnded, transcriptText } from "./voice-timing.ts";
 
 const voice = (options: Partial<Parameters<typeof decideVoice>[0]> = {}) => decideVoice({ now: 0, startedAt: 0, ...options });
 
@@ -45,10 +45,40 @@ test("resume is independent of TTS, but gated by session and authorization", () 
   assert.equal(mayResume({ ...ready, liveToken: 2 }), false);
 });
 
-test("a stuck speech flag expires after the silence window", () => {
+test("a stuck speech flag still yields after the silence window", () => {
   assert.equal(speechHasEnded(true, 1000, 3999, 3000), false);
   assert.equal(speechHasEnded(true, 1000, 4000, 3000), true);
   assert.equal(speechHasEnded(false, 1000, 1000, 3000), true);
+  assert.equal(speechHasEnded(true, 1000, 3999, 3000, true), false);
+  assert.equal(speechHasEnded(true, 1000, 4000, 3000, true), true);
+});
+
+test("speech start and end own the silence clock", () => {
+  const quiet = { speechActive: false, lastActivityAt: 1000, eventsReliable: false };
+  const started = reduceHearActivity(quiet, { type: "speech-start", now: 5000 });
+  assert.equal(started.lastActivityAt, 5000);
+  assert.equal(started.speechActive, true);
+  const unchanged = reduceHearActivity(started, { type: "transcript", now: 8000, changed: false, interim: false });
+  assert.equal(unchanged.speechActive, true);
+  assert.equal(unchanged.lastActivityAt, 5000);
+  const ended = reduceHearActivity(started, { type: "speech-end", now: 6400 });
+  assert.equal(ended.speechActive, false);
+  assert.equal(ended.lastActivityAt, 6400);
+  const finalized = reduceHearActivity(started, { type: "transcript", now: 7000, changed: true, interim: false });
+  assert.equal(finalized.speechActive, false);
+  assert.equal(finalized.lastActivityAt, 7000);
+});
+
+test("a dropped speech-end can settle only after recognition fails to resume", () => {
+  const speaking = reduceHearActivity(
+    { speechActive: false, lastActivityAt: null, eventsReliable: false },
+    { type: "speech-start", now: 10 },
+  );
+  const still = reduceHearActivity(speaking, { type: "recognition-end" });
+  assert.equal(still.speechActive, true);
+  const missed = reduceHearActivity(still, { type: "resume-missed", now: 600 });
+  assert.equal(missed.speechActive, false);
+  assert.equal(missed.lastActivityAt, 600);
 });
 
 test("repeated words stay in the transcript", () => {

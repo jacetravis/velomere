@@ -238,170 +238,97 @@ html[data-theme="numen"] body {
   -webkit-touch-callout: none;
 }
 
-.solace-orb {
-  --level: 0.18;
-  --flicker: 0.4;
-  --ripple: 0;
-  --spin: 0deg;
-  --spin-back: 0deg;
-  --tint: var(--color-accent);
-  --orb: 172px;
+.solace-presence {
   position: relative;
-  width: var(--orb);
-  height: var(--orb);
-  transition: width 560ms cubic-bezier(0.22, 1, 0.36, 1), height 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: height 680ms cubic-bezier(0.22, 1, 0.36, 1), opacity 680ms ease;
 }
 
-.solace-orb[data-mode="listening"] {
-  --orb: 54px;
+.solace-presence[data-live="compact"] {
+  height: 92px;
+  opacity: 1;
 }
 
-.solace-orb[data-mode="thinking"] {
-  --orb: 196px;
+.solace-presence[data-live="open"] {
+  height: 210px;
+  opacity: 1;
 }
 
-.solace-orb[data-mode="speaking"] {
-  --orb: 176px;
+.solace-presence__canvas {
+  display: block;
+  width: 100%;
+  height: calc(100% - 1.5rem);
 }
 
-.solace-orb__veil,
-.solace-orb__halo,
-.solace-orb__ripple,
-.solace-orb__ring,
-.solace-orb__core,
-.solace-orb__filament,
-.solace-orb__spec,
-.solace-orb__ground,
-.solace-orb__mote {
-  position: absolute;
+.solace-presence__label {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.01em;
+  color: color-mix(in oklab, var(--color-fg) 78%, transparent);
+}
+
+.solace-stage {
+  position: relative;
+}
+
+.solace-stage > .solace-presence {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  top: 46%;
+  width: min(88vw, 440px);
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
-.solace-orb__veil {
-  inset: -46%;
-  border-radius: 999px;
-  background: radial-gradient(circle, color-mix(in oklab, var(--tint) 78%, transparent) 0%, transparent 64%);
-  opacity: calc(0.16 + var(--level) * 0.62);
-  transform: scale(calc(0.9 + var(--level) * 0.2));
-  filter: blur(calc(12px + var(--level) * 18px));
+.solace-thread {
+  position: relative;
 }
 
-.solace-orb__ground {
-  left: 8%;
-  right: 8%;
-  bottom: -8%;
-  height: 16%;
-  border-radius: 999px;
-  background: radial-gradient(ellipse, color-mix(in oklab, black 50%, transparent), transparent 72%);
-  filter: blur(7px);
-  opacity: calc(0.2 + var(--level) * 0.4);
-}
-
-.solace-orb__halo {
-  inset: -6%;
-  border-radius: 999px;
-  background: radial-gradient(circle at 50% 58%, transparent 42%, color-mix(in oklab, var(--tint) 70%, white) 50%, transparent 64%);
-  opacity: calc(0.22 + var(--level) * 0.7);
-  transform: rotate(var(--spin)) scale(calc(0.98 + var(--flicker) * var(--level) * 0.06));
-}
-
-.solace-orb__ripple {
-  inset: 6%;
-  border-radius: 999px;
-  border: 1px solid color-mix(in oklab, var(--tint) 75%, white);
-  opacity: calc(var(--ripple) * 0.85);
-  transform: scale(calc(1 + (1 - var(--ripple)) * 0.72));
-}
-
-.solace-orb__ring {
-  inset: 1%;
-  border-radius: 999px;
-  background: conic-gradient(from var(--spin), transparent 0 54%, color-mix(in oklab, var(--tint) 88%, white) 72%, transparent 84% 100%);
-  -webkit-mask: radial-gradient(circle, transparent 60%, #000 62.5% 65.5%, transparent 68%);
-  mask: radial-gradient(circle, transparent 60%, #000 62.5% 65.5%, transparent 68%);
-  opacity: calc(0.42 + var(--level) * 0.55);
-}
-
-.solace-orb__ring--inner {
-  inset: 16%;
-  background: conic-gradient(from var(--spin-back), transparent 0 68%, var(--tint) 80%, transparent 91%);
-  -webkit-mask: radial-gradient(circle, transparent 58%, #000 61% 64%, transparent 67%);
-  mask: radial-gradient(circle, transparent 58%, #000 61% 64%, transparent 67%);
-  opacity: calc(0.28 + var(--level) * 0.5);
-}
-
-.solace-orb__core {
-  inset: 24%;
-  border-radius: 999px;
-  background:
-    radial-gradient(circle at 32% 26%, color-mix(in oklab, white 82%, var(--tint)) 0%, transparent 34%),
-    radial-gradient(circle at 68% 76%, color-mix(in oklab, var(--tint) 22%, black) 0%, transparent 42%),
-    radial-gradient(circle at 50% 46%, color-mix(in oklab, white 16%, var(--tint)) 0%, color-mix(in oklab, var(--tint) 62%, black) 68%, color-mix(in oklab, black 78%, var(--tint)) 100%);
-  box-shadow:
-    inset 0 -14px 22px color-mix(in oklab, black 42%, transparent),
-    inset 0 8px 14px color-mix(in oklab, white 30%, transparent),
-    0 16px 36px color-mix(in oklab, var(--tint) calc(18% + var(--level) * 42%), transparent);
-  transform: scale(calc(0.94 + var(--level) * 0.12 + var(--flicker) * var(--level) * 0.045));
-}
-
-.solace-orb__filament {
-  left: 50%;
-  top: 31%;
-  width: 1.5px;
-  height: 38%;
-  border-radius: 999px;
-  background: linear-gradient(to bottom, transparent, color-mix(in oklab, white 76%, var(--tint)), transparent);
-  opacity: calc(0.15 + var(--level) * var(--flicker) * 0.9);
-  transform: translateX(-50%) scaleY(calc(0.72 + var(--level) * 0.45));
-  filter: blur(0.3px);
-}
-
-.solace-orb__spec {
-  left: 31%;
-  top: 25%;
-  width: 22%;
-  height: 11%;
-  border-radius: 999px;
-  background: color-mix(in oklab, white 90%, var(--tint));
-  filter: blur(0.5px);
-  opacity: calc(0.28 + var(--level) * 0.65);
-  transform: rotate(-32deg) scaleX(calc(0.75 + var(--level) * 0.5));
-}
-
-.solace-orb__mote {
-  left: 50%;
-  top: 50%;
-  width: 5px;
-  height: 5px;
-  margin: -2.5px 0 0 -2.5px;
-  border-radius: 999px;
-  background: color-mix(in oklab, white 72%, var(--tint));
-  box-shadow: 0 0 10px color-mix(in oklab, var(--tint) 80%, white);
-  opacity: calc(0.2 + var(--level) * 0.75);
-}
-
-.solace-orb[data-mode="listening"] .solace-orb__mote,
-.solace-orb[data-mode="listening"] .solace-orb__filament,
-.solace-orb[data-mode="listening"] .solace-orb__ripple,
-.solace-orb[data-mode="listening"] .solace-orb__ring--inner {
+.solace-air {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   opacity: 0;
+  background: color-mix(in oklab, var(--color-bg) calc(var(--air-dim, 0.28) * 100%), transparent);
+  transition: opacity 900ms ease, background 900ms ease;
 }
 
-.solace-orb[data-mode="listening"] .solace-orb__veil {
-  filter: blur(8px);
-  opacity: 0.4;
+.solace-stage[data-air="on"][data-presence="listening"] .solace-air,
+.solace-stage[data-air="on"][data-presence="paused"] .solace-air {
+  opacity: 0.18;
 }
 
-.solace-orb[data-mood="grief"] .solace-orb__core {
-  filter: saturate(0.8);
+.solace-stage[data-air="on"][data-presence="considering"] .solace-air,
+.solace-stage[data-air="on"][data-presence="speaking"] .solace-air {
+  opacity: 1;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in oklab, var(--color-accent) 16%, transparent), transparent 58%),
+    color-mix(in oklab, var(--color-bg) calc(var(--air-dim, 0.28) * 100%), transparent);
 }
 
-.solace-orb[data-mood="edge"] .solace-orb__ring {
-  opacity: calc(0.6 + var(--level) * 0.4);
+@media (min-width: 840px) {
+  .solace-stage[data-air="on"][data-presence="considering"] .solace-air,
+  .solace-stage[data-air="on"][data-presence="speaking"] .solace-air {
+    backdrop-filter: blur(var(--air-soft, 2.5px));
+    -webkit-backdrop-filter: blur(var(--air-soft, 2.5px));
+  }
 }
 
-.solace-orb[data-mood="wonder"] .solace-orb__halo {
-  opacity: calc(0.3 + var(--level) * 0.75);
+@media (prefers-reduced-motion: reduce) {
+  .solace-presence,
+  .solace-air {
+    transition: none;
+  }
+
+  .solace-stage .solace-air {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 .card-flip {

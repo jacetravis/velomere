@@ -11,8 +11,10 @@ import {
   ritualFromBackup,
   ritualToBackup,
 } from "@/lib/journal/backup";
+import { libraryReadyFor } from "@/lib/journal/ready";
 import {
   categories,
+  contentRevision,
   planRestore,
   resolveMerge,
   scopeOf,
@@ -64,7 +66,8 @@ function stripOrigin(scope: JournalScope, conversation: ReturnType<typeof conver
   return conversation;
 }
 
-export function captureJournalLibrary(scope: JournalScope): LibrarySlice {
+export function captureJournalLibrary(scope: JournalScope, accountId?: string): LibrarySlice {
+  if (accountId && !libraryReadyFor(accountId)) throw new Error("The journal is still loading for this account.");
   const state = useJournal.getState();
   const library: LibrarySlice = {};
   const labelIds = new Set<string>();
@@ -100,12 +103,7 @@ export function captureJournalLibrary(scope: JournalScope): LibrarySlice {
 
 export function journalRevision() {
   const state = useJournal.getState();
-  const body = categories
-    .map((key) => (state[key] ?? []).map((record) => `${record.id}\0${"updatedAt" in record ? record.updatedAt : ""}`).join("\n"))
-    .join("\n---\n");
-  let hash = 5381;
-  for (let index = 0; index < body.length; index += 1) hash = (hash << 5) + hash + body.charCodeAt(index);
-  return (hash >>> 0).toString(16);
+  return categories.map((key) => contentRevision(state[key] ?? [])).join(".");
 }
 
 export type SnapshotManifest = {
@@ -160,10 +158,10 @@ export function packJournalSnapshot({
   return bytes;
 }
 
-export function buildJournalSnapshot(scope: JournalScope, now = new Date()) {
+export function buildJournalSnapshot(scope: JournalScope, now = new Date(), accountId?: string) {
   const createdAt = now.toISOString();
   const id = crypto.randomUUID();
-  const library = captureJournalLibrary(scope);
+  const library = captureJournalLibrary(scope, accountId);
   return { bytes: packJournalSnapshot({ createdAt, id, scope, library }), createdAt, id };
 }
 

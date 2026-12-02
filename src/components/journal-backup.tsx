@@ -11,7 +11,8 @@ import { disconnectDrive, driveConfigured } from "@/lib/backup/drive";
 import { backupFileName, forgetFolder, rememberFolder, type BackupFolder } from "@/lib/backup/folder";
 import { useDraftValue } from "@/lib/settings-draft";
 import { JOURNAL_BACKUP_LABELS, backupPrefs, rememberBackupPrefs, type BackupDestination, type BackupPrefs, type JournalToggleKey } from "@/lib/backup/prefs";
-import { driveBackupBytes, driveBackupChoices, ensureDrive, prepareJournalBytes, runAutomaticBackup, saveJournalToFolder, uploadJournalToDrive } from "@/lib/backup/run";
+import { driveBackupBytes, driveBackupChoices, ensureDrive, prepareJournalBytes, runAutomaticBackup, saveJournalToFolder, startBackupJob, uploadJournalToDrive, cancelBackup } from "@/lib/backup/run";
+import { libraryReadyFor } from "@/lib/journal/ready";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { assertPreviewFresh, categories, scopeOf, type ConflictChoice, type JournalCategory, type PreviewBinding, type RestorePlans } from "@/lib/journal/restore-plan";
 import { commitJournalPlan, journalRevision, planJournalRestore, readBackupPayload } from "@/lib/journal/snapshot";
@@ -44,7 +45,11 @@ export function BackupScheduler() {
     const timer = window.setInterval(() => {
       void runAutomaticBackup(accountId);
     }, 60_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      cancelBackup(accountId);
+      disconnectDrive(accountId);
+    };
   }, [accountId, isPending]);
   return null;
 }
@@ -152,16 +157,41 @@ export function JournalBackup() {
     }
   };
 
+  const beginJob = () => {
+    const saved = backupPrefs(accountId);
+    const drift =
+      saved.protect !== slice.protect ||
+      saved.destination !== slice.destination ||
+      saved.auto !== slice.auto ||
+      saved.onlyWhenChanged !== slice.onlyWhenChanged ||
+      saved.cadenceMinutes !== slice.cadenceMinutes ||
+      saved.journals.card !== slice.journals.card ||
+      saved.journals.dream !== slice.journals.dream ||
+      saved.journals.ritual !== slice.journals.ritual ||
+      saved.journals.solace !== slice.journals.solace;
+    if (drift) {
+      toast("Commit backup settings first. A backup uses the saved protection, journals, and destination.");
+      return null;
+    }
+    if (!libraryReadyFor(accountId)) {
+      toast("The journal is still loading for this account.");
+      return null;
+    }
+    return startBackupJob(accountId, saved);
+  };
+
   const download = async () => {
     if (busy || !accountId) return;
-    if (prefs.protect && !sessionPassword(accountId) && (password.length < 8 || password !== confirm)) {
+    const job = beginJob();
+    if (!job) return;
+    if (job.prefs.protect && !sessionPassword(accountId) && (password.length < 8 || password !== confirm)) {
       toast("Enter the same password twice. At least 8 characters. It is not saved.");
       return;
     }
     setBusy(true);
     try {
-      const prepared = await prepareJournalBytes(accountId, prefs.protect ? password : undefined);
-      if (prefs.protect && confirm === password && password) unlockBackupSession(accountId, password);
+      const prepared = await prepareJournalBytes(job, job.prefs.protect ? password : undefined);
+      if (job.prefs.protect && confirm === password && password) unlockBackupSession(accountId, password);
       const url = URL.createObjectURL(new Blob([new Uint8Array(prepared.bytes)], { type: "application/zip" }));
       const link = document.createElement("a");
       link.href = url;
@@ -179,10 +209,12 @@ export function JournalBackup() {
 
   const writeFolder = async () => {
     if (busy || !accountId) return;
+    const job = beginJob();
+    if (!job) return;
     setBusy(true);
     try {
-      const name = await saveJournalToFolder(accountId, prefs.protect ? password : undefined);
-      if (prefs.protect && password) unlockBackupSession(accountId, password);
+      const name = await saveJournalToFolder(job, job.prefs.protect ? password : undefined);
+      if (job.prefs.protect && password) unlockBackupSession(accountId, password);
       setRevision((item) => item + 1);
       toast(`Saved ${name}`);
     } catch (error) {
@@ -209,9 +241,11 @@ export function JournalBackup() {
 
   const upload = async () => {
     if (busy || !accountId) return;
+    const job = beginJob();
+    if (!job) return;
     setBusy(true);
     try {
-      const uploaded = await uploadJournalToDrive(accountId, prefs.protect ? password : undefined);
+      const uploaded = await uploadJournalToDrive(job, job.prefs.protect ? password : undefined);
       setRevision((item) => item + 1);
       toast(`Uploaded ${uploaded.name}`);
     } catch (error) {

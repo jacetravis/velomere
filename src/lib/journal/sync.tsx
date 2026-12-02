@@ -13,6 +13,9 @@ import { cleanTablePrefs, type TablePrefs } from "@/lib/table-prefs-data";
 import type { CollectionSection } from "@/lib/journal/store";
 import { readingHand, setReadingHand, setVelomereHand, velomereHand, type TableHand } from "@/lib/table-hands";
 import { applyJournalAccess, confirmJournalAccount, enterSends, journalAccess, prepareJournalAccount, rememberEnterSend } from "@/lib/solace/speech";
+import { libraryReadyAccount, setLibraryReady, subscribeLibraryReady } from "@/lib/journal/ready";
+import { cancelBackup } from "@/lib/backup/run";
+import { disconnectDrive } from "@/lib/backup/drive";
 import type { UploadConsent } from "@/lib/consent";
 
 const CLAIM_KEY = "lumen-library-claimed";
@@ -73,24 +76,8 @@ type LibraryData = {
   journalAccess?: boolean | { card?: boolean; dream?: boolean; ritual?: boolean; solace?: boolean };
 };
 
-let readyUserId: string | null = null;
-const readyListeners = new Set<() => void>();
-
-function setLibraryReady(userId: string | null) {
-  if (readyUserId === userId) return;
-  readyUserId = userId;
-  for (const listener of readyListeners) listener();
-}
-
 export function useLibraryReady(userId: string | null): boolean {
-  const current = useSyncExternalStore(
-    (listener) => {
-      readyListeners.add(listener);
-      return () => readyListeners.delete(listener);
-    },
-    () => readyUserId,
-    () => null,
-  );
+  const current = useSyncExternalStore(subscribeLibraryReady, libraryReadyAccount, () => null);
   return userId !== null && current === userId;
 }
 
@@ -454,6 +441,8 @@ export function LibrarySync() {
       syncAccount = null;
       prepareJournalAccount(null);
       setLibraryReady(null);
+      cancelBackup();
+      disconnectDrive();
       return;
     }
     let cancel = false;
@@ -491,14 +480,25 @@ export function LibrarySync() {
     })().catch(() => {
       if (cancel) return;
       const claim = window.localStorage.getItem(CLAIM_KEY);
-      if (claim && claim !== userId) applyLibrary(blankLibrary());
+      if (claim && claim !== userId) {
+        applyLibrary(blankLibrary());
+        prepareJournalAccount(userId);
+        confirmJournalAccount(userId);
+        ready.current = userId;
+        syncAccount = userId;
+        setLibraryReady(userId);
+        return;
+      }
       prepareJournalAccount(null);
-      setLibraryReady(userId);
+      setLibraryReady(null);
     });
     return () => {
       cancel = true;
       syncAccount = null;
       prepareJournalAccount(null);
+      setLibraryReady(null);
+      cancelBackup();
+      disconnectDrive();
     };
   }, [userId, isPending, queryClient]);
 
