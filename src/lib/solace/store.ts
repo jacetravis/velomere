@@ -5,13 +5,15 @@ import { persist } from "zustand/middleware";
 import { NAME_LIMIT, THREAD_LIMIT, VOICE_LIMIT } from "@/lib/solace/voice";
 import { SOLACE_CONTEXT_LIMIT } from "@/lib/solace/sitting";
 import { carryReadingId, cleanOrigin, sameOrigin, type ConversationOrigin } from "@/lib/solace/origin";
-import { EMPTY_SEAT, reseat, type Seat } from "@/lib/solace/seat";
+import { persistRecord, resolveAccountThread } from "@/lib/solace/continuity";
+import { EMPTY_SEAT, reseat, type Seat, type SeatTurn } from "@/lib/solace/seat";
 
 export type SolaceTurn = {
   id: string;
   role: "user" | "assistant";
   content: string;
   name?: string;
+  state?: "interrupted";
 };
 
 export type SolaceSitting = {
@@ -28,8 +30,13 @@ type SolaceState = {
   journalId: string | null;
   resumed: boolean;
   vowAt: string | null;
+  conversationId: string;
+  revision: number;
+  draft: string;
+  persistFault: string;
   setName: (value: string) => void;
   setPersonality: (value: string) => void;
+  setDraft: (value: string) => void;
   setShared: (value: SolaceSitting | null) => void;
   setSource: (source: ConversationOrigin | null) => void;
   openWith: (value: { title: string; detail: string; source?: ConversationOrigin | null }) => void;
@@ -48,10 +55,64 @@ type SolaceState = {
 };
 
 const KEEP = THREAD_LIMIT;
+const SEAT_OWNER = "solace-seat-owner";
+const LEGACY_KEY = "solace-legacy-unowned";
+const identityListeners = new Set<() => void>();
+let boundAccount: string | null = null;
+let writing = false;
+let legacyBoot: Seat | null = null;
+
+function freshId() {
+  return crypto.randomUUID();
+}
+
+export function onConversationIdentity(listener: () => void) {
+  identityListeners.add(listener);
+  return () => {
+    identityListeners.delete(listener);
+  };
+}
+
+function noteIdentity(previous: string, next: string) {
+  if (!previous || previous === next) return;
+  for (const listener of identityListeners) listener();
+}
+
+function keptTurns(turns: { role: "user" | "assistant"; content: string }[]) {
+  return turns.slice(-KEEP).flatMap((turn) => {
+    const content = turn.content.trim();
+    if ((turn.role !== "user" && turn.role !== "assistant") || !content) return [];
+    return [{ id: freshId(), role: turn.role, content, ...(turn.role === "assistant" ? { name: "Solace" } : {}) }];
+  });
+}
+
+function asSeat(value: unknown): Seat | null {
+  if (!value || typeof value !== "object") return null;
+  const state = value as Partial<Seat>;
+  if (!Array.isArray(state.messages)) return null;
+  const messages = state.messages.flatMap((turn) => {
+    if (!turn || (turn.role !== "user" && turn.role !== "assistant") || typeof turn.content !== "string" || !turn.content.trim()) return [];
+    return [{ id: typeof turn.id === "string" ? turn.id : freshId(), role: turn.role, content: turn.content, name: turn.name, state: turn.state === "interrupted" ? "interrupted" as const : undefined }];
+  });
+  const shared = state.shared && typeof state.shared === "object" && typeof state.shared.title === "string"
+    ? { title: state.shared.title, detail: typeof state.shared.detail === "string" ? state.shared.detail : "", source: cleanOrigin(state.shared.source) }
+    : null;
+  return {
+    messages,
+    shared,
+    journalId: typeof state.journalId === "string" ? state.journalId : null,
+    resumed: state.resumed === true,
+    vowAt: typeof state.vowAt === "string" ? state.vowAt : null,
+    conversationId: typeof state.conversationId === "string" ? state.conversationId : undefined,
+    revision: typeof state.revision === "number" ? state.revision : undefined,
+    updatedAt: typeof state.updatedAt === "number" ? state.updatedAt : undefined,
+    draft: typeof state.draft === "string" ? state.draft : "",
+  };
+}
 
 export const useSolace = create<SolaceState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       name: "Solace",
       personality: "",
       messages: [],
@@ -59,92 +120,106 @@ export const useSolace = create<SolaceState>()(
       journalId: null,
       resumed: false,
       vowAt: null,
+      conversationId: "",
+      revision: 0,
+      draft: "",
+      persistFault: "",
       setName: (value) => set({ name: value.slice(0, NAME_LIMIT) }),
       setPersonality: (value) => set({ personality: value.slice(0, VOICE_LIMIT) }),
+      setDraft: (value) => set({ draft: value }),
       setShared: (value) =>
         set({
           shared: value
-            ? {
-                title: value.title.slice(0, 120),
-                detail: value.detail.slice(0, SOLACE_CONTEXT_LIMIT),
-                source: cleanOrigin(value.source),
-              }
+            ? { title: value.title.slice(0, 120), detail: value.detail.slice(0, SOLACE_CONTEXT_LIMIT), source: cleanOrigin(value.source) }
             : null,
+          revision: get().revision + 1,
         }),
       setSource: (source) =>
         set((state) => {
           if (!state.shared) return {};
-          return { shared: { ...state.shared, source: cleanOrigin(source) } };
+          return { shared: { ...state.shared, source: cleanOrigin(source) }, revision: state.revision + 1 };
         }),
-      openWith: (value) =>
+      openWith: (value) => {
+        const previous = get().conversationId;
         set((state) => {
           const next = {
             title: value.title.slice(0, 120),
             detail: value.detail.slice(0, SOLACE_CONTEXT_LIMIT),
             source: cleanOrigin(value.source),
           };
-          const same =
-            state.shared?.title === next.title &&
-            state.shared?.detail === next.detail &&
-            sameOrigin(state.shared?.source, next.source);
+          const same = state.shared?.title === next.title && state.shared?.detail === next.detail && sameOrigin(state.shared?.source, next.source);
           if (same) return { shared: { ...next, source: carryReadingId(state.shared?.source, next.source) } };
-          return { shared: next, messages: [], journalId: null, resumed: false, vowAt: null };
-        }),
-      continueThread: (value) =>
+          return {
+            shared: next,
+            messages: [],
+            journalId: null,
+            resumed: false,
+            vowAt: null,
+            draft: "",
+            conversationId: freshId(),
+            revision: state.revision + 1,
+          };
+        });
+        noteIdentity(previous, get().conversationId);
+      },
+      continueThread: (value) => {
+        const previous = get().conversationId;
+        const sameJournal = Boolean(value.journalId) && get().journalId === value.journalId;
         set({
           journalId: value.journalId,
-          messages: value.turns.slice(-KEEP).flatMap((turn) => {
-            const content = turn.content.trim();
-            if ((turn.role !== "user" && turn.role !== "assistant") || !content) return [];
-            return [
-              {
-                id: crypto.randomUUID(),
-                role: turn.role,
-                content,
-                ...(turn.role === "assistant" ? { name: "Solace" } : {}),
-              },
-            ];
-          }),
+          messages: keptTurns(value.turns),
           shared: value.title
-            ? {
-                title: value.title.slice(0, 120),
-                detail: (value.detail ?? "").slice(0, SOLACE_CONTEXT_LIMIT),
-                source: cleanOrigin(value.source),
-              }
+            ? { title: value.title.slice(0, 120), detail: (value.detail ?? "").slice(0, SOLACE_CONTEXT_LIMIT), source: cleanOrigin(value.source) }
             : null,
           resumed: true,
           vowAt: null,
-        }),
-      setJournalId: (id) => set({ journalId: id }),
+          conversationId: sameJournal ? get().conversationId || freshId() : freshId(),
+          revision: get().revision + 1,
+        });
+        noteIdentity(previous, get().conversationId);
+      },
+      setJournalId: (id) => set((state) => ({ journalId: id, revision: state.revision + 1 })),
       pushTurn: (role, content, name) =>
         set((state) => ({
-          messages: [...state.messages, { id: crypto.randomUUID(), role, content, name }].slice(-KEEP),
+          messages: [...state.messages, { id: freshId(), role, content, name }].slice(-KEEP),
+          revision: state.revision + 1,
         })),
-      setMessages: (messages) => set({ messages: messages.slice(-KEEP) }),
-      clearMessages: () => set({ messages: [], shared: null, journalId: null, resumed: false, vowAt: null }),
-      acceptVow: () => set((state) => (state.vowAt ? {} : { vowAt: new Date().toISOString() })),
+      setMessages: (messages) => set((state) => ({ messages: messages.slice(-KEEP), revision: state.revision + 1 })),
+      clearMessages: () => {
+        const previous = get().conversationId;
+        set((state) => ({
+          messages: [],
+          shared: null,
+          journalId: null,
+          resumed: false,
+          vowAt: null,
+          draft: "",
+          conversationId: freshId(),
+          revision: state.revision + 1,
+        }));
+        noteIdentity(previous, get().conversationId);
+      },
+      acceptVow: () => set((state) => (state.vowAt ? {} : { vowAt: new Date().toISOString(), revision: state.revision + 1 })),
     }),
     {
       name: "solace-chat",
-      version: 3,
+      version: 4,
+      partialize: (state) => ({ name: state.name, personality: state.personality }),
       migrate: (persisted, version) => {
-        const state = (persisted && typeof persisted === "object" ? persisted : {}) as {
+        const state = (persisted && typeof persisted === "object" ? { ...(persisted as Record<string, unknown>) } : {}) as {
           name?: string;
           personality?: string;
-          messages?: SolaceTurn[];
         };
+        if (version < 4) legacyBoot = asSeat(persisted);
         if (version < 3) {
           state.personality = "";
           state.name = "Solace";
         }
-        return state;
+        return { name: typeof state.name === "string" ? state.name : "Solace", personality: typeof state.personality === "string" ? state.personality : "" };
       },
     },
   ),
 );
-
-const SEAT_OWNER = "solace-seat-owner";
-let boundAccount: string | null = null;
 
 function seatKey(id: string) {
   return `solace-seat:${id}`;
@@ -158,25 +233,118 @@ function captureSeat(): Seat {
     journalId: state.journalId,
     resumed: state.resumed,
     vowAt: state.vowAt,
+    conversationId: state.conversationId,
+    revision: state.revision,
+    draft: state.draft,
+    updatedAt: Date.now(),
   };
 }
 
 function readSeat(id: string): Seat | null {
   if (typeof localStorage === "undefined") return null;
   try {
-    const raw = localStorage.getItem(seatKey(id));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Seat;
-    if (!parsed || !Array.isArray(parsed.messages)) return null;
-    return parsed;
+    return asSeat(JSON.parse(localStorage.getItem(seatKey(id)) || "null"));
   } catch {
     return null;
   }
 }
 
+function holdUnowned(seat: Seat) {
+  if (typeof localStorage === "undefined" || seat.messages.length === 0) return;
+  if (localStorage.getItem(LEGACY_KEY)) return;
+  localStorage.setItem(LEGACY_KEY, JSON.stringify(seat));
+}
+
+function readUnowned(): Seat | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    return asSeat(JSON.parse(localStorage.getItem(LEGACY_KEY) || "null"));
+  } catch {
+    return null;
+  }
+}
+
+export function legacyConversationWaiting() {
+  return Boolean(readUnowned()?.messages.length);
+}
+
+export function claimLegacyConversation(accountId: string) {
+  if (!accountId || boundAccount !== accountId || typeof localStorage === "undefined") return false;
+  const legacy = readUnowned();
+  if (!legacy?.messages.length) return false;
+  const previous = useSolace.getState().conversationId;
+  writing = true;
+  useSolace.setState({
+    messages: legacy.messages,
+    shared: legacy.shared,
+    journalId: legacy.journalId,
+    resumed: legacy.resumed,
+    vowAt: legacy.vowAt,
+    draft: legacy.draft ?? "",
+    conversationId: legacy.conversationId || freshId(),
+    revision: Math.max(useSolace.getState().revision, legacy.revision ?? 0) + 1,
+    persistFault: "",
+  });
+  writing = false;
+  localStorage.removeItem(LEGACY_KEY);
+  noteIdentity(previous, useSolace.getState().conversationId);
+  return saveSeat(accountId, captureSeat()).ok;
+}
+
+function saveSeat(id: string, seat: Seat) {
+  return persistRecord((value) => localStorage.setItem(seatKey(id), value), JSON.stringify({ ...seat, updatedAt: Date.now() }));
+}
+
+function rememberFault(reason: string) {
+  if (useSolace.getState().persistFault === reason) return;
+  writing = true;
+  useSolace.setState({ persistFault: reason });
+  writing = false;
+}
+
+function applySeat(seat: Seat) {
+  writing = true;
+  useSolace.setState({
+    messages: seat.messages,
+    shared: seat.shared,
+    journalId: seat.journalId,
+    resumed: seat.resumed,
+    vowAt: seat.vowAt,
+    draft: seat.draft ?? "",
+    conversationId: seat.conversationId || freshId(),
+    revision: seat.revision ?? 0,
+    persistFault: "",
+  });
+  writing = false;
+}
+
 export function bindSolaceAccount(next: string | null) {
-  if (typeof localStorage === "undefined") return;
+  if (typeof localStorage === "undefined") return { legacyOffer: false };
   const owner = localStorage.getItem(SEAT_OWNER);
+  if (boundAccount === null) {
+    const legacy = legacyBoot;
+    legacyBoot = null;
+    if (!next) {
+      if (legacy && !owner) holdUnowned(legacy);
+      applySeat(EMPTY_SEAT);
+      return { legacyOffer: false };
+    }
+    if (legacy && !owner) holdUnowned(legacy);
+    const decision = resolveAccountThread({
+      accountId: next,
+      stored: readSeat(next),
+      legacyOwner: owner,
+      legacy: owner ? legacy : null,
+      empty: { ...EMPTY_SEAT, conversationId: freshId() },
+    });
+    applySeat(decision.seat.conversationId ? decision.seat : { ...decision.seat, conversationId: freshId() });
+    boundAccount = next;
+    localStorage.setItem(SEAT_OWNER, next);
+    const saved = saveSeat(next, captureSeat());
+    if (!saved.ok) rememberFault(saved.reason);
+    return { legacyOffer: decision.legacyOffer || legacyConversationWaiting() };
+  }
+  const previousId = useSolace.getState().conversationId;
   const result = reseat({
     bound: boundAccount,
     next,
@@ -184,19 +352,37 @@ export function bindSolaceAccount(next: string | null) {
     stored: next ? readSeat(next) : null,
     owner,
   });
-  if (result.savePrevious) localStorage.setItem(seatKey(result.savePrevious.id), JSON.stringify(result.savePrevious.seat));
-  if (result.saveCurrent) localStorage.setItem(seatKey(result.saveCurrent.id), JSON.stringify(result.saveCurrent.seat));
+  if (result.savePrevious) {
+    const saved = saveSeat(result.savePrevious.id, result.savePrevious.seat);
+    if (!saved.ok) rememberFault(saved.reason);
+  }
+  if (result.saveCurrent) {
+    const saved = saveSeat(result.saveCurrent.id, result.saveCurrent.seat);
+    if (!saved.ok) rememberFault(saved.reason);
+  }
   if (result.owner && result.owner !== owner) localStorage.setItem(SEAT_OWNER, result.owner);
   boundAccount = result.bound;
-  if (result.action === "apply" && result.seat) {
-    useSolace.setState({
-      messages: result.seat.messages,
-      shared: result.seat.shared,
-      journalId: result.seat.journalId,
-      resumed: result.seat.resumed,
-      vowAt: result.seat.vowAt,
-    });
-  }
+  if (result.action === "apply" && result.seat) applySeat(result.seat);
+  noteIdentity(previousId, useSolace.getState().conversationId);
+  return { legacyOffer: false };
 }
 
+useSolace.subscribe((state, previous) => {
+  if (writing || !boundAccount) return;
+  if (
+    state.messages === previous.messages &&
+    state.draft === previous.draft &&
+    state.shared === previous.shared &&
+    state.journalId === previous.journalId &&
+    state.conversationId === previous.conversationId &&
+    state.resumed === previous.resumed &&
+    state.vowAt === previous.vowAt &&
+    state.revision === previous.revision
+  ) return;
+  const saved = saveSeat(boundAccount, captureSeat());
+  if (!saved.ok) rememberFault(saved.reason);
+  else if (state.persistFault) rememberFault("");
+});
+
 export { EMPTY_SEAT };
+export type { SeatTurn };

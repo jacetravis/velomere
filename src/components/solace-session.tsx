@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useRouterState } from "@tanstack/react-router";
-import { ChevronUp, Mic, Square, X } from "lucide-react";
+import { ChevronUp, Mic, MoreHorizontal, Send, Square, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 import { SolaceMarkdown } from "@/components/solace-markdown";
@@ -14,8 +14,9 @@ import { aiDispatchAllowed, aiGeneration, onAiStopped, useAiEnabled, useSetupReq
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { flushAccountLibrary, useLibraryReady } from "@/lib/journal/sync";
 import { atmospherePrefs, type AtmospherePrefs } from "@/lib/solace/atmosphere";
-import { commitReply, conversationKey, proposeEdit, proposeRegen, validReply } from "@/lib/solace/conversation";
-import { ConversationRuntime, withoutTailTurn } from "@/lib/solace/runtime";
+import { commitReply, proposeEdit, proposeRegen, validReply } from "@/lib/solace/conversation";
+import { dockSpanHeight, initialDockSpan, markInterrupted, prepareOutgoing, recoverFailedDraft, runGuardedDispatch, safeReturnPath, sameDispatch, shouldFollowTranscript, type DockSpan } from "@/lib/solace/continuity";
+import { ConversationRuntime } from "@/lib/solace/runtime";
 import { explicitShareOnly } from "@/lib/solace/awareness";
 import {
   canHear,
@@ -30,7 +31,7 @@ import {
   type SpokenMark,
 } from "@/lib/solace/speech";
 import { askSolace } from "@/lib/solace/server";
-import { bindSolaceAccount, useSolace, type SolaceTurn } from "@/lib/solace/store";
+import { bindSolaceAccount, claimLegacyConversation, onConversationIdentity, useSolace, type SolaceTurn } from "@/lib/solace/store";
 import { journalForSolace, saveCurrentThread, savedConversation, threadNeedsSave } from "@/lib/solace/thread";
 import type { JournalFocus } from "@/lib/solace/journal-context";
 import { NOTE_LIMIT, THREAD_LIMIT } from "@/lib/solace/voice";
@@ -69,6 +70,11 @@ type SessionValue = {
   closePanel: () => void;
   openPanel: () => void;
   releaseKeyboard: () => void;
+  dockSpan: DockSpan;
+  setDockSpan: (span: DockSpan) => void;
+  seated: boolean;
+  presenceScope: string;
+  persistFault: string;
   composerRef: RefObject<HTMLFormElement | null>;
   boxRef: RefObject<HTMLTextAreaElement | null>;
 };
@@ -94,9 +100,9 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const solaceChat = onSolace && !search?.draft && !search?.card;
   const messages = useSolace((state) => state.messages);
   const journalId = useSolace((state) => state.journalId);
-  const shared = useSolace((state) => state.shared);
   const resumed = useSolace((state) => state.resumed);
   const vowAt = useSolace((state) => state.vowAt);
+  const persistFault = useSolace((state) => state.persistFault);
   const setMessages = useSolace((state) => state.setMessages);
   const clearMessages = useSolace((state) => state.clearMessages);
   const setJournalId = useSolace((state) => state.setJournalId);
@@ -114,6 +120,10 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const [wantDock, setWantDock] = useState(false);
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [hydrated, setHydrated] = useState(false);
+  const [dockSpan, setDockSpanState] = useState<DockSpan>("compact");
+  const [seated, setSeated] = useState(false);
+  const [legacyOffer, setLegacyOffer] = useState(false);
+  const [dockHeight, setDockHeight] = useState(240);
   const [pendingEdit, setPendingEdit] = useState<{ id: string; text: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingRegen, setPendingRegen] = useState<string | null>(null);
@@ -123,6 +133,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const accountRef = useRef<string | null>(user?.id ?? null);
   accountRef.current = user?.id ?? null;
   const undoRef = useRef<SolaceTurn[] | null>(null);
+  const undoOwner = useRef<{ accountId: string | null; conversationId: string } | null>(null);
   const ear = useRef<{ stop: () => void; abort: () => void } | null>(null);
   const voiceGen = useRef(0);
   const resumeTimer = useRef(0);
@@ -132,10 +143,9 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const launcherRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const bridge = useRef<"page" | "compact" | null>(null);
+  const returnTo = useRef<{ pathname: string; search: unknown } | null>(null);
   const seeded = useRef(false);
   const acceptReplies = useRef(false);
-  const threadKey = `${journalId ?? ""}|${shared?.title ?? ""}`;
-  const seenThread = useRef<string | null>(null);
   const canSpeak = resumed === true || Boolean(vowAt);
   const held = ai && !setup ? bridge.current : null;
   const surface = solaceChat ? "page" : held === "page" ? "page" : panel || held === "compact" ? "compact" : "none";
@@ -145,6 +155,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const writeDraft = (value: string) => {
     runtime.setDraft(value);
     setDraftState(value);
+    if (useSolace.getState().draft !== value) useSolace.getState().setDraft(value);
   };
 
   const stopVoice = () => {
@@ -166,17 +177,31 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     return useSolace.persist.onFinishHydration(() => setHydrated(true));
   }, []);
 
+  const dropDialogs = () => {
+    setPendingEdit(null);
+    setPendingDelete(null);
+    setPendingRegen(null);
+    setConfirmClear(false);
+    setEmptySaved(false);
+    undoRef.current = null;
+    undoOwner.current = null;
+    setCanUndo(false);
+  };
+
   useEffect(() => {
     if (!hydrated) return;
-    bindSolaceAccount(user?.id ?? null);
+    const bound = bindSolaceAccount(user?.id ?? null);
     runtime.setAccount(user?.id ?? null);
+    writeDraft(useSolace.getState().draft);
     const last = useSolace.getState().messages.at(-1);
     if (last?.role === "assistant") runtime.seedSpoken(last.id);
-    acceptReplies.current = true;
-    writeDraft(runtime.draft);
+    acceptReplies.current = Boolean(user?.id);
+    dropDialogs();
     stopVoice();
     setSending(false);
     setEarStatus("Idle");
+    setLegacyOffer(Boolean(user?.id && bound.legacyOffer));
+    setSeated(Boolean(user?.id));
     setUnreadTick((value) => value + 1);
     // The seat and the voice both belong to the account that is signed in now.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -190,21 +215,20 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     }
   }, [runtime]);
 
-  useEffect(() => {
-    if (seenThread.current === null) {
-      seenThread.current = threadKey;
-      return;
-    }
-    if (seenThread.current === threadKey) return;
-    seenThread.current = threadKey;
+  useEffect(() => onConversationIdentity(() => {
     runtime.retarget();
-    const last = useSolace.getState().messages.at(-1);
-    if (last?.role === "assistant") runtime.seedSpoken(last.id);
+    dropDialogs();
     stopVoice();
     setSending(false);
     setEarStatus("Idle");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threadKey]);
+    const last = useSolace.getState().messages.at(-1);
+    if (last?.role === "assistant") runtime.seedSpoken(last.id);
+  }), [runtime]);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("solace-dock-span");
+    setDockSpanState(initialDockSpan(saved, window.innerHeight));
+  }, []);
 
   useEffect(() => {
     const result = runtime.setSurface(surface);
@@ -219,6 +243,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => onAiStopped(() => {
     runtime.invalidate();
     stopVoice();
+    dropDialogs();
     setSending(false);
     setEarStatus("Idle");
     setPanel(false);
@@ -253,15 +278,21 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const update = () => setKeyboardInset(Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)));
+    const update = () => {
+      const viewport = window.visualViewport;
+      const visible = viewport?.height ?? window.innerHeight;
+      const inset = viewport ? Math.max(0, Math.round(window.innerHeight - visible - viewport.offsetTop)) : 0;
+      setKeyboardInset(inset);
+      setDockHeight(dockSpanHeight(dockSpan, visible));
+    };
     update();
     viewport.addEventListener("resize", update);
-    viewport.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
     return () => {
       viewport.removeEventListener("resize", update);
-      viewport.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
     };
-  }, []);
+  }, [dockSpan]);
 
   useEffect(() => {
     const onLeave = (event: BeforeUnloadEvent) => {
@@ -370,18 +401,36 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
 
   const refreshAccess = () => Promise.race([flushAccountLibrary(), new Promise((resolve) => window.setTimeout(resolve, 1200))]);
 
+  const liveDispatch = (bound: { accountId: string | null; generation: number; conversationId: string; revision: number; op: number }) => ({
+    accountId: accountRef.current,
+    generation: aiGeneration(),
+    conversationId: useSolace.getState().conversationId,
+    revision: useSolace.getState().revision,
+    op: runtime.op,
+    permitted: aiDispatchAllowed() && bound.accountId === accountRef.current,
+  });
+
+  const failTurn = (turnId: string, note: string, boundAccountId: string | null, conversationId: string) => {
+    if (accountRef.current !== boundAccountId || useSolace.getState().conversationId !== conversationId) return;
+    if (useSolace.getState().messages.some((turn) => turn.id === turnId)) {
+      setMessages(markInterrupted(useSolace.getState().messages, turnId));
+    }
+    writeDraft(recoverFailedDraft(runtime.draft, note));
+  };
+
   const send = async (spoken?: string) => {
     const note = (spoken ?? runtime.draft).trim();
     const state = useSolace.getState();
     if (!note || !(state.resumed || state.vowAt)) return;
-    if (!aiDispatchAllowed()) {
+    if (!aiDispatchAllowed() || !accountRef.current) {
       toast("AI is turned off for this account.");
       return;
     }
-    const key = conversationKey(state.journalId, state.shared?.title);
-    const ticket = runtime.beginSend(note, true, aiGeneration(), key);
+    const prepared = prepareOutgoing(state.messages, note, () => crypto.randomUUID());
+    const draftAtSend = runtime.draft;
+    const ticket = runtime.beginSend(note, true, aiGeneration(), state.conversationId);
     if (!ticket) return;
-    writeDraft("");
+    writeDraft(draftAtSend.trim() === note ? "" : draftAtSend);
     setSending(true);
     voiceGen.current += 1;
     ear.current?.abort();
@@ -392,42 +441,66 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     setEarStatus("Sending");
     setPresenceFault(false);
     undoRef.current = null;
+    undoOwner.current = null;
     setCanUndo(false);
+    setMessages(prepared.messages);
+    const bound = {
+      accountId: accountRef.current,
+      generation: aiGeneration(),
+      conversationId: useSolace.getState().conversationId,
+      revision: useSolace.getState().revision,
+      op: runtime.op,
+      permitted: true,
+    };
     const sitting = explicitShareOnly(state.shared);
-    const prior = state.messages;
-    const userTurn: SolaceTurn = { id: crypto.randomUUID(), role: "user", content: note };
-    setMessages([...prior, userTurn]);
+    const history = prepared.messages.map((turn) => ({ role: turn.role, content: turn.content }));
+    let replyText = "";
     try {
-      await refreshAccess();
-      const reply = await askSolaceSafe(sitting, focusNow(note), [...prior, { role: "user", content: note }]);
+      const gate = await runGuardedDispatch({
+        bound,
+        live: () => liveDispatch(bound),
+        prepare: () => refreshAccess().then(() => undefined),
+        dispatch: async () => {
+          const reply = await askSolaceSafe(sitting, focusNow(note), history, bound.accountId);
+          replyText = reply.text;
+        },
+      });
+      if (gate !== "sent" || !sameDispatch(bound, liveDispatch(bound)) || !validReply(replyText)) {
+        const outcome = runtime.finishSend({
+          ticket,
+          liveGeneration: aiGeneration(),
+          allowed: gate === "sent" && aiDispatchAllowed(),
+          accountId: accountRef.current,
+          conversationKey: useSolace.getState().conversationId,
+          ok: false,
+        });
+        if (useSolace.getState().conversationId === bound.conversationId && accountRef.current === bound.accountId) {
+          failTurn(prepared.turnId, note, bound.accountId, bound.conversationId);
+          if (gate === "sent") toast("The reply was quiet. Nothing was added.");
+        }
+        return;
+      }
       const outcome = runtime.finishSend({
         ticket,
         liveGeneration: aiGeneration(),
-        allowed: aiDispatchAllowed(),
+        allowed: true,
         accountId: accountRef.current,
-        conversationKey: conversationKey(useSolace.getState().journalId, useSolace.getState().shared?.title),
-        ok: validReply(reply.text),
+        conversationKey: useSolace.getState().conversationId,
+        ok: true,
       });
-      if (outcome === "stale" || outcome === "duplicate") return;
-      if (outcome !== "commit") {
-        setMessages(withoutTailTurn(useSolace.getState().messages, userTurn.id));
-        writeDraft(note);
-        if (!validReply(reply.text)) toast("The reply was quiet. Nothing was added.");
-        return;
-      }
-      useSolace.getState().pushTurn("assistant", reply.text.trim(), "Solace");
+      if (outcome !== "commit") return;
+      useSolace.getState().pushTurn("assistant", replyText.trim(), "Solace");
     } catch (error) {
       const outcome = runtime.finishSend({
         ticket,
         liveGeneration: aiGeneration(),
-        allowed: aiDispatchAllowed(),
+        allowed: false,
         accountId: accountRef.current,
-        conversationKey: conversationKey(useSolace.getState().journalId, useSolace.getState().shared?.title),
+        conversationKey: useSolace.getState().conversationId,
         ok: false,
       });
       if (outcome === "stale" || outcome === "duplicate") return;
-      setMessages(withoutTailTurn(useSolace.getState().messages, userTurn.id));
-      writeDraft(note);
+      failTurn(prepared.turnId, note, bound.accountId, bound.conversationId);
       setPresenceFault(true);
       toast(error instanceof Error ? error.message : "Couldn’t answer just now.");
     } finally {
@@ -437,12 +510,11 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
 
   const replaceFrom = async (proposed: SolaceTurn[] | null, original: SolaceTurn[]) => {
     if (!proposed || runtime.busy) return null;
-    if (!aiDispatchAllowed()) {
+    if (!aiDispatchAllowed() || !accountRef.current) {
       toast("AI is turned off for this account.");
       return null;
     }
-    const key = conversationKey(useSolace.getState().journalId, useSolace.getState().shared?.title);
-    const ticket = runtime.beginSend(".", true, aiGeneration(), key, true);
+    const ticket = runtime.beginSend(".", true, aiGeneration(), useSolace.getState().conversationId, true);
     if (!ticket) return null;
     setSending(true);
     voiceGen.current += 1;
@@ -453,32 +525,46 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     setVoicing(false);
     const sitting = explicitShareOnly(useSolace.getState().shared);
     const lastUser = [...proposed].reverse().find((turn) => turn.role === "user")?.content;
+    const bound = {
+      accountId: accountRef.current,
+      generation: aiGeneration(),
+      conversationId: useSolace.getState().conversationId,
+      revision: useSolace.getState().revision,
+      op: runtime.op,
+      permitted: true,
+    };
+    let replyText = "";
     try {
-      await refreshAccess();
-      const reply = await askSolaceSafe(sitting, focusNow(lastUser), proposed);
+      const gate = await runGuardedDispatch({
+        bound,
+        live: () => liveDispatch(bound),
+        prepare: () => refreshAccess().then(() => undefined),
+        dispatch: async () => {
+          const reply = await askSolaceSafe(sitting, focusNow(lastUser), proposed, bound.accountId);
+          replyText = reply.text;
+        },
+      });
+      if (gate !== "sent" || !sameDispatch(bound, liveDispatch(bound)) || !validReply(replyText)) {
+        runtime.finishSend({ ticket, liveGeneration: aiGeneration(), allowed: false, accountId: accountRef.current, conversationKey: bound.conversationId, ok: false });
+        return gate === "sent" ? "invalid" : "stale";
+      }
       const outcome = runtime.finishSend({
         ticket,
         liveGeneration: aiGeneration(),
-        allowed: aiDispatchAllowed(),
+        allowed: true,
         accountId: accountRef.current,
-        conversationKey: conversationKey(useSolace.getState().journalId, useSolace.getState().shared?.title),
-        ok: validReply(reply.text),
+        conversationKey: useSolace.getState().conversationId,
+        ok: true,
       });
-      if (outcome !== "commit") return outcome === "failed" ? "invalid" : "stale";
+      if (outcome !== "commit") return "stale" as const;
       undoRef.current = original;
+      undoOwner.current = { accountId: accountRef.current, conversationId: bound.conversationId };
       setCanUndo(true);
-      setMessages(commitReply(proposed, reply.text, crypto.randomUUID()));
+      setMessages(commitReply(proposed, replyText, crypto.randomUUID()));
       return "commit" as const;
     } catch {
-      const outcome = runtime.finishSend({
-        ticket,
-        liveGeneration: aiGeneration(),
-        allowed: aiDispatchAllowed(),
-        accountId: accountRef.current,
-        conversationKey: key,
-        ok: false,
-      });
-      return outcome === "stale" || outcome === "duplicate" ? "stale" : "invalid";
+      runtime.finishSend({ ticket, liveGeneration: aiGeneration(), allowed: false, accountId: accountRef.current, conversationKey: bound.conversationId, ok: false });
+      return "invalid" as const;
     } finally {
       if (ticket.op === runtime.op) setSending(false);
     }
@@ -518,13 +604,17 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   }, [messages, speakReplies, hydrated, user?.id]);
 
   const reportSave = async () => {
+    const account = accountRef.current;
+    const conversationId = useSolace.getState().conversationId;
     const result = await saveCurrentThread();
+    if (accountRef.current !== account || useSolace.getState().conversationId !== conversationId) return "cancelled";
     if (result === "kept") {
       setEmptySaved(true);
       return result;
     }
     if (result === "saved" || result === "updated") {
       const remote = await flushAccountLibrary();
+      if (accountRef.current !== account || useSolace.getState().conversationId !== conversationId) return "cancelled";
       const hereOnly = remote !== "synced";
       if (result === "updated") toast(hereOnly ? "Saved on this device. It has not reached your account yet." : "Journal entry updated");
       else toast(hereOnly ? "Saved on this device. It has not reached your account yet." : "Saved to the journal");
@@ -582,10 +672,18 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
 
   const restorePrevious = () => {
     const previous = undoRef.current;
+    const owner = undoOwner.current;
     if (!previous || sending) return;
+    if (!owner || owner.accountId !== accountRef.current || owner.conversationId !== useSolace.getState().conversationId) {
+      undoRef.current = null;
+      undoOwner.current = null;
+      setCanUndo(false);
+      return;
+    }
     runtime.invalidate();
     setMessages(previous);
     undoRef.current = null;
+    undoOwner.current = null;
     setCanUndo(false);
   };
 
@@ -639,21 +737,37 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     else if (solaceChat || panel) bridge.current = null;
   }, [ai, setup, solaceChat, panel]);
 
+  const setDockSpan = (span: DockSpan) => {
+    setDockSpanState(span);
+    try {
+      window.localStorage.setItem("solace-dock-span", span);
+    } catch {
+      /* The size preference is optional. The conversation itself is stored separately. */
+    }
+  };
+
   const alongside = () => {
+    const dest = safeReturnPath(returnTo.current?.pathname ?? null);
+    const search = returnTo.current?.search;
+    returnTo.current = null;
     bridge.current = "compact";
     setPanel(true);
     setWantDock(true);
-    if (window.history.length > 1) {
-      router.history.back();
-      return;
-    }
-    void router.navigate({ to: "/" });
+    const go = dest ? router.navigate({ to: dest, search: search as never }) : router.navigate({ to: "/" });
+    void Promise.resolve(go).catch(() => {
+      bridge.current = "page";
+      setPanel(false);
+    });
   };
 
   const expand = () => {
+    returnTo.current = { pathname, search };
     bridge.current = "page";
     setPanel(false);
-    void router.navigate({ to: "/solace" });
+    void Promise.resolve(router.navigate({ to: "/solace" })).catch(() => {
+      bridge.current = null;
+      setPanel(true);
+    });
   };
 
   const closePanel = () => {
@@ -671,7 +785,9 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!panel) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closePanel();
+      if (event.key !== "Escape") return;
+      if (document.querySelector("[role='dialog']")) return;
+      closePanel();
     };
     window.addEventListener("keydown", onKey);
     panelRef.current?.focus();
@@ -714,6 +830,11 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     closePanel,
     openPanel,
     releaseKeyboard,
+    dockSpan,
+    setDockSpan,
+    seated,
+    presenceScope: user?.id ?? "none",
+    persistFault,
     composerRef,
     boxRef,
   };
@@ -738,24 +859,98 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
         <section
           ref={panelRef}
           className="solace-dock"
+          data-size={dockSpan}
           aria-label="Solace"
           tabIndex={-1}
-          style={keyboardInset > 0 ? { bottom: keyboardInset, maxHeight: `min(70dvh, calc(100dvh - ${keyboardInset + 12}px))` } : undefined}
+          style={{ height: dockHeight, bottom: keyboardInset > 0 ? keyboardInset : undefined }}
         >
-          <header className="flex items-center gap-2 border-b border-border px-3 py-2">
-            <h2 className="min-w-0 flex-1 font-display text-lg tracking-tight">Solace</h2>
+          {dockSpan !== "voice" ? (
+            <div
+              className="solace-dock__handle"
+              role="slider"
+              aria-label="Conversation height"
+              aria-valuemin={0}
+              aria-valuemax={1}
+              aria-valuenow={dockSpan === "conversation" ? 1 : 0}
+              aria-valuetext={dockSpan === "conversation" ? "Taller" : "Compact"}
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowUp") setDockSpan("conversation");
+                if (event.key === "ArrowDown") setDockSpan("compact");
+              }}
+              onPointerDown={(event) => {
+                const startY = event.clientY;
+                const start = dockSpan;
+                const move = (next: PointerEvent) => {
+                  const delta = startY - next.clientY;
+                  if (delta > 36) setDockSpan("conversation");
+                  else if (delta < -36) setDockSpan("compact");
+                  else setDockSpan(start);
+                };
+                const up = () => {
+                  window.removeEventListener("pointermove", move);
+                  window.removeEventListener("pointerup", up);
+                };
+                window.addEventListener("pointermove", move);
+                window.addEventListener("pointerup", up);
+              }}
+            />
+          ) : null}
+          <header className="flex items-center gap-2 border-b border-border px-3 py-1.5">
+            <h2 className="min-w-0 flex-1 font-display text-base tracking-tight">Solace</h2>
+            {dockSpan !== "voice" ? (
+              <button type="button" className="rounded-full px-2 py-1 text-sm text-muted hover:text-fg" onClick={() => setDockSpan("voice")}>
+                Voice
+              </button>
+            ) : (
+              <button type="button" className="rounded-full px-2 py-1 text-sm text-muted hover:text-fg" onClick={() => setDockSpan("compact")}>
+                Transcript
+              </button>
+            )}
             <button type="button" className="rounded-full px-2 py-1 text-sm text-muted hover:text-fg" onClick={expand}>
               Expand
             </button>
-            <button type="button" className="grid size-8 place-items-center rounded-full text-muted hover:text-fg" aria-label="Minimize Solace" onClick={closePanel}>
+            <button type="button" className="grid size-11 place-items-center rounded-full text-muted hover:text-fg" aria-label="Minimize Solace" onClick={closePanel}>
               <X className="size-4" />
             </button>
           </header>
-          <SolaceVow />
-          <SolaceStage variant="dock" />
-          <SolaceComposer variant="dock" />
+          {persistFault ? <p className="px-3 py-1 text-xs text-red-300">{persistFault} This conversation is not stored on this device.</p> : null}
+          {dockSpan === "voice" ? (
+            <div className="solace-voice">
+              <SolaceStage variant="dock" voice />
+              <p className="px-3 text-sm text-muted">{earStatus}</p>
+              <div className="flex items-center gap-2 px-3 pb-3">
+                <button type="button" className="inline-flex size-11 items-center justify-center rounded-full border border-border" aria-label={hearing ? "Pause listening" : "Speak"} aria-pressed={hearing} disabled={!canSpeak || sending} onClick={listen}>
+                  {hearing ? <Square className="size-4" /> : <Mic className="size-4" />}
+                </button>
+                {voicing ? (
+                  <button type="button" className="rounded-full border border-border px-3 py-2 text-sm" onClick={() => { stopSpeaking(); setVoicing(false); }}>
+                    Stop playback
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <>
+              <SolaceVow />
+              <SolaceStage variant="dock" />
+              <SolaceComposer variant="dock" />
+            </>
+          )}
         </section>
       ) : null}
+      <Dialog open={legacyOffer} onOpenChange={(next) => !next && setLegacyOffer(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>A conversation on this device is not tied to an account</DialogTitle>
+            <DialogDescription>It was kept aside. Restoring it puts it in this account. Leaving it stored keeps it out of this conversation.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setLegacyOffer(false)}>Leave it stored</Button>
+            <Button type="button" onClick={() => { if (user?.id && claimLegacyConversation(user.id)) setLegacyOffer(false); }}>Restore into this account</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={pendingEdit != null} onOpenChange={(next) => {
         if (next) return;
         if (sending) runtime.invalidate();
@@ -819,8 +1014,10 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             <Button type="button" variant="ghost" onClick={() => setConfirmClear(false)}>Cancel</Button>
             {unsaved && messages.length > 0 ? (
               <Button type="button" variant="secondary" onClick={() => void (async () => {
+                const account = accountRef.current;
+                const conversationId = useSolace.getState().conversationId;
                 const result = await reportSave();
-                if (result === "cancelled" || result === "kept") {
+                if (result === "cancelled" || result === "kept" || accountRef.current !== account || useSolace.getState().conversationId !== conversationId) {
                   if (result === "kept") setConfirmClear(false);
                   return;
                 }
@@ -860,6 +1057,7 @@ async function askSolaceSafe(
   sitting: ReturnType<typeof explicitShareOnly>,
   focus: JournalFocus,
   history: { role: "user" | "assistant"; content: string }[],
+  expectedAccount: string | null,
 ) {
   return askSolace({
     data: {
@@ -868,6 +1066,7 @@ async function askSolaceSafe(
       context: sitting ? [sitting.title, sitting.detail].filter(Boolean).join("\n") : "",
       journal: journalForSolace(focus),
       messages: history.slice(-THREAD_LIMIT),
+      expectedAccount: expectedAccount ?? undefined,
     },
   });
 }
@@ -884,8 +1083,8 @@ export function SolaceVow() {
   );
 }
 
-export function SolaceStage({ variant }: { variant: "page" | "dock" }) {
-  const { presence, spokenLine, spokenMark, sending, canUndo, restorePrevious, askEdit, askDelete, askRegen, readAloud } = useSolaceSession();
+export function SolaceStage({ variant, voice = false }: { variant: "page" | "dock"; voice?: boolean }) {
+  const { presence, spokenLine, spokenMark, sending, canUndo, restorePrevious, askEdit, askDelete, askRegen, readAloud, seated, presenceScope, send } = useSolaceSession();
   const messages = useSolace((state) => state.messages);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [air, setAir] = useState<AtmospherePrefs>(() => atmospherePrefs());
@@ -900,7 +1099,9 @@ export function SolaceStage({ variant }: { variant: "page" | "dock" }) {
       window.removeEventListener("storage", refresh);
     };
   }, []);
+  const stick = useRef(true);
   useEffect(() => {
+    if (!stick.current) return;
     if (variant === "dock") {
       const node = scroller.current;
       if (node) node.scrollTop = node.scrollHeight;
@@ -929,12 +1130,14 @@ export function SolaceStage({ variant }: { variant: "page" | "dock" }) {
             >
               {turn.role === "assistant" ? <p className="mb-1 font-display text-base tracking-tight">Solace</p> : null}
               {turn.role === "assistant" ? <SolaceMarkdown text={turn.content} /> : turn.content}
+              {turn.state === "interrupted" ? <span className="mt-1 block text-xs opacity-80">Not sent. You can retry it.</span> : null}
             </div>
             {open ? (
               <div className="mt-1 flex flex-wrap gap-2">
                 {turn.role === "user" ? (
                   <>
                     <button type="button" className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg" onClick={() => askEdit(turn.id, turn.content)}>Edit</button>
+                    {turn.state === "interrupted" ? <button type="button" className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg" onClick={() => send(turn.content)}>Retry</button> : null}
                     <button type="button" className="rounded-full border border-border px-3 py-1 text-sm text-red-500 hover:text-red-400" onClick={() => askDelete(turn.id)}>Delete</button>
                   </>
                 ) : (
@@ -953,13 +1156,28 @@ export function SolaceStage({ variant }: { variant: "page" | "dock" }) {
       <div ref={endRef} />
     </div>
   );
+  if (!seated) return null;
+  if (voice) {
+    return (
+      <div className="solace-stage shrink-0" data-presence={presence} data-air="off">
+        <SolacePresence key={presenceScope} scope={presenceScope} mode={presence} line={spokenLine} mark={spokenMark} />
+      </div>
+    );
+  }
   if (variant === "dock") {
     return (
       <>
         <div className="solace-stage shrink-0" data-presence={presence} data-air="off">
-          <SolacePresence mode={presence} line={spokenLine} mark={spokenMark} />
+          <SolacePresence key={presenceScope} scope={presenceScope} mode={presence} line={spokenLine} mark={spokenMark} />
         </div>
-        <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto px-3 py-2">
+        <div
+          ref={scroller}
+          className="relative min-h-0 flex-1 overflow-y-auto px-3 py-2"
+          onScroll={(event) => {
+            const node = event.currentTarget;
+            stick.current = shouldFollowTranscript(node.scrollHeight - node.scrollTop - node.clientHeight);
+          }}
+        >
           {thread}
         </div>
       </>
@@ -972,7 +1190,7 @@ export function SolaceStage({ variant }: { variant: "page" | "dock" }) {
       data-air={air.enabled && !air.readAlong ? "on" : "off"}
       style={{ ["--air-soft" as string]: `${air.softness}px`, ["--air-dim" as string]: String(air.dim) }}
     >
-      <SolacePresence mode={presence} line={spokenLine} mark={spokenMark} />
+      <SolacePresence key={presenceScope} scope={presenceScope} mode={presence} line={spokenLine} mark={spokenMark} />
       <div className="solace-thread">
         <div className="solace-air" aria-hidden="true" />
         {thread}
@@ -1021,8 +1239,8 @@ export function SolaceComposer({ variant }: { variant: "page" | "dock" }) {
         ref={session.boxRef}
         value={session.draft}
         maxLength={NOTE_LIMIT}
-        rows={variant === "dock" ? 2 : 3}
-        className={variant === "dock" ? "min-h-16" : "min-h-24"}
+        rows={variant === "dock" ? 1 : 3}
+        className={variant === "dock" ? "max-h-24 min-h-10" : "min-h-24"}
         placeholder="Write to Solace"
         aria-label="Write to Solace"
         disabled={!session.canSpeak || session.sending}
@@ -1047,28 +1265,59 @@ export function SolaceComposer({ variant }: { variant: "page" | "dock" }) {
           session.send();
         }}
       />
-      <div className="mt-2 flex items-center justify-between gap-3">
-        <Button type="button" variant="secondary" className={cn(variant === "page" ? "w-44 px-4" : "px-3")} disabled={session.sending || (messages.length === 0 && !unsaved)} onClick={() => void session.reportSave()}>
-          Save to journal
-        </Button>
-        <Button type="submit" className={cn(variant === "page" ? "w-44 px-4" : "px-3")} disabled={!session.canSpeak || session.sending || !session.draft.trim()}>
-          {session.sending ? "Sending…" : "Send"}
-        </Button>
-      </div>
-      <div className={cn("flex flex-wrap items-center gap-2", variant === "page" ? "mt-10 mb-1" : "mt-2")}>
-        <button type="button" className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40" disabled={!session.canSpeak || session.sending} aria-pressed={session.hearing} onClick={session.listen}>
-          {session.hearing ? <Square className="size-3.5" /> : <Mic className="size-3.5" />}
-          {session.hearing ? "Listening" : "Speak"}
-        </button>
-        <span className={cn("text-sm tabular-nums", session.earStatus.startsWith("Sending") ? "text-fg" : "text-xs text-subtle")}>{session.earStatus}</span>
-        <label className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-sm text-fg/80">
-          Read aloud
-          <Switch checked={session.speakReplies} disabled={!canSpeakAloud()} aria-label="Read replies aloud" onCheckedChange={session.setSpeakReplies} />
-        </label>
-        <button type="button" className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40" disabled={(messages.length === 0 && !shared) || session.sending} onClick={session.askClear}>
-          Clear the thread
-        </button>
-      </div>
+      {variant === "dock" ? (
+        <div className="mt-2 flex items-center gap-2">
+          <button type="button" className="inline-flex size-11 items-center justify-center rounded-full border border-border disabled:opacity-40" disabled={!session.canSpeak || session.sending} aria-pressed={session.hearing} aria-label={session.hearing ? "Pause listening" : "Speak"} onClick={session.listen}>
+            {session.hearing ? <Square className="size-4" /> : <Mic className="size-4" />}
+          </button>
+          <button type="submit" className="inline-flex size-11 items-center justify-center rounded-full border border-border disabled:opacity-40" disabled={!session.canSpeak || session.sending || !session.draft.trim()} aria-label={session.sending ? "Sending" : "Send"}>
+            <Send className="size-4" />
+          </button>
+          <details className="relative ml-auto">
+            <summary className="inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-border" aria-label="More conversation actions">
+              <MoreHorizontal className="size-4" />
+            </summary>
+            <div className="absolute bottom-12 right-0 z-10 grid w-52 gap-2 rounded-2xl border border-border bg-bg p-3 shadow-lg">
+              <button type="button" className="text-left text-sm" disabled={session.sending || (messages.length === 0 && !unsaved)} onClick={() => void session.reportSave()}>Save to journal</button>
+              <label className="flex items-center justify-between gap-2 text-sm">
+                Read aloud
+                <Switch checked={session.speakReplies} disabled={!canSpeakAloud()} aria-label="Read replies aloud" onCheckedChange={session.setSpeakReplies} />
+              </label>
+              <button type="button" className="text-left text-sm disabled:opacity-40" disabled={(messages.length === 0 && !shared) || session.sending} onClick={session.askClear}>Clear the thread</button>
+              <button type="button" className="text-left text-sm" onClick={() => session.setDockSpan(session.dockSpan === "conversation" ? "compact" : "conversation")}>
+                {session.dockSpan === "conversation" ? "Make compact" : "Make taller"}
+              </button>
+              <button type="button" className="text-left text-sm" onClick={() => session.setDockSpan("voice")}>Voice only</button>
+              <p className="text-xs text-subtle">{session.earStatus}</p>
+            </div>
+          </details>
+        </div>
+      ) : (
+        <>
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <Button type="button" variant="secondary" className="w-44 px-4" disabled={session.sending || (messages.length === 0 && !unsaved)} onClick={() => void session.reportSave()}>
+              Save to journal
+            </Button>
+            <Button type="submit" className="w-44 px-4" disabled={!session.canSpeak || session.sending || !session.draft.trim()}>
+              {session.sending ? "Sending…" : "Send"}
+            </Button>
+          </div>
+          <div className="mt-10 mb-1 flex flex-wrap items-center gap-2">
+            <button type="button" className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40" disabled={!session.canSpeak || session.sending} aria-pressed={session.hearing} onClick={session.listen}>
+              {session.hearing ? <Square className="size-3.5" /> : <Mic className="size-3.5" />}
+              {session.hearing ? "Listening" : "Speak"}
+            </button>
+            <span className={cn("text-sm tabular-nums", session.earStatus.startsWith("Sending") ? "text-fg" : "text-xs text-subtle")}>{session.earStatus}</span>
+            <label className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-sm text-fg/80">
+              Read aloud
+              <Switch checked={session.speakReplies} disabled={!canSpeakAloud()} aria-label="Read replies aloud" onCheckedChange={session.setSpeakReplies} />
+            </label>
+            <button type="button" className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40" disabled={(messages.length === 0 && !shared) || session.sending} onClick={session.askClear}>
+              Clear the thread
+            </button>
+          </div>
+        </>
+      )}
     </form>
   );
 }

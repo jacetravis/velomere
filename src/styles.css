@@ -363,15 +363,42 @@ html[data-theme="numen"] body {
     left: 0;
     right: 0;
     width: auto;
-    height: min(72dvh, calc(100dvh - 4.5rem));
+    height: min(32dvh, calc(100dvh - 4.5rem));
+    max-height: min(65dvh, calc(100dvh - env(safe-area-inset-bottom) - 4.5rem));
     border-radius: 1.15rem 1.15rem 0 0;
+  }
+
+  .solace-dock[data-size="voice"] {
+    height: auto;
+    max-height: 11rem;
   }
 }
 
 @media (max-height: 500px) {
   .solace-dock {
-    height: min(86dvh, calc(100dvh - 3.5rem));
+    height: min(42dvh, calc(100dvh - 3.5rem));
+    max-height: min(58dvh, calc(100dvh - 3.5rem));
   }
+}
+
+.solace-dock__handle {
+  height: 0.85rem;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.solace-dock__handle::before {
+  content: "";
+  display: block;
+  width: 2.4rem;
+  height: 0.18rem;
+  margin: 0.34rem auto 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-fg) 28%, transparent);
+}
+
+.solace-dock summary::-webkit-details-marker {
+  display: none;
 }
 
 .solace-thread {

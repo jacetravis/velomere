@@ -50,7 +50,7 @@ const LABEL: Partial<Record<PresenceMode, string>> = {
   error: "Not available",
 };
 
-let carriedField: FieldState | null = null;
+const fields = new Map<string, FieldState>();
 
 export function SolacePresence({
   mode,
@@ -59,6 +59,7 @@ export function SolacePresence({
   forced,
   reduced,
   speed = 1,
+  scope = "unscoped",
 }: {
   mode: PresenceMode;
   line: string;
@@ -66,10 +67,11 @@ export function SolacePresence({
   forced?: Partial<Expression> | null;
   reduced?: boolean;
   speed?: number;
+  scope?: string;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const fieldRef = useRef<FieldState>(carriedField ?? createField(mode));
+  const fieldRef = useRef<FieldState>(fields.get(scope) ?? createField(mode));
   const modeRef = useRef(mode);
   const lineRef = useRef(line);
   const forcedRef = useRef(forced);
@@ -102,6 +104,7 @@ export function SolacePresence({
     if (!frame || !canvas) return;
     const context = canvas.getContext("2d");
     if (!context) return;
+    fieldRef.current = fields.get(scope) ?? createField(modeRef.current);
     let raf = 0;
     let running = true;
     let last = performance.now();
@@ -216,7 +219,7 @@ export function SolacePresence({
     start();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      carriedField = fieldRef.current;
+      fields.set(scope, fieldRef.current);
       running = false;
       kickRef.current = () => {};
       cancelAnimationFrame(raf);
@@ -224,7 +227,7 @@ export function SolacePresence({
       theme.disconnect();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [scope]);
 
   useEffect(() => {
     kickRef.current();
@@ -296,6 +299,7 @@ export function PresenceBench() {
     <div className="grid gap-3">
       <p className="text-sm text-subtle">A local view of the presence. It does not call Solace or open the microphone.</p>
       <SolacePresence
+        scope="bench"
         mode={mode}
         line={SAMPLE}
         mark={mark}

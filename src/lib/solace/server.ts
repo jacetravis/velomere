@@ -3,6 +3,7 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
 import { adoptionPacket } from "@/lib/encounters/store.mjs";
 import { claimsSolace, NAME_LIMIT, NOTE_LIMIT, spokenName, THREAD_LIMIT, VOICE_LIMIT } from "@/lib/solace/voice";
+import { rejectForeignAccount } from "@/lib/solace/continuity";
 import { enforceJournalText, parseJournalAccess } from "@/lib/solace/journal-context";
 import { SOLACE_SYSTEM_PREFIX } from "@/lib/solace/references.mjs";
 import { requireAiEnabled } from "@/lib/ai/api";
@@ -118,7 +119,7 @@ async function accountJournal(userId: string, offered: string) {
 export const askSolace = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
-    const data = (input ?? {}) as { name?: unknown; personality?: unknown; messages?: unknown; context?: unknown; journal?: unknown; draftId?: unknown; cardId?: unknown };
+    const data = (input ?? {}) as { name?: unknown; personality?: unknown; messages?: unknown; context?: unknown; journal?: unknown; draftId?: unknown; cardId?: unknown; expectedAccount?: unknown };
     const name = spokenName(String(data.name ?? "").slice(0, NAME_LIMIT));
     const solace = claimsSolace(name);
     const personality = solace ? "" : String(data.personality ?? "").trim().slice(0, VOICE_LIMIT);
@@ -131,9 +132,13 @@ export const askSolace = createServerFn({ method: "POST" })
     const cardId = String(data.cardId ?? "");
     const adoption = /^[a-f0-9]{32}$/.test(draftId) && /^[a-f0-9]{32}$/.test(cardId) ? { draftId, cardId } : null;
     if ((draftId || cardId) && !adoption) throw new Error("That card conversation is missing.");
-    return { name, solace, personality, context, journal, messages, adoption };
+    const expectedAccount = typeof data.expectedAccount === "string" ? data.expectedAccount : "";
+    return { name, solace, personality, context, journal, messages, adoption, expectedAccount };
   })
   .handler(async ({ data, context }) => {
+    if (rejectForeignAccount(data.expectedAccount, context.userId)) {
+      throw new Error("This conversation is no longer signed in to that account.");
+    }
     await requireAiEnabled(context.userId);
     const apiKey = process.env.XAI_API_KEY;
     if (!apiKey) throw new Error("Solace can’t be reached from here yet.");

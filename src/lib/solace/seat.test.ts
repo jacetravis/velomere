@@ -30,3 +30,15 @@ test("signing out parks the seat and a different account does not inherit it", (
   const back = reseat({ bound: "b", next: "a", live: EMPTY_SEAT, stored: live, owner: "a" });
   assert.equal(back.seat?.messages[0]?.content, "private");
 });
+
+test("an older saved seat does not replace a newer conversation for the same account", () => {
+  const stored = seat("old");
+  stored.revision = 1;
+  stored.updatedAt = 10;
+  const live = seat("new");
+  live.revision = 4;
+  live.updatedAt = 40;
+  const moved = reseat({ bound: null, next: "a", live, stored, owner: "a" });
+  assert.equal(moved.action, "keep");
+  assert.equal(moved.saveCurrent?.seat.messages[0]?.content, "new");
+});

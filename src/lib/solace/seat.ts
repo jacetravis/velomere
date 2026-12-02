@@ -1,6 +1,6 @@
 import type { ConversationOrigin } from "@/lib/solace/origin";
 
-export type SeatTurn = { id: string; role: "user" | "assistant"; content: string; name?: string };
+export type SeatTurn = { id: string; role: "user" | "assistant"; content: string; name?: string; state?: "interrupted" };
 
 export type Seat = {
   messages: SeatTurn[];
@@ -8,9 +8,23 @@ export type Seat = {
   journalId: string | null;
   resumed: boolean;
   vowAt: string | null;
+  conversationId?: string;
+  revision?: number;
+  updatedAt?: number;
+  draft?: string;
 };
 
-export const EMPTY_SEAT: Seat = { messages: [], shared: null, journalId: null, resumed: false, vowAt: null };
+export const EMPTY_SEAT: Seat = { messages: [], shared: null, journalId: null, resumed: false, vowAt: null, draft: "" };
+
+export function preferLiveSeat(live: Seat, stored: Seat): boolean {
+  const liveRev = live.revision ?? 0;
+  const storedRev = stored.revision ?? 0;
+  if (liveRev !== storedRev) return liveRev > storedRev;
+  const liveAt = live.updatedAt ?? 0;
+  const storedAt = stored.updatedAt ?? 0;
+  if (liveAt !== storedAt) return liveAt > storedAt;
+  return live.messages.length > 0 || stored.messages.length === 0;
+}
 
 export function reseat(input: {
   bound: string | null;
@@ -33,16 +47,20 @@ export function reseat(input: {
   if (!input.next) {
     return { bound: null, action: "apply", seat: EMPTY_SEAT, savePrevious, saveCurrent: null, owner: input.owner };
   }
+  const ownedLive = !input.owner || input.owner === input.next ? input.live : null;
+  if (input.stored && ownedLive && preferLiveSeat(ownedLive, input.stored)) {
+    return { bound: input.next, action: "keep", seat: null, savePrevious, saveCurrent: { id: input.next, seat: ownedLive }, owner: input.next };
+  }
   if (input.stored) {
     return { bound: input.next, action: "apply", seat: input.stored, savePrevious, saveCurrent: null, owner: input.owner ?? input.next };
   }
-  if (!input.owner || input.owner === input.next) {
+  if (ownedLive) {
     return {
       bound: input.next,
       action: "keep",
       seat: null,
       savePrevious,
-      saveCurrent: { id: input.next, seat: input.live },
+      saveCurrent: { id: input.next, seat: ownedLive },
       owner: input.next,
     };
   }
