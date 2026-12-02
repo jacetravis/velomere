@@ -93,10 +93,7 @@ export function markInterrupted(messages: SeatTurn[], turnId: string): SeatTurn[
 }
 
 export function dockSpanHeight(span: DockSpan, visibleHeight: number) {
-  if (span === "voice") {
-    const room = Math.max(0, visibleHeight);
-    return Math.min(room, Math.max(Math.min(248, room), Math.round(room * 0.3)));
-  }
+  if (span === "voice") return Math.min(Math.max(0, visibleHeight), 128);
   const fraction = span === "compact" ? 0.32 : 0.58;
   const height = Math.round(Math.max(0, visibleHeight) * fraction);
   const min = span === "compact" ? 168 : 240;

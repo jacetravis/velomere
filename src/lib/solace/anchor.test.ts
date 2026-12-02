@@ -49,11 +49,28 @@ test("the compact panel stays with the anchor and a narrow screen does not cover
     panel: { width: 384, height: 220 },
     narrow: true,
   });
-  assert.equal(sheet.placement, "sheet");
-  assert.equal(sheet.left, 0);
+  assert.equal(sheet.placement, "above");
   assert.ok(sheet.top + 220 <= low.y);
+  assert.ok(low.y - (sheet.top + 220) <= 8);
+  assert.ok(sheet.left >= 8);
+  assert.ok(sheet.left + sheet.width <= viewport.width - 8);
   const stored = parseAnchor({ edge: "left", along: 2 });
   assert.equal(stored.edge, "left");
   assert.equal(stored.along, 1);
   assert.deepEqual(parseAnchor(null), DEFAULT_ANCHOR);
+});
+
+test("a high anchor keeps the panel directly under the bubble", () => {
+  const high = placeAnchor({ preference: { edge: "right", along: 0 }, viewport, insets, anchor });
+  const panel = placePanel({
+    anchor: { ...high, ...anchor, edge: "right" },
+    viewport,
+    insets: { top: insets.top, bottom: insets.bottom },
+    panel: { width: 384, height: 220 },
+    narrow: true,
+  });
+  assert.equal(panel.placement, "below");
+  assert.ok(Math.abs(panel.top - (high.y + anchor.height + 4)) < 1);
+  assert.ok(panel.left >= 8);
+  assert.ok(panel.left + panel.width <= viewport.width - 8);
 });

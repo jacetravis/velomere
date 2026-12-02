@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useRouterState } from "@tanstack/react-router";
-import { ChevronUp, Mic, MoreHorizontal, Send, Square, X } from "lucide-react";
+import { ChevronUp, Mic, Send, Square } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 import { SolaceMarkdown } from "@/components/solace-markdown";
@@ -130,6 +130,8 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const [anchorPref, setAnchorPref] = useState<AnchorPreference>(DEFAULT_ANCHOR);
   const [dragPoint, setDragPoint] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [dimmed, setDimmed] = useState(false);
+  const [bubbleMenu, setBubbleMenu] = useState(false);
   const [metrics, setMetrics] = useState({ width: 390, height: 800, keyboard: 0, narrow: true });
   const [pendingEdit, setPendingEdit] = useState<{ id: string; text: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
@@ -143,8 +145,12 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const epochAccount = useRef<string | null | undefined>(undefined);
   const dragRef = useRef<{ id: number; x: number; y: number; ox: number; oy: number; moved: boolean; point: { x: number; y: number } | null } | null>(null);
   const suppressClick = useRef(false);
+  const holdTimer = useRef(0);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const voicingRef = useRef(false);
   const anchorPrefRef = useRef(anchorPref);
   anchorPrefRef.current = anchorPref;
+  voicingRef.current = voicing;
   const undoRef = useRef<SolaceTurn[] | null>(null);
   const undoOwner = useRef<{ accountId: string | null; conversationId: string } | null>(null);
   const ear = useRef<{ stop: () => void; abort: () => void } | null>(null);
@@ -267,7 +273,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const result = runtime.setSurface(surface);
+    const result = runtime.setSurface(surface, runtime.handsFree && (runtime.hearing || voicingRef.current));
     if (result.voice === "stop") {
       stopVoice();
       setEarStatus("Idle");
@@ -275,6 +281,18 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     setUnreadTick((value) => value + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [surface]);
+
+  useEffect(() => {
+    const consider = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      const inChat = Boolean(panelRef.current?.contains(target) || launcherRef.current?.contains(target) || menuRef.current?.contains(target));
+      setDimmed(!inChat);
+      if (!inChat && event.type === "pointerdown") setBubbleMenu(false);
+    };
+    document.addEventListener("pointerdown", consider, true);
+    return () => document.removeEventListener("pointerdown", consider, true);
+  }, []);
 
   useEffect(() => onAiStopped(() => {
     runtime.invalidate();
@@ -358,7 +376,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
         enabled: handsFreeEnabled(accountRef.current) && !runtime.suspended,
         token,
         liveToken: voiceGen.current,
-        visible: surface !== "none" && !document.hidden,
+        visible: (surface !== "none" || (runtime.handsFree && !runtime.suspended)) && !document.hidden,
         authorized: canSpeak && aiDispatchAllowed(),
         busy: runtime.busy,
         speaking: voicing,
@@ -369,7 +387,8 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   };
 
   const openEar = (manual: boolean) => {
-    if (runtime.requestMic(canSpeak && surface !== "none" && !document.hidden) !== "started") return;
+    const stillHere = () => runtime.surface !== "none" || (runtime.handsFree && !runtime.suspended);
+    if (runtime.requestMic(canSpeak && !document.hidden && (runtime.surface !== "none" || runtime.handsFree)) !== "started") return;
     releaseKeyboard();
     setPresenceFault(false);
     const token = voiceGen.current;
@@ -377,7 +396,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     prefixRef.current = runtime.draft.trim();
     const recognition = hear(
       (text, final) => {
-        if (voiceGen.current !== token || accountRef.current !== accountAtStart || runtime.surface === "none") return;
+        if (voiceGen.current !== token || accountRef.current !== accountAtStart || !stillHere()) return;
         const combined = [prefixRef.current, text].filter(Boolean).join(" ").trim();
         writeDraft(combined);
         if (!final || !combined) return;
@@ -395,7 +414,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
         }
         setEarStatus(reason === "closed" && runtime.suspended ? "Paused" : "Idle");
       },
-      () => voiceGen.current === token && accountRef.current === accountAtStart && runtime.surface !== "none" && !document.hidden,
+      () => voiceGen.current === token && accountRef.current === accountAtStart && (runtime.surface !== "none" || (runtime.handsFree && !runtime.suspended)) && !document.hidden,
       (phase) => {
         if (voiceGen.current !== token) return;
         const next = phase.mode === "silence" ? `Sending in ${Math.max(0, phase.remainingMs / 1000).toFixed(1)}s` : "Listening";
@@ -425,6 +444,10 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     }
     stopSpeaking();
     setVoicing(false);
+    if (runtime.surface === "none" && !runtime.handsFree) {
+      runtime.setSurface("compact");
+      setPanel(true);
+    }
     openEar(true);
   };
 
@@ -807,7 +830,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const anchorSize = { width: 48, height: 48 };
+  const anchorSize = { width: 40, height: 40 };
   const anchorInsets = {
     top: 68,
     right: 12,
@@ -974,6 +997,14 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             const node = event.currentTarget;
             node.setPointerCapture(event.pointerId);
             dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: anchorAt.x, oy: anchorAt.y, moved: false, point: null };
+            window.clearTimeout(holdTimer.current);
+            holdTimer.current = window.setTimeout(() => {
+              const drag = dragRef.current;
+              if (!drag || drag.moved) return;
+              suppressClick.current = true;
+              setBubbleMenu(true);
+              setDragging(false);
+            }, 480);
           }}
           onPointerMove={(event) => {
             const drag = dragRef.current;
@@ -981,6 +1012,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             const dx = event.clientX - drag.x;
             const dy = event.clientY - drag.y;
             if (!drag.moved && !dragExceeded(dx, dy)) return;
+            window.clearTimeout(holdTimer.current);
             drag.moved = true;
             setDragging(true);
             const next = { x: drag.ox + dx, y: drag.oy + dy };
@@ -995,6 +1027,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           }}
           onPointerUp={(event) => {
             const drag = dragRef.current;
+            window.clearTimeout(holdTimer.current);
             if (!drag || drag.id !== event.pointerId) return;
             dragRef.current = null;
             if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
@@ -1013,6 +1046,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           }}
           onPointerCancel={(event) => {
             const drag = dragRef.current;
+            window.clearTimeout(holdTimer.current);
             if (!drag || drag.id !== event.pointerId) return;
             dragRef.current = null;
             setDragging(false);
@@ -1027,6 +1061,10 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             setDragging(false);
             setDragPoint(null);
           }}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setBubbleMenu(true);
+          }}
           onClick={() => {
             if (suppressClick.current) {
               suppressClick.current = false;
@@ -1040,78 +1078,85 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           {!panel && runtime.unread ? <span className="solace-launcher__dot" aria-hidden /> : null}
         </button>
       ) : null}
+      {showLauncher && bubbleMenu ? (
+        <div
+          ref={menuRef}
+          className="solace-anchor-menu"
+          role="menu"
+          aria-label="Solace options"
+          style={{
+            top: anchorAt.y > 240 ? undefined : anchorAt.y + anchorSize.height + 8,
+            bottom: anchorAt.y > 240 ? metrics.height - anchorAt.y + 8 : undefined,
+            left: Math.max(8, Math.min(anchorAt.x + anchorSize.width - 208, metrics.width - 216)),
+          }}
+        >
+          <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); listen(); }}>{hearing ? "Pause listening" : "Speak"}</button>
+          <label className="flex items-center justify-between gap-3">
+            Read aloud
+            <Switch checked={speakReplies} disabled={!canSpeakAloud()} aria-label="Read replies aloud" onCheckedChange={setSpeakReplies} />
+          </label>
+          <button type="button" role="menuitem" disabled={sending || (messages.length === 0 && !unsaved)} onClick={() => { setBubbleMenu(false); void reportSave(); }}>Save to journal</button>
+          <button type="button" role="menuitem" disabled={(messages.length === 0 && !useSolace.getState().shared) || sending} onClick={() => { setBubbleMenu(false); setConfirmClear(true); }}>Clear the thread</button>
+          <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); setDockSpan(dockSpan === "conversation" ? "compact" : "conversation"); }}>{dockSpan === "conversation" ? "Make compact" : "Make taller"}</button>
+          <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); setDockSpan(dockSpan === "voice" ? "compact" : "voice"); }}>{dockSpan === "voice" ? "Show transcript" : "Voice only"}</button>
+          <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); expand(); }}>Expand</button>
+          <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); rememberAnchor(DEFAULT_ANCHOR); }}>Reset Solace position</button>
+          <p className="text-xs text-subtle">{earStatus}</p>
+        </div>
+      ) : null}
       {dockOpen ? (
         <section
           ref={panelRef}
           className="solace-dock solace-dock--anchored"
           data-size={dockSpan}
           data-placement={panelAt.placement}
+          data-dim={dimmed ? "true" : "false"}
           aria-label="Solace"
           tabIndex={-1}
           style={{
             top: panelAt.top,
-            left: panelAt.placement === "sheet" ? 0 : panelAt.left,
-            width: panelAt.placement === "sheet" ? "100%" : panelAt.width,
+            left: panelAt.left,
+            width: panelAt.width,
             height: dockHeight,
             bottom: "auto",
             right: "auto",
           }}
+          onPointerDown={() => setDimmed(false)}
         >
-          {dockSpan !== "voice" ? (
-            <div
-              className="solace-dock__handle"
-              role="slider"
-              aria-label="Conversation height"
-              aria-valuemin={0}
-              aria-valuemax={1}
-              aria-valuenow={dockSpan === "conversation" ? 1 : 0}
-              aria-valuetext={dockSpan === "conversation" ? "Taller" : "Compact"}
-              tabIndex={0}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowUp") setDockSpan("conversation");
-                if (event.key === "ArrowDown") setDockSpan("compact");
-              }}
-              onPointerDown={(event) => {
-                const startY = event.clientY;
-                const start = dockSpan;
-                const move = (next: PointerEvent) => {
-                  const delta = startY - next.clientY;
-                  if (delta > 36) setDockSpan("conversation");
-                  else if (delta < -36) setDockSpan("compact");
-                  else setDockSpan(start);
-                };
-                const up = () => {
-                  window.removeEventListener("pointermove", move);
-                  window.removeEventListener("pointerup", up);
-                };
-                window.addEventListener("pointermove", move);
-                window.addEventListener("pointerup", up);
-              }}
-            />
-          ) : null}
-          <header className="flex items-center gap-2 border-b border-border px-3 py-1.5">
-            <h2 className="min-w-0 flex-1 font-display text-base tracking-tight">Solace</h2>
-            {dockSpan !== "voice" ? (
-              <button type="button" className="rounded-full px-2 py-1 text-sm text-muted hover:text-fg" onClick={() => setDockSpan("voice")}>
-                Voice
-              </button>
-            ) : (
-              <button type="button" className="rounded-full px-2 py-1 text-sm text-muted hover:text-fg" onClick={() => setDockSpan("compact")}>
-                Transcript
-              </button>
-            )}
-            <button type="button" className="rounded-full px-2 py-1 text-sm text-muted hover:text-fg" onClick={expand}>
-              Expand
-            </button>
-            <button type="button" className="grid size-11 place-items-center rounded-full text-muted hover:text-fg" aria-label="Minimize Solace" onClick={closePanel}>
-              <X className="size-4" />
-            </button>
-          </header>
+          <div
+            className="solace-dock__handle"
+            role="slider"
+            aria-label="Conversation height"
+            aria-valuemin={0}
+            aria-valuemax={1}
+            aria-valuenow={dockSpan === "conversation" ? 1 : dockSpan === "voice" ? 0 : 0.5}
+            aria-valuetext={dockSpan === "conversation" ? "Taller" : dockSpan === "voice" ? "Voice" : "Compact"}
+            tabIndex={0}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowUp") setDockSpan("conversation");
+              if (event.key === "ArrowDown") setDockSpan(dockSpan === "conversation" ? "compact" : "voice");
+            }}
+            onPointerDown={(event) => {
+              const startY = event.clientY;
+              const start = dockSpan;
+              const move = (next: PointerEvent) => {
+                const delta = startY - next.clientY;
+                if (delta > 36) setDockSpan("conversation");
+                else if (delta < -36) setDockSpan("compact");
+                else setDockSpan(start);
+              };
+              const up = () => {
+                window.removeEventListener("pointermove", move);
+                window.removeEventListener("pointerup", up);
+              };
+              window.addEventListener("pointermove", move);
+              window.addEventListener("pointerup", up);
+            }}
+          />
           {persistFault ? <p className="px-3 py-1 text-xs text-red-300">{persistFault} This conversation is not stored on this device.</p> : null}
           {dockSpan === "voice" ? (
-            <div className="solace-voice">
-              <SolaceStage variant="dock" voice />
-              <p className="px-3 text-sm text-muted">{earStatus}</p>
+            <div className="solace-voice shrink-0">
+              <p className="px-3 pt-1 text-sm text-muted">{earStatus}</p>
               <div className="flex items-center gap-2 px-3 pb-3">
                 <button type="button" className="inline-flex size-11 items-center justify-center rounded-full border border-border" aria-label={hearing ? "Pause listening" : "Speak"} aria-pressed={hearing} disabled={!canSpeak || sending} onClick={listen}>
                   {hearing ? <Square className="size-4" /> : <Mic className="size-4" />}
@@ -1282,7 +1327,7 @@ export function SolaceVow() {
   const resumed = useSolace((state) => state.resumed);
   if (resumed === true || vowAt) return null;
   return (
-    <label className="flex items-start gap-3 px-3 pt-3 text-sm leading-relaxed text-fg">
+    <label className="flex shrink-0 items-start gap-3 px-3 pt-3 text-sm leading-relaxed text-fg">
       <input type="checkbox" className="mt-1 size-4 accent-fg" checked={false} onChange={() => { if (!useSolace.getState().vowAt) useSolace.getState().acceptVow(); }} />
       <span>I vow that my interaction with Solace will be respectful towards her.</span>
     </label>
@@ -1306,6 +1351,7 @@ export function SolaceStage({ variant, voice = false }: { variant: "page" | "doc
     };
   }, []);
   const stick = useRef(true);
+  const press = useRef({ y: 0, moved: false });
   useEffect(() => {
     if (!stick.current) return;
     if (variant === "dock") {
@@ -1327,7 +1373,16 @@ export function SolaceStage({ variant, voice = false }: { variant: "page" | "doc
               tabIndex={0}
               aria-expanded={open}
               className={cn("max-w-[85%] rounded-2xl px-4 py-3 text-left text-sm leading-relaxed", turn.role === "user" ? "whitespace-pre-wrap bg-fg text-bg" : "bg-surface text-fg shadow-border")}
-              onClick={() => { if (!sending) setMenuId(open ? null : turn.id); }}
+              onPointerDown={(event) => {
+                press.current = { y: event.clientY, moved: false };
+              }}
+              onPointerMove={(event) => {
+                if (Math.abs(event.clientY - press.current.y) > 8) press.current.moved = true;
+              }}
+              onClick={() => {
+                if (press.current.moved || sending) return;
+                setMenuId(open ? null : turn.id);
+              }}
               onKeyDown={(event) => {
                 if (event.key !== "Enter" && event.key !== " ") return;
                 event.preventDefault();
@@ -1372,21 +1427,16 @@ export function SolaceStage({ variant, voice = false }: { variant: "page" | "doc
   }
   if (variant === "dock") {
     return (
-      <>
-        <div className="solace-stage shrink-0" data-presence={presence} data-air="off">
-          <SolacePresence key={presenceScope} scope={presenceScope} mode={presence} line={spokenLine} mark={spokenMark} />
-        </div>
-        <div
-          ref={scroller}
-          className="relative min-h-0 flex-1 overflow-y-auto px-3 py-2"
-          onScroll={(event) => {
-            const node = event.currentTarget;
-            stick.current = shouldFollowTranscript(node.scrollHeight - node.scrollTop - node.clientHeight);
-          }}
-        >
-          {thread}
-        </div>
-      </>
+      <div
+        ref={scroller}
+        className="solace-dock__thread"
+        onScroll={(event) => {
+          const node = event.currentTarget;
+          stick.current = shouldFollowTranscript(node.scrollHeight - node.scrollTop - node.clientHeight);
+        }}
+      >
+        {thread}
+      </div>
     );
   }
   return (
@@ -1411,7 +1461,16 @@ export function SolaceComposer({ variant }: { variant: "page" | "dock" }) {
   const journalId = useSolace((state) => state.journalId);
   const shared = useSolace((state) => state.shared);
   const unsaved = threadNeedsSave(messages, journalId);
-  const enterToSend = enterSends();
+  const [enterToSend, setEnterToSend] = useState(enterSends);
+  useEffect(() => {
+    const refresh = () => setEnterToSend(enterSends());
+    window.addEventListener("solace-enter-send", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("solace-enter-send", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
   useEffect(() => {
     if (!session.seated || (!session.hearing && session.keyboardInset === 0)) return;
     const frame = window.requestAnimationFrame(() => {
@@ -1426,7 +1485,7 @@ export function SolaceComposer({ variant }: { variant: "page" | "dock" }) {
       ref={session.composerRef}
       className={cn(
         variant === "page" && "sticky bottom-0 z-20 -mx-4 mt-6 scroll-mb-6 border-t border-border bg-bg/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm",
-        variant === "dock" && "border-t border-border px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+        variant === "dock" && "solace-dock__composer shrink-0 border-t border-border px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
       )}
       style={variant === "page" && session.keyboardInset > 0 ? { transform: `translateY(-${session.keyboardInset}px)` } : undefined}
       onSubmit={(event) => {
@@ -1472,7 +1531,7 @@ export function SolaceComposer({ variant }: { variant: "page" | "dock" }) {
           session.send();
         }}
       />
-      {variant === "dock" ? (
+      {variant === "dock" && !enterToSend ? (
         <div className="mt-2 flex items-center gap-2">
           <button type="button" className="inline-flex size-11 items-center justify-center rounded-full border border-border disabled:opacity-40" disabled={!session.canSpeak || session.sending} aria-pressed={session.hearing} aria-label={session.hearing ? "Pause listening" : "Speak"} onClick={session.listen}>
             {session.hearing ? <Square className="size-4" /> : <Mic className="size-4" />}
@@ -1480,27 +1539,9 @@ export function SolaceComposer({ variant }: { variant: "page" | "dock" }) {
           <button type="submit" className="inline-flex size-11 items-center justify-center rounded-full border border-border disabled:opacity-40" disabled={!session.canSpeak || session.sending || !session.draft.trim()} aria-label={session.sending ? "Sending" : "Send"}>
             <Send className="size-4" />
           </button>
-          <details className="relative ml-auto">
-            <summary className="inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-border" aria-label="More conversation actions">
-              <MoreHorizontal className="size-4" />
-            </summary>
-            <div className="absolute bottom-12 right-0 z-10 grid w-52 gap-2 rounded-2xl border border-border bg-bg p-3 shadow-lg">
-              <button type="button" className="text-left text-sm" disabled={session.sending || (messages.length === 0 && !unsaved)} onClick={() => void session.reportSave()}>Save to journal</button>
-              <label className="flex items-center justify-between gap-2 text-sm">
-                Read aloud
-                <Switch checked={session.speakReplies} disabled={!canSpeakAloud()} aria-label="Read replies aloud" onCheckedChange={session.setSpeakReplies} />
-              </label>
-              <button type="button" className="text-left text-sm disabled:opacity-40" disabled={(messages.length === 0 && !shared) || session.sending} onClick={session.askClear}>Clear the thread</button>
-              <button type="button" className="text-left text-sm" onClick={() => session.setDockSpan(session.dockSpan === "conversation" ? "compact" : "conversation")}>
-                {session.dockSpan === "conversation" ? "Make compact" : "Make taller"}
-              </button>
-              <button type="button" className="text-left text-sm" onClick={() => session.setDockSpan("voice")}>Voice only</button>
-              <button type="button" className="text-left text-sm" onClick={() => session.resetAnchor()}>Reset Solace position</button>
-              <p className="text-xs text-subtle">{session.earStatus}</p>
-            </div>
-          </details>
         </div>
-      ) : (
+      ) : null}
+      {variant === "page" ? (
         <>
           <div className="mt-2 flex items-center justify-between gap-3">
             <Button type="button" variant="secondary" className="w-44 px-4" disabled={session.sending || (messages.length === 0 && !unsaved)} onClick={() => void session.reportSave()}>
@@ -1525,7 +1566,7 @@ export function SolaceComposer({ variant }: { variant: "page" | "dock" }) {
             </button>
           </div>
         </>
-      )}
+      ) : null}
     </form>
   );
 }

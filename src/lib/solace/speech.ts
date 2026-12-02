@@ -39,6 +39,7 @@ export function enterSends() {
 
 export function rememberEnterSend(on: boolean) {
   window.localStorage.setItem(ENTER_KEY, on ? "on" : "off");
+  window.dispatchEvent(new Event("solace-enter-send"));
 }
 
 let boundAccount: string | null = null;

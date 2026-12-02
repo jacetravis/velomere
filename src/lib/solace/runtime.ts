@@ -56,14 +56,19 @@ export class ConversationRuntime {
   }
 
   /** Switching compact, page, or closed never discards the thread and never starts listening. */
-  setSurface(next: Surface): { voice: "stop" | "keep"; discarded: false; mic: "none" } {
+  setSurface(next: Surface, holdVoice = false): { voice: "stop" | "keep"; discarded: false; mic: "none" } {
     const prev = this.surface;
     this.surface = next;
+    const keepTalking = this.handsFree && (holdVoice || this.hearing || this.busy);
     if (next === "none") {
-      if (prev !== "none") {
+      if (prev !== "none" && !keepTalking) {
         this.suspended = true;
         this.hearing = false;
         return { voice: "stop", discarded: false, mic: "none" };
+      }
+      if (keepTalking) {
+        this.suspended = false;
+        return { voice: "keep", discarded: false, mic: "none" };
       }
       return { voice: "keep", discarded: false, mic: "none" };
     }
@@ -72,7 +77,8 @@ export class ConversationRuntime {
   }
 
   requestMic(can: boolean): "started" | "denied" {
-    if (!can || this.surface === "none" || this.hearing || this.busy) return "denied";
+    if (!can || this.hearing || this.busy) return "denied";
+    if (this.surface === "none" && !this.handsFree) return "denied";
     this.suspended = false;
     this.hearing = true;
     this.micStarts += 1;
@@ -128,7 +134,7 @@ export class ConversationRuntime {
   observeReply(id: string): ReplyEffect {
     if (this.spoken.has(id)) return "ignore";
     this.spoken.add(id);
-    if (this.surface === "none") {
+    if (this.surface === "none" && (this.suspended || !this.handsFree)) {
       this.unread = true;
       return "silent";
     }
@@ -141,7 +147,8 @@ export class ConversationRuntime {
   }
 
   allowResume(token: number, liveToken: number) {
-    return this.handsFree && !this.suspended && this.surface !== "none" && token === liveToken && !this.busy && !this.hearing;
+    const present = this.surface !== "none" || (this.handsFree && !this.suspended);
+    return this.handsFree && !this.suspended && present && token === liveToken && !this.busy && !this.hearing;
   }
 
   seedSpoken(id: string) {

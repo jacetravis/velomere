@@ -158,6 +158,8 @@ test("storage failure is reported and a portrait dock stays compact", () => {
   assert.ok(compact / phone >= 0.25 && compact / phone <= 0.36);
   assert.ok(taller / phone >= 0.5 && taller / phone <= 0.65);
   assert.ok(taller > compact);
+  assert.ok(dockSpanHeight("voice", phone) <= 128);
+  assert.ok(dockSpanHeight("voice", phone) < compact);
   assert.equal(dockSpanHeight("compact", phone), dockSpanHeight("compact", phone));
   assert.equal(initialDockSpan("conversation", 480), "compact");
   assert.equal(initialDockSpan("conversation", 800), "conversation");

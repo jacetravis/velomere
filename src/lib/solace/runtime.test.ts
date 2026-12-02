@@ -18,7 +18,8 @@ test("one conversation survives navigation, speaks once, and does not listen jus
   assert.ok(ticket);
   assert.equal(runtime.draft, "");
   runtime.setDraft("still writing");
-  assert.equal(runtime.setSurface("none").discarded, false);
+  assert.equal(runtime.setSurface("none").voice, "keep");
+  assert.equal(runtime.suspended, false);
   assert.equal(runtime.draft, "still writing");
   const first = runtime.finishSend({
     ticket: ticket!,
@@ -29,9 +30,9 @@ test("one conversation survives navigation, speaks once, and does not listen jus
     ok: true,
   });
   assert.equal(first, "commit");
-  assert.equal(runtime.observeReply("reply-1"), "silent");
-  assert.equal(runtime.unread, true);
-  assert.equal(runtime.speechStarts, 0);
+  assert.equal(runtime.observeReply("reply-1"), "speak");
+  assert.equal(runtime.unread, false);
+  assert.equal(runtime.speechStarts, 1);
   assert.equal(runtime.observeReply("reply-1"), "ignore");
   const again = runtime.finishSend({
     ticket: ticket!,
@@ -52,11 +53,27 @@ test("one conversation survives navigation, speaks once, and does not listen jus
   assert.equal(runtime.micStarts, 1);
   assert.equal(runtime.setSurface("compact").voice, "keep");
   assert.equal(runtime.hearing, true);
+  assert.equal(runtime.setSurface("none").voice, "keep");
+  assert.equal(runtime.hearing, true);
+  assert.equal(runtime.observeReply("while-collapsed"), "speak");
+  runtime.setSurface("compact");
+  runtime.setHandsFree(false);
   assert.equal(runtime.setSurface("none").voice, "stop");
   assert.equal(runtime.hearing, false);
   assert.equal(runtime.setSurface("compact").mic, "none");
   assert.equal(runtime.micStarts, 1);
   assert.equal(runtime.allowResume(1, 1), false);
+  const typed = runtime.beginSend("typed aside", true, 9, "journal|Sitting");
+  assert.ok(typed);
+  assert.equal(runtime.setSurface("none").voice, "stop");
+  assert.equal(runtime.suspended, true);
+  assert.equal(runtime.hearing, false);
+  assert.equal(
+    runtime.finishSend({ ticket: typed!, liveGeneration: 9, allowed: true, accountId: "reader", conversationKey: "journal|Sitting", ok: true }),
+    "commit",
+  );
+  assert.equal(runtime.observeReply("typed-aside"), "silent");
+  assert.equal(runtime.unread, true);
 });
 
 test("a reply is spoken once while visible, and a failed send can be retried without a second user turn", () => {

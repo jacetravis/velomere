@@ -78,25 +78,24 @@ export function placePanel(input: {
   panel: { width: number; height: number };
   narrow: boolean;
 }): { left: number; top: number; width: number; placement: PanelPlacement } {
+  const gap = 4;
   const bottomLimit = input.viewport.height - input.insets.bottom;
-  if (input.narrow || input.viewport.width < 560) {
-    const width = input.viewport.width;
-    let top = Math.max(input.insets.top, bottomLimit - input.panel.height);
-    const above = input.anchor.y - 12 - input.panel.height;
-    const overlapsAnchor = top < input.anchor.y + input.anchor.height && top + input.panel.height > input.anchor.y;
-    if (overlapsAnchor && above >= input.insets.top) top = above;
-    return { left: 0, top, width, placement: "sheet" };
-  }
-  const width = Math.min(input.panel.width, Math.max(280, input.viewport.width - 24));
-  const left = input.anchor.edge === "right"
-    ? Math.max(8, Math.min(input.anchor.x + input.anchor.width - width, input.viewport.width - width - 8))
-    : Math.max(8, Math.min(input.anchor.x, input.viewport.width - width - 8));
-  const below = input.anchor.y + input.anchor.height + 12;
-  const above = input.anchor.y - 12 - input.panel.height;
-  const fitsBelow = below + input.panel.height <= bottomLimit;
+  const margin = input.narrow ? 8 : 12;
+  const width = Math.min(input.panel.width, Math.max(160, input.viewport.width - margin * 2));
+  const aligned = input.anchor.edge === "right" ? input.anchor.x + input.anchor.width - width : input.anchor.x;
+  const left = Math.max(margin, Math.min(aligned, input.viewport.width - width - margin));
+  const above = input.anchor.y - gap - input.panel.height;
+  const below = input.anchor.y + input.anchor.height + gap;
   const fitsAbove = above >= input.insets.top;
-  if (input.anchor.y > input.viewport.height * 0.42 && fitsAbove) return { left, top: above, width, placement: "above" };
+  const fitsBelow = below + input.panel.height <= bottomLimit;
+  if ((input.anchor.y > input.viewport.height * 0.38 && fitsAbove) || (fitsAbove && !fitsBelow)) {
+    return { left, top: above, width, placement: "above" };
+  }
   if (fitsBelow) return { left, top: below, width, placement: "below" };
-  if (fitsAbove) return { left, top: above, width, placement: "above" };
-  return { left, top: Math.max(input.insets.top, bottomLimit - input.panel.height), width, placement: "inward" };
+  return {
+    left,
+    top: Math.max(input.insets.top, Math.min(above, bottomLimit - input.panel.height)),
+    width,
+    placement: "inward",
+  };
 }
