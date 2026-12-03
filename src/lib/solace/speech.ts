@@ -4,6 +4,7 @@ import { appendTranscript, clampSeconds, decideVoice, reduceHearActivity, speech
 import { acceptSpokenMark, announceSpokenMark, sentenceAround, splitSpeech, wordAt, type SpokenMark } from "@/lib/solace/speech-marks";
 
 const ENTER_KEY = "solace-enter-send";
+const ENTER_CHOSEN_KEY = "solace-enter-default-v2";
 const JOURNAL_LEGACY_KEY = "solace-journal-access";
 const VOICE_KEY = "solace-spoken-voice";
 const SPEAK_KEY = "solace-speak-replies";
@@ -33,12 +34,14 @@ const JOURNAL_STORAGE: Record<JournalAccessKey, string> = {
 const JOURNAL_OFF: JournalAccess = { card: false, dream: false, ritual: false, solace: false };
 
 export function enterSends() {
-  if (typeof window === "undefined") return false;
-  return window.localStorage.getItem(ENTER_KEY) === "on";
+  if (typeof window === "undefined") return true;
+  if (window.localStorage.getItem(ENTER_CHOSEN_KEY) !== "on") return true;
+  return window.localStorage.getItem(ENTER_KEY) !== "off";
 }
 
 export function rememberEnterSend(on: boolean) {
   window.localStorage.setItem(ENTER_KEY, on ? "on" : "off");
+  window.localStorage.setItem(ENTER_CHOSEN_KEY, "on");
   window.dispatchEvent(new Event("solace-enter-send"));
 }
 

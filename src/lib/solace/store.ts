@@ -5,7 +5,7 @@ import { persist } from "zustand/middleware";
 import { NAME_LIMIT, THREAD_LIMIT, VOICE_LIMIT } from "@/lib/solace/voice";
 import { SOLACE_CONTEXT_LIMIT } from "@/lib/solace/sitting";
 import { carryReadingId, cleanOrigin, sameOrigin, type ConversationOrigin } from "@/lib/solace/origin";
-import { persistRecord, planLegacyClaim, resolveAccountThread } from "@/lib/solace/continuity";
+import { persistRecord, planLegacyClaim, quarantineLegacy, preservedWrites, resolveAccountThread } from "@/lib/solace/continuity";
 import { useJournal } from "@/lib/journal/store";
 import { EMPTY_SEAT, reseat, type Seat, type SeatTurn } from "@/lib/solace/seat";
 
@@ -252,10 +252,70 @@ function readSeat(id: string): Seat | null {
   }
 }
 
-function holdUnowned(seat: Seat) {
-  if (typeof localStorage === "undefined" || seat.messages.length === 0) return;
-  if (localStorage.getItem(LEGACY_KEY)) return;
-  localStorage.setItem(LEGACY_KEY, JSON.stringify(seat));
+function writePreserved(accountId: string, seat: Seat) {
+  const keys = preservedWrites(accountId, seat.conversationId || freshId());
+  const payload = JSON.stringify({ ...seat, conversationId: seat.conversationId || keys.id });
+  const distinct = persistRecord((value) => localStorage.setItem(keys.distinct, value), payload);
+  if (!distinct.ok) return distinct;
+  const latest = persistRecord((value) => localStorage.setItem(keys.latest, value), payload);
+  if (!latest.ok) return latest;
+  let ids: string[] = [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(keys.index) || "[]");
+    if (Array.isArray(parsed)) ids = parsed.filter((item) => typeof item === "string");
+  } catch {
+    ids = [];
+  }
+  if (!ids.includes(keys.id)) ids.push(keys.id);
+  return persistRecord((value) => localStorage.setItem(keys.index, value), JSON.stringify(ids.slice(-12)));
+}
+
+export function preservedCount(accountId: string | null) {
+  if (!accountId || typeof localStorage === "undefined") return 0;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(`solace-preserved-index:${accountId}`) || "[]");
+    return Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string").length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function restoreLatestPreserved(accountId: string): { ok: boolean; reason: string } {
+  if (!accountId || boundAccount !== accountId || typeof localStorage === "undefined") {
+    return { ok: false, reason: "This account is not ready for that conversation." };
+  }
+  const indexKey = `solace-preserved-index:${accountId}`;
+  let ids: string[] = [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(indexKey) || "[]");
+    if (Array.isArray(parsed)) ids = parsed.filter((item) => typeof item === "string");
+  } catch {
+    ids = [];
+  }
+  const id = ids.at(-1);
+  if (!id) return { ok: false, reason: "Nothing is kept aside." };
+  let seat: Seat | null = null;
+  try {
+    seat = asSeat(JSON.parse(localStorage.getItem(`solace-preserved:${accountId}:${id}`) || "null"));
+  } catch {
+    seat = null;
+  }
+  if (!seat || (!seat.messages.length && !seat.draft?.trim())) return { ok: false, reason: "That conversation could not be read." };
+  const active = captureSeat();
+  const activeHas = active.messages.length > 0 || Boolean(active.draft?.trim());
+  if (activeHas && active.conversationId !== seat.conversationId) {
+    const parked = writePreserved(accountId, active);
+    if (!parked.ok) return { ok: false, reason: parked.reason };
+  }
+  const saved = saveSeat(accountId, seat);
+  if (!saved.ok) return { ok: false, reason: saved.reason };
+  localStorage.removeItem(`solace-preserved:${accountId}:${id}`);
+  const remaining = ids.filter((item) => item !== id);
+  localStorage.setItem(indexKey, JSON.stringify(remaining));
+  const previous = useSolace.getState().conversationId;
+  applySeat(seat);
+  noteIdentity(previous, useSolace.getState().conversationId);
+  return { ok: true, reason: "" };
 }
 
 function readUnowned(): Seat | null {
@@ -268,7 +328,8 @@ function readUnowned(): Seat | null {
 }
 
 export function legacyConversationWaiting() {
-  return Boolean(readUnowned()?.messages.length);
+  const seat = readUnowned();
+  return Boolean(seat && (seat.messages.length > 0 || seat.draft?.trim()));
 }
 
 function ownsJournal(id: string) {
@@ -284,14 +345,14 @@ export function claimLegacyConversation(accountId: string, options?: { replace?:
     return { ok: false, reason: "This account is not ready for that conversation." };
   }
   const legacy = readUnowned();
-  if (!legacy?.messages.length) return { ok: false, reason: "There is no conversation waiting." };
+  if (!legacy || (!legacy.messages.length && !legacy.draft?.trim())) return { ok: false, reason: "There is no conversation waiting." };
   const active = captureSeat();
   const plan = planLegacyClaim({ active, legacy, ownsJournal, replace: options?.replace === true });
   if (plan.action === "need-choice") return { ok: false, reason: "needs-choice" };
   if (plan.action !== "apply" || !plan.seat) return { ok: false, reason: "There is no conversation waiting." };
   const activeHas = active.messages.length > 0 || Boolean(active.draft?.trim());
   if (activeHas) {
-    const parked = persistRecord((value) => localStorage.setItem(`solace-preserved:${accountId}`, value), JSON.stringify(active));
+    const parked = writePreserved(accountId, active);
     if (!parked.ok) return { ok: false, reason: parked.reason };
   }
   const seat: Seat = {
@@ -344,13 +405,19 @@ export function bindSolaceAccount(next: string | null) {
   const owner = localStorage.getItem(SEAT_OWNER);
   if (boundAccount === null) {
     const legacy = legacyBoot;
+    if (legacy && !owner) {
+      const quarantined = quarantineLegacy({
+        existing: localStorage.getItem(LEGACY_KEY),
+        seat: legacy,
+        write: (key, value) => localStorage.setItem(key, value),
+      });
+      if (quarantined === "failed") return { legacyOffer: false };
+    }
     legacyBoot = null;
     if (!next) {
-      if (legacy && !owner) holdUnowned(legacy);
       applySeat(EMPTY_SEAT);
       return { legacyOffer: false };
     }
-    if (legacy && !owner) holdUnowned(legacy);
     const decision = resolveAccountThread({
       accountId: next,
       stored: readSeat(next),

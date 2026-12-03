@@ -20,6 +20,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Separator } from "@/components/ui/separator";
 import { listCards, listDecks, updateCardMeaning } from "@/lib/cards/server";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { readingContextEnabled } from "@/lib/solace/capabilities";
+import { clearFaceUpReading, publishFaceUpReading } from "@/lib/solace/reading-surface";
+import type { SpreadFace } from "@/lib/solace/reading-context";
+import { project } from "@/lib/spreads/engine";
 import { PhysicalShuffleMotion, type PicturedScene } from "@/components/physical-shuffle-motion";
 import {
   applyAcceptSlip,
@@ -1363,6 +1367,61 @@ export function ReadingTable() {
   const spreadLive = displayed.session;
   const spreadSize = displayed.spread?.positions.length ?? 1;
   const spreadLaid = tableLaysReading(displayed);
+  const [shareTable, setShareTable] = useState(false);
+  useEffect(() => {
+    const sync = () => setShareTable(readingContextEnabled(user?.id ?? null));
+    sync();
+    window.addEventListener("solace-reading-context", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("solace-reading-context", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [user?.id]);
+  useEffect(() => {
+    if (!shareTable) {
+      clearFaceUpReading();
+      return;
+    }
+    const faces: SpreadFace[] = [];
+    if (spreadLaid && spreadLive) {
+      const view = project(spreadLive, spreadSize);
+      let sequence = 0;
+      for (const item of view.positions) {
+        if (item.visual !== "revealed_face_up" || !item.revealed) continue;
+        sequence += 1;
+        const angle = item.revealed.physicalAngle;
+        faces.push({
+          position: item.position.name,
+          cardKey: `${item.revealed.deckId}:${item.revealed.cardId}`,
+          deckKey: String(item.revealed.deckId),
+          name: item.revealed.cardName,
+          orientation: angle === 180 ? "reversed" : angle === 0 ? "upright" : "unknown",
+          revealSequence: sequence,
+        });
+      }
+      publishFaceUpReading({ spread: spreadLive.spread.name, question, faces, readingId: spreadLive.id });
+      return;
+    }
+    if (drawn && flipped) {
+      publishFaceUpReading({
+        spread: "One card",
+        question: drawn.question,
+        faces: [{
+          position: "The card",
+          cardKey: String(drawn.card.id),
+          deckKey: String(active?.id ?? ""),
+          name: drawn.card.name,
+          orientation: drawn.orientation === "reversed" ? "reversed" : "upright",
+          revealSequence: 1,
+        }],
+        readingId: `single-${drawn.pulledAt}`,
+      });
+      return;
+    }
+    publishFaceUpReading({ spread: "Reading", faces: [], readingId: spreadLive?.id ?? "table" });
+  }, [shareTable, spreadLaid, spreadLive, spreadSize, drawn, flipped, question, active?.id]);
+  useEffect(() => () => clearFaceUpReading(), []);
   const waitingCount = spreadLive?.assignments.filter((item) => item.location === "waiting_stack").length ?? 0;
   const spreadChoices = useMemo(() => {
     const { standard, mine } = useSpreads.getState().list();

@@ -18,8 +18,9 @@ test("one conversation survives navigation, speaks once, and does not listen jus
   assert.ok(ticket);
   assert.equal(runtime.draft, "");
   runtime.setDraft("still writing");
-  assert.equal(runtime.setSurface("none").voice, "keep");
-  assert.equal(runtime.suspended, false);
+  assert.equal(runtime.voiceOpen(), false);
+  assert.equal(runtime.setSurface("none").voice, "stop");
+  assert.equal(runtime.suspended, true);
   assert.equal(runtime.draft, "still writing");
   const first = runtime.finishSend({
     ticket: ticket!,
@@ -30,9 +31,9 @@ test("one conversation survives navigation, speaks once, and does not listen jus
     ok: true,
   });
   assert.equal(first, "commit");
-  assert.equal(runtime.observeReply("reply-1"), "speak");
-  assert.equal(runtime.unread, false);
-  assert.equal(runtime.speechStarts, 1);
+  assert.equal(runtime.observeReply("reply-1"), "silent");
+  assert.equal(runtime.unread, true);
+  assert.equal(runtime.speechStarts, 0);
   assert.equal(runtime.observeReply("reply-1"), "ignore");
   const again = runtime.finishSend({
     ticket: ticket!,

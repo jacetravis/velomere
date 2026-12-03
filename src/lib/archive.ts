@@ -243,7 +243,7 @@ export async function buildArchive(): Promise<Uint8Array> {
       readingHand: window.localStorage.getItem("lumen-hand"),
       velomereHand: window.localStorage.getItem("velomere-hand"),
       shuffleAnimation: window.localStorage.getItem("solace-shuffle-style"),
-      enterSends: window.localStorage.getItem("solace-enter-send") === "on",
+      enterSends: window.localStorage.getItem("solace-enter-default-v2") === "on" ? window.localStorage.getItem("solace-enter-send") !== "off" : true,
       journalAccess: journalAccess(),
       ...captureTableLibrary({
         overlays: useSpreads.getState().overlays,

@@ -4,6 +4,8 @@ export type AnchorPreference = {
   edge: AnchorEdge;
   /** 0 is the top of the usable band, 1 is the bottom. Not a pixel position. */
   along: number;
+  /** The user dragged it, so it may sit on the bottom edge instead of the raised default. */
+  free?: boolean;
 };
 
 export const DEFAULT_ANCHOR: AnchorPreference = { edge: "right", along: 1 };
@@ -17,9 +19,10 @@ export function clampAlong(value: number) {
 
 export function parseAnchor(raw: unknown): AnchorPreference {
   if (!raw || typeof raw !== "object") return DEFAULT_ANCHOR;
-  const value = raw as { edge?: unknown; along?: unknown };
+  const value = raw as { edge?: unknown; along?: unknown; free?: unknown };
   const edge = value.edge === "left" || value.edge === "right" ? value.edge : DEFAULT_ANCHOR.edge;
-  return { edge, along: clampAlong(typeof value.along === "number" ? value.along : DEFAULT_ANCHOR.along) };
+  const along = clampAlong(typeof value.along === "number" ? value.along : DEFAULT_ANCHOR.along);
+  return value.free === true ? { edge, along, free: true } : { edge, along };
 }
 
 export function dragExceeded(dx: number, dy: number, threshold = 10) {
@@ -76,18 +79,24 @@ const OVERLAY = 6;
 export function placePanel(input: {
   anchor: { x: number; y: number; width: number; height: number; edge: AnchorEdge };
   viewport: { width: number; height: number };
-  insets: { top: number; bottom: number };
+  insets: { top: number; bottom: number; left?: number; right?: number };
   panel: { width: number; height: number };
   narrow: boolean;
 }): { left: number; top: number; width: number; placement: PanelPlacement; bubble: { x: number; y: number } } {
-  const margin = input.narrow ? 8 : 12;
-  const width = Math.min(input.panel.width, Math.max(160, input.viewport.width - margin * 2));
+  const leftInset = input.insets.left ?? 14;
+  const rightInset = input.insets.right ?? 19;
+  const room = Math.max(160, input.viewport.width - leftInset - rightInset);
+  let width = Math.min(input.panel.width, room);
   const edge = input.anchor.edge;
   let left = edge === "right"
     ? input.anchor.x + input.anchor.width + OVERLAY - width
     : input.anchor.x - OVERLAY;
   let top = input.anchor.y + input.anchor.height + OVERLAY - input.panel.height;
-  left = Math.max(margin, Math.min(left, input.viewport.width - width - margin));
+  if (input.panel.width >= room - 1) {
+    width = room;
+    left = leftInset;
+  }
+  left = Math.max(leftInset, Math.min(left, input.viewport.width - width - rightInset));
   const minTop = input.insets.top;
   const limitBottom = input.viewport.height - input.insets.bottom;
   const maxTop = limitBottom - input.panel.height;

@@ -15,3 +15,6 @@ data/cards/owned
 archive
 vendor
 .vercel
+.grok
+rollback
+catalog-masters

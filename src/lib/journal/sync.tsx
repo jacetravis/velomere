@@ -111,7 +111,7 @@ function blankLibrary(): LibraryData {
     lookVersion: 1,
     readingHand: "right",
     velomereHand: "right",
-    enterSends: false,
+    enterSends: true,
     journalAccess: { card: false, dream: false, ritual: false, solace: false },
   };
 }
@@ -419,7 +419,7 @@ function applyLibrary(data: Partial<LibraryData>) {
   });
   if (data.readingHand === "left" || data.readingHand === "right") setReadingHand(data.readingHand);
   if (data.velomereHand === "left" || data.velomereHand === "right") setVelomereHand(data.velomereHand);
-  if (typeof data.enterSends === "boolean") rememberEnterSend(data.enterSends);
+  if (data.enterSends === true || (data.enterSends === false && window.localStorage.getItem("solace-enter-default-v2") === "on")) rememberEnterSend(data.enterSends);
   applyJournalAccess(data.journalAccess);
 }
 

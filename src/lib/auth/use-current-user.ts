@@ -25,13 +25,16 @@ export const DEV_USER: AppUser = {
   isDevFallback: true,
 };
 
-/** `useCurrentUserState()` result: the user plus the session-loading flag. */
 export type CurrentUserState = {
   /** The user — `null` BOTH while the session loads and when signed out. */
   user: AppUser | null;
   /** True while the session is still resolving — don't treat `user: null` as signed out yet. */
   isPending: boolean;
+  /** The authenticated session id, or a stable dev id when auth is off. Null while pending or signed out. */
+  sessionId: string | null;
 };
+
+const DEV_SESSION_ID = "dev-session";
 
 /**
  * Current user + loading state. Same behavior in live preview and when deployed:
@@ -55,10 +58,11 @@ export type CurrentUserState = {
  * call keeps a stable hook order across every render of a given component.
  */
 export function useCurrentUserState(): CurrentUserState {
-  if (!authEnabled) return { user: DEV_USER, isPending: false };
+  if (!authEnabled) return { user: DEV_USER, isPending: false, sessionId: DEV_SESSION_ID };
   // eslint-disable-next-line react-hooks/rules-of-hooks -- authEnabled is constant for the app's lifetime
   const { data, isPending } = authClient.useSession();
   const user = data?.user;
+  const sessionId = typeof data?.session?.id === "string" ? data.session.id : null;
   return {
     user: user
       ? {
@@ -70,6 +74,7 @@ export function useCurrentUserState(): CurrentUserState {
         }
       : null,
     isPending,
+    sessionId: user ? sessionId : null,
   };
 }
 

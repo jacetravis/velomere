@@ -5,19 +5,33 @@ import {
   commitLegacyRecovery,
   conversationReady,
   dockSpanHeight,
+  historyOpacity,
+  idlePopoutHeight,
+  idlePopoutWidth,
+  borderTransparency,
   initialDockSpan,
   linkJournal,
   markInterrupted,
+  parseHistoryTransparency,
+  parsePopoutHeight,
+  parsePopoutWidth,
+  resolvePopoutWidth,
   persistRecord,
   planLegacyClaim,
+  preservedWrites,
   prepareOutgoing,
+  quarantineLegacy,
+  raisedSpanHeight,
+  readPopoutPrefs,
   recoverFailedDraft,
   rejectForeignAccount,
   resolveAccountThread,
+  resolvePopoutHeight,
   runGuardedDispatch,
   safeReturnPath,
   sameDispatch,
   shouldFollowTranscript,
+  snapStep,
   type DispatchIdentity,
 } from "./continuity.ts";
 import { EMPTY_SEAT, preferLiveSeat, reseat, type Seat } from "./seat.ts";
@@ -170,6 +184,65 @@ test("storage failure is reported and a portrait dock stays compact", () => {
   assert.equal(safeReturnPath("//evil"), null);
 });
 
+test("pop-out history stays readable and the window grows on a five-pixel step", () => {
+  assert.equal(historyOpacity(15), 0.85);
+  assert.equal(historyOpacity(0), 1);
+  assert.equal(historyOpacity(90), 0.1);
+  assert.equal(historyOpacity(100), 0);
+  assert.equal(borderTransparency(15), 0);
+  assert.equal(borderTransparency(60), 35);
+  assert.equal(borderTransparency(100), 75);
+  assert.equal(historyOpacity(borderTransparency(60)), 0.65);
+  assert.equal(parseHistoryTransparency(null), 10);
+  assert.equal(parseHistoryTransparency("17"), 15);
+  assert.equal(parseHistoryTransparency(null, 50), 50);
+  assert.equal(parseHistoryTransparency("62", 50), 60);
+  assert.equal(parsePopoutWidth(null), null);
+  assert.equal(parsePopoutWidth("345"), null);
+  assert.equal(parsePopoutWidth("382"), 380);
+  assert.equal(resolvePopoutWidth(null, 390), 357);
+  assert.equal(idlePopoutWidth(342, 390), 255);
+  assert.equal(parsePopoutHeight(null), 350);
+  assert.equal(parsePopoutHeight("auto"), null);
+  assert.equal(parsePopoutHeight("503"), 505);
+  assert.equal(idlePopoutHeight(320, 800), 255);
+  assert.equal(idlePopoutWidth(400, 800), 300);
+  const phone = 800;
+  const compact = dockSpanHeight("compact", phone);
+  const taller = dockSpanHeight("conversation", phone);
+  const raisedCompact = raisedSpanHeight(compact, phone);
+  const raisedTaller = raisedSpanHeight(taller, phone);
+  assert.equal(raisedCompact, snapStep(Math.round(compact * 1.1), 5, 160, phone));
+  assert.equal(raisedTaller, snapStep(Math.round(taller * 1.1), 5, 160, phone));
+  assert.ok(raisedCompact > compact);
+  assert.ok(raisedTaller > taller);
+  assert.equal(raisedCompact % 5, 0);
+  assert.equal(raisedTaller % 5, 0);
+  assert.equal(resolvePopoutHeight(null, "compact", phone), raisedCompact);
+  assert.equal(resolvePopoutHeight(null, "conversation", phone), raisedTaller);
+  assert.equal(resolvePopoutHeight(null, "voice", phone), dockSpanHeight("voice", phone));
+  assert.equal(resolvePopoutHeight(500, "compact", phone), 500);
+  assert.equal(resolvePopoutHeight(500, "voice", phone), dockSpanHeight("voice", phone));
+  const stored = new Map<string, string>([["solace-history-transparency", "30"], ["solace-history-transparency-idle", "45"]]);
+  const prefs = readPopoutPrefs((key) => stored.get(key) ?? null);
+  assert.equal(prefs.transparency, 30);
+  assert.equal(prefs.idleTransparency, 45);
+  assert.equal(prefs.width, null);
+  assert.equal(prefs.height, 350);
+  assert.equal(historyOpacity(prefs.transparency), 0.7);
+  assert.equal(historyOpacity(prefs.idleTransparency), 0.55);
+  const defaults = readPopoutPrefs(() => null);
+  assert.equal(defaults.transparency, 10);
+  assert.equal(defaults.idleTransparency, 75);
+  assert.equal(defaults.width, null);
+  assert.equal(defaults.height, 350);
+  assert.equal(defaults.edgeLeft, 14);
+  assert.equal(defaults.edgeRight, 19);
+  assert.equal(defaults.barStyle, "seam");
+  assert.equal(readPopoutPrefs((key) => (key === "solace-popout-bar" ? "plinth" : null)).barStyle, "plinth");
+  assert.equal(readPopoutPrefs((key) => (key === "solace-popout-bar" ? "nope" : null)).barStyle, "seam");
+});
+
 test("switching accounts never copies one conversation onto the other, even if the owner marker and revision disagree", () => {
   const alpha = seat("alpha", { conversationId: "a", revision: 2, updatedAt: 20, draft: "from a" });
   const beta = seat("beta", { conversationId: "b", revision: 1, updatedAt: 10, draft: "from b" });
@@ -240,6 +313,50 @@ test("legacy recovery keeps the original until the new seat is stored, and drops
   });
   assert.equal(saved.ok, true);
   assert.equal(removed, true);
+  const draftOnly = planLegacyClaim({
+    active: seat("", { messages: [], draft: "" }),
+    legacy: seat("", { messages: [], draft: "kept aside", conversationId: "draft-1" }),
+    ownsJournal: () => false,
+    replace: false,
+  });
+  assert.equal(draftOnly.action, "apply");
+  assert.equal(draftOnly.seat?.draft, "kept aside");
+});
+
+test("an unowned conversation is quarantined before it is forgotten, and a second one is not overwritten", () => {
+  const writes: Record<string, string> = {};
+  const first = quarantineLegacy({
+    existing: null,
+    seat: { messages: [{ id: "1" }], draft: "", conversationId: "old" },
+    write: (key, value) => {
+      writes[key] = value;
+    },
+  });
+  assert.equal(first, "kept");
+  assert.match(writes["solace-legacy-unowned"] ?? "", /old/);
+  const blocked = quarantineLegacy({
+    existing: writes["solace-legacy-unowned"] ?? null,
+    seat: { messages: [], draft: "second", conversationId: "newer" },
+    write: (key, value) => {
+      if (key === "solace-legacy-unowned") throw new Error("must not overwrite");
+      writes[key] = value;
+    },
+  });
+  assert.equal(blocked, "kept");
+  assert.match(writes["solace-legacy-unowned:newer"] ?? "", /second/);
+  assert.match(writes["solace-legacy-unowned"] ?? "", /old/);
+  const failed = quarantineLegacy({
+    existing: null,
+    seat: { messages: [], draft: "still here", conversationId: "x" },
+    write: () => {
+      throw new Error("quota");
+    },
+  });
+  assert.equal(failed, "failed");
+  const alpha = preservedWrites("reader", "alpha");
+  const beta = preservedWrites("reader", "beta");
+  assert.notEqual(alpha.distinct, beta.distinct);
+  assert.equal(alpha.latest, beta.latest);
 });
 
 test("a current provider failure can be recovered, and an account or consent change cannot", () => {

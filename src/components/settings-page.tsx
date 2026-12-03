@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useState, useSyncExternalStore, useEffect, useMemo, useRef, useCallback, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Lock } from "lucide-react";
 import { Link, useBlocker } from "@tanstack/react-router";
@@ -11,8 +11,39 @@ import { ArchiveSettings } from "@/components/archive-settings";
 import { ArtPreferences } from "@/components/art-preferences";
 import { FilePicker } from "@/components/file-picker";
 import { TestBench } from "@/components/velomere-bench";
+import { readingContextEnabled, rememberReadingContext } from "@/lib/solace/capabilities";
+import {
+  HISTORY_IDLE_TRANSPARENCY_DEFAULT,
+  HISTORY_IDLE_TRANSPARENCY_KEY,
+  HISTORY_TRANSPARENCY_DEFAULT,
+  HISTORY_TRANSPARENCY_KEY,
+  BAR_STYLE_DEFAULT,
+  BAR_STYLES,
+  POPOUT_BAR_KEY,
+  POPOUT_EDGE_LEFT_DEFAULT,
+  POPOUT_EDGE_LEFT_KEY,
+  POPOUT_EDGE_MAX,
+  POPOUT_EDGE_RIGHT_DEFAULT,
+  POPOUT_EDGE_RIGHT_KEY,
+  POPOUT_HEIGHT_DEFAULT,
+  POPOUT_HEIGHT_KEY,
+  POPOUT_HEIGHT_MIN,
+  POPOUT_PREFS_EVENT,
+  POPOUT_WIDTH_KEY,
+  POPOUT_WIDTH_MIN,
+  edgeLabel,
+  popoutHeightLimit,
+  popoutWidthLimit,
+  readPopoutPrefs,
+  resolvePopoutHeight,
+  resolvePopoutWidth,
+  snapStep,
+  type BarStyle,
+  type DockSpan,
+} from "@/lib/solace/continuity";
+import { preservedCount, restoreLatestPreserved } from "@/lib/solace/store";
 import { requestUploadConsent } from "@/components/upload-consent";
-import { Button } from "@/components/ui/button";
+import { Button, SaveButton } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -502,6 +533,255 @@ function HandsFree() {
   );
 }
 
+function BarPreview({ style }: { style: BarStyle }) {
+  return (
+    <div className="solace-bar-preview" data-bar={style}>
+      <div className="solace-bar-preview__glass" />
+      <div className="solace-dock__composer">
+        <div className="solace-dock__cradle" aria-hidden="true" />
+        <div className="solace-bar-preview__row">
+          <span className="solace-bar-preview__mic" />
+          <span className="solace-bar-preview__field">Chat</span>
+          <span className="solace-bar-preview__bubble" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PopoutShape() {
+  const [transparency, setTransparency] = useState(HISTORY_TRANSPARENCY_DEFAULT);
+  const [idleTransparency, setIdleTransparency] = useState(HISTORY_IDLE_TRANSPARENCY_DEFAULT);
+  const [width, setWidth] = useState<number | null>(null);
+  const [height, setHeight] = useState<number | null>(POPOUT_HEIGHT_DEFAULT);
+  const [edgeLeft, setEdgeLeft] = useState(POPOUT_EDGE_LEFT_DEFAULT);
+  const [edgeRight, setEdgeRight] = useState(POPOUT_EDGE_RIGHT_DEFAULT);
+  const [barStyle, setBarStyle] = useState<BarStyle>(BAR_STYLE_DEFAULT);
+  const [viewport, setViewport] = useState({ width: 390, height: 800 });
+  const [span, setSpan] = useState<DockSpan>("compact");
+
+  useEffect(() => {
+    const read = () => {
+      let prefs = { transparency: HISTORY_TRANSPARENCY_DEFAULT, idleTransparency: HISTORY_IDLE_TRANSPARENCY_DEFAULT, width: null as number | null, height: POPOUT_HEIGHT_DEFAULT as number | null, edgeLeft: POPOUT_EDGE_LEFT_DEFAULT, edgeRight: POPOUT_EDGE_RIGHT_DEFAULT, barStyle: BAR_STYLE_DEFAULT as BarStyle };
+      let nextSpan: DockSpan = "compact";
+      try {
+        prefs = readPopoutPrefs((key) => window.localStorage.getItem(key));
+        const savedSpan = window.localStorage.getItem("solace-dock-span");
+        if (savedSpan === "conversation" || savedSpan === "voice" || savedSpan === "compact") nextSpan = savedSpan;
+      } catch {
+        /* Preferences stay at the defaults when storage is unavailable. */
+      }
+      setTransparency(prefs.transparency);
+      setIdleTransparency(prefs.idleTransparency);
+      setWidth(prefs.width);
+      setHeight(prefs.height);
+      setEdgeLeft(prefs.edgeLeft);
+      setEdgeRight(prefs.edgeRight);
+      setBarStyle(prefs.barStyle);
+      setSpan(nextSpan);
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
+    };
+    read();
+    window.addEventListener(POPOUT_PREFS_EVENT, read);
+    window.addEventListener("resize", read);
+    return () => {
+      window.removeEventListener(POPOUT_PREFS_EVENT, read);
+      window.removeEventListener("resize", read);
+    };
+  }, []);
+
+  const widthMax = popoutWidthLimit(viewport.width, edgeLeft, edgeRight);
+  const heightMax = popoutHeightLimit(viewport.height);
+  const shownWidth = resolvePopoutWidth(width, viewport.width, edgeLeft, edgeRight);
+  const shownHeight = resolvePopoutHeight(height, span === "voice" ? "compact" : span, viewport.height);
+
+  const publish = (next: { transparency?: number; idleTransparency?: number; width?: number | null; height?: number | null; edgeLeft?: number; edgeRight?: number; barStyle?: BarStyle }) => {
+    try {
+      if (next.transparency != null) {
+        window.localStorage.setItem(HISTORY_TRANSPARENCY_KEY, String(snapStep(next.transparency, 5, 0, 100)));
+      }
+      if (next.idleTransparency != null) {
+        window.localStorage.setItem(HISTORY_IDLE_TRANSPARENCY_KEY, String(snapStep(next.idleTransparency, 5, 0, 100)));
+      }
+      if ("width" in next) {
+        if (next.width == null) window.localStorage.setItem(POPOUT_WIDTH_KEY, "screen");
+        else window.localStorage.setItem(POPOUT_WIDTH_KEY, String(snapStep(next.width, 5, POPOUT_WIDTH_MIN, widthMax)));
+      }
+      if ("height" in next) {
+        if (next.height == null) window.localStorage.setItem(POPOUT_HEIGHT_KEY, "auto");
+        else window.localStorage.setItem(POPOUT_HEIGHT_KEY, String(snapStep(next.height, 5, POPOUT_HEIGHT_MIN, heightMax)));
+      }
+      if (next.edgeLeft != null) {
+        window.localStorage.setItem(POPOUT_EDGE_LEFT_KEY, String(snapStep(next.edgeLeft, 1, 0, POPOUT_EDGE_MAX)));
+      }
+      if (next.edgeRight != null) {
+        window.localStorage.setItem(POPOUT_EDGE_RIGHT_KEY, String(snapStep(next.edgeRight, 1, 0, POPOUT_EDGE_MAX)));
+      }
+      if (next.barStyle != null) {
+        window.localStorage.setItem(POPOUT_BAR_KEY, next.barStyle);
+      }
+    } catch {
+      /* The open window keeps its current size if this write fails. */
+    }
+    window.dispatchEvent(new Event(POPOUT_PREFS_EVENT));
+  };
+
+  return (
+    <div className="grid gap-3 border-t border-border pt-4">
+      <div>
+        <p className="text-sm text-fg">Pop-out window</p>
+        <p className="mt-1 text-xs text-subtle">These apply as you move them. They do not wait for Commit changes. The sliders change the background behind the chat history. The words stay solid. 0% is a solid background. The border stays 25% less transparent than whichever of these is in effect. When the field is not selected, the window is 20% shorter and 25% narrower, so the width stays at 75% of the full width. Height and width move by 5. The left side starts 14 px from the screen and the right side starts 19 px.</p>
+      </div>
+      <label className="grid gap-1 text-sm" htmlFor="solace-history-transparency">
+        While you are using it
+        <span className="text-xs text-subtle">{transparency}%. The field is selected.</span>
+        <input
+          id="solace-history-transparency"
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={transparency}
+          onChange={(event) => publish({ transparency: Number(event.target.value) })}
+        />
+      </label>
+      <label className="grid gap-1 text-sm" htmlFor="solace-history-transparency-idle">
+        When you are not using it
+        <span className="text-xs text-subtle">{idleTransparency}%. The field is not selected.</span>
+        <input
+          id="solace-history-transparency-idle"
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={idleTransparency}
+          onChange={(event) => publish({ idleTransparency: Number(event.target.value) })}
+        />
+      </label>
+      <label className="grid gap-1 text-sm" htmlFor="solace-popout-height">
+        Height
+        <span className="text-xs text-subtle">{shownHeight} px{height == null ? " · follows compact and taller" : ""}</span>
+        <input
+          id="solace-popout-height"
+          type="range"
+          min={POPOUT_HEIGHT_MIN}
+          max={heightMax}
+          step={5}
+          value={Math.min(heightMax, Math.max(POPOUT_HEIGHT_MIN, shownHeight))}
+          onChange={(event) => publish({ height: Number(event.target.value) })}
+        />
+      </label>
+      {height != null ? (
+        <button type="button" className="justify-self-start text-xs text-subtle underline" onClick={() => publish({ height: null })}>
+          Use the automatic height
+        </button>
+      ) : null}
+      <label className="grid gap-1 text-sm" htmlFor="solace-popout-width">
+        Width
+        <span className="text-xs text-subtle">{shownWidth} px{width == null ? " · the width of the screen" : ""}</span>
+        <input
+          id="solace-popout-width"
+          type="range"
+          min={POPOUT_WIDTH_MIN}
+          max={widthMax}
+          step={5}
+          value={shownWidth}
+          onChange={(event) => publish({ width: Number(event.target.value) })}
+        />
+      </label>
+      {width != null ? (
+        <button type="button" className="justify-self-start text-xs text-subtle underline" onClick={() => publish({ width: null })}>
+          Use the screen width
+        </button>
+      ) : null}
+      <label className="grid gap-1 text-sm" htmlFor="solace-popout-bar">
+        Bar
+        <span className="text-xs text-subtle">Ten different bases. The window still sits in the top, a little in from the sides, with a flat bottom on the keyboard.</span>
+        <BarPreview style={barStyle} />
+        <select
+          id="solace-popout-bar"
+          className="mt-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg"
+          value={barStyle}
+          onChange={(event) => publish({ barStyle: event.target.value as BarStyle })}
+        >
+          {BAR_STYLES.map((style) => (
+            <option key={style.id} value={style.id}>{style.label}</option>
+          ))}
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm" htmlFor="solace-popout-edge-left">
+        Left edge
+        <span className="text-xs text-subtle">{edgeLeft} px · {edgeLabel(edgeLeft)} from the screen</span>
+        <input
+          id="solace-popout-edge-left"
+          type="range"
+          min={0}
+          max={POPOUT_EDGE_MAX}
+          step={1}
+          value={edgeLeft}
+          onChange={(event) => publish({ edgeLeft: Number(event.target.value) })}
+        />
+      </label>
+      <label className="grid gap-1 text-sm" htmlFor="solace-popout-edge-right">
+        Right edge
+        <span className="text-xs text-subtle">{edgeRight} px · {edgeLabel(edgeRight)} from the screen</span>
+        <input
+          id="solace-popout-edge-right"
+          type="range"
+          min={0}
+          max={POPOUT_EDGE_MAX}
+          step={1}
+          value={edgeRight}
+          onChange={(event) => publish({ edgeRight: Number(event.target.value) })}
+        />
+      </label>
+    </div>
+  );
+}
+
+function ReadingContext() {
+  const { user } = useCurrentUserState();
+  const accountId = user?.id ?? null;
+  const saved = readingContextEnabled(accountId);
+  const [enabled, setEnabled] = useDraftValue(`reading-context:${accountId ?? "none"}`, saved, (on) => rememberReadingContext(accountId, on));
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+      <div>
+        <Label htmlFor="solace-reading-context" className="text-sm text-fg">Share the face-up cards</Label>
+        <p className="mt-1 text-xs text-subtle">Off until you turn it on. Solace can see the cards that are already face up when you write. Turning a card does not send a message. Hidden cards stay hidden.</p>
+      </div>
+      <Switch
+        id="solace-reading-context"
+        checked={enabled}
+        onCheckedChange={setEnabled}
+      />
+    </div>
+  );
+}
+
+function KeptAside() {
+  const { user } = useCurrentUserState();
+  const accountId = user?.id ?? null;
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    setCount(preservedCount(accountId));
+  }, [accountId]);
+  if (!accountId || count === 0) return null;
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+      <div>
+        <p className="text-sm text-fg">A conversation was kept aside on this device</p>
+        <p className="mt-1 text-xs text-subtle">It is not opened until you ask. The words stay on this device.</p>
+      </div>
+      <Button type="button" variant="secondary" onClick={() => {
+        const result = restoreLatestPreserved(accountId);
+        setCount(preservedCount(accountId));
+        toast(result.ok ? "That conversation is back." : result.reason);
+      }}>Bring it back</Button>
+    </div>
+  );
+}
+
 function AtmosphereSettings() {
   const saved = atmospherePrefs();
   const [prefs, setPrefs] = useDraftValue("solace-atmosphere", saved, rememberAtmosphere, sameAtmosphere);
@@ -541,7 +821,7 @@ function EnterToSend() {
     <div className="flex items-center justify-between gap-3">
       <div>
         <Label htmlFor="solace-enter" className="text-sm text-fg">Enter sends the message</Label>
-        <p className="mt-1 text-xs text-subtle">Off by default. Shift+Enter still starts a new line.</p>
+        <p className="mt-1 text-xs text-subtle">On by default. Shift+Enter still starts a new line.</p>
       </div>
       <Switch
         id="solace-enter"
@@ -822,6 +1102,17 @@ export function SettingsPage() {
   );
 }
 
+const unsavedButton = "bg-[var(--color-unsaved)] text-[var(--color-unsaved-fg)] shadow-none hover:bg-[var(--color-unsaved)] hover:opacity-90";
+
+function SettingsCommit({ dirty, onCommit, onDiscard }: { dirty: boolean; onCommit: () => void; onDiscard: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <SaveButton dirty={dirty} className={dirty ? unsavedButton : undefined} onClick={onCommit}>Commit changes</SaveButton>
+      <Button type="button" variant="secondary" disabled={!dirty} className={!dirty ? "disabled:opacity-100" : undefined} onClick={onDiscard}>Discard changes</Button>
+    </div>
+  );
+}
+
 function SettingsBody() {
   const { user, isPending } = useCurrentUserState();
   const ai = useAiEnabled();
@@ -831,17 +1122,13 @@ function SettingsBody() {
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const bypass = useRef(false);
+  const shouldBlockFn = useCallback(() => !bypass.current && dirtyRef.current, []);
   const blocker = useBlocker({
-    shouldBlockFn: () => !bypass.current && dirtyRef.current,
+    shouldBlockFn,
     withResolver: true,
-    enableBeforeUnload: () => !bypass.current && dirtyRef.current,
+    enableBeforeUnload: shouldBlockFn,
   });
-  const [confirmLeave, setConfirmLeave] = useState(false);
-  useEffect(() => {
-    if (blocker.status === "blocked") setConfirmLeave(true);
-  }, [blocker.status]);
   const stay = () => {
-    setConfirmLeave(false);
     if (blocker.status === "blocked") blocker.reset?.();
   };
   const commit = async () => {
@@ -860,20 +1147,21 @@ function SettingsBody() {
       toast(error instanceof Error ? error.message : "Some settings could not be saved.");
       return;
     }
-    setConfirmLeave(false);
     bypass.current = true;
     if (blocker.status === "blocked") blocker.proceed?.();
+    window.setTimeout(() => {
+      bypass.current = false;
+    }, 500);
   };
+  const save = () => void commit();
+  const discard = () => session?.discardAll();
   return (
     <AppShell>
-      {dirty ? (
-        <div className="sticky top-[5.75rem] z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 border-b border-border bg-bg/95 px-4 py-3 backdrop-blur-sm">
-          <Button type="button" onClick={() => void commit()}>Commit changes</Button>
-          <Button type="button" variant="secondary" onClick={() => session?.discardAll()}>Discard changes</Button>
-        </div>
-      ) : null}
       <h1 className="font-display text-4xl">Settings</h1>
       <p className="mt-2 text-sm text-subtle">Configuration and the tools that built the tables. Open a section when you need it. Changes wait until you commit them.</p>
+      <div className="mt-6">
+        <SettingsCommit dirty={dirty} onCommit={save} onDiscard={discard} />
+      </div>
       <div className="mt-6 grid gap-3">
         {showBuiltTools ? (
           <SettingsGroup
@@ -997,7 +1285,7 @@ function SettingsBody() {
           </Section>
           <Section
             title="Solace"
-            summary="How a message is sent, how long she listens, and which journals Solace may read."
+            summary="How a message is sent, how long she listens, the pop-out window, and which journals Solace may read."
           >
             {ai ? (
               <>
@@ -1005,6 +1293,9 @@ function SettingsBody() {
                 <ListenTimeout />
                 <SilenceTimeout />
                 <HandsFree />
+                <PopoutShape />
+                <ReadingContext />
+                <KeptAside />
                 <AtmosphereSettings />
                 <JournalAccessSettings />
               </>
@@ -1043,16 +1334,19 @@ function SettingsBody() {
           </Section>
         </SettingsGroup>
       </div>
-      <Dialog open={confirmLeave} onOpenChange={(next) => !next && stay()}>
+      <div className="mt-6 pb-4">
+        <SettingsCommit dirty={dirty} onCommit={save} onDiscard={discard} />
+      </div>
+      <Dialog open={blocker.status === "blocked"} onOpenChange={(next) => !next && stay()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Unsaved settings</DialogTitle>
-            <DialogDescription>These changes are not committed yet. Commit them, or discard them, before leaving.</DialogDescription>
+            <DialogDescription>These changes are not saved yet. Save them, or discard them, before leaving.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={stay}>Stay</Button>
             <Button type="button" variant="secondary" onClick={() => void leaveWith("discard")}>Discard changes</Button>
-            <Button type="button" onClick={() => void leaveWith("commit")}>Commit changes</Button>
+            <Button type="button" className={unsavedButton} onClick={() => void leaveWith("commit")}>Commit changes</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

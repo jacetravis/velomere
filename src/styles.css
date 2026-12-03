@@ -10,6 +10,8 @@
   --color-subtle: #8d7b66;
   --color-accent: #e4c07a;
   --color-accent-fg: #1a1208;
+  --color-unsaved: #9c3a32;
+  --color-unsaved-fg: #f8f1e8;
   --color-link: light-dark(var(--color-accent), color-mix(in oklab, var(--color-accent) 62%, white));
   --color-paper: #f3e6c4;
   --color-ink: #1a120c;
@@ -36,6 +38,8 @@
 
   --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-keyboard-in: cubic-bezier(0.82, 0, 1, 1);
+  --ease-keyboard-on: cubic-bezier(0.12, 0.8, 0.2, 1);
 }
 
 html {
@@ -53,6 +57,8 @@ html[data-theme="moonwell"] {
   --color-subtle: #73809a;
   --color-accent: #b7c7de;
   --color-accent-fg: #10151e;
+  --color-unsaved: #c45656;
+  --color-unsaved-fg: #f7f4f2;
   --color-paper: #e8eef6;
   --color-ink: #121820;
   --color-ink-muted: #5e6c84;
@@ -72,6 +78,8 @@ html[data-theme="scriptorium"] {
   --color-subtle: #8a847c;
   --color-accent: #1a1917;
   --color-accent-fg: #f6f4f1;
+  --color-unsaved: #8e2f2a;
+  --color-unsaved-fg: #fff8f4;
   --color-paper: #fffcf8;
   --color-ink: #1a1917;
   --color-ink-muted: #6e6860;
@@ -91,6 +99,8 @@ html[data-theme="atelier"] {
   --color-subtle: #7d766c;
   --color-accent: #e0b08a;
   --color-accent-fg: #1a120c;
+  --color-unsaved: #b55238;
+  --color-unsaved-fg: #f8f1e8;
   --color-paper: #f6f1e8;
   --color-ink: #161412;
   --color-ink-muted: #6e655c;
@@ -110,6 +120,8 @@ html[data-theme="glasshouse"] {
   --color-subtle: #7d8b84;
   --color-accent: #1d4a38;
   --color-accent-fg: #f3faf6;
+  --color-unsaved: #8f3a32;
+  --color-unsaved-fg: #f7faf6;
   --color-paper: #f7faf8;
   --color-ink: #17241e;
   --color-ink-muted: #5c6e66;
@@ -129,6 +141,8 @@ html[data-theme="rite"] {
   --color-subtle: #7a6e62;
   --color-accent: #8c3030;
   --color-accent-fg: #f6efe6;
+  --color-unsaved: #a33b35;
+  --color-unsaved-fg: #f6efe6;
   --color-paper: #f4ead8;
   --color-ink: #140e0c;
   --color-ink-muted: #6e5c52;
@@ -148,6 +162,8 @@ html[data-theme="firmament"] {
   --color-subtle: #747892;
   --color-accent: #cbb98a;
   --color-accent-fg: #14120c;
+  --color-unsaved: #b23e48;
+  --color-unsaved-fg: #f8f1e8;
   --color-paper: #f3efe4;
   --color-ink: #10121c;
   --color-ink-muted: #6a6880;
@@ -167,6 +183,8 @@ html[data-theme="numen"] {
   --color-subtle: #8a8494;
   --color-accent: #4e4468;
   --color-accent-fg: #f7f5f8;
+  --color-unsaved: #8d3a4a;
+  --color-unsaved-fg: #f7f5f8;
   --color-paper: #faf8f6;
   --color-ink: #1c1a24;
   --color-ink-muted: #6e6878;
@@ -319,20 +337,34 @@ html[data-theme="numen"] body {
   top: 0;
   display: grid;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 999px;
-  border: 1px solid color-mix(in oklab, var(--color-fg) 22%, transparent);
-  background: color-mix(in oklab, var(--color-bg) 88%, transparent);
+  border: 1.5px solid color-mix(in oklab, var(--color-accent) 72%, var(--color-fg));
+  background:
+    radial-gradient(circle at 50% 38%, color-mix(in oklab, var(--color-fg) 28%, transparent), transparent 62%),
+    color-mix(in oklab, var(--color-accent) 34%, var(--color-surface));
   color: var(--color-fg);
-  box-shadow: 0 8px 24px color-mix(in oklab, var(--color-bg) 55%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--color-fg) 42%, transparent),
+    inset 0 -6px 10px color-mix(in oklab, var(--color-bg) 35%, transparent),
+    0 0 0 4px color-mix(in oklab, var(--color-accent) 22%, transparent),
+    0 10px 24px color-mix(in oklab, var(--color-bg) 45%, transparent);
   touch-action: none;
   user-select: none;
-  transition: transform 180ms ease;
+  transition: transform 280ms var(--ease-smooth-out);
 }
 
 .solace-launcher[data-dragging="true"] {
   transition: none;
+}
+
+.solace-launcher[data-locked="ease"] {
+  transition: transform 560ms var(--ease-keyboard-in);
+}
+
+.solace-launcher[data-locked="true"] {
+  transition: transform 260ms var(--ease-keyboard-on);
 }
 
 .solace-launcher[data-presence="considering"] .solace-launcher__mark {
@@ -388,11 +420,37 @@ html[data-theme="numen"] body {
 }
 
 .solace-launcher__mark {
-  width: 0.9rem;
-  height: 0.9rem;
+  width: 1.05rem;
+  height: 1.05rem;
   border-radius: 999px;
-  border: 1.5px solid color-mix(in oklab, var(--color-accent) 80%, var(--color-fg));
-  box-shadow: inset 0 0 0 4px color-mix(in oklab, var(--color-accent) 18%, transparent);
+  border: 2px solid var(--color-fg);
+  background:
+    radial-gradient(circle at 50% 50%, var(--color-fg) 0 2px, transparent 2.5px),
+    color-mix(in oklab, var(--color-accent) 70%, var(--color-bg));
+  box-shadow:
+    inset 0 0 0 3px color-mix(in oklab, var(--color-accent) 80%, var(--color-fg)),
+    0 0 0 1px color-mix(in oklab, var(--color-accent) 55%, transparent);
+}
+
+.solace-launcher__stop {
+  position: fixed;
+  z-index: 39;
+  left: 0;
+  top: 0;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-size: 0.75rem;
+  line-height: 1;
+  padding: 0.35rem 0.55rem;
+}
+
+body:has([role="dialog"][data-state="open"]) .solace-dock,
+body:has([role="dialog"][data-state="open"]) .solace-launcher,
+body:has([role="dialog"][data-state="open"]) .solace-launcher__stop,
+body:has([role="dialog"][data-state="open"]) .solace-anchor-menu {
+  pointer-events: none;
 }
 
 .solace-launcher__dot {
@@ -403,6 +461,24 @@ html[data-theme="numen"] body {
   height: 0.45rem;
   border-radius: 999px;
   background: var(--color-accent);
+}
+
+@property --history-solid {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 90%;
+}
+
+@property --history-fade {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 10%;
+}
+
+@property --history-border {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 100%;
 }
 
 .solace-dock {
@@ -442,7 +518,7 @@ html[data-theme="numen"] body {
     left: auto;
     right: auto;
     width: auto;
-    border-radius: 1.15rem;
+    border-radius: 1.15rem 1.15rem 0 0;
     max-height: none;
   }
 }
@@ -454,47 +530,524 @@ html[data-theme="numen"] body {
   }
 }
 
-.solace-dock[data-dim="true"] {
+.solace-dock.solace-dock--anchored {
+  pointer-events: none;
+}
+
+.solace-dock.solace-dock--anchored > :not(.solace-dock__handle):not(.solace-dock__composer):not(.solace-dock__thread) {
+  margin-left: 48px;
+  margin-right: 48px;
+}
+
+.solace-dock.solace-dock--anchored > :not(.solace-dock__handle) {
+  pointer-events: auto;
+}
+
+.solace-dock[data-focus="table"] {
+  pointer-events: none;
   background: transparent;
-  border-color: transparent;
   box-shadow: none;
 }
 
-.solace-dock[data-dim="true"] > :not(.solace-dock__composer) {
+.solace-dock[data-focus="table"] > :not(.solace-dock__composer):not(.solace-dock__handle):not(.solace-dock__vow):not(.solace-dock__thread) {
   opacity: 0.4;
 }
 
-.solace-dock__composer {
+.solace-dock[data-focus="table"] .solace-dock__composer,
+.solace-dock[data-focus="table"] .solace-dock__vow {
+  pointer-events: auto;
+}
+
+.solace-dock[data-focus="chat"][data-dim="true"] > :not(.solace-dock__composer):not(.solace-dock__thread) {
+  opacity: 0.4;
+}
+
+.solace-dock[data-focus="table"] > .solace-dock__thread {
+  pointer-events: none;
+  touch-action: auto;
+}
+
+.solace-dock[data-typing="true"] > .solace-dock__thread {
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+
+.solace-dock__vow {
+  background-color: color-mix(in oklab, var(--color-bg) var(--history-solid, 85%), transparent);
+}
+
+.solace-voice {
   background: var(--color-bg);
 }
 
 .solace-dock.solace-dock--anchored {
   max-height: none;
+  overflow: visible;
+  border-radius: 1.15rem 1.15rem 0 0;
+  --window-solid: color-mix(in oklab, var(--color-bg) var(--history-solid, 85%), transparent);
+  --window-top: color-mix(in oklab, var(--color-bg) var(--history-fade, 25%), transparent);
+  background: linear-gradient(
+    to top,
+    var(--window-solid) 0%,
+    var(--window-solid) 10%,
+    color-mix(in oklab, var(--window-top) 9%, var(--window-solid)) 50%,
+    color-mix(in oklab, var(--window-top) 30%, var(--window-solid)) 70%,
+    color-mix(in oklab, var(--window-top) 58%, var(--window-solid)) 85%,
+    color-mix(in oklab, var(--window-top) 81%, var(--window-solid)) 94%,
+    var(--window-top) 100%
+  );
+  border: 1px solid color-mix(in oklab, var(--color-fg) var(--history-border, 100%), transparent);
+  border-left-color: transparent;
+  border-right-color: transparent;
+  border-bottom: 0;
+  box-shadow:
+    inset 1px 0 0 color-mix(in oklab, var(--color-fg) var(--history-border, 100%), transparent),
+    inset -1px 0 0 color-mix(in oklab, var(--color-fg) var(--history-border, 100%), transparent);
+  transition:
+    height 280ms var(--ease-smooth-out),
+    width 280ms var(--ease-smooth-out),
+    top 280ms var(--ease-smooth-out),
+    left 280ms var(--ease-smooth-out),
+    --history-solid 520ms var(--ease-smooth-out),
+    --history-fade 520ms var(--ease-smooth-out),
+    --history-border 520ms var(--ease-smooth-out);
+}
+
+.solace-dock.solace-dock--anchored .solace-dock__thread,
+.solace-dock.solace-dock--anchored .solace-dock__vow,
+.solace-dock.solace-dock--anchored .solace-dock__handle {
+  background: transparent;
+}
+
+.solace-dock.solace-dock--anchored[data-dragging="true"] {
+  transition:
+    width 280ms var(--ease-smooth-out),
+    --history-solid 520ms var(--ease-smooth-out),
+    --history-fade 520ms var(--ease-smooth-out),
+    --history-border 520ms var(--ease-smooth-out);
+}
+
+.solace-dock.solace-dock--anchored[data-locked="ease"] {
+  transition:
+    height 560ms var(--ease-keyboard-in),
+    width 560ms var(--ease-keyboard-in),
+    top 560ms var(--ease-keyboard-in),
+    left 560ms var(--ease-keyboard-in),
+    --history-solid 520ms var(--ease-smooth-out),
+    --history-fade 520ms var(--ease-smooth-out),
+    --history-border 520ms var(--ease-smooth-out);
+}
+
+.solace-dock.solace-dock--anchored[data-locked="true"] {
+  transition:
+    height 260ms var(--ease-keyboard-on),
+    width 260ms var(--ease-keyboard-on),
+    top 260ms var(--ease-keyboard-on),
+    left 260ms var(--ease-keyboard-on),
+    --history-solid 520ms var(--ease-smooth-out),
+    --history-fade 520ms var(--ease-smooth-out),
+    --history-border 520ms var(--ease-smooth-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .solace-dock--anchored {
+  .solace-dock.solace-dock--anchored {
     transition: none;
   }
 }
 
 .solace-dock__composer {
   padding: 0.4rem 0.7rem 0.4rem 0.75rem;
+  background: var(--color-bg);
 }
 
 .solace-dock[data-edge="right"] .solace-dock__composer {
-  padding-right: calc(2.5rem + 0.9rem);
+  padding-right: 4.5rem;
 }
 
 .solace-dock[data-edge="left"] .solace-dock__composer {
-  padding-left: calc(2.5rem + 0.9rem);
+  padding-left: 4.5rem;
+}
+
+.solace-dock.solace-dock--anchored > .solace-dock__composer {
+  position: relative;
+  z-index: 2;
+  width: calc(100% + 16px);
+  margin-top: -0.72rem;
+  margin-left: -8px;
+  margin-right: -8px;
+  padding-top: 1.05rem;
+  padding-bottom: 0.55rem;
+  border-top: 0;
+  border-radius: 0;
+  clip-path: none;
+  background: transparent;
+}
+
+.solace-dock__cradle {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.solace-dock__cradle::before,
+.solace-dock__cradle::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.solace-dock.solace-dock--anchored .solace-dock__composer textarea {
+  min-height: 2.35rem;
+  resize: none;
+  border: 0;
+  color: var(--bar-ink, var(--color-fg));
+}
+
+.solace-dock.solace-dock--anchored .solace-dock__composer textarea::placeholder {
+  color: color-mix(in oklab, var(--bar-ink, var(--color-fg)) 55%, transparent);
+}
+
+.solace-dock.solace-dock--anchored .solace-dock__composer textarea::-webkit-resizer {
+  display: none;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="seam"] > .solace-dock__composer,
+.solace-bar-preview[data-bar="seam"] .solace-dock__composer {
+  --bar-ink: #d7f7ff;
+  background: linear-gradient(180deg, transparent 0 0.55rem, #102033 0.55rem, #07111c 100%);
+  box-shadow: inset 0 -12px 16px rgba(0, 0, 0, 0.35);
+}
+
+.solace-dock.solace-dock--anchored[data-bar="seam"] .solace-dock__cradle::before,
+.solace-bar-preview[data-bar="seam"] .solace-dock__cradle::before {
+  left: 8%;
+  right: 8%;
+  top: 0.42rem;
+  height: 2px;
+  background: #7ee7ff;
+  box-shadow: 0 0 10px #7ee7ff;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="seam"] .solace-dock__composer textarea,
+.solace-bar-preview[data-bar="seam"] .solace-bar-preview__field {
+  border-radius: 999px;
+  background: #071018;
+  box-shadow: inset 0 0 0 1px rgba(126, 231, 255, 0.35);
+}
+
+.solace-dock.solace-dock--anchored[data-bar="channel"] > .solace-dock__composer,
+.solace-bar-preview[data-bar="channel"] .solace-dock__composer {
+  --bar-ink: #f3e2cf;
+  background: #8a4b28;
+  clip-path: polygon(0 16px, 14% 16px, 14% 0, 86% 0, 86% 16px, 100% 16px, 100% 100%, 0 100%);
+  box-shadow: none;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="channel"] .solace-dock__cradle::before,
+.solace-bar-preview[data-bar="channel"] .solace-dock__cradle::before {
+  left: 14%;
+  right: 14%;
+  top: 0;
+  height: 16px;
+  background: #2a140c;
+  box-shadow: inset 0 6px 0 #c4844a;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="channel"] .solace-dock__composer textarea,
+.solace-bar-preview[data-bar="channel"] .solace-bar-preview__field {
+  border-radius: 0;
+  background: #2a140c;
+  box-shadow: inset 0 0 0 2px #c4844a;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="brushed"] > .solace-dock__composer,
+.solace-bar-preview[data-bar="brushed"] .solace-dock__composer {
+  --bar-ink: #1c1e22;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.18) 0 1px, transparent 1px 4px),
+    linear-gradient(#c5c8ce, #6e737c);
+  clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%, 0 18px);
+}
+
+.solace-dock.solace-dock--anchored[data-bar="brushed"] .solace-dock__cradle::before,
+.solace-bar-preview[data-bar="brushed"] .solace-dock__cradle::before {
+  left: 0;
+  right: 0;
+  top: 18px;
+  height: 1px;
+  background: #f4f6f8;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="brushed"] .solace-dock__composer textarea,
+.solace-bar-preview[data-bar="brushed"] .solace-bar-preview__field {
+  border-radius: 0.4rem;
+  background: #1c1e22;
+  color: #e8eaee;
+  box-shadow: none;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="frost"] > .solace-dock__composer,
+.solace-bar-preview[data-bar="frost"] .solace-dock__composer {
+  --bar-ink: #163044;
+  background: linear-gradient(#f7fbff, #d5ebf8);
+  border-radius: 1.8rem 1.8rem 0 0;
+  box-shadow: inset 0 1px 0 #fff;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="frost"] .solace-dock__cradle::before,
+.solace-bar-preview[data-bar="frost"] .solace-dock__cradle::before {
+  left: 12%;
+  right: 12%;
+  top: 0.35rem;
+  height: 3px;
+  border-radius: 999px;
+  background: #7eb6d6;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="frost"] .solace-dock__composer textarea,
+.solace-bar-preview[data-bar="frost"] .solace-bar-preview__field {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -2px 0 #7eb6d6;
+  color: #163044;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="rail"] > .solace-dock__composer,
+.solace-bar-preview[data-bar="rail"] .solace-dock__composer {
+  --bar-ink: #1c2410;
+  background: #d7e07a;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="rail"] .solace-dock__cradle::before,
+.solace-bar-preview[data-bar="rail"] .solace-dock__cradle::before,
+.solace-dock.solace-dock--anchored[data-bar="rail"] .solace-dock__cradle::after,
+.solace-bar-preview[data-bar="rail"] .solace-dock__cradle::after {
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  height: auto;
+  background: #161616;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="rail"] .solace-dock__cradle::before,
+.solace-bar-preview[data-bar="rail"] .solace-dock__cradle::before {
+  left: 0;
+  right: auto;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="rail"] .solace-dock__cradle::after,
+.solace-bar-preview[data-bar="rail"] .solace-dock__cradle::after {
+  right: 0;
+  left: auto;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="rail"] .solace-dock__composer textarea,
+.solace-bar-preview[data-bar="rail"] .solace-bar-preview__field {
+  border-radius: 0;
+  background: #f6f3e4;
+  box-shadow: 3px 3px 0 #161616;
+  color: #1c2410;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="bevel"] > .solace-dock__composer,
+.solace-bar-preview[data-bar="bevel"] .solace-dock__composer {
+  --bar-ink: #3a2a1c;
+  background: linear-gradient(#e7d3b8, #b08968);
+  clip-path: polygon(7% 0, 93% 0, 100% 100%, 0 100%);
+}
+
+.solace-dock.solace-dock--anchored[data-bar="bevel"] .solace-dock__cradle::before,
+.solace-bar-preview[data-bar="bevel"] .solace-dock__cradle::before {
+  left: 10%;
+  right: 10%;
+  top: 0;
+  height: 8px;
+  background: #8c6244;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="bevel"] .solace-dock__composer textarea,
+.solace-bar-preview[data-bar="bevel"] .solace-bar-preview__field {
+  border-radius: 999px 999px 0 0;
+  background: #f4eadc;
+  box-shadow: none;
+  color: #3a2a1c;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="matte"] > .solace-dock__composer,
+.solace-bar-preview[data-bar="matte"] .solace-dock__composer {
+  --bar-ink: #f2f2f2;
+  background: #1b1b1b;
+  clip-path: polygon(32px 0, 100% 0, 100% 100%, 0 100%, 0 32px);
+}
+
+.solace-dock.solace-dock--anchored[data-bar="matte"] .solace-dock__cradle::before,
+.solace-bar-preview[data-bar="matte"] .solace-dock__cradle::before {
+  left: 0;
+  top: 0;
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(135deg, transparent 50%, #e8a317 50%);
+}
+
+.solace-dock.solace-dock--anchored[data-bar="matte"] .solace-dock__composer textarea,
+.solace-bar-preview[data-bar="matte"] .solace-bar-preview__field {
+  border-radius: 0;
+  background: #2e2e2e;
+  box-shadow: none;
+  color: #f2f2f2;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="lip"] > .solace-dock__composer,
+.solace-bar-preview[data-bar="lip"] .solace-dock__composer {
+  --bar-ink: #1a1028;
+  background: #f4efe4;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="lip"] .solace-dock__cradle::before,
+.solace-bar-preview[data-bar="lip"] .solace-dock__cradle::before {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0.7rem;
+  background: #5b2dff;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="lip"] .solace-dock__composer textarea,
+.solace-bar-preview[data-bar="lip"] .solace-bar-preview__field {
+  border-radius: 0.2rem;
+  background: #1a1028;
+  color: #f4efe4;
+  box-shadow: none;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="split"] > .solace-dock__composer,
+.solace-bar-preview[data-bar="split"] .solace-dock__composer {
+  --bar-ink: #163a5f;
+  background: linear-gradient(90deg, #163a5f 0 46%, #e7dcc8 46% 100%);
+}
+
+.solace-dock.solace-dock--anchored[data-bar="split"] .solace-dock__cradle::before,
+.solace-bar-preview[data-bar="split"] .solace-dock__cradle::before {
+  left: 46%;
+  top: 0;
+  width: 3px;
+  height: 100%;
+  background: #f2efe6;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="split"] .solace-dock__composer textarea,
+.solace-bar-preview[data-bar="split"] .solace-bar-preview__field {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  color: #163a5f;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="plinth"] > .solace-dock__composer,
+.solace-bar-preview[data-bar="plinth"] .solace-dock__composer {
+  --bar-ink: #3b140c;
+  background: #9c4a32;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="plinth"] .solace-dock__cradle::before,
+.solace-bar-preview[data-bar="plinth"] .solace-dock__cradle::before {
+  left: 8%;
+  right: 8%;
+  top: 0;
+  height: 1.15rem;
+  background: #6e2e1c;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="plinth"] .solace-dock__composer textarea,
+.solace-bar-preview[data-bar="plinth"] .solace-bar-preview__field {
+  border-radius: 999px;
+  background: #f6e7df;
+  box-shadow: none;
+  color: #3b140c;
+}
+
+.solace-dock.solace-dock--anchored[data-bar] .solace-dock__composer button {
+  color: var(--bar-ink);
+}
+
+.solace-bar-preview {
+  position: relative;
+  height: 7.25rem;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-bottom: 0;
+  background:
+    linear-gradient(#d9d3c7, #d9d3c7) 0 100% / 100% 2.6rem no-repeat,
+    #8d8a84;
+}
+
+.solace-bar-preview__glass {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 0.35rem;
+  bottom: 2.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-bottom: 0;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.solace-bar-preview .solace-dock__composer {
+  position: absolute;
+  right: -6px;
+  bottom: 0;
+  left: -6px;
+  z-index: 1;
+  width: auto;
+  margin: 0;
+  padding: 0.95rem 0.55rem 0.4rem;
+}
+
+.solace-bar-preview__row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.solace-bar-preview__mic {
+  width: 0.55rem;
+  height: 0.7rem;
+  flex: none;
+  background: currentColor;
+  color: var(--bar-ink, #111);
+  clip-path: polygon(35% 0, 65% 0, 65% 45%, 100% 45%, 100% 70%, 65% 70%, 65% 100%, 35% 100%, 35% 70%, 0 70%, 0 45%, 35% 45%);
+}
+
+.solace-bar-preview__field {
+  height: 1.7rem;
+  min-width: 0;
+  flex: 1;
+  font-size: 0.75rem;
+  line-height: 1.7rem;
+  padding-left: 0.7rem;
+}
+
+.solace-bar-preview__bubble {
+  width: 1.7rem;
+  height: 1.7rem;
+  flex: none;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 22%, currentColor 23% 34%, transparent 35% 48%, currentColor 49% 62%, transparent 63%),
+    rgba(0, 0, 0, 0.2);
+  color: var(--bar-ink, #111);
 }
 
 .solace-dock__handle {
   height: 0.45rem;
   flex: 0 0 auto;
-  cursor: ns-resize;
-  touch-action: none;
+  pointer-events: none;
+  touch-action: auto;
+  background-color: color-mix(in oklab, var(--color-bg) var(--history-solid, 85%), transparent);
 }
 
 .solace-dock__handle::before {
@@ -515,11 +1068,37 @@ html[data-theme="numen"] body {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
-  padding: 0.35rem 0.75rem 0.5rem;
+  padding: 0.35rem 0.4rem 0.5rem;
+  background-color: color-mix(in oklab, var(--color-bg) var(--history-solid, 85%), transparent);
 }
 
 .solace-dock__thread [role="button"] {
   touch-action: pan-y;
+}
+
+.solace-dock__thread .solace-bubble .grid {
+  gap: 0.15rem;
+}
+
+.solace-dock__thread .solace-bubble p {
+  line-height: 1.25;
+}
+
+.solace-dock__thread .solace-bubble--user {
+  background-color: color-mix(in oklab, var(--color-raised) var(--bubble-solid, var(--history-solid, 85%)), transparent);
+  color: light-dark(var(--color-fg), color-mix(in oklab, var(--color-fg) 62%, white));
+  box-shadow: none;
+}
+
+.solace-dock__thread .solace-bubble--solace {
+  background-color: color-mix(in oklab, var(--color-surface) var(--bubble-solid, var(--history-solid, 85%)), transparent);
+  color: light-dark(var(--color-fg), color-mix(in oklab, var(--color-fg) 62%, white));
+  box-shadow: none;
+}
+
+.solace-dock__thread,
+.solace-dock__thread .text-muted {
+  color: light-dark(var(--color-fg), color-mix(in oklab, var(--color-fg) 62%, white));
 }
 
 .solace-anchor-menu {

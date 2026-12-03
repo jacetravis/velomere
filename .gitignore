@@ -39,3 +39,7 @@ public/velomere-photo/*.zip
 __pycache__/
 *.pyc
 
+# Full-size historical deck masters. The published faces are the web-sized
+# copies in public/cards/catalog. These stay off the Vercel upload.
+catalog-masters/
+
