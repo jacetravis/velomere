@@ -1227,7 +1227,7 @@ body:has(.solace-dock[data-bar="obsidian"]),
     inset 0 -2px 3px rgba(0, 0, 0, 0.55);
 }
 
-body:has(.solace-dock--anchored[data-bar="obsidian"]) .solace-launcher {
+.solace-launcher[data-housing="obsidian"] {
   border-color: #8ea0ae;
   background:
     radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.2), transparent 58%),
@@ -1236,6 +1236,10 @@ body:has(.solace-dock--anchored[data-bar="obsidian"]) .solace-launcher {
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
     inset 0 -5px 8px rgba(0, 0, 0, 0.45),
     0 0 0 3px rgba(18, 22, 26, 0.2);
+}
+
+.solace-launcher[data-housing="obsidian"][data-presence="error"] {
+  border-color: color-mix(in oklab, #c46b6b 70%, var(--color-fg));
 }
 
 body:has(.solace-dock[data-live="true"][data-bar="obsidian"]) .solace-launcher[data-housing="obsidian"] {
