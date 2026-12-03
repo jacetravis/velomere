@@ -238,10 +238,10 @@ test("pop-out history stays readable and the window grows on a five-pixel step",
   assert.equal(defaults.height, 350);
   assert.equal(defaults.edgeLeft, 14);
   assert.equal(defaults.edgeRight, 19);
-  assert.equal(defaults.barStyle, "seam");
+  assert.equal(defaults.barStyle, "obsidian");
   assert.equal(readPopoutPrefs((key) => (key === "solace-popout-bar" ? "plinth" : null)).barStyle, "plinth");
   assert.equal(readPopoutPrefs((key) => (key === "solace-popout-bar" ? "obsidian" : null)).barStyle, "obsidian");
-  assert.equal(readPopoutPrefs((key) => (key === "solace-popout-bar" ? "nope" : null)).barStyle, "seam");
+  assert.equal(readPopoutPrefs((key) => (key === "solace-popout-bar" ? "nope" : null)).barStyle, "obsidian");
 });
 
 test("switching accounts never copies one conversation onto the other, even if the owner marker and revision disagree", () => {

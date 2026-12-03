@@ -7,6 +7,7 @@ import { Link, useBlocker } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { AccountSignOut, AppShell } from "@/components/app-shell";
 import { ObsidianHousing } from "@/components/obsidian-housing";
+import { deviceVars, socketFrame } from "@/lib/solace/projection";
 import { TutorialSettings } from "@/components/tutorials/tutorial-layer";
 import { ArchiveSettings } from "@/components/archive-settings";
 import { ArtPreferences } from "@/components/art-preferences";
@@ -33,6 +34,8 @@ import {
   POPOUT_WIDTH_KEY,
   POPOUT_WIDTH_MIN,
   edgeLabel,
+  borderTransparency,
+  historyOpacity,
   popoutHeightLimit,
   popoutWidthLimit,
   readPopoutPrefs,
@@ -534,46 +537,72 @@ function HandsFree() {
   );
 }
 
-function BarPreview({ style }: { style: BarStyle }) {
+function BarPreview({ style, transparency, idleTransparency }: { style: BarStyle; transparency: number; idleTransparency: number }) {
+  const [edge, setEdge] = useState<"left" | "right">("right");
+  const [resting, setResting] = useState(false);
+  const [pose, setPose] = useState<"housed" | "float" | "parked">("float");
   if (style === "obsidian") {
+    const amount = resting ? idleTransparency : transparency;
+    const frame = socketFrame();
+    const mic = (
+      <button type="button" tabIndex={-1} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
+        <Mic className="size-4" />
+      </button>
+    );
+    const field = <textarea readOnly tabIndex={-1} rows={1} className="max-h-24 min-h-10 w-auto min-w-0 flex-1 resize-none rounded-lg px-3 py-2 text-sm" placeholder="Chat" aria-hidden="true" />;
     return (
-      <div className="obsidian-preview" data-bar="obsidian">
-        <div className="obsidian-preview__card" />
-        <section
-          className="solace-dock solace-dock--anchored"
-          data-bar="obsidian"
-          data-edge="right"
-          aria-hidden="true"
-          style={{
-            ["--history-solid" as string]: "34%",
-            ["--history-fade" as string]: "8%",
-            ["--history-border" as string]: "52%",
-          }}
-        >
-          <div className="solace-dock__handle" />
-          <div className="solace-dock__thread">
-            <div className="relative z-10 flex min-h-full flex-col justify-end gap-1.5">
-              <div className="flex flex-col items-end">
-                <div className="solace-bubble solace-bubble--user max-w-[92%] rounded-xl px-2.5 py-1.5 text-left text-sm leading-snug">Hey</div>
-              </div>
-              <div className="flex flex-col items-start">
-                <div className="solace-bubble solace-bubble--solace max-w-[92%] rounded-xl px-2.5 py-1.5 text-left text-sm leading-snug">Hey. What’s on your mind?</div>
+      <div className="grid gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="rounded-full border border-border px-3 py-1 text-xs" onClick={() => setEdge("left")}>Left</button>
+          <button type="button" className="rounded-full border border-border px-3 py-1 text-xs" onClick={() => setEdge("right")}>Right</button>
+          <button type="button" className="rounded-full border border-border px-3 py-1 text-xs" onClick={() => setResting((value) => !value)}>{resting ? "Resting glass" : "Glass in use"}</button>
+          <button type="button" className="rounded-full border border-border px-3 py-1 text-xs" onClick={() => setPose("parked")}>Parked</button>
+          <button type="button" className="rounded-full border border-border px-3 py-1 text-xs" onClick={() => setPose("float")}>Floating</button>
+          <button type="button" className="rounded-full border border-border px-3 py-1 text-xs" onClick={() => setPose("housed")}>On the keyboard</button>
+        </div>
+        <div className="obsidian-preview" data-bar="obsidian" data-edge={edge} data-pose={pose} style={deviceVars()}>
+          <div className="obsidian-preview__card" />
+          <section
+            className="solace-dock solace-dock--anchored"
+            data-bar="obsidian"
+            data-edge={edge}
+            data-pose={pose}
+            aria-hidden="true"
+            style={{
+              ["--history-solid" as string]: `${Math.round(historyOpacity(amount) * 100)}%`,
+              ["--bubble-solid" as string]: `${Math.round(Math.min(0.92, historyOpacity(amount) + (resting ? 0.5 : 0)) * 100)}%`,
+              ["--history-fade" as string]: `${Math.round(Math.max(0, historyOpacity(amount) - (resting ? 0.8 : 0.5)) * 100)}%`,
+              ["--history-border" as string]: `${Math.round(historyOpacity(borderTransparency(amount)) * 100)}%`,
+              ...deviceVars(),
+              ["--socket-size" as string]: `${frame.size}px`,
+              ["--socket-inset" as string]: `${frame.inset}px`,
+              ["--socket-bottom" as string]: `${frame.bottom}px`,
+              ["--socket-y" as string]: `${frame.bottom}px`,
+            }}
+          >
+            <div className="solace-dock__handle" />
+            <div className="solace-dock__thread">
+              <div className="relative z-10 flex min-h-full flex-col justify-end gap-1.5">
+                <div className="flex flex-col items-end">
+                  <div className="solace-bubble solace-bubble--user max-w-[92%] rounded-xl px-2.5 py-1.5 text-left text-sm leading-snug">Hey</div>
+                </div>
+                <div className="flex flex-col items-start">
+                  <div className="solace-bubble solace-bubble--solace max-w-[92%] rounded-xl px-2.5 py-1.5 text-left text-sm leading-snug">Hey. What’s on your mind?</div>
+                </div>
               </div>
             </div>
-          </div>
-          <form className="solace-dock__composer shrink-0" onSubmit={(event) => event.preventDefault()}>
-            <ObsidianHousing />
-            <div className="relative z-[1] flex items-center gap-1.5">
-              <button type="button" tabIndex={-1} className="inline-flex size-7 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
-                <Mic className="size-3.5" />
-              </button>
-              <textarea readOnly tabIndex={-1} rows={1} className="max-h-24 min-h-10 w-auto min-w-0 flex-1 resize-none rounded-lg bg-transparent px-3 py-2 text-sm" placeholder="Chat" aria-hidden="true" />
-            </div>
-          </form>
-          <button type="button" tabIndex={-1} className="solace-launcher" aria-hidden="true">
+            <form className="solace-dock__composer shrink-0" onSubmit={(event) => event.preventDefault()}>
+              <ObsidianHousing />
+              <div className="solace-dock__controls relative z-[1] flex items-center gap-1.5">
+                {edge === "left" ? field : mic}
+                {edge === "left" ? mic : field}
+              </div>
+            </form>
+          </section>
+          <button type="button" tabIndex={-1} className="solace-launcher" data-housing="obsidian" aria-hidden="true">
             <span className="solace-launcher__mark" />
           </button>
-        </section>
+        </div>
       </div>
     );
   }
@@ -740,7 +769,7 @@ function PopoutShape() {
       <label className="grid gap-1 text-sm" htmlFor="solace-popout-bar">
         Bar
         <span className="text-xs text-subtle">Obsidian is a physical projector. The other bases stay available until that design is the one you want.</span>
-        <BarPreview style={barStyle} />
+        <BarPreview style={barStyle} transparency={transparency} idleTransparency={idleTransparency} />
         <select
           id="solace-popout-bar"
           className="mt-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg"

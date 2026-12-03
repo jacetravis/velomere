@@ -1304,12 +1304,21 @@ body:has(.solace-dock--anchored[data-bar="obsidian"]) .solace-launcher {
   touch-action: pan-y;
 }
 
+.solace-dock__thread .solace-bubble {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .solace-dock__thread .solace-bubble .grid {
-  gap: 0.15rem;
+  gap: 0.35rem;
 }
 
 .solace-dock__thread .solace-bubble p {
-  line-height: 1.25;
+  line-height: 1.45;
+}
+
+.solace-dock__thread .solace-bubble p + p {
+  margin-top: 0.35rem;
 }
 
 .solace-dock__thread .solace-bubble--user {

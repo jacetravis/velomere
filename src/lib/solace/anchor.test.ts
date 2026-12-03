@@ -6,6 +6,7 @@ import {
   nudgeAnchor,
   parseAnchor,
   placeAnchor,
+  placeFromAnchor,
   placePanel,
   preferenceFromPoint,
 } from "./anchor.ts";
@@ -104,4 +105,38 @@ test("with no page inset the open panel can sit on the top and bottom edges", ()
     narrow: true,
   });
   assert.ok(raised.top <= 1);
+});
+
+test("a panel narrower than 160px stays inside the requested side gaps", () => {
+  const placed = placePanel({
+    anchor: { x: 8, y: 400, width: 44, height: 44, edge: "left" },
+    viewport: { width: 120, height: 400 },
+    insets: { top: 0, bottom: 0, left: 14, right: 19 },
+    panel: { width: 300, height: 180 },
+    narrow: true,
+  });
+  assert.ok(placed.left >= 14);
+  assert.ok(placed.left + placed.width <= 120 - 19);
+});
+
+test("opening beside the bubble does not move it, on either edge", () => {
+  const bubble = { x: 300, y: 640, width: 44, height: 44, edge: "right" as const };
+  const right = placeFromAnchor({
+    anchor: bubble,
+    viewport: { width: 390, height: 800 },
+    insets: { top: 48, bottom: 0, left: 14, right: 19 },
+    panel: { width: 340, height: 350 },
+  });
+  assert.deepEqual(right.bubble, { x: 300, y: 640 });
+  assert.equal(right.left + right.width, 344);
+  assert.equal(right.top + right.height, 684);
+  const left = placeFromAnchor({
+    anchor: { x: 16, y: 200, width: 44, height: 44, edge: "left" },
+    viewport: { width: 390, height: 800 },
+    insets: { top: 48, bottom: 0, left: 14, right: 19 },
+    panel: { width: 340, height: 350 },
+  });
+  assert.equal(left.bubble.x, 16);
+  assert.equal(left.left, 16);
+  assert.ok(left.left + left.width <= 390 - 19);
 });

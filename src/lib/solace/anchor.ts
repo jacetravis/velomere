@@ -85,7 +85,8 @@ export function placePanel(input: {
 }): { left: number; top: number; width: number; placement: PanelPlacement; bubble: { x: number; y: number } } {
   const leftInset = input.insets.left ?? 14;
   const rightInset = input.insets.right ?? 19;
-  const room = Math.max(160, input.viewport.width - leftInset - rightInset);
+  const available = Math.max(0, input.viewport.width - leftInset - rightInset);
+  const room = available < 160 ? available : Math.max(160, available);
   let width = Math.min(input.panel.width, room);
   const edge = input.anchor.edge;
   let left = edge === "right"
@@ -108,4 +109,37 @@ export function placePanel(input: {
   };
   const inside = input.anchor.y >= top - 1 && input.anchor.y + input.anchor.height <= top + input.panel.height + 1;
   return { left, top, width, placement: inside ? "overlay" : "inward", bubble };
+}
+
+/** Keep the bubble where it is. The window grows inward from it and shrinks before the bubble is moved. */
+export function placeFromAnchor(input: {
+  anchor: { x: number; y: number; width: number; height: number; edge: AnchorEdge };
+  viewport: { width: number; height: number };
+  insets: { top: number; bottom: number; left?: number; right?: number };
+  panel: { width: number; height: number };
+}): { left: number; top: number; width: number; height: number; placement: PanelPlacement; bubble: { x: number; y: number } } {
+  const leftInset = input.insets.left ?? 0;
+  const rightInset = input.insets.right ?? 0;
+  const edge = input.anchor.edge;
+  const bubble = { x: input.anchor.x, y: input.anchor.y };
+  let width = Math.max(0, input.panel.width);
+  let height = Math.max(0, input.panel.height);
+  let left = edge === "right" ? bubble.x + input.anchor.width - width : bubble.x;
+  let bottom = bubble.y + input.anchor.height;
+  let top = bottom - height;
+  if (left < leftInset) {
+    width -= leftInset - left;
+    left = leftInset;
+  }
+  const maxRight = input.viewport.width - rightInset;
+  if (left + width > maxRight) width = Math.max(0, maxRight - left);
+  if (top < input.insets.top) {
+    height -= input.insets.top - top;
+    top = input.insets.top;
+  }
+  if (bottom > input.viewport.height - input.insets.bottom) {
+    const nextBottom = input.viewport.height - input.insets.bottom;
+    height = Math.max(0, nextBottom - top);
+  }
+  return { left, top, width: Math.max(0, width), height: Math.max(0, height), placement: "overlay", bubble };
 }

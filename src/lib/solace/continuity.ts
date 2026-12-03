@@ -157,7 +157,7 @@ export const BAR_STYLES = [
 ] as const;
 
 export type BarStyle = (typeof BAR_STYLES)[number]["id"];
-export const BAR_STYLE_DEFAULT: BarStyle = "seam";
+export const BAR_STYLE_DEFAULT: BarStyle = "obsidian";
 
 export function parseBarStyle(raw: string | null): BarStyle {
   if (BAR_STYLES.some((style) => style.id === raw)) return raw as BarStyle;
