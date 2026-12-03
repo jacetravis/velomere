@@ -3,6 +3,7 @@
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { ChevronUp, Mic, Send, Square } from "lucide-react";
 import { ObsidianHousing } from "@/components/obsidian-housing";
+import { InstrumentHousing } from "@/components/instrument-housing";
 import { deviceVars, flushMountedLeft, renderedLensBox, socketOnScreen } from "@/lib/solace/projection";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
@@ -20,7 +21,9 @@ import { atmospherePrefs, type AtmospherePrefs } from "@/lib/solace/atmosphere";
 import { commitReply, proposeEdit, proposeRegen, validReply } from "@/lib/solace/conversation";
 import { DEFAULT_ANCHOR, dragExceeded, nudgeAnchor, parseAnchor, placeAnchor, placeFromAnchor, placePanel, preferenceFromPoint, type AnchorPreference } from "@/lib/solace/anchor";
 import { BAR_STYLE_DEFAULT, borderTransparency, classifySendFailure, conversationReady, HISTORY_IDLE_TRANSPARENCY_DEFAULT, HISTORY_TRANSPARENCY_DEFAULT, historyOpacity, idlePopoutHeight, idlePopoutWidth, initialDockSpan, markInterrupted, POPOUT_EDGE_LEFT_DEFAULT, POPOUT_EDGE_RIGHT_DEFAULT, POPOUT_HEIGHT_DEFAULT, POPOUT_PREFS_EVENT, prepareOutgoing, readPopoutPrefs, recoverFailedDraft, resolvePopoutHeight, resolvePopoutWidth, runGuardedDispatch, safeReturnPath, sameDispatch, shouldFollowTranscript, type BarStyle, type DockSpan } from "@/lib/solace/continuity";
+import { resolveInstrument, type InstrumentId } from "@/lib/solace/instruments";
 import { ConversationRuntime } from "@/lib/solace/runtime";
+import { DEFAULT_THEME, subscribeTheme, themeId, type ThemeId } from "@/lib/themes";
 import { explicitShareOnly } from "@/lib/solace/awareness";
 import { rememberReadingContext, readingContextEnabled } from "@/lib/solace/capabilities";
 import { captureLiveReading } from "@/lib/solace/reading-surface";
@@ -89,6 +92,7 @@ type SessionValue = {
   composerRef: RefObject<HTMLFormElement | null>;
   boxRef: RefObject<HTMLTextAreaElement | null>;
   edge: "left" | "right";
+  instrument: InstrumentId;
 };
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -148,6 +152,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const [edgeLeft, setEdgeLeft] = useState(POPOUT_EDGE_LEFT_DEFAULT);
   const [edgeRight, setEdgeRight] = useState(POPOUT_EDGE_RIGHT_DEFAULT);
   const [barStyle, setBarStyle] = useState<BarStyle>(BAR_STYLE_DEFAULT);
+  const [roomTheme, setRoomTheme] = useState<ThemeId>(DEFAULT_THEME);
   const [anchorPref, setAnchorPref] = useState<AnchorPreference>(DEFAULT_ANCHOR);
   const [dragPoint, setDragPoint] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -422,6 +427,14 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener(POPOUT_PREFS_EVENT, read);
       window.removeEventListener("storage", read);
+    };
+  }, []);
+
+  useEffect(() => {
+    setRoomTheme(themeId());
+    const stop = subscribeTheme(() => setRoomTheme(themeId()));
+    return () => {
+      stop();
     };
   }, []);
 
@@ -1002,8 +1015,9 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     insets: anchorInsets,
     anchor: anchorSize,
   });
+  const instrument = resolveInstrument(barStyle, roomTheme);
   const keyboardDocked = typing && keyboardShown;
-  const floatPlace = barStyle === "obsidian" && !keyboardDocked;
+  const floatPlace = !keyboardDocked;
   const panelBottom = typing && keyboardDocked
     ? lockBottom
     : Math.min(metrics.height - floor, anchorAt.y + anchorSize.height + 6);
@@ -1032,21 +1046,16 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     panel: { width: dockWidth, height: Math.min(dockHeight, Math.max(anchorSize.height, anchorAt.y + anchorSize.height - metrics.menu)) },
   });
   const flushTop = Math.max(metrics.menu, lockBottom - fittedHeight);
-  const seatedBubble = barStyle === "obsidian"
-    ? {
-        x: liveEdge === "right" ? placed.left + placed.width - anchorSize.width : placed.left,
-        y: flushTop + fittedHeight - anchorSize.height,
-      }
-    : {
-        x: placed.bubble.x,
-        y: flushTop + fittedHeight - anchorSize.height - 6,
-      };
+  const seatedBubble = {
+    x: liveEdge === "right" ? placed.left + placed.width - anchorSize.width : placed.left,
+    y: flushTop + fittedHeight - anchorSize.height,
+  };
   const seatedPanel = {
     ...placed,
     top: flushTop,
     bubble: seatedBubble,
   };
-  const wallMounted = barStyle === "obsidian" && !dragPoint;
+  const wallMounted = !dragPoint;
   const mount = <T extends { left: number; width: number }>(panel: T): T => wallMounted
     ? { ...panel, left: flushMountedLeft({ panel, edge: liveEdge, viewportWidth: metrics.width }) }
     : panel;
@@ -1240,6 +1249,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     composerRef,
     boxRef,
     edge: liveEdge,
+    instrument,
   };
 
   return (
@@ -1253,7 +1263,8 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           data-presence={presence}
           data-dragging={dragging ? "true" : "false"}
           data-locked={typing ? (keyboardShown ? "true" : "ease") : "false"}
-          data-housing={barStyle === "obsidian" ? "obsidian" : undefined}
+          data-housing={instrument}
+          data-lens={dockOpen && instrument !== "obsidian" ? "room" : undefined}
           aria-label={panel ? "Collapse Solace" : runtime.unread ? "Open Solace. A reply is ready." : "Open Solace"}
           aria-expanded={panel}
           aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home F10"
@@ -1417,10 +1428,11 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           data-size={dockSpan}
           data-placement={panelAt.placement}
           data-edge={liveEdge}
-          data-bar={barStyle}
+          data-bar={instrument}
+          data-collection={instrument === "obsidian" ? undefined : "room"}
           data-focus={focusMode}
           data-typing={typing ? "true" : "false"}
-          data-pose={barStyle === "obsidian" ? (typing ? "housed" : "float") : undefined}
+          data-pose={typing ? "housed" : "float"}
           data-live="true"
           data-dragging={dragging ? "true" : "false"}
           data-locked={typing ? (keyboardShown ? "true" : "ease") : "false"}
@@ -1811,7 +1823,8 @@ export function SolaceComposer({ variant }: { variant: "page" | "dock" }) {
         }, 40);
       }}
     >
-      {variant === "dock" ? <ObsidianHousing /> : null}
+      {variant === "dock" && session.instrument === "obsidian" ? <ObsidianHousing /> : null}
+      {variant === "dock" && session.instrument !== "obsidian" ? <InstrumentHousing id={session.instrument} /> : null}
       {variant === "dock" ? <div className="solace-dock__cradle" aria-hidden="true" /> : null}
       {variant === "page" ? (
         <div className="mb-2 flex justify-end">

@@ -1,4 +1,5 @@
 import { preferLiveSeat, type Seat, type SeatTurn } from "@/lib/solace/seat";
+import { INSTRUMENT_CHOICES, parseInstrumentChoice, type InstrumentChoice } from "@/lib/solace/instruments";
 
 export { preferLiveSeat };
 
@@ -142,26 +143,12 @@ export const POPOUT_EDGE_RIGHT_DEFAULT = 19;
 export const POPOUT_EDGE_MAX = 160;
 export const POPOUT_PREFS_EVENT = "solace-popout";
 
-export const BAR_STYLES = [
-  { id: "obsidian", label: "Obsidian" },
-  { id: "seam", label: "Filament" },
-  { id: "channel", label: "Copper socket" },
-  { id: "brushed", label: "Chamfer" },
-  { id: "frost", label: "Ice slab" },
-  { id: "rail", label: "Bookends" },
-  { id: "bevel", label: "Wedge" },
-  { id: "matte", label: "Cut corner" },
-  { id: "lip", label: "Violet band" },
-  { id: "split", label: "Two metals" },
-  { id: "plinth", label: "Stepped foot" },
-] as const;
-
-export type BarStyle = (typeof BAR_STYLES)[number]["id"];
+export const BAR_STYLES = INSTRUMENT_CHOICES;
+export type BarStyle = InstrumentChoice;
 export const BAR_STYLE_DEFAULT: BarStyle = "obsidian";
 
 export function parseBarStyle(raw: string | null): BarStyle {
-  if (BAR_STYLES.some((style) => style.id === raw)) return raw as BarStyle;
-  return BAR_STYLE_DEFAULT;
+  return parseInstrumentChoice(raw);
 }
 
 export function parseHistoryTransparency(raw: string | null, fallback = HISTORY_TRANSPARENCY_DEFAULT) {

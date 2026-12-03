@@ -239,7 +239,7 @@ test("pop-out history stays readable and the window grows on a five-pixel step",
   assert.equal(defaults.edgeLeft, 14);
   assert.equal(defaults.edgeRight, 19);
   assert.equal(defaults.barStyle, "obsidian");
-  assert.equal(readPopoutPrefs((key) => (key === "solace-popout-bar" ? "plinth" : null)).barStyle, "plinth");
+  assert.equal(readPopoutPrefs((key) => (key === "solace-popout-bar" ? "plinth" : null)).barStyle, "obsidian");
   assert.equal(readPopoutPrefs((key) => (key === "solace-popout-bar" ? "obsidian" : null)).barStyle, "obsidian");
   assert.equal(readPopoutPrefs((key) => (key === "solace-popout-bar" ? "nope" : null)).barStyle, "obsidian");
 });

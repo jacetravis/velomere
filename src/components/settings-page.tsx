@@ -6,7 +6,9 @@ import { ChevronDown, Lock, Mic } from "lucide-react";
 import { Link, useBlocker } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { AccountSignOut, AppShell } from "@/components/app-shell";
+import { InstrumentHousing } from "@/components/instrument-housing";
 import { ObsidianHousing } from "@/components/obsidian-housing";
+import { resolveInstrument } from "@/lib/solace/instruments";
 import { deviceVars, socketFrame } from "@/lib/solace/projection";
 import { TutorialSettings } from "@/components/tutorials/tutorial-layer";
 import { ArchiveSettings } from "@/components/archive-settings";
@@ -541,7 +543,16 @@ function BarPreview({ style, transparency, idleTransparency }: { style: BarStyle
   const [edge, setEdge] = useState<"left" | "right">("right");
   const [resting, setResting] = useState(false);
   const [pose, setPose] = useState<"housed" | "float" | "parked">("float");
-  if (style === "obsidian") {
+  const [room, setRoom] = useState(DEFAULT_THEME);
+  useEffect(() => {
+    setRoom(themeId());
+    const stop = subscribeTheme(() => setRoom(themeId()));
+    return () => {
+      stop();
+    };
+  }, []);
+  const effective = resolveInstrument(style, room);
+  if (effective === "obsidian") {
     const amount = resting ? idleTransparency : transparency;
     const frame = socketFrame();
     const mic = (
@@ -606,16 +617,60 @@ function BarPreview({ style, transparency, idleTransparency }: { style: BarStyle
       </div>
     );
   }
+  const amount = resting ? idleTransparency : transparency;
+  const mic = (
+    <button type="button" tabIndex={-1} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
+      <Mic className="size-4" />
+    </button>
+  );
+  const field = <textarea readOnly tabIndex={-1} rows={1} className="max-h-24 min-h-10 w-auto min-w-0 flex-1 resize-none rounded-lg px-3 py-2 text-sm" placeholder="Chat" aria-hidden="true" />;
   return (
-    <div className="solace-bar-preview" data-bar={style}>
-      <div className="solace-bar-preview__glass" />
-      <div className="solace-dock__composer">
-        <div className="solace-dock__cradle" aria-hidden="true" />
-        <div className="solace-bar-preview__row">
-          <span className="solace-bar-preview__mic" />
-          <span className="solace-bar-preview__field">Chat</span>
-          <span className="solace-bar-preview__bubble" />
-        </div>
+    <div className="grid gap-2">
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="rounded-full border border-border px-3 py-1 text-xs" onClick={() => setEdge("left")}>Left</button>
+        <button type="button" className="rounded-full border border-border px-3 py-1 text-xs" onClick={() => setEdge("right")}>Right</button>
+        <button type="button" className="rounded-full border border-border px-3 py-1 text-xs" onClick={() => setResting((value) => !value)}>{resting ? "Resting glass" : "Glass in use"}</button>
+        <button type="button" className="rounded-full border border-border px-3 py-1 text-xs" onClick={() => setPose("parked")}>Parked</button>
+        <button type="button" className="rounded-full border border-border px-3 py-1 text-xs" onClick={() => setPose("float")}>Floating</button>
+        <button type="button" className="rounded-full border border-border px-3 py-1 text-xs" onClick={() => setPose("housed")}>On the keyboard</button>
+      </div>
+      <div className="instrument-preview" data-edge={edge} data-pose={pose}>
+        <section
+          className="solace-dock solace-dock--anchored"
+          data-bar={effective}
+          data-collection="room"
+          data-edge={edge}
+          data-pose={pose}
+          aria-hidden="true"
+          style={{
+            ["--history-solid" as string]: `${Math.round(historyOpacity(amount) * 100)}%`,
+            ["--bubble-solid" as string]: `${Math.round(Math.min(0.92, historyOpacity(amount) + (resting ? 0.5 : 0)) * 100)}%`,
+            ["--history-fade" as string]: `${Math.round(Math.max(0, historyOpacity(amount) - (resting ? 0.8 : 0.5)) * 100)}%`,
+            ["--history-border" as string]: `${Math.round(historyOpacity(borderTransparency(amount)) * 100)}%`,
+          }}
+        >
+          <div className="solace-dock__handle" />
+          <div className="solace-dock__thread">
+            <div className="relative z-10 flex min-h-full flex-col justify-end gap-1.5">
+              <div className="flex flex-col items-end">
+                <div className="solace-bubble solace-bubble--user max-w-[92%] rounded-xl px-2.5 py-1.5 text-left text-sm leading-snug">Hey</div>
+              </div>
+              <div className="flex flex-col items-start">
+                <div className="solace-bubble solace-bubble--solace max-w-[92%] rounded-xl px-2.5 py-1.5 text-left text-sm leading-snug">Hey. What’s on your mind?</div>
+              </div>
+            </div>
+          </div>
+          <form className="solace-dock__composer shrink-0" onSubmit={(event) => event.preventDefault()}>
+            <InstrumentHousing id={effective} />
+            <div className="solace-dock__controls relative z-[1] flex items-center gap-1.5">
+              {edge === "left" ? field : mic}
+              {edge === "left" ? mic : field}
+            </div>
+          </form>
+        </section>
+        <button type="button" tabIndex={-1} className="solace-launcher" data-housing={effective} aria-hidden="true">
+          <span className="solace-launcher__mark" />
+        </button>
       </div>
     </div>
   );
@@ -768,7 +823,7 @@ function PopoutShape() {
       ) : null}
       <label className="grid gap-1 text-sm" htmlFor="solace-popout-bar">
         Bar
-        <span className="text-xs text-subtle">Obsidian is a physical projector. The other bases stay available until that design is the one you want.</span>
+        <span className="text-xs text-subtle">Obsidian stays the default. Follow Room Theme uses the instrument that belongs to the room you are in.</span>
         <BarPreview style={barStyle} transparency={transparency} idleTransparency={idleTransparency} />
         <select
           id="solace-popout-bar"
