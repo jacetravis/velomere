@@ -2,6 +2,8 @@
 export function ObsidianHousing() {
   return (
     <div className="obsidian" aria-hidden="true">
+      <span className="obsidian__wall obsidian__wall--left" />
+      <span className="obsidian__wall obsidian__wall--right" />
       <div className="obsidian__body">
         <div className="obsidian__plane" />
         <div className="obsidian__aperture">
