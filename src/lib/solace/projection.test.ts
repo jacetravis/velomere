@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEVICE_H, HOUSING_OVERHANG, HOUSING_VISUAL_OVERHANG, SOCKET_GAP, controlLine, deviceGeometry, flushMountedLeft, projectionFrames, renderedLensBox, socketAgainstBubble, socketFrame, socketOnScreen } from "./projection.ts";
+import { DEVICE_H, EDGE_WALL, HOUSING_OVERHANG, HOUSING_VISUAL_OVERHANG, SOCKET_GAP, controlLine, deviceGeometry, flushMountedLeft, projectionFrames, renderedLensBox, socketAgainstBubble, socketFrame, socketOnScreen } from "./projection.ts";
 import { placeFromAnchor, placePanel } from "./anchor.ts";
 
 test("the socket uses the same inset on either edge and the aperture matches the glass", () => {
   const frame = socketFrame();
   assert.equal(frame.overhang, HOUSING_OVERHANG);
-  assert.equal(HOUSING_OVERHANG, 6);
-  assert.equal(HOUSING_VISUAL_OVERHANG, 5);
+  assert.equal(HOUSING_OVERHANG, 4);
+  assert.equal(HOUSING_VISUAL_OVERHANG, 3);
+  assert.equal(EDGE_WALL, 2);
+  assert.equal(HOUSING_OVERHANG + EDGE_WALL, 6);
   assert.equal(frame.gap, 4);
   assert.equal(frame.size, 52);
   const right = projectionFrames("right", 320);

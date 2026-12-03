@@ -1,8 +1,10 @@
 /** Shared Obsidian geometry. One height drives the lens, the microphone, and the control row. */
 
-export const HOUSING_OVERHANG = 6;
+export const HOUSING_OVERHANG = 4;
 /** Composer outset past the dock border box: the cap overhang, minus the 1px border. */
 export const HOUSING_VISUAL_OVERHANG = HOUSING_OVERHANG - 1;
+/** Sidewall thickness. With the front cap, the exposed edge is 6px before shadows. */
+export const EDGE_WALL = 2;
 export const DEVICE_H = 44;
 export const DEVICE_GAP = 6;
 export const LAUNCHER_SIZE = DEVICE_H;

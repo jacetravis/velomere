@@ -688,28 +688,30 @@ body:has(.solace-dock[data-bar="obsidian"]),
   --obsidian-h: 4.089rem;
   --obsidian-socket: calc(var(--obsidian-h) - 0.9rem);
   --obsidian-lens: calc(var(--obsidian-socket) * 55 / 69);
+  --obsidian-cap: 4px;
+  --obsidian-wall: 2px;
 }
 
 .solace-dock.solace-dock--anchored[data-bar="obsidian"][data-edge="right"] > .solace-dock__composer,
 .obsidian-preview[data-edge="right"][data-bar="obsidian"] .solace-dock__composer {
-  width: calc(100% + 12px);
-  margin-left: -6px;
-  margin-right: -6px;
+  width: calc(100% + (var(--obsidian-cap) * 2));
+  margin-left: calc(var(--obsidian-cap) * -1);
+  margin-right: calc(var(--obsidian-cap) * -1);
   padding-top: calc((0.72rem + var(--obsidian-h) - var(--obsidian-lens)) / 2);
   padding-bottom: calc(var(--obsidian-h) - var(--obsidian-lens) - ((0.72rem + var(--obsidian-h) - var(--obsidian-lens)) / 2));
-  padding-left: calc(0.75rem - 2px);
-  padding-right: calc(var(--obsidian-socket) + 14px);
+  padding-left: calc(0.75rem - (8px - var(--obsidian-cap)));
+  padding-right: calc(var(--obsidian-socket) + var(--obsidian-cap) + 8px);
 }
 
 .solace-dock.solace-dock--anchored[data-bar="obsidian"][data-edge="left"] > .solace-dock__composer,
 .obsidian-preview[data-edge="left"][data-bar="obsidian"] .solace-dock__composer {
-  width: calc(100% + 12px);
-  margin-left: -6px;
-  margin-right: -6px;
+  width: calc(100% + (var(--obsidian-cap) * 2));
+  margin-left: calc(var(--obsidian-cap) * -1);
+  margin-right: calc(var(--obsidian-cap) * -1);
   padding-top: calc((0.72rem + var(--obsidian-h) - var(--obsidian-lens)) / 2);
   padding-bottom: calc(var(--obsidian-h) - var(--obsidian-lens) - ((0.72rem + var(--obsidian-h) - var(--obsidian-lens)) / 2));
-  padding-right: calc(0.75rem - 2px);
-  padding-left: calc(var(--obsidian-socket) + 14px);
+  padding-right: calc(0.75rem - (8px - var(--obsidian-cap)));
+  padding-left: calc(var(--obsidian-socket) + var(--obsidian-cap) + 8px);
 }
 
 .solace-dock__cradle {
@@ -1021,7 +1023,7 @@ body:has(.solace-dock[data-bar="obsidian"]),
   z-index: 0;
   top: 0;
   bottom: 0;
-  width: 5px;
+  width: var(--obsidian-wall);
   pointer-events: none;
 }
 
@@ -1092,8 +1094,8 @@ body:has(.solace-dock[data-bar="obsidian"]),
 .obsidian__aperture {
   position: absolute;
   top: 0.28rem;
-  right: 6px;
-  left: 6px;
+  right: var(--obsidian-cap);
+  left: var(--obsidian-cap);
   height: 0.42rem;
   border-radius: 1px;
   background: #050607;
@@ -1141,7 +1143,7 @@ body:has(.solace-dock[data-bar="obsidian"]),
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 6px;
+  width: var(--obsidian-cap);
   background: linear-gradient(90deg, #070808, #2a3036 42%, #14171a);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.14);
 }
@@ -1159,9 +1161,9 @@ body:has(.solace-dock[data-bar="obsidian"]),
 .obsidian__cavity {
   position: absolute;
   top: calc((0.72rem + var(--obsidian-h)) / 2 - var(--obsidian-lens) * 2.73 / 5.5);
-  right: calc(var(--obsidian-socket) + 14px);
+  right: calc(var(--obsidian-socket) + var(--obsidian-cap) + 8px);
   bottom: calc((var(--obsidian-h) - 0.72rem - var(--obsidian-lens) * 2.73 / 2.75) / 2);
-  left: calc(0.75rem - 2px + var(--obsidian-lens) * 32 / 55);
+  left: calc(0.75rem - (8px - var(--obsidian-cap)) + var(--obsidian-lens) * 32 / 55);
   border-radius: 0.45rem;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 30%),
@@ -1174,8 +1176,8 @@ body:has(.solace-dock[data-bar="obsidian"]),
 
 .solace-dock[data-edge="left"][data-bar="obsidian"] .obsidian__cavity,
 .obsidian-preview[data-edge="left"] .obsidian__cavity {
-  right: calc(0.75rem - 2px + var(--obsidian-lens) * 32 / 55);
-  left: calc(var(--obsidian-socket) + 14px);
+  right: calc(0.75rem - (8px - var(--obsidian-cap)) + var(--obsidian-lens) * 32 / 55);
+  left: calc(var(--obsidian-socket) + var(--obsidian-cap) + 8px);
 }
 
 .obsidian__socket {
@@ -1199,17 +1201,17 @@ body:has(.solace-dock[data-bar="obsidian"]),
   height: var(--obsidian-socket);
 }
 
-/* Cap 6px, then the same 4px gap, then the socket. */
+/* Cap, then the same 4px gap, then the socket. */
 .solace-dock[data-live="true"][data-bar="obsidian"] .obsidian__socket {
   right: auto;
   bottom: auto;
   top: calc(50% + 0.36rem - var(--obsidian-socket) / 2);
-  left: 10px;
+  left: calc(var(--obsidian-cap) + 4px);
 }
 
 .solace-dock[data-live="true"][data-bar="obsidian"][data-edge="right"] .obsidian__socket {
   left: auto;
-  right: 10px;
+  right: calc(var(--obsidian-cap) + 4px);
 }
 
 .solace-dock.solace-dock--anchored[data-bar="obsidian"] .solace-dock__composer textarea,
@@ -1330,12 +1332,12 @@ body:has(.solace-dock[data-live="true"][data-bar="obsidian"][data-edge="left"]) 
 .obsidian-preview[data-bar="obsidian"] .obsidian__socket {
   bottom: auto;
   top: calc(50% + 0.36rem - var(--obsidian-socket) / 2);
-  right: 10px;
+  right: calc(var(--obsidian-cap) + 4px);
 }
 
 .obsidian-preview[data-bar="obsidian"][data-edge="left"] .obsidian__socket {
   right: auto;
-  left: 10px;
+  left: calc(var(--obsidian-cap) + 4px);
 }
 
 body .obsidian-preview[data-bar="obsidian"][data-edge="right"][data-pose] .solace-launcher[data-housing="obsidian"] {
