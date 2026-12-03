@@ -64,6 +64,20 @@ export function socketFrame() {
   };
 }
 
+/** The open lens box stays flush with the rendered dock. Housing CSS then seats it in the socket. */
+export function renderedLensBox(input: {
+  panel: { left: number; top: number; width: number; height: number };
+  edge: "left" | "right";
+  anchor: { width: number; height: number };
+}): { x: number; y: number } {
+  return {
+    x: input.edge === "right"
+      ? input.panel.left + input.panel.width - input.anchor.width
+      : input.panel.left,
+    y: input.panel.top + input.panel.height - input.anchor.height,
+  };
+}
+
 /** Place the rim on the live bubble center, in viewport coordinates. */
 export function socketOnScreen(bubble: { x: number; y: number; size: number }, gap = SOCKET_GAP) {
   const size = bubble.size + gap * 2;

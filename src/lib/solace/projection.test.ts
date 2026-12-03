@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEVICE_H, HOUSING_OVERHANG, controlLine, deviceGeometry, projectionFrames, socketAgainstBubble, socketFrame, socketOnScreen } from "./projection.ts";
+import { DEVICE_H, HOUSING_OVERHANG, controlLine, deviceGeometry, projectionFrames, renderedLensBox, socketAgainstBubble, socketFrame, socketOnScreen } from "./projection.ts";
+import { placeFromAnchor } from "./anchor.ts";
 
 test("the socket uses the same inset on either edge and the aperture matches the glass", () => {
   const frame = socketFrame();
@@ -57,4 +58,59 @@ test("one height drives the lens, the microphone, and both edges", () => {
   assert.equal(left.lensX, 20 + g.h / 2);
   assert.equal(right.micX, left.lensX);
   assert.equal(left.micX, right.lensX);
+});
+
+/** Mirrors the open-state Obsidian CSS: housing overhang, socket inset, and lens margins. */
+function settledCenters(panel: { left: number; top: number; width: number; height: number }, edge: "left" | "right") {
+  const rem = 16;
+  const layout = 44;
+  const housingH = 4.089 * rem;
+  const socket = (4.089 - 0.9) * rem;
+  const lens = socket * 55 / 69;
+  const overhang = 7;
+  const socketInset = 12;
+  const box = renderedLensBox({ panel, edge, anchor: { width: layout, height: layout } });
+  const marginLeft = edge === "right"
+    ? layout - (socketInset - overhang) - socket / 2 - lens / 2
+    : (socketInset - overhang) + socket / 2 - lens / 2;
+  const marginTop = 0.36 * rem + layout - housingH / 2 - lens / 2;
+  const lensCenter = { x: box.x + marginLeft + lens / 2, y: box.y + marginTop + lens / 2 };
+  const housingLeft = panel.left - overhang;
+  const housingRight = panel.left + panel.width + overhang;
+  const housingBottom = panel.top + panel.height;
+  const socketCenter = {
+    x: edge === "right" ? housingRight - socketInset - socket / 2 : housingLeft + socketInset + socket / 2,
+    y: housingBottom - housingH / 2 + 0.36 * rem,
+  };
+  return { lensCenter, socketCenter, box };
+}
+
+test("the open lens and socket share a center when the housing is free or constrained", () => {
+  const cases = [
+    { edge: "right" as const, anchor: { x: 200, y: 500, width: 44, height: 44, edge: "right" as const }, viewport: { width: 390, height: 800 }, insets: { top: 64, bottom: 0, left: 14, right: 19 }, panel: { width: 280, height: 350 } },
+    { edge: "left" as const, anchor: { x: 40, y: 420, width: 44, height: 44, edge: "left" as const }, viewport: { width: 390, height: 800 }, insets: { top: 64, bottom: 0, left: 14, right: 19 }, panel: { width: 280, height: 350 } },
+    { edge: "right" as const, anchor: { x: 338, y: 700, width: 44, height: 44, edge: "right" as const }, viewport: { width: 390, height: 844 }, insets: { top: 56, bottom: 0, left: 14, right: 19 }, panel: { width: 360, height: 350 } },
+    { edge: "left" as const, anchor: { x: 0, y: 80, width: 44, height: 44, edge: "left" as const }, viewport: { width: 390, height: 844 }, insets: { top: 56, bottom: 12, left: 14, right: 19 }, panel: { width: 360, height: 420 } },
+    { edge: "right" as const, anchor: { x: 700, y: 900, width: 44, height: 44, edge: "right" as const }, viewport: { width: 820, height: 1100 }, insets: { top: 72, bottom: 0, left: 24, right: 32 }, panel: { width: 520, height: 480 } },
+    { edge: "left" as const, anchor: { x: 8, y: 640, width: 44, height: 44, edge: "left" as const }, viewport: { width: 768, height: 1024 }, insets: { top: 48, bottom: 0, left: 20, right: 20 }, panel: { width: 400, height: 350 } },
+  ];
+  for (const sample of cases) {
+    const placed = placeFromAnchor({ anchor: sample.anchor, viewport: sample.viewport, insets: sample.insets, panel: sample.panel });
+    const { lensCenter, socketCenter } = settledCenters(placed, sample.edge);
+    assert.ok(Math.abs(lensCenter.x - socketCenter.x) <= 1, `x ${lensCenter.x} vs ${socketCenter.x}`);
+    assert.ok(Math.abs(lensCenter.y - socketCenter.y) <= 1, `y ${lensCenter.y} vs ${socketCenter.y}`);
+  }
+});
+
+test("an unconstrained housing does not move the saved lens box", () => {
+  const anchor = { x: 180, y: 460, width: 44, height: 44, edge: "left" as const };
+  const placed = placeFromAnchor({
+    anchor,
+    viewport: { width: 800, height: 900 },
+    insets: { top: 48, bottom: 0, left: 14, right: 19 },
+    panel: { width: 300, height: 320 },
+  });
+  const box = renderedLensBox({ panel: placed, edge: "left", anchor: { width: 44, height: 44 } });
+  assert.equal(box.x, anchor.x);
+  assert.equal(box.y, anchor.y);
 });

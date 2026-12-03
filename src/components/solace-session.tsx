@@ -3,7 +3,7 @@
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { ChevronUp, Mic, Send, Square } from "lucide-react";
 import { ObsidianHousing } from "@/components/obsidian-housing";
-import { deviceVars, socketOnScreen } from "@/lib/solace/projection";
+import { deviceVars, renderedLensBox, socketOnScreen } from "@/lib/solace/projection";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
@@ -1150,7 +1150,11 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const presence: PresenceMode = presenceFault ? "error" : sending ? "considering" : voicing ? "speaking" : hearing ? "listening" : earStatus === "Paused" ? "paused" : "idle";
   const showLauncher = Boolean(seated && user && ready && ai && !setup && !onSolace);
   const dockOpen = showLauncher && (panel || bridge.current === "compact");
-  const shownBubble = !dockOpen || floatPlace ? anchorAt : panelAt.bubble;
+  const shownBubble = !dockOpen
+    ? anchorAt
+    : floatPlace
+      ? renderedLensBox({ panel: floated, edge: liveEdge, anchor: anchorSize })
+      : panelAt.bubble;
   const socketRim = socketOnScreen({ x: shownBubble.x, y: shownBubble.y, size: anchorSize.width });
   const unsaved = threadNeedsSave(messages, journalId);
 

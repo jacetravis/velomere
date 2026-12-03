@@ -1180,7 +1180,7 @@ body:has(.solace-dock[data-bar="obsidian"]),
   height: 3.45rem;
   border-radius: 999px;
   background:
-    radial-gradient(circle at 50% 42%, #23282d 0 42%, #0c0e10 43% 54%, #4a525a 55% 60%, #16191c 61% 70%, #0a0c0e 71%);
+    radial-gradient(circle at 50% 50%, #23282d 0 42%, #0c0e10 43% 54%, #4a525a 55% 60%, #16191c 61% 70%, #0a0c0e 71%);
   box-shadow:
     inset 0 3px 5px rgba(0, 0, 0, 0.65),
     inset 0 -1px 0 rgba(255, 255, 255, 0.14),
@@ -1264,7 +1264,7 @@ body:has(.solace-dock[data-live="true"][data-bar="obsidian"][data-edge="right"])
 }
 
 body:has(.solace-dock[data-live="true"][data-bar="obsidian"][data-edge="left"]) .solace-launcher[data-housing="obsidian"] {
-  margin-left: calc(5px + var(--obsidian-socket) / 2 + var(--obsidian-lens) / 2 - 2.75rem);
+  margin-left: calc(5px + var(--obsidian-socket) / 2 - var(--obsidian-lens) / 2);
 }
 
 .solace-dock[data-bar="obsidian"] .solace-dock__composer button {
