@@ -2,6 +2,7 @@
 
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { ChevronUp, Mic, Send, Square } from "lucide-react";
+import { ObsidianHousing } from "@/components/obsidian-housing";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
@@ -1766,6 +1767,7 @@ export function SolaceComposer({ variant }: { variant: "page" | "dock" }) {
         }, 40);
       }}
     >
+      {variant === "dock" ? <ObsidianHousing /> : null}
       {variant === "dock" ? <div className="solace-dock__cradle" aria-hidden="true" /> : null}
       {variant === "page" ? (
         <div className="mb-2 flex justify-end">

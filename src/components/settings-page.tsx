@@ -2,10 +2,11 @@
 
 import { useState, useSyncExternalStore, useEffect, useMemo, useRef, useCallback, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Lock } from "lucide-react";
+import { ChevronDown, Lock, Mic } from "lucide-react";
 import { Link, useBlocker } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { AccountSignOut, AppShell } from "@/components/app-shell";
+import { ObsidianHousing } from "@/components/obsidian-housing";
 import { TutorialSettings } from "@/components/tutorials/tutorial-layer";
 import { ArchiveSettings } from "@/components/archive-settings";
 import { ArtPreferences } from "@/components/art-preferences";
@@ -534,6 +535,48 @@ function HandsFree() {
 }
 
 function BarPreview({ style }: { style: BarStyle }) {
+  if (style === "obsidian") {
+    return (
+      <div className="obsidian-preview" data-bar="obsidian">
+        <div className="obsidian-preview__card" />
+        <section
+          className="solace-dock solace-dock--anchored"
+          data-bar="obsidian"
+          data-edge="right"
+          aria-hidden="true"
+          style={{
+            ["--history-solid" as string]: "34%",
+            ["--history-fade" as string]: "8%",
+            ["--history-border" as string]: "52%",
+          }}
+        >
+          <div className="solace-dock__handle" />
+          <div className="solace-dock__thread">
+            <div className="relative z-10 flex min-h-full flex-col justify-end gap-1.5">
+              <div className="flex flex-col items-end">
+                <div className="solace-bubble solace-bubble--user max-w-[92%] rounded-xl px-2.5 py-1.5 text-left text-sm leading-snug">Hey</div>
+              </div>
+              <div className="flex flex-col items-start">
+                <div className="solace-bubble solace-bubble--solace max-w-[92%] rounded-xl px-2.5 py-1.5 text-left text-sm leading-snug">Hey. What’s on your mind?</div>
+              </div>
+            </div>
+          </div>
+          <form className="solace-dock__composer shrink-0" onSubmit={(event) => event.preventDefault()}>
+            <ObsidianHousing />
+            <div className="relative z-[1] flex items-center gap-1.5">
+              <button type="button" tabIndex={-1} className="inline-flex size-7 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
+                <Mic className="size-3.5" />
+              </button>
+              <textarea readOnly tabIndex={-1} rows={1} className="max-h-24 min-h-10 w-auto min-w-0 flex-1 resize-none rounded-lg bg-transparent px-3 py-2 text-sm" placeholder="Chat" aria-hidden="true" />
+            </div>
+          </form>
+          <button type="button" tabIndex={-1} className="solace-launcher" aria-hidden="true">
+            <span className="solace-launcher__mark" />
+          </button>
+        </section>
+      </div>
+    );
+  }
   return (
     <div className="solace-bar-preview" data-bar={style}>
       <div className="solace-bar-preview__glass" />
@@ -696,7 +739,7 @@ function PopoutShape() {
       ) : null}
       <label className="grid gap-1 text-sm" htmlFor="solace-popout-bar">
         Bar
-        <span className="text-xs text-subtle">Ten different bases. The window still sits in the top, a little in from the sides, with a flat bottom on the keyboard.</span>
+        <span className="text-xs text-subtle">Obsidian is a physical projector. The other bases stay available until that design is the one you want.</span>
         <BarPreview style={barStyle} />
         <select
           id="solace-popout-bar"

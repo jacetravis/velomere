@@ -143,6 +143,7 @@ export const POPOUT_EDGE_MAX = 160;
 export const POPOUT_PREFS_EVENT = "solace-popout";
 
 export const BAR_STYLES = [
+  { id: "obsidian", label: "Obsidian" },
   { id: "seam", label: "Filament" },
   { id: "channel", label: "Copper socket" },
   { id: "brushed", label: "Chamfer" },

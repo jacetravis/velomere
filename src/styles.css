@@ -972,6 +972,234 @@ body:has([role="dialog"][data-state="open"]) .solace-anchor-menu {
   color: var(--bar-ink);
 }
 
+.obsidian {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="obsidian"] .obsidian,
+.obsidian-preview[data-bar="obsidian"] .obsidian {
+  display: block;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="obsidian"] .solace-dock__cradle,
+.obsidian-preview[data-bar="obsidian"] .solace-dock__cradle {
+  display: none;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="obsidian"] > .solace-dock__composer,
+.obsidian-preview[data-bar="obsidian"] .solace-dock__composer {
+  --bar-ink: #d7dee6;
+  border-top-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  clip-path: none;
+}
+
+.obsidian__body {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px 2px 0 0;
+  background: #101214;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 -10px 14px rgba(0, 0, 0, 0.45);
+}
+
+.obsidian__plane {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 0.72rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 42%),
+    linear-gradient(180deg, #3c434a 0%, #1a1e22 70%, #0c0e10 100%);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.65);
+}
+
+.obsidian__aperture {
+  position: absolute;
+  top: 0.28rem;
+  right: 8px;
+  left: 8px;
+  height: 0.42rem;
+  border-radius: 1px;
+  background: #050607;
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.85),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.obsidian__core {
+  position: absolute;
+  top: 0.16rem;
+  right: 4%;
+  left: 4%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #c5ddf2 12%, #f7fbff 50%, #c5ddf2 88%, transparent);
+  box-shadow:
+    0 0 6px 1px rgba(198, 224, 245, 0.85),
+    0 5px 10px rgba(170, 205, 230, 0.28);
+}
+
+.obsidian__spill {
+  position: absolute;
+  top: 0.7rem;
+  right: 10px;
+  left: 10px;
+  height: 0.7rem;
+  background: linear-gradient(180deg, rgba(198, 222, 240, 0.16), transparent);
+}
+
+.obsidian__face {
+  position: absolute;
+  top: 0.72rem;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background:
+    radial-gradient(130% 90% at 50% -20%, rgba(255, 255, 255, 0.16), transparent 46%),
+    radial-gradient(70% 80% at 50% 130%, rgba(0, 0, 0, 0.45), transparent 55%),
+    linear-gradient(180deg, #2c3238 0%, #1a1e22 42%, #121416 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.obsidian__cap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  background: linear-gradient(90deg, #070808, #2a3036 42%, #14171a);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
+.obsidian__cap--right {
+  right: 0;
+  background: linear-gradient(270deg, #070808, #2a3036 42%, #14171a);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
+.obsidian__cap--left {
+  left: 0;
+}
+
+.obsidian__cavity {
+  position: absolute;
+  top: 1.2rem;
+  right: 4.65rem;
+  bottom: 0.42rem;
+  left: 2.35rem;
+  border-radius: 0.45rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 30%),
+    #0b0d0f;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.obsidian__socket {
+  position: absolute;
+  right: 0.35rem;
+  bottom: 0.18rem;
+  width: 3.45rem;
+  height: 3.45rem;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 50% 42%, #23282d 0 42%, #0c0e10 43% 54%, #4a525a 55% 60%, #16191c 61% 70%, #0a0c0e 71%);
+  box-shadow:
+    inset 0 3px 5px rgba(0, 0, 0, 0.65),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    0 0 14px rgba(190, 214, 232, 0.12);
+}
+
+.solace-dock.solace-dock--anchored[data-bar="obsidian"] .solace-dock__composer textarea,
+.obsidian-preview[data-bar="obsidian"] .solace-dock__composer textarea {
+  border-radius: 0.35rem;
+  background: transparent;
+  color: #e6edf3;
+  box-shadow: none;
+}
+
+.solace-dock.solace-dock--anchored[data-bar="obsidian"] .solace-dock__composer textarea::placeholder,
+.obsidian-preview[data-bar="obsidian"] .solace-dock__composer textarea::placeholder {
+  color: rgba(214, 224, 232, 0.46);
+}
+
+.solace-dock.solace-dock--anchored[data-bar="obsidian"] .solace-dock__composer button {
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 35%, #2a3036, #121416 70%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.12),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.55);
+}
+
+body:has(.solace-dock--anchored[data-bar="obsidian"]) .solace-launcher {
+  border-color: #8ea0ae;
+  background:
+    radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.2), transparent 58%),
+    #1c2228;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -5px 8px rgba(0, 0, 0, 0.45),
+    0 0 0 3px rgba(18, 22, 26, 0.2);
+}
+
+.obsidian-preview {
+  position: relative;
+  height: 18.5rem;
+  overflow: hidden;
+  border-radius: 0.85rem;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 30% 40%, rgba(255, 255, 255, 0.04), transparent 28%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 7px),
+    #1a242c;
+}
+
+.obsidian-preview__card {
+  position: absolute;
+  top: 1.1rem;
+  left: 50%;
+  width: 4.6rem;
+  height: 7.4rem;
+  transform: translateX(-50%) rotate(8deg);
+  border-radius: 0.35rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 30%),
+    repeating-linear-gradient(90deg, #1d4c66 0 6px, #16384c 6px 12px);
+  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.35);
+}
+
+.obsidian-preview .solace-dock.solace-dock--anchored {
+  position: absolute;
+  top: auto;
+  right: 10px;
+  bottom: 0.35rem;
+  left: 10px;
+  width: auto;
+  height: 13.6rem;
+  margin: 0;
+  max-height: none;
+}
+
+.obsidian-preview .solace-launcher {
+  position: absolute;
+  top: auto;
+  right: 6px;
+  bottom: 6px;
+  left: auto;
+  transform: none;
+  pointer-events: none;
+}
+
 .solace-bar-preview {
   position: relative;
   height: 7.25rem;
