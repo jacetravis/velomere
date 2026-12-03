@@ -1647,8 +1647,11 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 
 .marble-slab {
   position: relative;
-  width: 100vw;
-  margin-left: calc(50% - 50vw);
+  align-self: stretch;
+  width: 100dvw;
+  max-width: 100dvw;
+  margin-left: calc(50% - 50dvw);
+  margin-right: calc(50% - 50dvw);
   overflow: hidden;
   color-scheme: only light;
   background-color: #cfc8bf;

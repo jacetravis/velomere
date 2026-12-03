@@ -67,7 +67,7 @@ export const THEMES: RoomTheme[] = [
   },
 ];
 
-export const DEFAULT_THEME: ThemeId = "moonwell";
+export const DEFAULT_THEME: ThemeId = "scriptorium";
 
 const KEY = "solace-theme";
 const listeners = new Set<() => void>();
