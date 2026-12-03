@@ -3,7 +3,7 @@
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { ChevronUp, Mic, Send, Square } from "lucide-react";
 import { ObsidianHousing } from "@/components/obsidian-housing";
-import { deviceVars, renderedLensBox, socketOnScreen } from "@/lib/solace/projection";
+import { deviceVars, flushMountedLeft, renderedLensBox, socketOnScreen } from "@/lib/solace/projection";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
@@ -1046,10 +1046,21 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     top: flushTop,
     bubble: seatedBubble,
   };
+  const wallMounted = barStyle === "obsidian" && !dragPoint;
+  const mount = <T extends { left: number; width: number }>(panel: T): T => wallMounted
+    ? { ...panel, left: flushMountedLeft({ panel, edge: liveEdge, viewportWidth: metrics.width }) }
+    : panel;
+  const floatedOpen = mount(floated);
+  const seatedShift = wallMounted ? flushMountedLeft({ panel: seatedPanel, edge: liveEdge, viewportWidth: metrics.width }) - seatedPanel.left : 0;
+  const seatedOpen = {
+    ...seatedPanel,
+    left: seatedPanel.left + seatedShift,
+    bubble: { ...seatedPanel.bubble, x: seatedPanel.bubble.x + seatedShift },
+  };
   const panelAt = floatPlace
-    ? floated
+    ? floatedOpen
     : typing
-      ? seatedPanel
+      ? seatedOpen
       : placed;
   const liveHeight = floatPlace ? floated.height : fittedHeight;
 
@@ -1153,7 +1164,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const shownBubble = !dockOpen
     ? anchorAt
     : floatPlace
-      ? renderedLensBox({ panel: floated, edge: liveEdge, anchor: anchorSize })
+      ? renderedLensBox({ panel: floatedOpen, edge: liveEdge, anchor: anchorSize })
       : panelAt.bubble;
   const socketRim = socketOnScreen({ x: shownBubble.x, y: shownBubble.y, size: anchorSize.width });
   const unsaved = threadNeedsSave(messages, journalId);

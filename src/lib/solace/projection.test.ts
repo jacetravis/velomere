@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEVICE_H, HOUSING_OVERHANG, controlLine, deviceGeometry, projectionFrames, renderedLensBox, socketAgainstBubble, socketFrame, socketOnScreen } from "./projection.ts";
-import { placeFromAnchor } from "./anchor.ts";
+import { DEVICE_H, HOUSING_OVERHANG, HOUSING_VISUAL_OVERHANG, controlLine, deviceGeometry, flushMountedLeft, projectionFrames, renderedLensBox, socketAgainstBubble, socketFrame, socketOnScreen } from "./projection.ts";
+import { placeFromAnchor, placePanel } from "./anchor.ts";
 
 test("the socket uses the same inset on either edge and the aperture matches the glass", () => {
   const frame = socketFrame();
@@ -113,4 +113,31 @@ test("an unconstrained housing does not move the saved lens box", () => {
   const box = renderedLensBox({ panel: placed, edge: "left", anchor: { width: 44, height: 44 } });
   assert.equal(box.x, anchor.x);
   assert.equal(box.y, anchor.y);
+});
+
+test("a wall-mounted housing meets the viewport and keeps its size and lens center", () => {
+  const anchorSize = { width: 44, height: 44 };
+  const samples = [
+    { edge: "right" as const, anchor: { x: 338, y: 640, ...anchorSize, edge: "right" as const }, viewport: { width: 390, height: 844 }, insets: { top: 56, bottom: 0, left: 14, right: 19 }, panel: { width: 357, height: 350 } },
+    { edge: "left" as const, anchor: { x: 8, y: 640, ...anchorSize, edge: "left" as const }, viewport: { width: 390, height: 844 }, insets: { top: 56, bottom: 0, left: 14, right: 19 }, panel: { width: 357, height: 350 } },
+    { edge: "right" as const, anchor: { x: 768, y: 900, ...anchorSize, edge: "right" as const }, viewport: { width: 820, height: 1100 }, insets: { top: 72, bottom: 0, left: 24, right: 32 }, panel: { width: 520, height: 480 } },
+    { edge: "left" as const, anchor: { x: 8, y: 200, ...anchorSize, edge: "left" as const }, viewport: { width: 768, height: 1024 }, insets: { top: 48, bottom: 0, left: 20, right: 20 }, panel: { width: 400, height: 350 } },
+  ];
+  for (const sample of samples) {
+    const floating = placeFromAnchor({ anchor: sample.anchor, viewport: sample.viewport, insets: sample.insets, panel: sample.panel });
+    const docked = { ...placePanel({ anchor: sample.anchor, viewport: sample.viewport, insets: sample.insets, panel: sample.panel, narrow: true }), height: sample.panel.height };
+    for (const placed of [floating, docked]) {
+      const left = flushMountedLeft({ panel: placed, edge: sample.edge, viewportWidth: sample.viewport.width });
+      const mounted = { ...placed, left };
+      const housingOuter = sample.edge === "right" ? left + placed.width + HOUSING_VISUAL_OVERHANG : left - HOUSING_VISUAL_OVERHANG;
+      const target = sample.edge === "right" ? sample.viewport.width : 0;
+      assert.ok(Math.abs(housingOuter - target) <= 1);
+      assert.equal(mounted.width, placed.width);
+      assert.equal(mounted.height, placed.height);
+      assert.equal(mounted.top, placed.top);
+      const { lensCenter, socketCenter } = settledCenters(mounted, sample.edge);
+      assert.ok(Math.abs(lensCenter.x - socketCenter.x) <= 1);
+      assert.ok(Math.abs(lensCenter.y - socketCenter.y) <= 1);
+    }
+  }
 });

@@ -64,6 +64,23 @@ export function socketFrame() {
   };
 }
 
+/** Composer outset past the dock border box: 8px margin, minus the 1px border. */
+export const HOUSING_VISUAL_OVERHANG = 7;
+
+/** Slide a settled housing sideways until its outer edge meets the viewport. Width and height stay put. */
+export function flushMountedLeft(input: {
+  panel: { left: number; width: number };
+  edge: "left" | "right";
+  viewportWidth: number;
+  overhang?: number;
+}): number {
+  const overhang = input.overhang ?? HOUSING_VISUAL_OVERHANG;
+  const shift = input.edge === "right"
+    ? input.viewportWidth - (input.panel.left + input.panel.width + overhang)
+    : overhang - input.panel.left;
+  return input.panel.left + shift;
+}
+
 /** The open lens box stays flush with the rendered dock. Housing CSS then seats it in the socket. */
 export function renderedLensBox(input: {
   panel: { left: number; top: number; width: number; height: number };
