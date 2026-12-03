@@ -20,6 +20,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Separator } from "@/components/ui/separator";
 import { listCards, listDecks, updateCardMeaning } from "@/lib/cards/server";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { useAiEnabled } from "@/lib/ai/client";
+import { BAR_STYLE_DEFAULT, BAR_STYLES, POPOUT_BAR_KEY, POPOUT_PREFS_EVENT, readPopoutPrefs, type BarStyle } from "@/lib/solace/continuity";
 import { readingContextEnabled } from "@/lib/solace/capabilities";
 import { clearFaceUpReading, publishFaceUpReading } from "@/lib/solace/reading-surface";
 import type { SpreadFace } from "@/lib/solace/reading-context";
@@ -223,8 +225,46 @@ function PacketGlyph({ groups, active }: { groups: readonly number[]; active: bo
   );
 }
 
+function TableChatBar() {
+  const [barStyle, setBarStyle] = useState<BarStyle>(BAR_STYLE_DEFAULT);
+  useEffect(() => {
+    const read = () => {
+      try {
+        setBarStyle(readPopoutPrefs((key) => window.localStorage.getItem(key)).barStyle);
+      } catch {
+        setBarStyle(BAR_STYLE_DEFAULT);
+      }
+    };
+    read();
+    window.addEventListener(POPOUT_PREFS_EVENT, read);
+    return () => window.removeEventListener(POPOUT_PREFS_EVENT, read);
+  }, []);
+  return (
+    <select
+      id="table-chat-bar"
+      aria-label="Chat bar"
+      className="-mt-2 h-9 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg"
+      value={barStyle}
+      onChange={(event) => {
+        const next = event.target.value as BarStyle;
+        try {
+          window.localStorage.setItem(POPOUT_BAR_KEY, next);
+        } catch {
+          /* The open window keeps its current bar if this write fails. */
+        }
+        window.dispatchEvent(new Event(POPOUT_PREFS_EVENT));
+      }}
+    >
+      {BAR_STYLES.map((style) => (
+        <option key={style.id} value={style.id}>{style.label}</option>
+      ))}
+    </select>
+  );
+}
+
 export function ReadingTable() {
   const navigate = useNavigate();
+  const ai = useAiEnabled();
   const { user, isPending } = useCurrentUserState();
   const activeDeckId = useJournal((s) => s.activeDeckId);
   const ensureActiveLook = useJournal((s) => s.ensureActiveLook);
@@ -1538,9 +1578,10 @@ export function ReadingTable() {
   return (
     <AppShell>
       <div className="stagger-in flex w-full flex-col items-center">
+        {ai ? <TableChatBar /> : null}
         <div
           ref={tableBand}
-          className={cn("marble-slab relative mt-6", (handoff || spreadLaid) && "is-opening")}
+          className={cn("marble-slab relative", ai ? "mt-2" : "mt-6", (handoff || spreadLaid) && "is-opening")}
           style={{
             ...(phase === "cutting" || phase === "shuffling" || cutPreview != null || phase === "drawn" ? { overflow: "visible" } : null),
             ...(spreadLaid || handoff

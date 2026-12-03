@@ -447,6 +447,28 @@ html[data-theme="numen"] body {
   padding: 0.35rem 0.55rem;
 }
 
+.solace-stop {
+  display: block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 0.14rem;
+  background: currentColor;
+}
+
+.solace-dock__composer > .solace-dock__pin {
+  position: absolute;
+  z-index: 3;
+  top: 0.16rem;
+  left: 50%;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin: 0;
+  color: rgba(255, 248, 236, 0.78);
+  filter: drop-shadow(0 0 0.6px rgba(16, 12, 8, 0.9));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 body:has([role="dialog"][data-state="open"]) .solace-dock,
 body:has([role="dialog"][data-state="open"]) .solace-launcher,
 body:has([role="dialog"][data-state="open"]) .solace-launcher__stop,
@@ -535,7 +557,7 @@ body:has([role="dialog"][data-state="open"]) .solace-anchor-menu {
   pointer-events: none;
 }
 
-.solace-dock.solace-dock--anchored > :not(.solace-dock__handle):not(.solace-dock__composer):not(.solace-dock__thread) {
+.solace-dock.solace-dock--anchored > :not(.solace-dock__handle):not(.solace-dock__composer):not(.solace-dock__thread):not(.solace-dock__pin) {
   margin-left: 48px;
   margin-right: 48px;
 }
@@ -550,7 +572,7 @@ body:has([role="dialog"][data-state="open"]) .solace-anchor-menu {
   box-shadow: none;
 }
 
-.solace-dock[data-focus="table"] > :not(.solace-dock__composer):not(.solace-dock__handle):not(.solace-dock__vow):not(.solace-dock__thread) {
+.solace-dock[data-focus="table"] > :not(.solace-dock__composer):not(.solace-dock__handle):not(.solace-dock__vow):not(.solace-dock__thread):not(.solace-dock__pin) {
   opacity: 0.4;
 }
 
@@ -559,7 +581,7 @@ body:has([role="dialog"][data-state="open"]) .solace-anchor-menu {
   pointer-events: auto;
 }
 
-.solace-dock[data-focus="chat"][data-dim="true"] > :not(.solace-dock__composer):not(.solace-dock__thread) {
+.solace-dock[data-focus="chat"][data-dim="true"] > :not(.solace-dock__composer):not(.solace-dock__thread):not(.solace-dock__pin) {
   opacity: 0.4;
 }
 

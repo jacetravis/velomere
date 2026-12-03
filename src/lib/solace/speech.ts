@@ -200,6 +200,7 @@ export function handsFreeEnabled(accountId: string | null) {
 export function rememberHandsFree(accountId: string | null, on: boolean) {
   if (!accountId) return;
   window.localStorage.setItem(`${HANDS_FREE_KEY}:${accountId}`, on ? "on" : "off");
+  window.dispatchEvent(new Event("solace-hands-free"));
 }
 
 export function isElevenVoice(voice: { name?: string; voiceURI?: string; lang?: string }) {
