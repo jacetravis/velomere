@@ -9,6 +9,7 @@ body:has(.solace-dock[data-collection="room"]),
   --instrument-wall: 2px;
   --instrument-ink: #1a1917;
   --instrument-field: #f4efe6;
+  --instrument-bed-top: calc((0.72rem + var(--instrument-h)) / 2 - var(--instrument-lens) * 2.4 / 5.5);
 }
 
 .solace-dock.solace-dock--anchored[data-collection="room"] > .solace-dock__composer,
@@ -22,6 +23,7 @@ body:has(.solace-dock[data-collection="room"]),
   background: transparent;
   box-shadow: none;
   clip-path: none;
+  color-scheme: only light;
 }
 
 .solace-dock.solace-dock--anchored[data-collection="room"][data-edge="right"] > .solace-dock__composer,
@@ -47,6 +49,15 @@ body:has(.solace-dock[data-collection="room"]),
   z-index: 0;
   pointer-events: none;
   overflow: visible;
+  color-scheme: only light;
+}
+
+.instrument__shell {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  color-scheme: only light;
 }
 
 .instrument__wall {
@@ -85,23 +96,30 @@ body:has(.solace-dock[data-collection="room"]),
 .instrument__body { inset: 0; }
 .instrument__shoulder { top: 0; right: var(--instrument-cap); left: var(--instrument-cap); height: 0.72rem; }
 .instrument__aperture {
-  top: 0.28rem;
-  right: var(--instrument-cap);
-  left: var(--instrument-cap);
-  height: 0.22rem;
+  top: 0.46rem;
+  right: 1.2rem;
+  left: 1.2rem;
+  height: 0.2rem;
+  border-radius: 999px;
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.28);
 }
 .instrument__core {
-  top: 0.34rem;
-  right: calc(var(--instrument-cap) + 8px);
-  left: calc(var(--instrument-cap) + 8px);
+  top: 0.54rem;
+  right: 1.55rem;
+  left: 1.55rem;
   height: 1px;
 }
 .instrument__bed {
-  top: calc((0.72rem + var(--instrument-h)) / 2 - var(--instrument-lens) * 2.4 / 5.5);
+  top: var(--instrument-bed-top);
   right: calc(var(--instrument-socket) + var(--instrument-cap) + 10px);
   bottom: calc((var(--instrument-h) - 0.72rem - var(--instrument-lens) * 2.4 / 2.75) / 2);
   left: calc(0.75rem - (8px - var(--instrument-cap)) + var(--instrument-lens) + 6px);
   border-radius: 0.45rem;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.42),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 .instrument-preview[data-edge="left"] .instrument__bed,
 .solace-dock[data-edge="left"][data-collection="room"] .instrument__bed {
@@ -130,6 +148,7 @@ body:has(.solace-dock[data-collection="room"]),
 .solace-launcher[data-housing="artisan"],
 .solace-launcher[data-housing="reverie"],
 .solace-launcher[data-housing="liminal"] {
+  color-scheme: only light;
   border-color: #8d8478;
   background:
     radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.28), transparent 58%),
@@ -249,33 +268,72 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
 }
 
 /* Folio — folded ceramic shoulder, brass seam, ink bed, loupe. */
+.instrument--folio .instrument__shell { border-radius: 1.1rem 1.1rem 0 0; }
 .instrument--folio .instrument__body {
   border-radius: 1.1rem 1.1rem 0 0;
-  background: linear-gradient(180deg, #f7f1e6 0%, #e7dccb 42%, #c9bba6 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  background:
+    radial-gradient(88% 48% at 50% 0%, rgba(255, 252, 246, 0.7), transparent 58%),
+    linear-gradient(180deg, #f7f1e6 0%, #efe4d4 28%, #e7dccb 58%, #c9bba6 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -12px 18px rgba(92, 68, 40, 0.14);
 }
-.instrument--folio .instrument__shoulder { background: linear-gradient(180deg, #fbf7f0, #d9c7a4); }
+.instrument--folio .instrument__shoulder {
+  left: 0;
+  right: 0;
+  background: linear-gradient(180deg, rgba(255, 250, 242, 0.42), rgba(217, 199, 164, 0) 80%);
+}
 .instrument--folio .instrument__fold {
-  top: 0.62rem;
-  right: 10px;
-  left: 10px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #b08a4e 12%, #f3e2b8 50%, #b08a4e 88%, transparent);
+  top: 0.94rem;
+  right: 1.25rem;
+  left: 1.25rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #8a6430 10%, #f3e2b8 50%, #8a6430 90%, transparent);
 }
-.instrument--folio .instrument__aperture { background: #1a1917; border-radius: 999px; }
-.instrument--folio .instrument__core { background: #f6edd8; box-shadow: 0 0 6px rgba(246, 237, 216, 0.8); }
-.instrument--folio .instrument__bed { background: #141311; }
+.instrument--folio .instrument__aperture {
+  top: 0.58rem;
+  left: 1.45rem;
+  right: 1.45rem;
+  height: 0.28rem;
+  background: linear-gradient(180deg, #100e0c, #2c261e);
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.75),
+    0 1px 0 rgba(255, 248, 236, 0.65);
+}
+.instrument--folio .instrument__core {
+  top: 0.69rem;
+  left: 1.8rem;
+  right: 1.8rem;
+  background: #f6edd8;
+  box-shadow: 0 0 5px rgba(246, 237, 216, 0.9);
+}
+.instrument--folio .instrument__bed {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 30%),
+    #141311;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1px rgba(176, 138, 78, 0.5);
+}
 .instrument--folio .instrument__seat {
   background: radial-gradient(circle at 50% 50%, #f4efe4 0 40%, #1a1917 41% 54%, #c6a15a 55% 64%, #6e5428 65%);
+  box-shadow: inset 0 1px 1px rgba(255, 248, 236, 0.35);
 }
-.instrument--folio .instrument__wall { background: #b7a78f; }
+.instrument--folio .instrument__wall {
+  top: 1.1rem;
+  background: linear-gradient(180deg, #e7dccb, #b7a78f);
+}
 .solace-dock[data-bar="folio"] {
   --instrument-ink: #f4efe6;
   --instrument-button-ink: #1a1917;
 }
 .solace-dock[data-bar="folio"] .solace-dock__composer button {
   background: radial-gradient(circle at 50% 35%, #f7f1e6, #d9c7a4 68%);
-  box-shadow: inset 0 0 0 1px #b08a4e, inset 0 -2px 3px rgba(80, 50, 20, 0.25);
+  box-shadow:
+    inset 0 0 0 1px #b08a4e,
+    inset 0 1px 0 rgba(255, 252, 246, 0.7),
+    inset 0 -2px 3px rgba(80, 50, 20, 0.25),
+    0 1px 1px rgba(40, 28, 16, 0.28);
 }
 .solace-launcher[data-housing="folio"] {
   border-color: #c6a15a;
@@ -283,6 +341,7 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
 }
 
 /* Selene — elliptical silver body, crescent shoulder, blue glass lens. */
+.instrument--selene .instrument__shell { border-radius: 50% 50% 0 0 / 1.15rem 1.15rem 0 0; }
 .instrument--selene .instrument__body {
   border-radius: 50% 50% 0 0 / 1.15rem 1.15rem 0 0;
   background:
@@ -295,13 +354,18 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
   border-radius: 50%;
   background: linear-gradient(180deg, rgba(183, 199, 222, 0.2), transparent 70%);
 }
-.instrument--selene .instrument__aperture { background: #071018; border-radius: 999px; }
-.instrument--selene .instrument__core { background: #e7f2ff; box-shadow: 0 0 6px rgba(190, 220, 255, 0.85); }
+.instrument--selene .instrument__aperture {
+  top: 0.52rem;
+  left: 22%;
+  right: 22%;
+  background: #071018;
+}
+.instrument--selene .instrument__core { top: 0.6rem; left: 26%; right: 26%; background: #e7f2ff; box-shadow: 0 0 6px rgba(190, 220, 255, 0.85); }
 .instrument--selene .instrument__bed { border-radius: 999px; background: #101820; }
 .instrument--selene .instrument__seat {
   background: radial-gradient(circle at 50% 50%, #9eb4d0 0 36%, #071422 37% 58%, #c5d2e2 59% 68%, #5d6e84 69%);
 }
-.instrument--selene .instrument__wall { background: #243140; }
+.instrument--selene .instrument__wall { top: 1.15rem; background: #243140; }
 .solace-dock[data-bar="selene"] {
   --instrument-ink: #e7eef8;
   --instrument-button-ink: #101820;
@@ -316,6 +380,10 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
 }
 
 /* Emberforge — forged wedge, central spine, bronze collet, oxblood liner. */
+.instrument--emberforge .instrument__shell {
+  border-radius: 0;
+  clip-path: polygon(0 18%, 8% 0, 92% 0, 100% 18%, 100% 100%, 0 100%);
+}
 .instrument--emberforge .instrument__body {
   clip-path: polygon(0 18%, 8% 0, 92% 0, 100% 18%, 100% 100%, 0 100%);
   background: linear-gradient(180deg, #3a3532, #161311 55%, #0c0b0a);
@@ -323,19 +391,27 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
 }
 .instrument--emberforge .instrument__spine {
   top: 0;
-  bottom: 0;
+  bottom: auto;
+  height: calc(var(--instrument-bed-top) - 7px);
   left: 50%;
   width: 3px;
   transform: translateX(-50%);
   background: linear-gradient(180deg, #8a5a32, #3a2418);
 }
-.instrument--emberforge .instrument__aperture { height: 0.16rem; background: #2a120e; }
-.instrument--emberforge .instrument__core { background: #e7a15a; box-shadow: 0 0 6px rgba(231, 140, 70, 0.7); }
+.instrument--emberforge .instrument__aperture {
+  top: 0.28rem;
+  left: 14%;
+  right: 14%;
+  height: 0.16rem;
+  border-radius: 1px;
+  background: #2a120e;
+}
+.instrument--emberforge .instrument__core { top: 0.33rem; left: 18%; right: 18%; background: #e7a15a; box-shadow: 0 0 6px rgba(231, 140, 70, 0.7); }
 .instrument--emberforge .instrument__bed { border-radius: 0.15rem; background: #4a1d22; }
 .instrument--emberforge .instrument__seat {
   background: radial-gradient(circle at 50% 50%, #3a2418 0 40%, #1a100c 41% 56%, #a56a3a 57% 66%, #4a3018 67%);
 }
-.instrument--emberforge .instrument__wall { background: #1a1614; }
+.instrument--emberforge .instrument__wall { top: 18%; background: #1a1614; }
 .solace-dock[data-bar="emberforge"] { --instrument-ink: #f3e6d8; }
 .solace-dock[data-bar="emberforge"] .solace-dock__composer button {
   background: radial-gradient(circle at 50% 35%, #6a4030, #1a120e 72%);
@@ -347,25 +423,36 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
 }
 
 /* Meridian — stepped brass shoulders, ruled ticks, smoked lens. */
+.instrument--meridian .instrument__shell {
+  border-radius: 0;
+  clip-path: polygon(0 28%, 6% 28%, 6% 14%, 14% 14%, 14% 0, 86% 0, 86% 14%, 94% 14%, 94% 28%, 100% 28%, 100% 100%, 0 100%);
+}
 .instrument--meridian .instrument__body {
   clip-path: polygon(0 28%, 6% 28%, 6% 14%, 14% 14%, 14% 0, 86% 0, 86% 14%, 94% 14%, 94% 28%, 100% 28%, 100% 100%, 0 100%);
   background: linear-gradient(180deg, #3d4c74, #1b2238 50%, #10131c);
 }
 .instrument--meridian .instrument__ticks {
-  top: 0.05rem;
-  right: 18%;
-  left: 18%;
-  height: 0.42rem;
+  top: 0.16rem;
+  right: 20%;
+  left: 20%;
+  height: 0.28rem;
   background: repeating-linear-gradient(90deg, transparent 0 7px, #cbb98a 7px 8px);
-  opacity: 0.7;
+  opacity: 0.8;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
 }
-.instrument--meridian .instrument__aperture { background: #0c1018; }
-.instrument--meridian .instrument__core { background: #f0e2bc; box-shadow: 0 0 5px rgba(240, 220, 170, 0.7); }
+.instrument--meridian .instrument__aperture {
+  top: 0.5rem;
+  left: 18%;
+  right: 18%;
+  border-radius: 1px;
+  background: #0c1018;
+}
+.instrument--meridian .instrument__core { top: 0.57rem; left: 22%; right: 22%; background: #f0e2bc; box-shadow: 0 0 5px rgba(240, 220, 170, 0.7); }
 .instrument--meridian .instrument__bed { border-radius: 0.2rem; background: #12151c; }
 .instrument--meridian .instrument__seat {
   background: radial-gradient(circle at 50% 50%, #8ea0c4 0 34%, #12151f 35% 56%, #cbb98a 57% 64%, #6d5b32 65%);
 }
-.instrument--meridian .instrument__wall { background: #141824; }
+.instrument--meridian .instrument__wall { top: 28%; background: #141824; }
 .solace-dock[data-bar="meridian"] { --instrument-ink: #f4efe2; }
 .solace-dock[data-bar="meridian"] .solace-dock__composer button {
   background: radial-gradient(circle at 50% 35%, #2a3558, #12151f 72%);
@@ -377,6 +464,10 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
 }
 
 /* Verdigris — glass slab, metal spine, chamfered ends. */
+.instrument--verdigris .instrument__shell {
+  border-radius: 0;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%, 0 8px);
+}
 .instrument--verdigris .instrument__body {
   clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%, 0 8px);
   background:
@@ -385,19 +476,26 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 .instrument--verdigris .instrument__pane {
-  top: 0.72rem;
-  bottom: 0;
+  top: 0.85rem;
+  bottom: auto;
+  height: calc(var(--instrument-bed-top) - 0.85rem - 7px);
   left: 50%;
   width: 2px;
   background: linear-gradient(180deg, #9aa7ad, #5e6b70);
 }
-.instrument--verdigris .instrument__aperture { background: #123528; border-radius: 1px; }
-.instrument--verdigris .instrument__core { background: #e7fff4; box-shadow: 0 0 6px rgba(180, 230, 210, 0.8); }
+.instrument--verdigris .instrument__aperture {
+  top: 0.42rem;
+  left: 1.15rem;
+  right: 1.15rem;
+  background: rgba(18, 53, 40, 0.72);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.28), 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.instrument--verdigris .instrument__core { top: 0.49rem; background: #e7fff4; box-shadow: 0 0 6px rgba(180, 230, 210, 0.8); }
 .instrument--verdigris .instrument__bed { background: #10281f; }
 .instrument--verdigris .instrument__seat {
   background: radial-gradient(circle at 50% 50%, #cfe6dc 0 38%, #123528 39% 56%, #c5ced2 57% 66%, #667278 67%);
 }
-.instrument--verdigris .instrument__wall { background: #8aa399; }
+.instrument--verdigris .instrument__wall { top: 8px; background: #8aa399; }
 .solace-dock[data-bar="verdigris"] {
   --instrument-ink: #e7f6ef;
   --instrument-button-ink: #10281f;
@@ -412,6 +510,7 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
 }
 
 /* Artisan — rounded walnut shell, copper ferrule, clay bed. */
+.instrument--artisan .instrument__shell { border-radius: 1.4rem 1.4rem 0.2rem 0.2rem; }
 .instrument--artisan .instrument__body {
   border-radius: 1.4rem 1.4rem 0.2rem 0.2rem;
   background:
@@ -428,7 +527,7 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
 .instrument--artisan .instrument__seat {
   background: radial-gradient(circle at 50% 50%, #2a1a12 0 40%, #140e0b 41% 55%, #c47a52 56% 66%, #6a3e28 67%);
 }
-.instrument--artisan .instrument__wall { background: #3a2418; }
+.instrument--artisan .instrument__wall { top: 1.4rem; background: #3a2418; }
 .solace-dock[data-bar="artisan"] {
   --instrument-ink: #2a1c14;
   --instrument-button-ink: #2a1c14;
@@ -443,6 +542,7 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
 }
 
 /* Reverie — pebble body, frosted shoulder, cabochon lens. */
+.instrument--reverie .instrument__shell { border-radius: 2.2rem 1.4rem 0 0; }
 .instrument--reverie .instrument__body {
   border-radius: 2.2rem 1.4rem 0 0;
   background:
@@ -457,6 +557,8 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
   background: radial-gradient(circle at 50% 50%, #f7f2ff 0 34%, #6e6484 35% 48%, #f4eef8 49% 62%, #8d849c 63% 74%, #3a3450 75%);
 }
 .instrument--reverie .instrument__wall { background: #b7aec4; }
+.instrument--reverie .instrument__wall--left { top: 2.2rem; }
+.instrument--reverie .instrument__wall--right { top: 1.4rem; }
 .solace-dock[data-bar="reverie"] {
   --instrument-ink: #f6f1fb;
   --instrument-button-ink: #2a2438;
@@ -482,13 +584,29 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
   background: linear-gradient(180deg, #f3efe8, #cfc6ba);
   box-shadow: inset 0 -1px 0 #b7a46a;
 }
-.instrument--liminal .instrument__aperture { background: #1a120c; }
-.instrument--liminal .instrument__core { background: #f6edd4; box-shadow: 0 0 5px rgba(246, 220, 170, 0.65); }
+.instrument--liminal .instrument__aperture {
+  top: 0.58rem;
+  left: 0.85rem;
+  right: 0.85rem;
+  height: 0.16rem;
+  border-radius: 1px;
+  background: #1a120c;
+  box-shadow: 0 1px 0 #b7a46a;
+}
+.instrument--liminal .instrument__core {
+  top: 0.64rem;
+  left: 1.15rem;
+  right: 1.15rem;
+  background: #f6edd4;
+  box-shadow: 0 0 5px rgba(246, 220, 170, 0.65);
+}
 .instrument--liminal .instrument__bed { border-radius: 0.15rem; background: #12100e; }
 .instrument--liminal .instrument__seat {
   background: radial-gradient(circle at 50% 50%, #1a1816 0 42%, #0c0b0a 43% 56%, #cbb98a 57% 64%, #6d5e38 65%);
 }
-.instrument--liminal .instrument__wall { background: #2a2724; }
+.instrument--liminal .instrument__wall {
+  background: linear-gradient(180deg, #cfc6ba 0 0.72rem, #2a2724 0.72rem);
+}
 .solace-dock[data-bar="liminal"] { --instrument-ink: #f4efe6; }
 .solace-dock[data-bar="liminal"] .solace-dock__composer button {
   background: radial-gradient(circle at 50% 35%, #2a2724, #0c0b0a 72%);

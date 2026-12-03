@@ -6,17 +6,19 @@ export function InstrumentHousing({ id }: { id: Exclude<InstrumentId, "obsidian"
     <div className={`instrument instrument--${id}`} data-instrument={id} aria-hidden="true">
       <span className="instrument__wall instrument__wall--left" />
       <span className="instrument__wall instrument__wall--right" />
-      <span className="instrument__body" />
-      <span className="instrument__shoulder" />
-      <span className="instrument__aperture" />
-      <span className="instrument__core" />
-      <span className="instrument__bed" />
-      <span className="instrument__seat" />
-      {id === "folio" ? <span className="instrument__fold" /> : null}
-      {id === "emberforge" ? <span className="instrument__spine" /> : null}
-      {id === "meridian" ? <span className="instrument__ticks" /> : null}
-      {id === "verdigris" ? <span className="instrument__pane" /> : null}
-      {id === "liminal" ? <span className="instrument__lintel" /> : null}
+      <div className="instrument__shell">
+        <span className="instrument__body" />
+        <span className="instrument__shoulder" />
+        <span className="instrument__aperture" />
+        <span className="instrument__core" />
+        <span className="instrument__bed" />
+        <span className="instrument__seat" />
+        {id === "folio" ? <span className="instrument__fold" /> : null}
+        {id === "emberforge" ? <span className="instrument__spine" /> : null}
+        {id === "meridian" ? <span className="instrument__ticks" /> : null}
+        {id === "verdigris" ? <span className="instrument__pane" /> : null}
+        {id === "liminal" ? <span className="instrument__lintel" /> : null}
+      </div>
     </div>
   );
 }
