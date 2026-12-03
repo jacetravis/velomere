@@ -692,18 +692,24 @@ body:has(.solace-dock[data-bar="obsidian"]),
 
 .solace-dock.solace-dock--anchored[data-bar="obsidian"][data-edge="right"] > .solace-dock__composer,
 .obsidian-preview[data-edge="right"][data-bar="obsidian"] .solace-dock__composer {
+  width: calc(100% + 12px);
+  margin-left: -6px;
+  margin-right: -6px;
   padding-top: calc((0.72rem + var(--obsidian-h) - var(--obsidian-lens)) / 2);
   padding-bottom: calc(var(--obsidian-h) - var(--obsidian-lens) - ((0.72rem + var(--obsidian-h) - var(--obsidian-lens)) / 2));
-  padding-left: 0.75rem;
-  padding-right: calc(var(--obsidian-socket) + 16px);
+  padding-left: calc(0.75rem - 2px);
+  padding-right: calc(var(--obsidian-socket) + 14px);
 }
 
 .solace-dock.solace-dock--anchored[data-bar="obsidian"][data-edge="left"] > .solace-dock__composer,
 .obsidian-preview[data-edge="left"][data-bar="obsidian"] .solace-dock__composer {
+  width: calc(100% + 12px);
+  margin-left: -6px;
+  margin-right: -6px;
   padding-top: calc((0.72rem + var(--obsidian-h) - var(--obsidian-lens)) / 2);
   padding-bottom: calc(var(--obsidian-h) - var(--obsidian-lens) - ((0.72rem + var(--obsidian-h) - var(--obsidian-lens)) / 2));
-  padding-right: 0.75rem;
-  padding-left: calc(var(--obsidian-socket) + 16px);
+  padding-right: calc(0.75rem - 2px);
+  padding-left: calc(var(--obsidian-socket) + 14px);
 }
 
 .solace-dock__cradle {
@@ -1086,8 +1092,8 @@ body:has(.solace-dock[data-bar="obsidian"]),
 .obsidian__aperture {
   position: absolute;
   top: 0.28rem;
-  right: 8px;
-  left: 8px;
+  right: 6px;
+  left: 6px;
   height: 0.42rem;
   border-radius: 1px;
   background: #050607;
@@ -1135,7 +1141,7 @@ body:has(.solace-dock[data-bar="obsidian"]),
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 8px;
+  width: 6px;
   background: linear-gradient(90deg, #070808, #2a3036 42%, #14171a);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.14);
 }
@@ -1153,9 +1159,9 @@ body:has(.solace-dock[data-bar="obsidian"]),
 .obsidian__cavity {
   position: absolute;
   top: calc((0.72rem + var(--obsidian-h)) / 2 - var(--obsidian-lens) * 2.73 / 5.5);
-  right: calc(var(--obsidian-socket) + 16px);
+  right: calc(var(--obsidian-socket) + 14px);
   bottom: calc((var(--obsidian-h) - 0.72rem - var(--obsidian-lens) * 2.73 / 2.75) / 2);
-  left: calc(0.75rem + var(--obsidian-lens) * 32 / 55);
+  left: calc(0.75rem - 2px + var(--obsidian-lens) * 32 / 55);
   border-radius: 0.45rem;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 30%),
@@ -1168,8 +1174,8 @@ body:has(.solace-dock[data-bar="obsidian"]),
 
 .solace-dock[data-edge="left"][data-bar="obsidian"] .obsidian__cavity,
 .obsidian-preview[data-edge="left"] .obsidian__cavity {
-  right: calc(0.75rem + var(--obsidian-lens) * 32 / 55);
-  left: calc(var(--obsidian-socket) + 16px);
+  right: calc(0.75rem - 2px + var(--obsidian-lens) * 32 / 55);
+  left: calc(var(--obsidian-socket) + 14px);
 }
 
 .obsidian__socket {
@@ -1193,17 +1199,17 @@ body:has(.solace-dock[data-bar="obsidian"]),
   height: var(--obsidian-socket);
 }
 
-/* Cap 8px, then the same 4px gap, then the socket. */
+/* Cap 6px, then the same 4px gap, then the socket. */
 .solace-dock[data-live="true"][data-bar="obsidian"] .obsidian__socket {
   right: auto;
   bottom: auto;
   top: calc(50% + 0.36rem - var(--obsidian-socket) / 2);
-  left: 12px;
+  left: 10px;
 }
 
 .solace-dock[data-live="true"][data-bar="obsidian"][data-edge="right"] .obsidian__socket {
   left: auto;
-  right: 12px;
+  right: 10px;
 }
 
 .solace-dock.solace-dock--anchored[data-bar="obsidian"] .solace-dock__composer textarea,
@@ -1324,12 +1330,12 @@ body:has(.solace-dock[data-live="true"][data-bar="obsidian"][data-edge="left"]) 
 .obsidian-preview[data-bar="obsidian"] .obsidian__socket {
   bottom: auto;
   top: calc(50% + 0.36rem - var(--obsidian-socket) / 2);
-  right: 12px;
+  right: 10px;
 }
 
 .obsidian-preview[data-bar="obsidian"][data-edge="left"] .obsidian__socket {
   right: auto;
-  left: 12px;
+  left: 10px;
 }
 
 body .obsidian-preview[data-bar="obsidian"][data-edge="right"][data-pose] .solace-launcher[data-housing="obsidian"] {

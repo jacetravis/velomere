@@ -1,6 +1,8 @@
 /** Shared Obsidian geometry. One height drives the lens, the microphone, and the control row. */
 
-export const HOUSING_OVERHANG = 8;
+export const HOUSING_OVERHANG = 6;
+/** Composer outset past the dock border box: the cap overhang, minus the 1px border. */
+export const HOUSING_VISUAL_OVERHANG = HOUSING_OVERHANG - 1;
 export const DEVICE_H = 44;
 export const DEVICE_GAP = 6;
 export const LAUNCHER_SIZE = DEVICE_H;
@@ -63,9 +65,6 @@ export function socketFrame() {
     gap: SOCKET_GAP,
   };
 }
-
-/** Composer outset past the dock border box: 8px margin, minus the 1px border. */
-export const HOUSING_VISUAL_OVERHANG = 7;
 
 /** Slide a settled housing sideways until its outer edge meets the viewport. Width and height stay put. */
 export function flushMountedLeft(input: {

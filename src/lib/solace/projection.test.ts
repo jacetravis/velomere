@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEVICE_H, HOUSING_OVERHANG, HOUSING_VISUAL_OVERHANG, controlLine, deviceGeometry, flushMountedLeft, projectionFrames, renderedLensBox, socketAgainstBubble, socketFrame, socketOnScreen } from "./projection.ts";
+import { DEVICE_H, HOUSING_OVERHANG, HOUSING_VISUAL_OVERHANG, SOCKET_GAP, controlLine, deviceGeometry, flushMountedLeft, projectionFrames, renderedLensBox, socketAgainstBubble, socketFrame, socketOnScreen } from "./projection.ts";
 import { placeFromAnchor, placePanel } from "./anchor.ts";
 
 test("the socket uses the same inset on either edge and the aperture matches the glass", () => {
   const frame = socketFrame();
   assert.equal(frame.overhang, HOUSING_OVERHANG);
+  assert.equal(HOUSING_OVERHANG, 6);
+  assert.equal(HOUSING_VISUAL_OVERHANG, 5);
   assert.equal(frame.gap, 4);
   assert.equal(frame.size, 52);
   const right = projectionFrames("right", 320);
@@ -67,8 +69,8 @@ function settledCenters(panel: { left: number; top: number; width: number; heigh
   const housingH = 4.089 * rem;
   const socket = (4.089 - 0.9) * rem;
   const lens = socket * 55 / 69;
-  const overhang = 7;
-  const socketInset = 12;
+  const overhang = HOUSING_VISUAL_OVERHANG;
+  const socketInset = HOUSING_OVERHANG + SOCKET_GAP;
   const box = renderedLensBox({ panel, edge, anchor: { width: layout, height: layout } });
   const marginLeft = edge === "right"
     ? layout - (socketInset - overhang) - socket / 2 - lens / 2
