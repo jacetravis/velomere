@@ -2914,3 +2914,18 @@ html[data-theme="numen"] .marble-slab {
   .tutorial-face { opacity: 1; }
 }
 
+/* Room instruments declare their own ink. These follow the shared textarea rules so they win the cascade. Obsidian is untouched. */
+.solace-dock.solace-dock--anchored[data-collection="room"] .solace-dock__composer textarea,
+.instrument-preview .solace-dock.solace-dock--anchored[data-collection="room"] .solace-dock__composer textarea {
+  color: var(--instrument-ink);
+}
+
+.solace-dock.solace-dock--anchored[data-collection="room"] .solace-dock__composer textarea::placeholder,
+.instrument-preview .solace-dock.solace-dock--anchored[data-collection="room"] .solace-dock__composer textarea::placeholder {
+  color: color-mix(in oklab, var(--instrument-ink) 55%, transparent);
+}
+
+.solace-dock.solace-dock--anchored[data-collection="room"][data-bar] .solace-dock__composer button {
+  color: var(--instrument-button-ink, var(--instrument-ink));
+}
+

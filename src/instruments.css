@@ -100,13 +100,13 @@ body:has(.solace-dock[data-collection="room"]),
   top: calc((0.72rem + var(--instrument-h)) / 2 - var(--instrument-lens) * 2.4 / 5.5);
   right: calc(var(--instrument-socket) + var(--instrument-cap) + 10px);
   bottom: calc((var(--instrument-h) - 0.72rem - var(--instrument-lens) * 2.4 / 2.75) / 2);
-  left: calc(0.75rem - (8px - var(--instrument-cap)) + 2.2rem);
+  left: calc(0.75rem - (8px - var(--instrument-cap)) + var(--instrument-lens) + 6px);
   border-radius: 0.45rem;
 }
 .instrument-preview[data-edge="left"] .instrument__bed,
 .solace-dock[data-edge="left"][data-collection="room"] .instrument__bed {
   left: calc(var(--instrument-socket) + var(--instrument-cap) + 10px);
-  right: calc(0.75rem - (8px - var(--instrument-cap)) + 2.2rem);
+  right: calc(0.75rem - (8px - var(--instrument-cap)) + var(--instrument-lens) + 6px);
 }
 .instrument__seat {
   top: calc(50% + 0.36rem - var(--instrument-socket) / 2);
@@ -234,6 +234,11 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
   left: auto;
 }
 
+.instrument-preview[data-edge="left"] .solace-launcher {
+  left: calc(15px + (var(--instrument-socket) - var(--instrument-lens)) / 2);
+  right: auto;
+}
+
 .instrument-preview[data-pose="parked"] .solace-dock { visibility: hidden; }
 .instrument-preview[data-pose="parked"] .solace-launcher {
   right: 1.25rem;
@@ -264,6 +269,14 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
   background: radial-gradient(circle at 50% 50%, #f4efe4 0 40%, #1a1917 41% 54%, #c6a15a 55% 64%, #6e5428 65%);
 }
 .instrument--folio .instrument__wall { background: #b7a78f; }
+.solace-dock[data-bar="folio"] {
+  --instrument-ink: #f4efe6;
+  --instrument-button-ink: #1a1917;
+}
+.solace-dock[data-bar="folio"] .solace-dock__composer button {
+  background: radial-gradient(circle at 50% 35%, #f7f1e6, #d9c7a4 68%);
+  box-shadow: inset 0 0 0 1px #b08a4e, inset 0 -2px 3px rgba(80, 50, 20, 0.25);
+}
 .solace-launcher[data-housing="folio"] {
   border-color: #c6a15a;
   background: radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.45), transparent 58%), #f3ecdf;
@@ -289,7 +302,14 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
   background: radial-gradient(circle at 50% 50%, #9eb4d0 0 36%, #071422 37% 58%, #c5d2e2 59% 68%, #5d6e84 69%);
 }
 .instrument--selene .instrument__wall { background: #243140; }
-.solace-dock[data-bar="selene"] { --instrument-ink: #e7eef8; }
+.solace-dock[data-bar="selene"] {
+  --instrument-ink: #e7eef8;
+  --instrument-button-ink: #101820;
+}
+.solace-dock[data-bar="selene"] .solace-dock__composer button {
+  background: radial-gradient(circle at 50% 35%, #e7eef8, #8ea0b5 70%);
+  box-shadow: inset 0 0 0 1px #c5d2e2;
+}
 .solace-launcher[data-housing="selene"] {
   border-color: #c5d2e2;
   background: radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.4), transparent 56%), #152033;
@@ -317,6 +337,10 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
 }
 .instrument--emberforge .instrument__wall { background: #1a1614; }
 .solace-dock[data-bar="emberforge"] { --instrument-ink: #f3e6d8; }
+.solace-dock[data-bar="emberforge"] .solace-dock__composer button {
+  background: radial-gradient(circle at 50% 35%, #6a4030, #1a120e 72%);
+  box-shadow: inset 0 0 0 1px #a56a3a;
+}
 .solace-launcher[data-housing="emberforge"] {
   border-color: #a56a3a;
   background: radial-gradient(circle at 50% 36%, rgba(255, 200, 140, 0.28), transparent 56%), #1a120e;
@@ -343,6 +367,10 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
 }
 .instrument--meridian .instrument__wall { background: #141824; }
 .solace-dock[data-bar="meridian"] { --instrument-ink: #f4efe2; }
+.solace-dock[data-bar="meridian"] .solace-dock__composer button {
+  background: radial-gradient(circle at 50% 35%, #2a3558, #12151f 72%);
+  box-shadow: inset 0 0 0 1px #cbb98a;
+}
 .solace-launcher[data-housing="meridian"] {
   border-color: #cbb98a;
   background: radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.28), transparent 56%), #161a28;
@@ -370,6 +398,14 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
   background: radial-gradient(circle at 50% 50%, #cfe6dc 0 38%, #123528 39% 56%, #c5ced2 57% 66%, #667278 67%);
 }
 .instrument--verdigris .instrument__wall { background: #8aa399; }
+.solace-dock[data-bar="verdigris"] {
+  --instrument-ink: #e7f6ef;
+  --instrument-button-ink: #10281f;
+}
+.solace-dock[data-bar="verdigris"] .solace-dock__composer button {
+  background: radial-gradient(circle at 50% 35%, #e7f3ee, #8fbfae 70%);
+  box-shadow: inset 0 0 0 1px #c5ced2;
+}
 .solace-launcher[data-housing="verdigris"] {
   border-color: #8aa399;
   background: radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.55), transparent 58%), #e7f3ee;
@@ -393,7 +429,14 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
   background: radial-gradient(circle at 50% 50%, #2a1a12 0 40%, #140e0b 41% 55%, #c47a52 56% 66%, #6a3e28 67%);
 }
 .instrument--artisan .instrument__wall { background: #3a2418; }
-.solace-dock[data-bar="artisan"] { --instrument-ink: #2a1c14; }
+.solace-dock[data-bar="artisan"] {
+  --instrument-ink: #2a1c14;
+  --instrument-button-ink: #2a1c14;
+}
+.solace-dock[data-bar="artisan"] .solace-dock__composer button {
+  background: radial-gradient(circle at 50% 35%, #ead8c6, #c4a88e 72%);
+  box-shadow: inset 0 0 0 1px #c47a52;
+}
 .solace-launcher[data-housing="artisan"] {
   border-color: #c47a52;
   background: radial-gradient(circle at 50% 36%, rgba(255, 220, 190, 0.3), transparent 56%), #2a1a12;
@@ -414,7 +457,14 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
   background: radial-gradient(circle at 50% 50%, #f7f2ff 0 34%, #6e6484 35% 48%, #f4eef8 49% 62%, #8d849c 63% 74%, #3a3450 75%);
 }
 .instrument--reverie .instrument__wall { background: #b7aec4; }
-.solace-dock[data-bar="reverie"] { --instrument-ink: #f6f1fb; }
+.solace-dock[data-bar="reverie"] {
+  --instrument-ink: #f6f1fb;
+  --instrument-button-ink: #2a2438;
+}
+.solace-dock[data-bar="reverie"] .solace-dock__composer button {
+  background: radial-gradient(circle at 50% 35%, #f7f2ff, #c9bfd4 72%);
+  box-shadow: inset 0 0 0 1px #8d849c;
+}
 .solace-launcher[data-housing="reverie"] {
   border-color: #d9d0e6;
   background: radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.7), transparent 55%), #ece6f4;
@@ -440,6 +490,10 @@ body:has(.solace-dock[data-live="true"][data-collection="room"][data-edge="left"
 }
 .instrument--liminal .instrument__wall { background: #2a2724; }
 .solace-dock[data-bar="liminal"] { --instrument-ink: #f4efe6; }
+.solace-dock[data-bar="liminal"] .solace-dock__composer button {
+  background: radial-gradient(circle at 50% 35%, #2a2724, #0c0b0a 72%);
+  box-shadow: inset 0 0 0 1px #cbb98a;
+}
 .solace-launcher[data-housing="liminal"] {
   border-color: #cbb98a;
   background: radial-gradient(circle at 50% 36%, rgba(255, 244, 220, 0.25), transparent 56%), #161411;
