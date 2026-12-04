@@ -111,6 +111,32 @@ export function placePanel(input: {
   return { left, top, width, placement: inside ? "overlay" : "inward", bubble };
 }
 
+/** The open window keeps its resting height, sits on the viewport floor, and spans the screen. */
+export function fullWidthRest(input: {
+  viewport: { width: number; height: number };
+  topInset: number;
+  height: number;
+  edge: AnchorEdge;
+  anchor: { width: number; height: number };
+}) {
+  const width = Math.max(0, input.viewport.width);
+  const limit = Math.max(0, input.viewport.height - Math.max(0, input.topInset));
+  const height = Math.min(Math.max(0, input.height), limit);
+  const top = input.viewport.height - height;
+  const left = 0;
+  return {
+    left,
+    top,
+    width,
+    height,
+    placement: "overlay" as const,
+    bubble: {
+      x: input.edge === "right" ? left + width - input.anchor.width : left,
+      y: top + height - input.anchor.height,
+    },
+  };
+}
+
 /** Keep the bubble where it is. The window grows inward from it and shrinks before the bubble is moved. */
 export function placeFromAnchor(input: {
   anchor: { x: number; y: number; width: number; height: number; edge: AnchorEdge };

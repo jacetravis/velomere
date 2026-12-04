@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useRouterState } from "@tanstack/react-router";
-import { ChevronUp, Lock, Mic, Send, Square } from "lucide-react";
+import { ChevronUp, Copy, Lock, Mic, Send, Square, Volume2 } from "lucide-react";
 import { ObsidianHousing } from "@/components/obsidian-housing";
 import { InstrumentHousing } from "@/components/instrument-housing";
 import { deviceVars, flushMountedLeft, renderedLensBox, socketOnScreen } from "@/lib/solace/projection";
@@ -19,7 +19,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { flushAccountLibrary, useLibraryReady } from "@/lib/journal/sync";
 import { atmospherePrefs, type AtmospherePrefs } from "@/lib/solace/atmosphere";
 import { commitReply, proposeEdit, proposeRegen, validReply } from "@/lib/solace/conversation";
-import { DEFAULT_ANCHOR, dragExceeded, nudgeAnchor, parseAnchor, placeAnchor, placeFromAnchor, placePanel, preferenceFromPoint, type AnchorPreference } from "@/lib/solace/anchor";
+import { DEFAULT_ANCHOR, dragExceeded, fullWidthRest, nudgeAnchor, parseAnchor, placeAnchor, placeFromAnchor, placePanel, preferenceFromPoint, type AnchorPreference } from "@/lib/solace/anchor";
 import { BAR_STYLE_DEFAULT, borderTransparency, classifySendFailure, conversationReady, HISTORY_IDLE_TRANSPARENCY_DEFAULT, HISTORY_TRANSPARENCY_DEFAULT, historyOpacity, idlePopoutHeight, idlePopoutWidth, initialDockSpan, markInterrupted, POPOUT_EDGE_LEFT_DEFAULT, POPOUT_EDGE_RIGHT_DEFAULT, POPOUT_HEIGHT_DEFAULT, POPOUT_PREFS_EVENT, prepareOutgoing, readPopoutPrefs, recoverFailedDraft, resolvePopoutHeight, resolvePopoutWidth, runGuardedDispatch, safeReturnPath, sameDispatch, shouldFollowTranscript, type BarStyle, type DockSpan } from "@/lib/solace/continuity";
 import { resolveInstrument, type InstrumentId } from "@/lib/solace/instruments";
 import { ConversationRuntime } from "@/lib/solace/runtime";
@@ -161,6 +161,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const [roomTheme, setRoomTheme] = useState<ThemeId>(DEFAULT_THEME);
   const [anchorPref, setAnchorPref] = useState<AnchorPreference>(DEFAULT_ANCHOR);
   const [positionLocked, setPositionLocked] = useState(false);
+  const [fullWidth, setFullWidth] = useState(false);
   const [handsFree, setHandsFree] = useState(false);
   const [dragPoint, setDragPoint] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -185,6 +186,8 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   authSessionRef.current = authSessionId;
   const dragRef = useRef<{ id: number; x: number; y: number; ox: number; oy: number; moved: boolean; point: { x: number; y: number } | null } | null>(null);
   const suppressClick = useRef(false);
+  const bubbleSendArm = useRef<number | null>(null);
+  const sentFromBubble = useRef(false);
   const justDragged = useRef(false);
   const holdTimer = useRef(0);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -321,6 +324,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     try {
       setAnchorPref(parseAnchor(JSON.parse(window.localStorage.getItem("solace-anchor") || "null")));
       setPositionLocked(window.localStorage.getItem("solace-anchor-lock") === "on");
+      setFullWidth(window.localStorage.getItem("solace-dock-full") === "on");
     } catch {
       setAnchorPref(DEFAULT_ANCHOR);
     }
@@ -856,7 +860,8 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
       undoRef.current = original;
       undoOwner.current = { accountId: accountRef.current, conversationId: bound.conversationId };
       setCanUndo(true);
-      setMessages(commitReply(proposed, replyText, crypto.randomUUID()));
+      const replyKey = crypto.randomUUID();
+      setMessages(commitReply(proposed, replyText, replyKey));
       return "commit" as const;
     } catch {
       const outcome = settleFailure(ticket, bound);
@@ -1060,6 +1065,15 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const rememberFullWidth = (on: boolean) => {
+    setFullWidth(on);
+    try {
+      window.localStorage.setItem("solace-dock-full", on ? "on" : "off");
+    } catch {
+      /* The width is a preference. Losing it returns the resting window to the corner. */
+    }
+  };
+
   const anchorSize = { width: 44, height: 44 };
   const restingBottom = 56;
   const keyboardShown = keyboardCovered > 160;
@@ -1110,6 +1124,16 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     insets: { top: anchorInsets.top, bottom: anchorInsets.bottom, left: edgeLeft, right: edgeRight },
     panel: { width: dockWidth, height: Math.min(dockHeight, Math.max(anchorSize.height, anchorAt.y + anchorSize.height - metrics.menu)) },
   });
+  const restingWide = fullWidth && !typing;
+  const wide = restingWide
+    ? fullWidthRest({
+        viewport: { width: metrics.width, height: metrics.height },
+        topInset: metrics.menu,
+        height: dockHeight,
+        edge: liveEdge,
+        anchor: anchorSize,
+      })
+    : null;
   const flushTop = Math.max(metrics.menu, lockBottom - fittedHeight);
   const seatedBubble = {
     x: liveEdge === "right" ? placed.left + placed.width - anchorSize.width : placed.left,
@@ -1131,12 +1155,14 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     left: seatedPanel.left + seatedShift,
     bubble: { ...seatedPanel.bubble, x: seatedPanel.bubble.x + seatedShift },
   };
-  const panelAt = floatPlace
-    ? floatedOpen
-    : typing
-      ? seatedOpen
-      : placed;
-  const liveHeight = floatPlace ? floated.height : fittedHeight;
+  const panelAt = wide
+    ? wide
+    : floatPlace
+      ? floatedOpen
+      : typing
+        ? seatedOpen
+        : placed;
+  const liveHeight = wide ? wide.height : floatPlace ? floated.height : fittedHeight;
 
   const seated = conversationReady({
     pending: isPending || !authSessionId,
@@ -1184,6 +1210,20 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     setTyping(false);
     setPanel(false);
     window.requestAnimationFrame(() => launcherRef.current?.focus());
+  };
+
+  const holdComposer = () => {
+    window.clearTimeout(typingTimer.current);
+    composerFocused.current = true;
+    setTyping(true);
+    const box = boxRef.current;
+    box?.focus({ preventScroll: true });
+    window.setTimeout(() => {
+      window.clearTimeout(typingTimer.current);
+      composerFocused.current = true;
+      setTyping(true);
+      box?.focus({ preventScroll: true });
+    }, 40);
   };
 
   const openPanel = () => {
@@ -1250,7 +1290,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const shownBubble = !dockOpen
     ? anchorAt
     : floatPlace
-      ? renderedLensBox({ panel: floatedOpen, edge: liveEdge, anchor: anchorSize })
+      ? renderedLensBox({ panel: wide ?? floatedOpen, edge: liveEdge, anchor: anchorSize })
       : panelAt.bubble;
   const socketRim = socketOnScreen({ x: shownBubble.x, y: shownBubble.y, size: anchorSize.width });
   const unsaved = threadNeedsSave(messages, journalId);
@@ -1297,10 +1337,11 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     typing,
     noteComposer: (focused) => {
       window.clearTimeout(typingTimer.current);
-      if (focused) {
+      if (focused || bubbleSendArm.current !== null || sentFromBubble.current) {
         composerFocused.current = true;
         setTyping(true);
         setDimmed(false);
+        if (!focused) boxRef.current?.focus({ preventScroll: true });
         return;
       }
       typingTimer.current = window.setTimeout(() => {
@@ -1361,7 +1402,18 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             event.stopPropagation();
             rememberAnchor(next);
           }}
+          onMouseDown={(event) => {
+            if (event.button !== 0 || !draft.trim() || !panel || !typing) return;
+            event.preventDefault();
+          }}
           onPointerDown={(event) => {
+            if (event.button === 0 && draft.trim() && panel && typing) {
+              event.preventDefault();
+              bubbleSendArm.current = event.pointerId;
+              holdComposer();
+              return;
+            }
+            bubbleSendArm.current = null;
             if (typing && keyboardShown || event.button !== 0) return;
             suppressClick.current = false;
             const node = event.currentTarget;
@@ -1404,6 +1456,14 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             setDragPoint(point);
           }}
           onPointerUp={(event) => {
+            if (bubbleSendArm.current === event.pointerId) {
+              bubbleSendArm.current = null;
+              sentFromBubble.current = true;
+              holdComposer();
+              void send();
+              window.setTimeout(() => { sentFromBubble.current = false; }, 0);
+              return;
+            }
             const drag = dragRef.current;
             window.clearTimeout(holdTimer.current);
             if (!drag || drag.id !== event.pointerId) return;
@@ -1430,6 +1490,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             setDragPoint(null);
           }}
           onPointerCancel={(event) => {
+            if (bubbleSendArm.current === event.pointerId) bubbleSendArm.current = null;
             const drag = dragRef.current;
             window.clearTimeout(holdTimer.current);
             if (!drag || drag.id !== event.pointerId) return;
@@ -1457,7 +1518,13 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
               suppressClick.current = false;
               return;
             }
+            if (sentFromBubble.current) {
+              sentFromBubble.current = false;
+              holdComposer();
+              return;
+            }
             if (draft.trim() && panel && typing) {
+              holdComposer();
               void send();
               return;
             }
@@ -1507,6 +1574,12 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); setFocusMode((mode) => (mode === "table" ? "chat" : "table")); }}>{focusMode === "table" ? "Read the conversation" : "Interact with the Table"}</button>
           <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); rememberReadingContext(user?.id ?? null, !readingShared); }}>{readingShared ? "Stop sharing the table" : "Share face-up cards"}</button>
           <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); setDockSpan(dockSpan === "conversation" ? "compact" : "conversation"); }}>{dockSpan === "conversation" ? "Make compact" : "Make taller"}</button>
+          {!typing ? (
+            <label className="flex items-center justify-between gap-3">
+              Full width
+              <Switch checked={fullWidth} aria-label="Full width chat" onCheckedChange={rememberFullWidth} />
+            </label>
+          ) : null}
           <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); setDockSpan(dockSpan === "voice" ? "compact" : "voice"); }}>{dockSpan === "voice" ? "Show transcript" : "Voice only"}</button>
           <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); expand(); }}>Expand</button>
           <label className="flex items-center justify-between gap-3">
@@ -1529,6 +1602,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           data-focus={focusMode}
           data-typing={typing ? "true" : "false"}
           data-pose={typing ? "housed" : "float"}
+          data-span={wide ? "screen" : undefined}
           data-live="true"
           data-dragging={dragging ? "true" : "false"}
           data-locked={typing ? (keyboardShown ? "true" : "ease") : "false"}
@@ -1908,38 +1982,86 @@ export function SolaceStage({ variant, voice = false }: { variant: "page" | "doc
       {messages.length === 0 && !sending ? <p className="solace-dock__threshold text-sm leading-relaxed text-muted">The threshold is open. Ask, or set down what is on your mind.</p> : null}
       {messages.map((turn) => {
         const open = menuId === turn.id;
+        const keyboardView = variant === "dock" && typing;
+        const showIcons = open && keyboardView;
+        const copyTurn = () => {
+          const value = turn.content.trim();
+          if (!value || !navigator.clipboard?.writeText) {
+            toast("Couldn’t copy that");
+            return;
+          }
+          void navigator.clipboard.writeText(value).then(() => toast("Copied")).catch(() => toast("Couldn’t copy that"));
+        };
         return (
-          <div key={turn.id} className={cn("flex flex-col", turn.role === "user" ? "items-end" : "items-start")}>
-            <div
-              role="button"
-              tabIndex={0}
-              aria-expanded={open}
-              className={cn(
-                "text-left",
-                variant === "dock" ? "max-w-[92%] rounded-xl px-2.5 py-1.5 text-sm leading-snug" : "max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed",
-                turn.role === "user" ? "solace-bubble solace-bubble--user whitespace-pre-wrap bg-fg text-bg" : "solace-bubble solace-bubble--solace bg-surface text-fg shadow-border",
-              )}
-              onPointerDown={(event) => {
-                press.current = { y: event.clientY, moved: false };
-              }}
-              onPointerMove={(event) => {
-                if (Math.abs(event.clientY - press.current.y) > 8) press.current.moved = true;
-              }}
-              onClick={() => {
-                if (press.current.moved || sending) return;
-                setMenuId(open ? null : turn.id);
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                if (!sending) setMenuId(open ? null : turn.id);
-              }}
-            >
-              {variant !== "dock" && turn.role === "assistant" ? <p className="mb-1 font-display text-base tracking-tight">Solace</p> : null}
-              {turn.role === "assistant" ? <SolaceMarkdown text={turn.content} /> : turn.content}
-              {turn.state === "interrupted" ? <span className="mt-1 block text-xs opacity-80">Not sent. You can retry it.</span> : null}
+          <div key={turn.id} className={cn("flex w-full flex-col", turn.role === "user" ? "items-end" : "items-start")}>
+            <div className={cn("flex max-w-full items-end gap-1", turn.role === "user" ? "flex-row-reverse" : "flex-row")}>
+              <div
+                role="button"
+                tabIndex={0}
+                aria-expanded={open}
+                className={cn(
+                  "text-left",
+                  variant === "dock"
+                    ? showIcons
+                      ? turn.role === "assistant" ? "max-w-[calc(100%-6.75rem)] rounded-xl px-2.5 py-1.5 text-sm leading-snug" : "max-w-[calc(100%-3.25rem)] rounded-xl px-2.5 py-1.5 text-sm leading-snug"
+                      : "max-w-[92%] rounded-xl px-2.5 py-1.5 text-sm leading-snug"
+                    : "max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed",
+                  turn.role === "user" ? "solace-bubble solace-bubble--user whitespace-pre-wrap bg-fg text-bg" : "solace-bubble solace-bubble--solace bg-surface text-fg shadow-border",
+                )}
+                onPointerDown={(event) => {
+                  press.current = { y: event.clientY, moved: false };
+                  if (keyboardView) event.preventDefault();
+                }}
+                onPointerMove={(event) => {
+                  if (Math.abs(event.clientY - press.current.y) > 8) press.current.moved = true;
+                }}
+                onClick={() => {
+                  if (press.current.moved || sending) return;
+                  setMenuId(open ? null : turn.id);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" && event.key !== " ") return;
+                  event.preventDefault();
+                  if (!sending) setMenuId(open ? null : turn.id);
+                }}
+              >
+                {variant !== "dock" && turn.role === "assistant" ? <p className="mb-1 font-display text-base tracking-tight">Solace</p> : null}
+                {turn.role === "assistant" ? <SolaceMarkdown text={turn.content} /> : turn.content}
+                {turn.state === "interrupted" ? <span className="mt-1 block text-xs opacity-80">Not sent. You can retry it.</span> : null}
+              </div>
+              {showIcons ? (
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    className="inline-flex size-11 items-center justify-center rounded-full border border-border text-fg/80"
+                    aria-label="Copy"
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }}
+                    onClick={copyTurn}
+                  >
+                    <Copy className="size-4" />
+                  </button>
+                  {turn.role === "assistant" ? (
+                    <button
+                      type="button"
+                      className="inline-flex size-11 items-center justify-center rounded-full border border-border text-fg/80 disabled:opacity-40"
+                      aria-label="Read aloud"
+                      disabled={!canSpeakAloud()}
+                      onPointerDown={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }}
+                      onClick={() => readAloud(turn.content)}
+                    >
+                      <Volume2 className="size-4" />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
-            {open ? (
+            {open && !keyboardView ? (
               <div className="mt-1 flex flex-wrap gap-2">
                 {turn.role === "user" ? (
                   <>

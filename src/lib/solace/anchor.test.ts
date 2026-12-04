@@ -9,6 +9,7 @@ import {
   placeFromAnchor,
   placePanel,
   preferenceFromPoint,
+  fullWidthRest,
 } from "./anchor.ts";
 
 const viewport = { width: 390, height: 800 };
@@ -117,6 +118,32 @@ test("a panel narrower than 160px stays inside the requested side gaps", () => {
   });
   assert.ok(placed.left >= 14);
   assert.ok(placed.left + placed.width <= 120 - 19);
+});
+
+test("a resting full-width window locks to the floor and keeps the lens on its edge", () => {
+  const right = fullWidthRest({
+    viewport: { width: 390, height: 800 },
+    topInset: 48,
+    height: 255,
+    edge: "right",
+    anchor: { width: 44, height: 44 },
+  });
+  assert.equal(right.left, 0);
+  assert.equal(right.width, 390);
+  assert.equal(right.top + right.height, 800);
+  assert.equal(right.height, 255);
+  assert.deepEqual(right.bubble, { x: 346, y: 756 });
+  const left = fullWidthRest({
+    viewport: { width: 390, height: 800 },
+    topInset: 48,
+    height: 900,
+    edge: "left",
+    anchor: { width: 44, height: 44 },
+  });
+  assert.equal(left.height, 752);
+  assert.equal(left.top, 48);
+  assert.equal(left.bubble.x, 0);
+  assert.equal(left.bubble.y, left.top + left.height - 44);
 });
 
 test("opening beside the bubble does not move it, on either edge", () => {
