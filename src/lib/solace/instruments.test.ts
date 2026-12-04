@@ -44,7 +44,9 @@ test("selene is one elliptical body with a concentric silver collet", () => {
   const folioWall = css.slice(css.indexOf(".instrument--folio .instrument__wall"), css.indexOf(".solace-dock[data-bar=\"folio\"]"));
   assert.ok(selene.length > 0, "selene block missing");
   assert.match(selene, /\.instrument--selene \.instrument__wall \{[^}]*width: 0;/s);
-  assert.match(selene, /radial-gradient\(circle at 50% 50%/);
+  assert.match(selene, /radial-gradient\(circle closest-side at 50% 50%/);
+  assert.match(selene, /transparent 87\.62%/);
+  assert.doesNotMatch(selene, /instrument__seat::after|mask-image/);
   assert.doesNotMatch(selene, /instrument--folio|obsidian|50% 46%/);
   assert.match(folioWall, /width: 0/);
   assert.match(css, /\.instrument--folio \{[^}]*--folio-contour: 1\.1rem;/s);

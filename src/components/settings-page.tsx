@@ -15,7 +15,7 @@ import { ArchiveSettings } from "@/components/archive-settings";
 import { ArtPreferences } from "@/components/art-preferences";
 import { FilePicker } from "@/components/file-picker";
 import { TestBench } from "@/components/velomere-bench";
-import { observationsEnabled, readingContextEnabled, rememberObservations, rememberReadingContext, rememberResonanceLookup, rememberSuggestions, resonanceLookupEnabled, suggestionsEnabled } from "@/lib/solace/capabilities";
+import { observationsEnabled, readingContextEnabled, referenceCardsEnabled, rememberObservations, rememberReadingContext, rememberReferenceCards, rememberResonanceLookup, rememberSuggestions, resonanceLookupEnabled, suggestionsEnabled } from "@/lib/solace/capabilities";
 import {
   HISTORY_IDLE_TRANSPARENCY_DEFAULT,
   HISTORY_IDLE_TRANSPARENCY_KEY,
@@ -869,14 +869,23 @@ function PopoutShape() {
 function ReadingContext() {
   const { user } = useCurrentUserState();
   const accountId = user?.id ?? null;
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const bump = () => setRevision((value) => value + 1);
+    window.addEventListener("solace-reading-context", bump);
+    return () => window.removeEventListener("solace-reading-context", bump);
+  }, []);
   const saved = readingContextEnabled(accountId);
   const lookupSaved = resonanceLookupEnabled(accountId);
   const observationsSaved = observationsEnabled(accountId);
   const suggestionsSaved = suggestionsEnabled(accountId);
+  const referenceSaved = referenceCardsEnabled(accountId);
+  void revision;
   const [enabled, setEnabled] = useDraftValue(`reading-context:${accountId ?? "none"}`, saved, (on) => rememberReadingContext(accountId, on));
   const [lookup, setLookup] = useDraftValue(`resonance-lookup:${accountId ?? "none"}`, lookupSaved, (on) => rememberResonanceLookup(accountId, on));
   const [observations, setObservations] = useDraftValue(`observations:${accountId ?? "none"}`, observationsSaved, (on) => rememberObservations(accountId, on));
   const [suggestions, setSuggestions] = useDraftValue(`suggestions:${accountId ?? "none"}`, suggestionsSaved, (on) => rememberSuggestions(accountId, on));
+  const [references, setReferences] = useDraftValue(`reference-cards:${accountId ?? "none"}`, referenceSaved, (on) => rememberReferenceCards(accountId, on));
   return (
     <div className="grid gap-4 border-t border-border pt-4">
       <div className="flex items-center justify-between gap-3">
@@ -921,6 +930,17 @@ function ReadingContext() {
           id="solace-suggestions"
           checked={suggestions}
           onCheckedChange={setSuggestions}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <Label htmlFor="solace-reference-cards" className="text-sm text-fg">Let Solace show reference cards</Label>
+          <p className="mt-1 text-xs text-subtle">Off until you turn it on. During a chat, Solace may set one small read-only card from an installed deck on the table. It is not a draw. This also needs Look across installed decks. Face-up sharing and journals stay their own choices.</p>
+        </div>
+        <Switch
+          id="solace-reference-cards"
+          checked={references}
+          onCheckedChange={setReferences}
         />
       </div>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { getAiConsent, setAiConsent } from "@/lib/ai/api";
 import {
   EMPTY_CONSENT,
@@ -22,8 +22,10 @@ import {
   subscribeAi,
 } from "@/lib/ai/boundary";
 import type { AiChoice, BackupChoice, ConsentRecord } from "@/lib/ai/consent";
+import { isDeveloperEmail } from "@/lib/auth/developer";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useLibraryPhase, useLibraryReady } from "@/lib/journal/sync";
+import { seedDeveloperAiDefaults } from "@/lib/solace/capabilities";
 import { stopSpeaking } from "@/lib/solace/speech";
 
 onBoundaryHalt(() => stopSpeaking());
@@ -178,8 +180,14 @@ export async function retryConsentSave(load: () => Promise<ConsentRecord | null>
 export function AiConsentSync() {
   const { user, isPending } = useCurrentUserState();
   const userId = user?.id ?? null;
+  const email = user?.primaryEmail ?? null;
   const ready = useLibraryReady(userId);
   const phase = useLibraryPhase();
+
+  useLayoutEffect(() => {
+    if (!userId) return;
+    if (seedDeveloperAiDefaults(userId, email)) window.dispatchEvent(new Event("solace-reading-context"));
+  }, [userId, email]);
 
   useEffect(() => {
     beginConsentSession(userId);
@@ -202,6 +210,20 @@ export function AiConsentSync() {
         const deferred = typeof sessionStorage !== "undefined" && sessionStorage.getItem(deferKey(userId)) === "1";
         const revoke = locallyRevoked(userId);
         if (!record) {
+          if (isDeveloperEmail(email) && !revoke) {
+            replaceHeld({ userId, status: "waiting", record: null, persist: "saved", error: "", deferred: false });
+            void commitAiChoice({
+              state: "enabled",
+              expectedRevision: 0,
+              setupComplete: true,
+              backupChoice: "skipped",
+              expectedAccount: userId,
+            }).catch(() => {
+              if (aiSnapshot().userId !== userId) return;
+              replaceHeld({ userId, status: "unchosen", record: null, persist: "saved", error: "", deferred });
+            });
+            return;
+          }
           replaceHeld({ userId, status: "unchosen", record: null, persist: revoke ? "pending" : "saved", error: "", deferred });
           if (revoke) void commitAiChoice({ state: "disabled", expectedRevision: 0, expectedAccount: userId }).catch(() => undefined);
           return;
@@ -228,7 +250,7 @@ export function AiConsentSync() {
     return () => {
       cancel = true;
     };
-  }, [userId, isPending, ready, phase]);
+  }, [userId, email, isPending, ready, phase]);
 
   useEffect(() => {
     if (!userId) return;

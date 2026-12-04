@@ -1,0 +1,329 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { X } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { ExternalLink } from "@/components/external-link";
+import { MeaningText } from "@/components/meaning-text";
+import { cardImageSrc, placedArtStyle, TarotCardFace } from "@/components/tarot-card";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useAiEnabled } from "@/lib/ai/client";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { listCards } from "@/lib/cards/server";
+import { useJournal } from "@/lib/journal/store";
+import { referenceCardsEnabled, resonanceLookupEnabled } from "@/lib/solace/capabilities";
+import type { PublicJournalSource } from "@/lib/solace/reference-card";
+import {
+  bindReferenceAccount,
+  bindReferenceConversation,
+  clearReference,
+  closeReferenceDetail,
+  dismissReference,
+  openReferenceDetail,
+  peekReference,
+  subscribeReference,
+  type ReferenceOffer,
+} from "@/lib/solace/reference-surface";
+import { journalAccess } from "@/lib/solace/speech";
+import { useSolace } from "@/lib/solace/store";
+
+type Offer = ReferenceOffer;
+
+const JOURNAL_LABEL = {
+  card: "Card Journal",
+  dream: "Dream Journal",
+  ritual: "Ritual Journal",
+  solace: "Solace Journal",
+} as const;
+
+type InstalledCard = {
+  name: string;
+  suit: string;
+  rank: string;
+  keywords: string;
+  upright: string;
+  reversed: string;
+  imageUrl: string | null;
+  imageScale?: number;
+  imageScaleX?: number | null;
+  imageX?: number;
+  imageY?: number;
+  learnUrl: string | null;
+};
+
+function InstalledFace({ card }: { card: InstalledCard | null }) {
+  if (card?.imageUrl) {
+    return (
+      <img
+        src={cardImageSrc(card.imageUrl)}
+        alt=""
+        draggable={false}
+        className="h-full w-full object-contain"
+        style={placedArtStyle(card.imageScale ?? 100, card.imageX ?? 0, card.imageY ?? 0, card.imageScaleX)}
+      />
+    );
+  }
+  if (card) return <TarotCardFace card={card} />;
+  return null;
+}
+
+export function SolaceReferenceLayer() {
+  const { user } = useCurrentUserState();
+  const ai = useAiEnabled();
+  const navigate = useNavigate();
+  const surface = useSyncExternalStore(subscribeReference, peekReference, peekReference);
+  const conversationId = useSolace((state) => state.conversationId);
+  const messages = useSolace((state) => state.messages);
+  const [viewing, setViewing] = useState<Offer | null>(null);
+  const [keyboard, setKeyboard] = useState(false);
+  const [perm, setPerm] = useState(0);
+  const accountId = user?.id ?? null;
+
+  useEffect(() => {
+    bindReferenceAccount(accountId);
+  }, [accountId]);
+  useEffect(() => {
+    bindReferenceConversation(conversationId || null);
+  }, [conversationId]);
+  useEffect(() => {
+    const bump = () => setPerm((value) => value + 1);
+    window.addEventListener("solace-reading-context", bump);
+    return () => window.removeEventListener("solace-reading-context", bump);
+  }, []);
+  useEffect(() => {
+    if (!ai || !referenceCardsEnabled(accountId) || !resonanceLookupEnabled(accountId)) clearReference();
+  }, [ai, accountId, perm]);
+  useEffect(() => {
+    const shown = peekReference().shown;
+    if (shown && !messages.some((turn) => turn.id === shown.replyKey)) clearReference();
+  }, [messages]);
+  useEffect(() => {
+    const update = () => {
+      const viewport = window.visualViewport;
+      const covered = viewport ? window.innerHeight - viewport.height - viewport.offsetTop : 0;
+      setKeyboard(covered > 160);
+    };
+    update();
+    window.visualViewport?.addEventListener("resize", update);
+    window.visualViewport?.addEventListener("scroll", update);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", update);
+      window.visualViewport?.removeEventListener("scroll", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!surface.shown) setViewing(null);
+  }, [surface.shown]);
+
+  const shown = surface.shown;
+  const deckId = Number(viewing?.deckId ?? shown?.deckId ?? "");
+  const cardQuery = useQuery({
+    queryKey: ["cards", "reference", deckId],
+    queryFn: () => listCards({ data: { deckId } }),
+    enabled: user !== null && Number.isFinite(deckId) && deckId > 0 && Boolean(shown || viewing),
+  });
+  const cardFor = (offer: Offer | null) => cardQuery.data?.find((card) => String(card.id) === offer?.cardId) ?? null;
+  useEffect(() => {
+    if (!shown || !cardQuery.isSuccess) return;
+    if (!cardQuery.data?.some((card) => String(card.id) === shown.cardId)) clearReference();
+  }, [shown, cardQuery.isSuccess, cardQuery.data]);
+  const art = cardFor(shown);
+  const open = () => {
+    if (!shown) return;
+    setViewing(shown);
+    openReferenceDetail();
+  };
+  const close = () => {
+    setViewing(null);
+    closeReferenceDetail();
+  };
+  const thumb = shown && !keyboard && typeof document !== "undefined"
+    ? createPortal(
+        <div
+          className="pointer-events-none fixed z-20 flex justify-end"
+          style={{ top: "calc(env(safe-area-inset-top, 0px) + 6.5rem)", right: "max(0.75rem, env(safe-area-inset-right))" }}
+        >
+          <div className="pointer-events-auto w-[7.5rem]">
+            <div className="relative ml-auto w-[4.5rem]">
+              <button
+                type="button"
+                className="block w-full overflow-hidden rounded-md shadow-card"
+                style={{ opacity: 0.68 }}
+                aria-label={`Solace reference, ${shown.cardName}, ${shown.deckName}. Not drawn. Open the card.`}
+                onClick={open}
+              >
+                <span className="relative block aspect-[2/3] overflow-hidden bg-[#f7f3ea]">
+                  <InstalledFace card={art} />
+                </span>
+              </button>
+              <button
+                type="button"
+                className="absolute -top-2 -right-2 flex size-11 items-center justify-center"
+                aria-label="Dismiss reference"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setViewing(null);
+                  dismissReference();
+                }}
+              >
+                <span className="grid size-6 place-items-center rounded-full bg-bg/90 text-fg shadow-card">
+                  <X className="size-4" />
+                </span>
+              </button>
+            </div>
+            <div className="mt-1 rounded bg-bg/80 px-1 py-0.5 text-right">
+              <p className="text-[10px] leading-tight text-fg">Solace reference</p>
+              <p className="text-[10px] leading-tight text-fg">{shown.cardName}</p>
+              <p className="text-[10px] leading-tight text-subtle">{shown.deckName}</p>
+            </div>
+            <p className="sr-only">Not drawn. This card is not on the table.</p>
+          </div>
+        </div>,
+        document.body,
+      )
+    : null;
+
+  return (
+    <>
+      {thumb}
+      <ReferenceDetail
+        offer={viewing}
+        card={cardFor(viewing)}
+        pending={cardQuery.isPending}
+        onClose={close}
+        onDismiss={() => {
+          setViewing(null);
+          dismissReference();
+        }}
+        onJournal={(source) => {
+          const search = source.category === "card"
+            ? { reading: source.entryId }
+            : source.category === "dream"
+              ? { dream: source.entryId }
+              : source.category === "ritual"
+                ? { ritual: source.entryId }
+                : { chat: source.entryId };
+          void navigate({ to: "/journal", search });
+        }}
+      />
+    </>
+  );
+}
+
+function ReferenceDetail({
+  offer,
+  card,
+  pending,
+  onClose,
+  onDismiss,
+  onJournal,
+}: {
+  offer: Offer | null;
+  card: InstalledCard | null;
+  pending: boolean;
+  onClose: () => void;
+  onDismiss: () => void;
+  onJournal: (source: PublicJournalSource) => void;
+}) {
+  const readings = useJournal((state) => state.readings);
+  const dreams = useJournal((state) => state.dreams);
+  const rituals = useJournal((state) => state.rituals);
+  const conversations = useJournal((state) => state.conversations);
+  return (
+    <Dialog open={offer !== null} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{card?.name || offer?.cardName}</DialogTitle>
+          <DialogDescription>
+            {offer?.deckName ? `${offer.deckName}. ` : ""}Solace reference. Not drawn, and not a position in this reading.
+          </DialogDescription>
+        </DialogHeader>
+        {card ? (
+          <div className="relative mx-auto aspect-[2/3] w-full max-w-[16rem] overflow-hidden rounded-md bg-[#f7f3ea]">
+            <InstalledFace card={card} />
+          </div>
+        ) : pending ? (
+          <p className="text-sm text-subtle">Looking up that installed card.</p>
+        ) : (
+          <p className="text-sm text-subtle">That installed card is not available to show.</p>
+        )}
+        {card?.keywords ? <p className="text-sm leading-relaxed text-muted">{card.keywords}</p> : null}
+        {card?.upright ? (
+          <div>
+            <p className="text-xs tracking-[0.16em] text-subtle uppercase">Upright</p>
+            <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={card.upright} />
+          </div>
+        ) : null}
+        {card?.reversed ? (
+          <div>
+            <p className="text-xs tracking-[0.16em] text-subtle uppercase">Reversed</p>
+            <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={card.reversed} />
+          </div>
+        ) : null}
+        {card?.learnUrl ? <ExternalLink href={card.learnUrl} className="text-sm">More about this card</ExternalLink> : null}
+        <div>
+          <p className="text-xs tracking-[0.16em] text-subtle uppercase">From your library</p>
+          <ul className="mt-2 grid gap-2 text-sm">
+            <li>
+              {offer?.cardName} · {offer?.deckName} · {offer?.grounding === "located-after" ? "Located in your deck after this reply" : "Installed card text supplied for this reply"}
+            </li>
+            {offer?.sources.filter((source): source is PublicJournalSource => source.kind === "journal").map((source) => {
+              const live = liveJournal(source, { readings, dreams, rituals, conversations });
+              return (
+                <li key={`${source.category}:${source.entryId}`}>
+                  {live ? (
+                    <button type="button" className="text-left underline underline-offset-2" onClick={() => onJournal(source)}>
+                      Journal: {live.title}{live.when ? ` · ${live.when}` : ""} · cited from your {JOURNAL_LABEL[source.category]}
+                    </button>
+                  ) : (
+                    <span>Journal source unavailable</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose}>Close</Button>
+          <Button type="button" variant="secondary" onClick={onDismiss}>Dismiss reference</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function liveJournal(
+  source: PublicJournalSource,
+  library: {
+    readings: { id: string; cardName?: string; spreadName?: string; pulledAt?: string }[];
+    dreams: { id: string; title?: string; dreamedOn?: string }[];
+    rituals: { id: string; title?: string; heldOn?: string }[];
+    conversations: { id: string; savedAt?: string; updatedAt?: string }[];
+  },
+) {
+  const access = journalAccess();
+  if (!access[source.category]) return null;
+  if (source.category === "card") {
+    const found = library.readings.find((entry) => entry.id === source.entryId);
+    if (!found) return null;
+    return { title: found.cardName || found.spreadName || "A reading", when: found.pulledAt || "" };
+  }
+  if (source.category === "dream") {
+    const found = library.dreams.find((entry) => entry.id === source.entryId);
+    if (!found) return null;
+    return { title: found.title || "A dream", when: found.dreamedOn || "" };
+  }
+  if (source.category === "ritual") {
+    const found = library.rituals.find((entry) => entry.id === source.entryId);
+    if (!found) return null;
+    return { title: found.title || "A ritual", when: found.heldOn || "" };
+  }
+  const found = library.conversations.find((entry) => entry.id === source.entryId);
+  if (!found) return null;
+  return { title: "Saved conversation", when: found.updatedAt || found.savedAt || "" };
+}

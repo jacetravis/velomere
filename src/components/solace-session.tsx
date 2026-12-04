@@ -25,8 +25,10 @@ import { resolveInstrument, type InstrumentId } from "@/lib/solace/instruments";
 import { ConversationRuntime } from "@/lib/solace/runtime";
 import { DEFAULT_THEME, subscribeTheme, themeId, type ThemeId } from "@/lib/themes";
 import { explicitShareOnly } from "@/lib/solace/awareness";
-import { observationsEnabled, readingContextEnabled, rememberReadingContext, resonanceLookupEnabled, suggestionsEnabled } from "@/lib/solace/capabilities";
+import { observationsEnabled, readingContextEnabled, referenceCardsEnabled, rememberReadingContext, resonanceLookupEnabled, suggestionsEnabled } from "@/lib/solace/capabilities";
 import { captureLiveReading, peekFaceUp } from "@/lib/solace/reading-surface";
+import { acceptClientReference, type AcceptedReference } from "@/lib/solace/reference-card";
+import { bindReferenceAccount, bindReferenceConversation, clearReference, offerReference } from "@/lib/solace/reference-surface";
 import { decideObservation, dismissObservation, localObservation, readObservationMemory, writeObservationMemory } from "@/lib/solace/observations";
 import { followSuggestion, suggestForReading } from "@/lib/solace/proposals";
 import { prepareSolaceOutbound, type ResonanceTurn } from "@/lib/solace/resonance";
@@ -750,6 +752,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     const sitting = explicitShareOnly(state.shared);
     const history = prepared.messages.map((turn) => ({ role: turn.role, content: turn.content }));
     let replyText = "";
+    let acceptedReference: AcceptedReference | null = null;
     try {
       const gate = await runGuardedDispatch({
         bound,
@@ -760,13 +763,15 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           const prepared = prepareSolaceOutbound({
             ai: aiDispatchAllowed() && accountRef.current === bound.accountId,
             lookup: resonanceLookupEnabled(bound.accountId),
+            reference: referenceCardsEnabled(bound.accountId),
             message: note,
             revealed: readingNow?.snapshot.revealed,
             reading: readingNow,
           });
           if (!prepared) throw new Error("AI is turned off for this account.");
-          const reply = await askSolaceSafe(sitting, focusNow(note), history, bound.accountId, prepared.reading, prepared.resonance);
+          const reply = await askSolaceSafe(sitting, focusNow(note), history, bound.accountId, prepared.reading, prepared.resonance, prepared.reference);
           replyText = reply.text;
+          acceptedReference = acceptClientReference(reply.reference);
         },
       });
       if (gate !== "sent" || !sameDispatch(bound, liveDispatch(bound)) || !validReply(replyText)) {
@@ -787,6 +792,8 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
       });
       if (outcome !== "commit") return;
       useSolace.getState().pushTurn("assistant", replyText.trim(), "Solace");
+      const replyKey = useSolace.getState().messages.at(-1)?.id ?? "";
+      publishReference(bound.accountId, bound.conversationId, replyKey, acceptedReference);
     } catch (error) {
       const outcome = settleFailure(ticket, bound);
       if (outcome !== "failed") return;
@@ -825,6 +832,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
       permitted: true,
     };
     let replyText = "";
+    let acceptedReference: AcceptedReference | null = null;
     try {
       const gate = await runGuardedDispatch({
         bound,
@@ -835,13 +843,15 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           const prepared = prepareSolaceOutbound({
             ai: aiDispatchAllowed() && accountRef.current === bound.accountId,
             lookup: resonanceLookupEnabled(bound.accountId),
+            reference: referenceCardsEnabled(bound.accountId),
             message: lastUser,
             revealed: readingNow?.snapshot.revealed,
             reading: readingNow,
           });
           if (!prepared) throw new Error("AI is turned off for this account.");
-          const reply = await askSolaceSafe(sitting, focusNow(lastUser), proposed, bound.accountId, prepared.reading, prepared.resonance);
+          const reply = await askSolaceSafe(sitting, focusNow(lastUser), proposed, bound.accountId, prepared.reading, prepared.resonance, prepared.reference);
           replyText = reply.text;
+          acceptedReference = acceptClientReference(reply.reference);
         },
       });
       if (gate !== "sent" || !sameDispatch(bound, liveDispatch(bound)) || !validReply(replyText)) {
@@ -862,6 +872,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
       setCanUndo(true);
       const replyKey = crypto.randomUUID();
       setMessages(commitReply(proposed, replyText, replyKey));
+      publishReference(bound.accountId, bound.conversationId, replyKey, acceptedReference);
       return "commit" as const;
     } catch {
       const outcome = settleFailure(ticket, bound);
@@ -1750,6 +1761,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
                 setConfirmClear(false);
                 runtime.invalidate();
                 clearMessages();
+                clearReference();
               })()}>Save to journal</Button>
             ) : null}
             <Button type="button" onClick={() => {
@@ -1758,6 +1770,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
               undoRef.current = null;
               setCanUndo(false);
               clearMessages();
+              clearReference();
             }}>Clear the thread</Button>
           </DialogFooter>
         </DialogContent>
@@ -1786,6 +1799,7 @@ async function askSolaceSafe(
   expectedAccount: string | null,
   reading: ReturnType<typeof captureLiveReading>,
   resonance?: ResonanceTurn,
+  reference?: { show: true; focus: { deckId: string; cardId: string }[] },
 ) {
   return askSolace({
     data: {
@@ -1797,8 +1811,18 @@ async function askSolaceSafe(
       expectedAccount: expectedAccount ?? undefined,
       reading: reading ?? undefined,
       ...(resonance ? { resonance } : {}),
+      ...(reference ? { reference } : {}),
     },
   });
+}
+
+function publishReference(accountId: string | null, conversationId: string, replyKey: string, reference: AcceptedReference | null) {
+  if (!accountId || !replyKey || !reference) return;
+  if (useSolace.getState().conversationId !== conversationId) return;
+  if (!aiDispatchAllowed() || !referenceCardsEnabled(accountId) || !resonanceLookupEnabled(accountId)) return;
+  bindReferenceAccount(accountId);
+  bindReferenceConversation(conversationId);
+  offerReference({ ...reference, accountId, conversationId, replyKey });
 }
 
 export function SolaceVow() {

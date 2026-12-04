@@ -196,12 +196,20 @@ function formatCategory(key: AccessKey, kept: Packed[], omitted: number) {
   return `${HEADINGS[key]}\n${rows}${notice}`;
 }
 
-export function buildJournalContext(input: {
+export type JournalManifestItem = {
+  category: AccessKey;
+  entryId: string;
+  title: string;
+  when: string;
+  body: string;
+};
+
+export function packJournalContext(input: {
   access: Access;
   source: Source;
   focus?: JournalFocus;
   budget?: number;
-}): string {
+}): { text: string; manifest: JournalManifestItem[] } {
   const budget = input.budget ?? JOURNAL_BUDGET;
   const groups = ACCESS_KEYS.filter((key) => input.access[key])
     .map((key) => ({
@@ -211,7 +219,7 @@ export function buildJournalContext(input: {
       ),
     }))
     .filter((group) => group.entries.length > 0);
-  if (!groups.length || budget < 40) return "";
+  if (!groups.length || budget < 40) return { text: "", manifest: [] };
   const kept = new Map<AccessKey, Packed[]>();
   const skipped = new Map<AccessKey, Packed[]>();
   for (const group of groups) {
@@ -245,11 +253,93 @@ export function buildJournalContext(input: {
     .flatMap((group) => (skipped.get(group.key) ?? []).map((entry) => ({ key: group.key, entry })))
     .sort((a, b) => b.entry.score - a.entry.score || b.entry.when.localeCompare(a.entry.when) || a.key.localeCompare(b.key));
   for (const item of pool) tryKeep(item.key, item.entry);
-  const text = render();
-  if (text.length <= budget) return text;
+  const full = render();
   const notice = "\n\n(Some journal text was omitted. Those entries still exist.)";
-  return `${text.slice(0, Math.max(0, budget - notice.length)).trimEnd()}${notice}`.slice(0, budget);
+  const text = full.length <= budget ? full : `${full.slice(0, Math.max(0, budget - notice.length)).trimEnd()}${notice}`.slice(0, budget);
+  const manifest: JournalManifestItem[] = [];
+  for (const group of groups) {
+    for (const entry of kept.get(group.key) ?? []) {
+      const probe = entry.body.replace(/\s+/g, " ").trim().slice(0, 48);
+      if (probe.length >= 4 && text.replace(/\s+/g, " ").includes(probe)) {
+        manifest.push({ category: group.key, entryId: entry.id, title: entry.title, when: entry.when, body: entry.body });
+      }
+    }
+  }
+  return { text, manifest };
 }
+
+export function buildJournalContext(input: {
+  access: Access;
+  source: Source;
+  focus?: JournalFocus;
+  budget?: number;
+}): string {
+  return packJournalContext(input).text;
+}
+
+function textOf(value: unknown, max: number) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+function listOf(value: unknown) {
+  return Array.isArray(value) ? value.slice(0, 400) : [];
+}
+
+/** Records stored for this account. Client-supplied ids are not accepted here. */
+export function sourceFromLibrary(value: unknown): Source {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const raw = value as Record<string, unknown>;
+  const readings = listOf(raw.readings).flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const reading = item as Record<string, unknown>;
+    const id = textOf(reading.id, 80);
+    if (!id) return [];
+    return [{
+      id,
+      pulledAt: textOf(reading.pulledAt, 40),
+      updatedAt: textOf(reading.updatedAt, 40),
+      deckName: textOf(reading.deckName, 80),
+      cardName: textOf(reading.cardName, 160),
+      orientation: textOf(reading.orientation, 20),
+      question: textOf(reading.question, 500),
+      notes: textOf(reading.notes, 2000),
+      meaningSnapshot: textOf(reading.meaningSnapshot, 2000),
+      spreadName: textOf(reading.spreadName, 120),
+      spreadJournal: textOf(reading.spreadJournal, 2000),
+    }];
+  });
+  const dreams = listOf(raw.dreams).flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const dream = item as Record<string, unknown>;
+    const id = textOf(dream.id, 80);
+    if (!id) return [];
+    return [{ id, dreamedOn: textOf(dream.dreamedOn, 40), dreamedTime: textOf(dream.dreamedTime, 20), title: textOf(dream.title, 120), body: textOf(dream.body, 4000) }];
+  });
+  const rituals = listOf(raw.rituals).flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const ritual = item as Record<string, unknown>;
+    const id = textOf(ritual.id, 80);
+    if (!id) return [];
+    return [{ id, heldOn: textOf(ritual.heldOn, 40), heldTime: textOf(ritual.heldTime, 20), title: textOf(ritual.title, 120), body: textOf(ritual.body, 4000) }];
+  });
+  const conversations = listOf(raw.conversations).flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const conversation = item as Record<string, unknown>;
+    const id = textOf(conversation.id, 80);
+    if (!id) return [];
+    const turns = Array.isArray(conversation.turns) ? conversation.turns.slice(0, 40).flatMap((turn) => {
+      if (!turn || typeof turn !== "object") return [];
+      const row = turn as Record<string, unknown>;
+      const role = row.role === "assistant" ? "assistant" : row.role === "user" ? "user" : "";
+      const content = textOf(row.content, 2000);
+      if (!role || !content) return [];
+      return [{ role, content }];
+    }) : [];
+    return [{ id, savedAt: textOf(conversation.savedAt, 40), updatedAt: textOf(conversation.updatedAt, 40), turns }];
+  });
+  return { readings, dreams, rituals, conversations };
+}
+
 
 export function enforceJournalText(text: string, access: Access): string {
   if (!text.trim()) return "";

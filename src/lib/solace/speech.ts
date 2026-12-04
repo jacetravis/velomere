@@ -219,13 +219,56 @@ export function canSpeakAloud() {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
+let screenLock: WakeLockSentinel | null = null;
+let screenLockHeld = false;
+let screenLockTask: Promise<void> | null = null;
+let screenLockWatching = false;
+
+function watchScreenLock() {
+  if (screenLockWatching || typeof document === "undefined") return;
+  screenLockWatching = true;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && screenLockHeld) holdScreen();
+  });
+}
+
+function holdScreen() {
+  screenLockHeld = true;
+  watchScreenLock();
+  if (screenLock || screenLockTask || typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+  screenLockTask = navigator.wakeLock.request("screen").then((sentinel) => {
+    screenLockTask = null;
+    if (!screenLockHeld) {
+      void sentinel.release().catch(() => {});
+      return;
+    }
+    screenLock = sentinel;
+    sentinel.addEventListener("release", () => {
+      if (screenLock === sentinel) screenLock = null;
+      if (screenLockHeld && document.visibilityState === "visible") holdScreen();
+    });
+  }).catch(() => {
+    screenLockTask = null;
+  });
+}
+
+function releaseScreen() {
+  screenLockHeld = false;
+  const sentinel = screenLock;
+  screenLock = null;
+  if (sentinel) void sentinel.release().catch(() => {});
+}
+
 export function stopSpeaking() {
   speakGeneration += 1;
   window.clearTimeout(speakTimer);
   window.clearTimeout(wordTimer);
+  window.clearInterval(speakKick);
   speakTimer = 0;
   wordTimer = 0;
+  speakKick = 0;
   window.speechSynthesis?.cancel();
+  releaseScreen();
 }
 
 export function voiceKey(voice: { name?: string; voiceURI?: string; lang?: string }) {
@@ -236,6 +279,7 @@ export function voiceKey(voice: { name?: string; voiceURI?: string; lang?: strin
 
 let speakTimer = 0;
 let wordTimer = 0;
+let speakKick = 0;
 let speakGeneration = 0;
 
 export type { SpokenMark } from "@/lib/solace/speech-marks";
@@ -251,6 +295,7 @@ export function speakAloud(
   const chunks = splitSpeech(line);
   if (!chunks.length) return;
   const generation = ++speakGeneration;
+  holdScreen();
   const synth = window.speechSynthesis;
   const saved = preview?.voice ?? rememberedVoice();
   const voices = deviceVoices();
@@ -269,6 +314,7 @@ export function speakAloud(
     if (generation !== speakGeneration) return;
     const chunk = chunks[index];
     if (!chunk) {
+      releaseScreen();
       onEnd?.();
       return;
     }
@@ -326,12 +372,64 @@ export function speakAloud(
     uttered.onerror = () => {
       if (generation !== speakGeneration) return;
       window.clearTimeout(wordTimer);
+      releaseScreen();
       onEnd?.();
     };
-    window.clearTimeout(wordTimer);
-    synth.speak(uttered);
-    if (synth.paused) synth.resume();
-    wordTimer = window.setTimeout(pump, step);
+    const begin = () => {
+      if (generation !== speakGeneration) return;
+      window.clearTimeout(wordTimer);
+      synth.speak(uttered);
+      if (synth.paused) synth.resume();
+      window.clearInterval(speakKick);
+      let kicks = 0;
+      speakKick = window.setInterval(() => {
+        kicks += 1;
+        if (generation !== speakGeneration || kicks > 10) {
+          window.clearInterval(speakKick);
+          speakKick = 0;
+          return;
+        }
+        if (synth.paused) synth.resume();
+      }, 50);
+      wordTimer = window.setTimeout(pump, step);
+    };
+    // Phones open the speaker late, so a muted lead-in takes the clipped onset.
+    const coldSpeaker = /android|iphone|ipad/i.test(navigator.userAgent);
+    if (index === 0 && coldSpeaker) {
+      const primer = new SpeechSynthesisUtterance("\u2026");
+      primer.volume = 0;
+      primer.rate = uttered.rate;
+      if (voice) {
+        primer.voice = voice;
+        primer.lang = uttered.lang;
+      }
+      let opened = false;
+      const open = () => {
+        if (opened || generation !== speakGeneration) return;
+        opened = true;
+        window.clearTimeout(speakTimer);
+        begin();
+      };
+      primer.onend = open;
+      primer.onerror = (event) => {
+        if (generation !== speakGeneration) return;
+        if (event.error === "canceled" || event.error === "interrupted") return;
+        open();
+      };
+      synth.speak(primer);
+      if (synth.paused) synth.resume();
+      speakTimer = window.setTimeout(() => {
+        if (opened || generation !== speakGeneration) return;
+        opened = true;
+        synth.cancel();
+        window.setTimeout(() => {
+          if (generation !== speakGeneration) return;
+          begin();
+        }, 120);
+      }, 450);
+      return;
+    }
+    begin();
   };
   window.clearTimeout(speakTimer);
   window.clearTimeout(wordTimer);

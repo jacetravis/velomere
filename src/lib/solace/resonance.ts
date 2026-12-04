@@ -303,11 +303,15 @@ export function resonanceForTurn(input: {
 export function prepareSolaceOutbound<T>(input: {
   ai: boolean;
   lookup: boolean;
+  reference?: boolean;
   message: string;
   revealed?: { deckKey?: string; cardKey?: string }[] | null;
   reading: T;
-}): { reading: T; resonance?: ResonanceTurn } | null {
+}): { reading: T; resonance?: ResonanceTurn; reference?: { show: true; focus: { deckId: string; cardId: string }[] } } | null {
   if (!input.ai) return null;
   const resonance = resonanceForTurn({ lookup: input.lookup, message: input.message, revealed: input.revealed });
-  return resonance ? { reading: input.reading, resonance } : { reading: input.reading };
+  const reference = input.reference && input.lookup
+    ? { show: true as const, focus: acceptedFocus(focusFromRevealed(input.revealed)) }
+    : undefined;
+  return { reading: input.reading, ...(resonance ? { resonance } : {}), ...(reference ? { reference } : {}) };
 }

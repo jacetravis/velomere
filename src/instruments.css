@@ -535,27 +535,19 @@ html[data-theme="threshold"] .instrument--selene {
   left: calc(var(--instrument-socket) + var(--instrument-cap) + 12px);
 }
 .instrument--selene .instrument__seat {
+  /* closest-side: 100% is the socket radius. The seated lens edge is 55/69 of that. */
   background:
-    radial-gradient(circle at 50% 50%,
-      #071018 0% 58.6%,
-      #0c1824 59.3%,
-      #1a2838 59.75%,
-      #f4f8fc 60.4%,
-      #d5deea 62.3%,
-      #9aafc4 63.9%,
-      #5c7088 65%,
-      transparent 65.65%);
+    radial-gradient(circle closest-side at 50% 50%,
+      #071018 0% 79.39%,
+      #1a2838 79.9%,
+      #4a6278 80.56%,
+      #8eabc4 81.15%,
+      #c5d4e4 82.09%,
+      #d0dce8 83.82%,
+      #9eb4ca 85.11%,
+      #7f97ad 86.01%,
+      transparent 87.62%);
   box-shadow: none;
-}
-.instrument--selene .instrument__seat::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, var(--selene-sheen)), rgba(255, 255, 255, 0) 52%, rgba(8, 14, 24, 0.2));
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 60.1%, #000 60.7%, #000 64.6%, transparent 65.4%);
-  mask-image: radial-gradient(circle at 50% 50%, transparent 60.1%, #000 60.7%, #000 64.6%, transparent 65.4%);
 }
 .instrument--selene .instrument__wall {
   top: 0;

@@ -9,6 +9,7 @@ import { persistRecord, planLegacyClaim, quarantineLegacy, preservedWrites, reso
 import { useJournal } from "@/lib/journal/store";
 import { EMPTY_SEAT, reseat, type Seat, type SeatTurn } from "@/lib/solace/seat";
 import { bindReadingAccount } from "@/lib/solace/reading-surface";
+import { bindReferenceAccount } from "@/lib/solace/reference-surface";
 
 export type SolaceTurn = {
   id: string;
@@ -429,6 +430,7 @@ function applySeat(seat: Seat) {
 
 export function bindSolaceAccount(next: string | null) {
   bindReadingAccount(next);
+  bindReferenceAccount(next);
   if (typeof localStorage === "undefined") return { legacyOffer: false };
   const owner = localStorage.getItem(SEAT_OWNER);
   if (boundAccount === null) {

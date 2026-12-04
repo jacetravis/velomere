@@ -70,6 +70,9 @@ import { suitLabel, type Card } from "@/lib/cards/types";
 import labels from "@/lib/cards/d3-labels.json";
 import { cn } from "@/lib/utils";
 import { readLinks } from "@/lib/links";
+import { SolaceReferenceLayer } from "@/components/solace-reference";
+import { clearReference } from "@/lib/solace/reference-surface";
+import { shouldAutoFollowLiftedCard } from "@/lib/solace/reference-card";
 import { flipShare } from "@/lib/solace/sitting";
 import { flipCardMoved } from "@/lib/solace/origin";
 import { useSolace } from "@/lib/solace/store";
@@ -1515,7 +1518,7 @@ export function ReadingTable() {
     };
     if (!shareTable) {
       clearFaceUpReading();
-      if (!spreadLaid) shareLifted();
+      if (shouldAutoFollowLiftedCard(shareTable, spreadLaid)) shareLifted();
       return;
     }
     const faces: SpreadFace[] = [];
@@ -1567,12 +1570,15 @@ export function ReadingTable() {
         faces: [shown],
         readingId: `single-${drawn.pulledAt}`,
       });
-      shareLifted();
+      if (shouldAutoFollowLiftedCard(shareTable, false)) shareLifted();
       return;
     }
     publishFaceUpReading({ spread: "Reading", faces: [], readingId: spreadLive?.id ?? "table" });
   }, [shareTable, spreadLaid, spreadLive, spreadSize, drawn, flipped, question, active?.id, active?.name, activeDeckId, displayed.spread]);
-  useEffect(() => () => clearFaceUpReading(), []);
+  useEffect(() => () => {
+    clearFaceUpReading();
+    clearReference();
+  }, []);
   const waitingCount = spreadLive?.assignments.filter((item) => item.location === "waiting_stack").length ?? 0;
   const spreadChoices = useMemo(() => {
     const { standard, mine } = useSpreads.getState().list();
@@ -1616,6 +1622,7 @@ export function ReadingTable() {
       setFlipped(false);
       setPanel(null);
       setZoomOpen(false);
+      clearReference();
       setHandoff(false);
       handing.current = false;
       setFlight(0);
@@ -2637,6 +2644,7 @@ export function ReadingTable() {
           onClose={() => setZoomOpen(false)}
         />
       ) : null}
+      <SolaceReferenceLayer />
     </AppShell>
   );
 }
