@@ -6,6 +6,7 @@ const open: ObservationInput = {
   ai: true,
   reading: true,
   observations: true,
+  lookup: true,
   foreground: true,
   quiet: false,
   busy: false,

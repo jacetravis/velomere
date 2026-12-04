@@ -58,7 +58,7 @@ import { interruptThickness, sampleThickness, thicknessFromPointer, type ThumbIn
 import { captureSpread } from "@/lib/physical-deck/spread-record";
 import { displayedTableReading, resumeTableReading, tableLaysReading } from "@/lib/physical-deck/table-reading";
 import { catalogPileOrder, deckHistoryOn } from "@/lib/physical-deck/catalog-order";
-import { liftedSingleFace } from "@/lib/solace/shown-face";
+import { canonCardText, liftedSingleFace } from "@/lib/solace/shown-face";
 import { waitingSheets } from "@/lib/physical-deck/waiting-stack";
 import { edgeLook, paperTone, sheetLean } from "@/lib/cards/edge";
 import { cardFrame } from "@/lib/cards/shape";
@@ -70,7 +70,9 @@ import { suitLabel, type Card } from "@/lib/cards/types";
 import labels from "@/lib/cards/d3-labels.json";
 import { cn } from "@/lib/utils";
 import { readLinks } from "@/lib/links";
-import { cardSitting } from "@/lib/solace/sitting";
+import { flipShare } from "@/lib/solace/sitting";
+import { flipCardMoved } from "@/lib/solace/origin";
+import { useSolace } from "@/lib/solace/store";
 import {
   clearTableReturn,
   markTableReturnShown,
@@ -263,6 +265,28 @@ function TableChatBar() {
       ))}
     </select>
   );
+}
+
+function liftedShare(
+  card: { card: Card; orientation: Orientation; pulledAt: string; question: string; reading: { id: string } | null },
+  deck: { id: number | null; name?: string },
+) {
+  return flipShare({
+    name: card.card.name,
+    cardId: card.card.id,
+    deckId: deck.id,
+    deckName: deck.name,
+    orientation: card.orientation,
+    suit: card.card.suit,
+    rank: card.card.rank,
+    keywords: card.card.keywords,
+    question: card.question,
+    upright: card.card.upright,
+    reversed: card.card.reversed,
+    imageUrl: card.card.imageUrl,
+    pulledAt: card.pulledAt,
+    readingId: card.reading?.id ?? null,
+  });
 }
 
 export function ReadingTable() {
@@ -1353,6 +1377,7 @@ export function ReadingTable() {
       reading: null,
     });
     setPhase("drawn");
+    setFlipped(false);
     window.setTimeout(() => setFlipped(true), 80);
     return true;
   };
@@ -1481,8 +1506,16 @@ export function ReadingTable() {
     };
   }, [user?.id]);
   useEffect(() => {
+    const shareLifted = () => {
+      if (!drawn || !flipped) return;
+      const share = liftedShare(drawn, { id: active?.id ?? activeDeckId ?? null, name: active?.name });
+      if (flipCardMoved(useSolace.getState().shared?.source, share.source)) {
+        useSolace.getState().followShared(share);
+      }
+    };
     if (!shareTable) {
       clearFaceUpReading();
+      if (!spreadLaid) shareLifted();
       return;
     }
     const faces: SpreadFace[] = [];
@@ -1493,13 +1526,19 @@ export function ReadingTable() {
         if (item.visual !== "revealed_face_up" || !item.revealed) continue;
         sequence += 1;
         const angle = item.revealed.physicalAngle;
+        const orientation = angle === 180 ? "reversed" : angle === 0 ? "upright" : angle === 90 || angle === 270 ? "sideways" : "unknown";
+        const meaning = canonCardText(orientation === "upright" ? item.revealed.upright : orientation === "reversed" ? item.revealed.reversed : "");
         faces.push({
           position: item.position.name,
           cardKey: `${item.revealed.deckId}:${item.revealed.cardId}`,
           deckKey: String(item.revealed.deckId),
+          deckName: item.revealed.deckName,
           name: item.revealed.cardName,
-          orientation: angle === 180 ? "reversed" : angle === 0 ? "upright" : "unknown",
+          orientation,
           revealSequence: sequence,
+          ...(item.revealed.suit ? { suit: item.revealed.suit } : {}),
+          ...(item.revealed.keywords ? { keywords: item.revealed.keywords } : {}),
+          ...(meaning ? { meaning } : {}),
         });
       }
       publishFaceUpReading({ spread: spreadLive.spread.name, question, faces, readingId: spreadLive.id });
@@ -1528,10 +1567,11 @@ export function ReadingTable() {
         faces: [shown],
         readingId: `single-${drawn.pulledAt}`,
       });
+      shareLifted();
       return;
     }
     publishFaceUpReading({ spread: "Reading", faces: [], readingId: spreadLive?.id ?? "table" });
-  }, [shareTable, spreadLaid, spreadLive, spreadSize, drawn, flipped, question, active?.id, activeDeckId, displayed.spread]);
+  }, [shareTable, spreadLaid, spreadLive, spreadSize, drawn, flipped, question, active?.id, active?.name, activeDeckId, displayed.spread]);
   useEffect(() => () => clearFaceUpReading(), []);
   const waitingCount = spreadLive?.assignments.filter((item) => item.location === "waiting_stack").length ?? 0;
   const spreadChoices = useMemo(() => {
@@ -2274,38 +2314,7 @@ export function ReadingTable() {
                 Past entries
               </Button>
             </div>
-            <ChatWithSolace
-              className="mt-2"
-              sitting={cardSitting({
-                name: drawn.card.name,
-                deckName: active?.name,
-                orientation: drawn.orientation,
-                suit: suitLabel(drawn.card.suit),
-                rank: drawn.card.rank,
-                keywords: drawn.card.keywords,
-                question: drawn.question,
-                upright: drawn.card.upright,
-                reversed: drawn.card.reversed,
-                pulledAt: drawn.pulledAt,
-              })}
-              source={{
-                kind: "card",
-                from: "flip",
-                cardName: drawn.card.name,
-                cardId: drawn.card.id,
-                deckId: active?.id ?? activeDeckId ?? null,
-                deckName: active?.name ?? "",
-                suit: drawn.card.suit,
-                rank: drawn.card.rank,
-                orientation: drawn.orientation,
-                keywords: drawn.card.keywords,
-                imageUrl: drawn.card.imageUrl,
-                pulledAt: drawn.pulledAt,
-                question: drawn.question,
-                meaning: drawn.orientation === "reversed" ? drawn.card.reversed : drawn.card.upright,
-                readingId: drawn.reading?.id ?? null,
-              }}
-            />
+            <ChatWithSolace className="mt-2" sitting={liftedShare(drawn, { id: active?.id ?? activeDeckId ?? null, name: active?.name })} />
             {storyNumber(drawn.card.name) > 0 && meetWith && meetWith.number !== storyNumber(drawn.card.name) ? (
               <DendriteEncounter embedded initialFirst={meetWith.number} initialSecond={storyNumber(drawn.card.name)} />
             ) : null}

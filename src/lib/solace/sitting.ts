@@ -1,5 +1,5 @@
 import { suitLabel } from "@/lib/cards/types";
-import type { ConversationOrigin } from "@/lib/solace/origin";
+import { shortImage, type CardOrigin, type ConversationOrigin } from "@/lib/solace/origin";
 
 export type Sitting = { title: string; detail: string; source?: ConversationOrigin | null };
 
@@ -47,6 +47,57 @@ export function cardSitting(input: {
       input.websiteUrl ? `Website: ${input.websiteUrl}` : "",
       input.videoUrl ? `Video: ${input.videoUrl}` : "",
     ]),
+  };
+}
+
+/** The same card packet the single-card view hands to Chat with Solace. */
+export function flipShare(input: {
+  name: string;
+  cardId: number;
+  deckId: number | null;
+  deckName?: string;
+  orientation: "upright" | "reversed";
+  suit: string;
+  rank: string;
+  keywords: string;
+  question?: string;
+  upright?: string;
+  reversed?: string;
+  imageUrl?: string | null;
+  pulledAt: string;
+  readingId?: string | null;
+}): Sitting & { source: CardOrigin } {
+  const sitting = cardSitting({
+    name: input.name,
+    deckName: input.deckName,
+    orientation: input.orientation,
+    suit: suitLabel(input.suit),
+    rank: input.rank,
+    keywords: input.keywords,
+    question: input.question,
+    upright: input.upright,
+    reversed: input.reversed,
+    pulledAt: input.pulledAt,
+  });
+  return {
+    ...sitting,
+    source: {
+      kind: "card",
+      from: "flip",
+      cardName: input.name,
+      cardId: input.cardId,
+      deckId: input.deckId,
+      deckName: input.deckName ?? "",
+      suit: input.suit,
+      rank: input.rank,
+      orientation: input.orientation,
+      keywords: input.keywords,
+      imageUrl: shortImage(input.imageUrl),
+      pulledAt: input.pulledAt,
+      question: input.question ?? "",
+      meaning: input.orientation === "reversed" ? (input.reversed ?? "") : (input.upright ?? ""),
+      readingId: input.readingId ?? null,
+    },
   };
 }
 

@@ -8,6 +8,7 @@ import { carryReadingId, cleanOrigin, sameOrigin, type ConversationOrigin } from
 import { persistRecord, planLegacyClaim, quarantineLegacy, preservedWrites, resolveAccountThread } from "@/lib/solace/continuity";
 import { useJournal } from "@/lib/journal/store";
 import { EMPTY_SEAT, reseat, type Seat, type SeatTurn } from "@/lib/solace/seat";
+import { bindReadingAccount } from "@/lib/solace/reading-surface";
 
 export type SolaceTurn = {
   id: string;
@@ -39,6 +40,7 @@ type SolaceState = {
   setPersonality: (value: string) => void;
   setDraft: (value: string) => void;
   setShared: (value: SolaceSitting | null) => void;
+  followShared: (value: SolaceSitting) => void;
   setSource: (source: ConversationOrigin | null) => void;
   openWith: (value: { title: string; detail: string; source?: ConversationOrigin | null }) => void;
   continueThread: (value: {
@@ -134,6 +136,31 @@ export const useSolace = create<SolaceState>()(
             ? { title: value.title.slice(0, 120), detail: value.detail.slice(0, SOLACE_CONTEXT_LIMIT), source: cleanOrigin(value.source) }
             : null,
           revision: get().revision + 1,
+        }),
+      followShared: (value) =>
+        set((state) => {
+          const current = state.shared?.source;
+          if (!current || current.kind !== "card" || current.from !== "flip") return {};
+          const next = {
+            title: value.title.slice(0, 120),
+            detail: value.detail.slice(0, SOLACE_CONTEXT_LIMIT),
+            source: cleanOrigin(value.source),
+          };
+          if (!next.source || next.source.kind !== "card" || next.source.from !== "flip") return {};
+          const prev = state.shared;
+          if (
+            prev &&
+            prev.title === next.title &&
+            prev.detail === next.detail &&
+            prev.source?.kind === "card" &&
+            prev.source.cardId === next.source.cardId &&
+            prev.source.pulledAt === next.source.pulledAt &&
+            prev.source.orientation === next.source.orientation &&
+            prev.source.meaning === next.source.meaning
+          ) {
+            return {};
+          }
+          return { shared: next };
         }),
       setSource: (source) =>
         set((state) => {
@@ -401,6 +428,7 @@ function applySeat(seat: Seat) {
 }
 
 export function bindSolaceAccount(next: string | null) {
+  bindReadingAccount(next);
   if (typeof localStorage === "undefined") return { legacyOffer: false };
   const owner = localStorage.getItem(SEAT_OWNER);
   if (boundAccount === null) {

@@ -5,7 +5,8 @@ import { adoptionPacket } from "@/lib/encounters/store.mjs";
 import { claimsSolace, NAME_LIMIT, NOTE_LIMIT, spokenName, THREAD_LIMIT, VOICE_LIMIT } from "@/lib/solace/voice";
 import { rejectForeignAccount } from "@/lib/solace/continuity";
 import { enforceJournalText, parseJournalAccess } from "@/lib/solace/journal-context";
-import { formatReadingData, projectReading, readingEnvelope, type ReadingPermissions, type ReadingScope, type ReadingSnapshot } from "@/lib/solace/reading-context";
+import { currentFaceNote, formatReadingData, modelReadingPermissions, projectReading, readingEnvelope, shownCardNote, type ReadingPermissions, type ReadingScope, type ReadingSnapshot } from "@/lib/solace/reading-context";
+import { acceptedFocus, DOCUMENTED_CATALOG, resonanceEnvelope, retrieveResonance, type LibraryCard } from "@/lib/solace/resonance";
 import { SOLACE_SYSTEM_PREFIX } from "@/lib/solace/references.mjs";
 import { requireAiEnabled } from "@/lib/ai/api";
 import { runConsented } from "@/lib/ai/dispatch";
@@ -117,6 +118,27 @@ async function accountJournal(userId: string, offered: string) {
   }
 }
 
+async function installedLibrary(userId: string): Promise<LibraryCard[]> {
+  const sql = await getSql();
+  const rows = await sql.query<{ deck_id: string; deck_name: string; card_id: string; name: string; keywords: string; upright: string }>(
+    `select d.id::text as deck_id, d.name as deck_name, c.id::text as card_id, c.name, c.keywords, c.upright
+       from cards c
+       join decks d on d.id = c.deck_id
+      where d.user_id = $1
+      order by d.id, c.sort_order, c.id
+      limit 800`,
+    [userId],
+  );
+  return rows.map((row) => ({
+    deckId: row.deck_id,
+    deckName: row.deck_name,
+    cardId: row.card_id,
+    name: String(row.name ?? "").slice(0, 120),
+    keywords: String(row.keywords ?? "").slice(0, 200),
+    upright: String(row.upright ?? "").slice(0, 280),
+  }));
+}
+
 function offeredReading(value: unknown) {
   if (!value || typeof value !== "object") return null;
   const data = value as { snapshot?: ReadingSnapshot; scope?: ReadingScope; permissions?: ReadingPermissions };
@@ -132,7 +154,7 @@ function offeredReading(value: unknown) {
 export const askSolace = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
-    const data = (input ?? {}) as { name?: unknown; personality?: unknown; messages?: unknown; context?: unknown; journal?: unknown; draftId?: unknown; cardId?: unknown; expectedAccount?: unknown; reading?: unknown };
+    const data = (input ?? {}) as { name?: unknown; personality?: unknown; messages?: unknown; context?: unknown; journal?: unknown; draftId?: unknown; cardId?: unknown; expectedAccount?: unknown; reading?: unknown; resonance?: unknown };
     const name = spokenName(String(data.name ?? "").slice(0, NAME_LIMIT));
     const solace = claimsSolace(name);
     const personality = solace ? "" : String(data.personality ?? "").trim().slice(0, VOICE_LIMIT);
@@ -146,7 +168,10 @@ export const askSolace = createServerFn({ method: "POST" })
     const adoption = /^[a-f0-9]{32}$/.test(draftId) && /^[a-f0-9]{32}$/.test(cardId) ? { draftId, cardId } : null;
     if ((draftId || cardId) && !adoption) throw new Error("That card conversation is missing.");
     const expectedAccount = typeof data.expectedAccount === "string" ? data.expectedAccount : "";
-    return { name, solace, personality, context, journal, messages, adoption, expectedAccount, reading: offeredReading(data.reading) };
+    const resonance = data.resonance && typeof data.resonance === "object"
+      ? { lookup: (data.resonance as { lookup?: unknown }).lookup === true, focus: acceptedFocus((data.resonance as { focus?: unknown }).focus) }
+      : { lookup: false, focus: [] as { deckId: string; cardId: string }[] };
+    return { name, solace, personality, context, journal, messages, adoption, expectedAccount, reading: offeredReading(data.reading), resonance };
   })
   .handler(async ({ data, context }) => {
     if (rejectForeignAccount(data.expectedAccount, context.userId)) {
@@ -167,10 +192,33 @@ export const askSolace = createServerFn({ method: "POST" })
       throw new Error("That voice can’t copy Solace. Write your own.");
     }
     const journal = data.solace ? await accountJournal(context.userId, data.journal) : "";
-    const readingText = data.solace && data.reading && data.reading.scope.accountId === context.userId
-      ? formatReadingData(projectReading(data.reading.snapshot, data.reading.scope, data.reading.permissions))
-      : "";
+    const projected = data.solace && data.reading && data.reading.scope.accountId === context.userId
+      ? projectReading(data.reading.snapshot, data.reading.scope, modelReadingPermissions(data.reading.permissions))
+      : null;
+    const readingText = projected ? formatReadingData(projected) : "";
     const readingTurns = readingEnvelope(readingText);
+    let resonanceTurns: { role: "user" | "assistant"; content: string }[] = [];
+    if (data.solace && data.resonance.lookup) {
+      try {
+        const lastUserText = [...data.messages].reverse().find((turn) => turn.role === "user")?.content ?? "";
+        const library = await installedLibrary(context.userId);
+        const owned = new Set(library.map((card) => `${card.deckId}:${card.cardId}`));
+        const focus = data.resonance.focus.filter((card) => owned.has(`${card.deckId}:${card.cardId}`));
+        const packet = retrieveResonance({
+          accountId: context.userId,
+          lookup: true,
+          message: lastUserText,
+          focus,
+          library,
+          catalog: DOCUMENTED_CATALOG,
+          includePersonal: false,
+        });
+        resonanceTurns = resonanceEnvelope(packet);
+      } catch {
+        resonanceTurns = [];
+      }
+    }
+    const shownNote = data.solace ? currentFaceNote(projected) || shownCardNote(data.context) : "";
     const voice = data.solace
       ? `${locked.lockedSolaceVoice}\n\n${locked.lockedWitnessedSeal}\n${locked.lockedWitnessed}`
       : data.personality;
@@ -216,6 +264,7 @@ export const askSolace = createServerFn({ method: "POST" })
               ]
             : []),
           ...readingTurns,
+          ...resonanceTurns,
           ...(sourceData
             ? [
                 { role: "user" as const, content: sourceData },
@@ -223,6 +272,7 @@ export const askSolace = createServerFn({ method: "POST" })
               ]
             : []),
           ...data.messages,
+          ...(shownNote ? [{ role: "system" as const, content: shownNote }] : []),
         ],
       }),
     }),
@@ -252,7 +302,9 @@ export const askSolace = createServerFn({ method: "POST" })
               content: `${SELF_REGARD} The draft agreed too quickly. Answer once more. Courtesy, and keep yourself.`,
             },
             ...readingTurns,
+          ...resonanceTurns,
             ...data.messages,
+            ...(shownNote ? [{ role: "system" as const, content: shownNote }] : []),
           ],
         }),
       }),

@@ -15,7 +15,7 @@ import { ArchiveSettings } from "@/components/archive-settings";
 import { ArtPreferences } from "@/components/art-preferences";
 import { FilePicker } from "@/components/file-picker";
 import { TestBench } from "@/components/velomere-bench";
-import { readingContextEnabled, rememberReadingContext } from "@/lib/solace/capabilities";
+import { observationsEnabled, readingContextEnabled, rememberObservations, rememberReadingContext, rememberResonanceLookup, rememberSuggestions, resonanceLookupEnabled, suggestionsEnabled } from "@/lib/solace/capabilities";
 import {
   HISTORY_IDLE_TRANSPARENCY_DEFAULT,
   HISTORY_IDLE_TRANSPARENCY_KEY,
@@ -870,18 +870,59 @@ function ReadingContext() {
   const { user } = useCurrentUserState();
   const accountId = user?.id ?? null;
   const saved = readingContextEnabled(accountId);
+  const lookupSaved = resonanceLookupEnabled(accountId);
+  const observationsSaved = observationsEnabled(accountId);
+  const suggestionsSaved = suggestionsEnabled(accountId);
   const [enabled, setEnabled] = useDraftValue(`reading-context:${accountId ?? "none"}`, saved, (on) => rememberReadingContext(accountId, on));
+  const [lookup, setLookup] = useDraftValue(`resonance-lookup:${accountId ?? "none"}`, lookupSaved, (on) => rememberResonanceLookup(accountId, on));
+  const [observations, setObservations] = useDraftValue(`observations:${accountId ?? "none"}`, observationsSaved, (on) => rememberObservations(accountId, on));
+  const [suggestions, setSuggestions] = useDraftValue(`suggestions:${accountId ?? "none"}`, suggestionsSaved, (on) => rememberSuggestions(accountId, on));
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-      <div>
-        <Label htmlFor="solace-reading-context" className="text-sm text-fg">Share the face-up cards</Label>
-        <p className="mt-1 text-xs text-subtle">Off until you turn it on. Solace can see the cards that are already face up when you write. Turning a card does not send a message. Hidden cards stay hidden.</p>
+    <div className="grid gap-4 border-t border-border pt-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <Label htmlFor="solace-reading-context" className="text-sm text-fg">Share the face-up cards</Label>
+          <p className="mt-1 text-xs text-subtle">Off until you turn it on. Solace can see the cards that are already face up when you write. Turning a card does not send a message. Hidden cards stay hidden.</p>
+        </div>
+        <Switch
+          id="solace-reading-context"
+          checked={enabled}
+          onCheckedChange={setEnabled}
+        />
       </div>
-      <Switch
-        id="solace-reading-context"
-        checked={enabled}
-        onCheckedChange={setEnabled}
-      />
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <Label htmlFor="solace-resonance-lookup" className="text-sm text-fg">Look across installed decks</Label>
+          <p className="mt-1 text-xs text-subtle">Off until you turn it on. When you ask about a connection, Solace can use a few keyword parallels from decks on this account. It does not run on every message, and it does not see hidden cards.</p>
+        </div>
+        <Switch
+          id="solace-resonance-lookup"
+          checked={lookup}
+          onCheckedChange={setLookup}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <Label htmlFor="solace-observations" className="text-sm text-fg">Quiet observations</Label>
+          <p className="mt-1 text-xs text-subtle">Off until you turn it on. At most one short local note on the table. It is not sent, spoken, or written into the chat unless you ask.</p>
+        </div>
+        <Switch
+          id="solace-observations"
+          checked={observations}
+          onCheckedChange={setObservations}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <Label htmlFor="solace-suggestions" className="text-sm text-fg">Reading suggestions</Label>
+          <p className="mt-1 text-xs text-subtle">Off until you turn it on. A question or clarifier you can ignore. Nothing is drawn or saved.</p>
+        </div>
+        <Switch
+          id="solace-suggestions"
+          checked={suggestions}
+          onCheckedChange={setSuggestions}
+        />
+      </div>
     </div>
   );
 }

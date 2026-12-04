@@ -25,8 +25,11 @@ import { resolveInstrument, type InstrumentId } from "@/lib/solace/instruments";
 import { ConversationRuntime } from "@/lib/solace/runtime";
 import { DEFAULT_THEME, subscribeTheme, themeId, type ThemeId } from "@/lib/themes";
 import { explicitShareOnly } from "@/lib/solace/awareness";
-import { rememberReadingContext, readingContextEnabled } from "@/lib/solace/capabilities";
-import { captureLiveReading } from "@/lib/solace/reading-surface";
+import { observationsEnabled, readingContextEnabled, rememberReadingContext, resonanceLookupEnabled, suggestionsEnabled } from "@/lib/solace/capabilities";
+import { captureLiveReading, peekFaceUp } from "@/lib/solace/reading-surface";
+import { decideObservation, dismissObservation, localObservation, readObservationMemory, writeObservationMemory } from "@/lib/solace/observations";
+import { followSuggestion, suggestForReading } from "@/lib/solace/proposals";
+import { prepareSolaceOutbound, type ResonanceTurn } from "@/lib/solace/resonance";
 import {
   canHear,
   canSpeakAloud,
@@ -86,6 +89,7 @@ type SessionValue = {
   resetAnchor: () => void;
   seated: boolean;
   tableFocus: boolean;
+  housingDrag: boolean;
   typing: boolean;
   noteComposer: (focused: boolean) => void;
   holdHistory: (down: boolean) => void;
@@ -741,7 +745,6 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     };
     const sitting = explicitShareOnly(state.shared);
     const history = prepared.messages.map((turn) => ({ role: turn.role, content: turn.content }));
-    const reading = captureLiveReading(bound.accountId, authSessionRef.current, bound.conversationId, bound.generation);
     let replyText = "";
     try {
       const gate = await runGuardedDispatch({
@@ -749,7 +752,16 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
         live: () => liveDispatch(bound),
         prepare: () => refreshAccess().then(() => undefined),
         dispatch: async () => {
-          const reply = await askSolaceSafe(sitting, focusNow(note), history, bound.accountId, reading);
+          const readingNow = captureLiveReading(bound.accountId, authSessionRef.current, bound.conversationId, bound.generation);
+          const prepared = prepareSolaceOutbound({
+            ai: aiDispatchAllowed() && accountRef.current === bound.accountId,
+            lookup: resonanceLookupEnabled(bound.accountId),
+            message: note,
+            revealed: readingNow?.snapshot.revealed,
+            reading: readingNow,
+          });
+          if (!prepared) throw new Error("AI is turned off for this account.");
+          const reply = await askSolaceSafe(sitting, focusNow(note), history, bound.accountId, prepared.reading, prepared.resonance);
           replyText = reply.text;
         },
       });
@@ -799,8 +811,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     stopSpeaking();
     setVoicing(false);
     const sitting = explicitShareOnly(useSolace.getState().shared);
-    const lastUser = [...proposed].reverse().find((turn) => turn.role === "user")?.content;
-    const reading = captureLiveReading(accountRef.current ?? "", authSessionRef.current, useSolace.getState().conversationId, aiGeneration());
+    const lastUser = [...proposed].reverse().find((turn) => turn.role === "user")?.content ?? "";
     const bound = {
       accountId: accountRef.current,
       generation: aiGeneration(),
@@ -816,7 +827,16 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
         live: () => liveDispatch(bound),
         prepare: () => refreshAccess().then(() => undefined),
         dispatch: async () => {
-          const reply = await askSolaceSafe(sitting, focusNow(lastUser), proposed, bound.accountId, reading);
+          const readingNow = captureLiveReading(bound.accountId, authSessionRef.current, bound.conversationId, bound.generation);
+          const prepared = prepareSolaceOutbound({
+            ai: aiDispatchAllowed() && accountRef.current === bound.accountId,
+            lookup: resonanceLookupEnabled(bound.accountId),
+            message: lastUser,
+            revealed: readingNow?.snapshot.revealed,
+            reading: readingNow,
+          });
+          if (!prepared) throw new Error("AI is turned off for this account.");
+          const reply = await askSolaceSafe(sitting, focusNow(lastUser), proposed, bound.accountId, prepared.reading, prepared.resonance);
           replyText = reply.text;
         },
       });
@@ -1273,6 +1293,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     resetAnchor: () => rememberAnchor(DEFAULT_ANCHOR),
     seated,
     tableFocus: focusMode === "table",
+    housingDrag: dragging,
     typing,
     noteComposer: (focused) => {
       window.clearTimeout(typingTimer.current);
@@ -1690,6 +1711,7 @@ async function askSolaceSafe(
   history: { role: "user" | "assistant"; content: string }[],
   expectedAccount: string | null,
   reading: ReturnType<typeof captureLiveReading>,
+  resonance?: ResonanceTurn,
 ) {
   return askSolace({
     data: {
@@ -1700,6 +1722,7 @@ async function askSolaceSafe(
       messages: history.slice(-THREAD_LIMIT),
       expectedAccount: expectedAccount ?? undefined,
       reading: reading ?? undefined,
+      ...(resonance ? { resonance } : {}),
     },
   });
 }
@@ -1713,6 +1736,142 @@ export function SolaceVow() {
       <input type="checkbox" className="mt-1 size-4 accent-fg" checked={false} onChange={() => { if (!useSolace.getState().vowAt) useSolace.getState().acceptVow(); }} />
       <span>I vow that my interaction with Solace will be respectful towards her.</span>
     </label>
+  );
+}
+
+function SolaceQuietNotes() {
+  const session = useSolaceSession();
+  const { user } = useCurrentUserState();
+  const ai = useAiEnabled();
+  const accountId = user?.id ?? null;
+  const [rev, setRev] = useState(0);
+  const [settledKey, setSettledKey] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+  const evidenceRef = useRef<string | null>(null);
+  const proposalRef = useRef<unknown>(null);
+  const peek = peekFaceUp();
+  const faceKey = `${peek.readingId}:${peek.revision}:${peek.faces.map((face) => `${face.deckKey}\u001f${face.cardKey}\u001f${face.keywords ?? ""}\u001f${face.position}`).join("|")}`;
+
+  useEffect(() => {
+    const bump = () => setRev((value) => value + 1);
+    window.addEventListener("solace-faces", bump);
+    window.addEventListener("solace-reading-context", bump);
+    document.addEventListener("visibilitychange", bump);
+    document.addEventListener("focusin", bump);
+    document.addEventListener("focusout", bump);
+    return () => {
+      window.removeEventListener("solace-faces", bump);
+      window.removeEventListener("solace-reading-context", bump);
+      document.removeEventListener("visibilitychange", bump);
+      document.removeEventListener("focusin", bump);
+      document.removeEventListener("focusout", bump);
+    };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettledKey(faceKey), 800);
+    return () => window.clearTimeout(timer);
+  }, [faceKey]);
+
+  useEffect(() => {
+    const readingOn = readingContextEnabled(accountId);
+    const lookupOn = resonanceLookupEnabled(accountId);
+    const observationsOn = observationsEnabled(accountId);
+    const suggestionsOn = suggestionsEnabled(accountId);
+    const hidden = document.hidden;
+    const modal = document.querySelector("[role='dialog']") != null;
+    const composing = session.typing || document.activeElement === session.boxRef.current;
+    const quiet = !ai || !readingOn || session.sending || session.hearing || session.voicing || session.housingDrag || composing || hidden || modal;
+    if (settledKey !== faceKey || quiet) {
+      setNote(null);
+      setSuggestion(null);
+      proposalRef.current = null;
+      return;
+    }
+    const found = observationsOn ? localObservation(peekFaceUp().faces) : null;
+    if (!found) {
+      evidenceRef.current = null;
+      setNote(null);
+    } else {
+      const decision = decideObservation({
+        gates: {
+          ai,
+          reading: true,
+          observations: true,
+          lookup: lookupOn,
+          foreground: true,
+          quiet: false,
+          busy: false,
+          hearing: false,
+          speaking: false,
+          dragging: false,
+          modal: false,
+          composing: false,
+          budgetLeft: 1,
+          seen: false,
+          evidenceIds: [found.key],
+        },
+        readingId: peek.readingId,
+        evidenceKey: found.key,
+        text: found.text,
+        now: Date.now(),
+        state: readObservationMemory(),
+      });
+      writeObservationMemory(decision.state);
+      evidenceRef.current = found.key;
+      setNote(decision.show);
+    }
+    if (!suggestionsOn) {
+      proposalRef.current = null;
+      setSuggestion(null);
+      return;
+    }
+    const proposal = suggestForReading({
+      readingId: peek.readingId,
+      faces: peekFaceUp().faces.map((face) => ({ position: face.position })),
+    });
+    proposalRef.current = proposal;
+    setSuggestion(proposal?.text ?? null);
+  }, [accountId, ai, faceKey, peek.readingId, settledKey, rev, session.sending, session.hearing, session.voicing, session.housingDrag, session.typing, session.boxRef]);
+
+  const composing = session.typing || (typeof document !== "undefined" && document.activeElement === session.boxRef.current);
+  const showNote = Boolean(note) && observationsEnabled(accountId) && resonanceLookupEnabled(accountId) && readingContextEnabled(accountId);
+  const showSuggestion = Boolean(suggestion) && suggestionsEnabled(accountId) && readingContextEnabled(accountId);
+  const blocked = !ai || session.sending || session.hearing || session.voicing || session.housingDrag || composing || (typeof document !== "undefined" && document.hidden);
+  if (blocked || (!showNote && !showSuggestion)) return null;
+  return (
+    <div className="grid gap-1" data-solace-quiet="true">
+      {showNote ? (
+        <p className="text-xs leading-snug text-subtle">
+          {note}{" "}
+          <button type="button" className="underline underline-offset-2" onClick={() => { if (note) session.setDraft(note); }}>Ask</button>
+          {" "}
+          <button
+            type="button"
+            className="underline underline-offset-2"
+            onClick={() => {
+              const key = evidenceRef.current;
+              if (key) writeObservationMemory(dismissObservation(readObservationMemory(), key));
+              setNote(null);
+            }}
+          >Dismiss</button>
+        </p>
+      ) : null}
+      {showSuggestion ? (
+        <p className="text-xs leading-snug text-subtle">
+          {suggestion}{" "}
+          <button
+            type="button"
+            className="underline underline-offset-2"
+            onClick={() => {
+              const result = followSuggestion(proposalRef.current);
+              if (result.draft) session.setDraft(result.draft);
+            }}
+          >Use this question</button>
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -1745,6 +1904,7 @@ export function SolaceStage({ variant, voice = false }: { variant: "page" | "doc
   }, [messages.length, sending, variant]);
   const thread = (
     <div className={cn("relative z-10 flex flex-col", variant === "dock" ? "min-h-full justify-end gap-1.5" : "gap-3")}>
+      <SolaceQuietNotes />
       {messages.length === 0 && !sending ? <p className="solace-dock__threshold text-sm leading-relaxed text-muted">The threshold is open. Ask, or set down what is on your mind.</p> : null}
       {messages.map((turn) => {
         const open = menuId === turn.id;

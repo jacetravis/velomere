@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { captureLiveReading, faceUpRevision, faceUpSnapshot, publishFaceUpReading } from "./reading-surface.ts";
-import { formatReadingData, projectReading, readingEnvelope, type ReadingScope } from "./reading-context.ts";
+import { currentFaceNote, formatReadingData, projectReading, readingEnvelope, shownCardNote, type ReadingScope } from "./reading-context.ts";
 import { canonCardText, liftedSingleFace } from "./shown-face.ts";
+import { flipCardMoved } from "./origin.ts";
+import { flipShare } from "./sitting.ts";
 
 const scope = (revision = 1): ReadingScope => ({
   accountId: "reader",
@@ -91,4 +93,83 @@ test("a card that is not marked face up is dropped", () => {
   } as never;
   const projected = projectReading(live, scope(1), { ai: true, reading: true });
   assert.equal(projected?.revealed.length, 0);
+});
+
+test("a later lifted card replaces the one Solace was shown", () => {
+  const face = (id: number, name: string, meaning: string) =>
+    liftedSingleFace({
+      positionName: "The card",
+      deckKey: "4",
+      card: { id, name, suit: "Major Arcana", keywords: "k", upright: meaning, reversed: "shut" },
+      orientation: "upright",
+      visible: true,
+    });
+  const first = face(0, "The Fool", "A step.");
+  const second = face(1, "The Magician", "A tool.");
+  const third = face(2, "The High Priestess", "A veil.");
+  assert.ok(first && second && third);
+  publishFaceUpReading({ spread: "One card", faces: [first], readingId: "single-a" });
+  publishFaceUpReading({ spread: "One card", faces: [second], readingId: "single-b" });
+  let live = faceUpSnapshot(scope(faceUpRevision().revision));
+  let projected = projectReading(live, live.scope, { ai: true, reading: true, question: false });
+  let text = formatReadingData(projected);
+  assert.equal(text.includes("The Magician"), true);
+  assert.equal(text.includes("A tool."), true);
+  assert.equal(text.includes("The Fool"), false);
+  assert.equal(text.includes("A step."), false);
+  assert.match(text, /right now/);
+  let note = currentFaceNote(projected);
+  assert.match(note, /The Magician/);
+  assert.doesNotMatch(note, /The Fool/);
+  publishFaceUpReading({ spread: "One card", faces: [third], readingId: "single-b" });
+  live = faceUpSnapshot(scope(faceUpRevision().revision));
+  projected = projectReading(live, live.scope, { ai: true, reading: true, question: false });
+  text = formatReadingData(projected);
+  note = currentFaceNote(projected);
+  assert.equal(text.includes("The High Priestess"), true);
+  assert.equal(text.includes("The Magician"), false);
+  assert.match(note, /The High Priestess/);
+  assert.doesNotMatch(note, /The Magician/);
+  publishFaceUpReading({ spread: "Reading", faces: [], readingId: "table" });
+  live = faceUpSnapshot(scope(faceUpRevision().revision));
+  projected = projectReading(live, live.scope, { ai: true, reading: true });
+  assert.equal(formatReadingData(projected), "");
+  assert.equal(currentFaceNote(projected), "");
+  const opened = flipShare({
+    name: "The Fool",
+    cardId: 0,
+    deckId: 4,
+    deckName: "Velomere",
+    orientation: "upright",
+    suit: "major",
+    rank: "0",
+    keywords: "begin",
+    upright: "A step.",
+    reversed: "A fall.",
+    pulledAt: "t1",
+    readingId: null,
+  });
+  const next = flipShare({
+    name: "The Magician",
+    cardId: 1,
+    deckId: 4,
+    deckName: "Velomere",
+    orientation: "upright",
+    suit: "major",
+    rank: "1",
+    keywords: "will",
+    upright: "A tool.",
+    reversed: "A trick.",
+    pulledAt: "t2",
+    readingId: null,
+  });
+  assert.equal(flipCardMoved(null, next.source), false);
+  assert.equal(flipCardMoved({ ...opened.source, from: "deck" }, next.source), false);
+  assert.equal(flipCardMoved(opened.source, opened.source), false);
+  assert.equal(flipCardMoved(opened.source, next.source), true);
+  assert.equal(next.detail.includes("The Magician"), true);
+  assert.equal(next.detail.includes("A step."), false);
+  assert.match(shownCardNote(next.detail), /The Magician/);
+  assert.equal(shownCardNote("A dream\nNo card here"), "");
+  assert.doesNotMatch(shownCardNote(next.detail), /The Fool/);
 });

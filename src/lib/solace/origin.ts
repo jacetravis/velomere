@@ -92,3 +92,12 @@ export function carryReadingId(current: ConversationOrigin | null | undefined, n
   }
   return { ...next, readingId: current.readingId };
 }
+
+/** True only when a conversation already opened from a lifted card, and that card changed. */
+export function flipCardMoved(
+  current: ConversationOrigin | null | undefined,
+  next: { cardId: number; pulledAt: string; orientation: "upright" | "reversed" } | null | undefined,
+) {
+  if (!next || current?.kind !== "card" || current.from !== "flip") return false;
+  return current.cardId !== next.cardId || current.pulledAt !== next.pulledAt || current.orientation !== next.orientation;
+}
