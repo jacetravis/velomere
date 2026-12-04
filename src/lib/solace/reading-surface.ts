@@ -9,7 +9,14 @@ let revision = 0;
 
 export function publishFaceUpReading(input: { spread: string; question?: string; faces: SpreadFace[]; readingId?: string }) {
   const next = input.faces.filter((face) => face.cardKey && face.name);
-  const same = next.length === faces.length && next.every((face, index) => face.cardKey === faces[index]?.cardKey && face.orientation === faces[index]?.orientation && face.position === faces[index]?.position);
+  const same = next.length === faces.length && next.every((face, index) =>
+    face.cardKey === faces[index]?.cardKey
+    && face.orientation === faces[index]?.orientation
+    && face.position === faces[index]?.position
+    && face.suit === faces[index]?.suit
+    && face.keywords === faces[index]?.keywords
+    && face.meaning === faces[index]?.meaning
+  );
   spread = input.spread;
   question = input.question ?? "";
   if (input.readingId && input.readingId !== readingId) {

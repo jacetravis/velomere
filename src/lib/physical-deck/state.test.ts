@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import { sha256 } from "./hash.ts";
 import { cutCards } from "../cards/order.ts";
+import { catalogPileOrder, deckHistoryOn } from "./catalog-order.ts";
 import {
   acceptSlip,
   clearSpreadToTop,
@@ -17,6 +18,8 @@ import {
   legacyShuffleEndpoint,
   newState,
   putBackSingle,
+  replayOperation,
+  restoreCatalogOrder,
   returnLatestWaiting,
   returnUntappedSlip,
   sampleHash,
@@ -154,4 +157,36 @@ test("gathering a spread is one revision and returns draws to the top", () => {
   assert.equal(state.slippedCard, null);
   assert.deepEqual(state.drawPile, [1, 2, 4, 3, 5]);
   assert.equal(verify(state), true);
+});
+
+test("deck history stays on unless it is explicitly off", () => {
+  assert.equal(deckHistoryOn(null), true);
+  assert.equal(deckHistoryOn("on"), true);
+  assert.equal(deckHistoryOn("off"), false);
+});
+
+test("clearing into catalog order puts the first configured card on top and does not invent cards", () => {
+  let state = newState(3, "catalog", [30, 10, 20]);
+  state = legacyShuffleEndpoint(state, "shuffle", [20, 30, 10], "legacy");
+  state.orientations["20"] = 180;
+  const ordered = catalogPileOrder(
+    [
+      { id: 30, sortOrder: 2 },
+      { id: 10, sortOrder: 0 },
+      { id: 20, sortOrder: 1 },
+    ],
+    state.drawPile,
+  );
+  assert.deepEqual(ordered, [10, 20, 30]);
+  const next = restoreCatalogOrder(state, "fresh", ordered);
+  assert.deepEqual(next.drawPile, [10, 20, 30]);
+  assert.equal(next.orientations["20"], 0);
+  assert.equal(next.drawHistory.length, 0);
+  assert.deepEqual(next.inventory, state.inventory);
+  assert.equal(restoreCatalogOrder(next, "again", ordered), next);
+  const replayed = replayOperation(state, next.operations.at(-1)!);
+  assert.deepEqual(replayed.drawPile, [10, 20, 30]);
+  assert.equal(verify(replayed), true);
+  assert.throws(() => restoreCatalogOrder(drawSingle(next, "draw"), "open", ordered));
+  assert.throws(() => catalogPileOrder([{ id: 10, sortOrder: 0 }], [10, 20]));
 });

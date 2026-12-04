@@ -21,6 +21,7 @@ import {
   newState,
   putBackSingle,
   replayOperation,
+  restoreCatalogOrder,
   returnLatestWaiting,
   returnUntappedSlip,
   sampleHash,
@@ -987,4 +988,9 @@ export function applyReturnSlip() {
 export function applyGather() {
   if (!active?.state || (active.state.mode === "ready" && active.state.slippedCard == null)) return active?.state ?? null;
   return act((current) => gatherAll(current, nextOp(active!, "gather")));
+}
+
+/** Configured card order. The first id becomes the top card. An already-ordered deck is not rewritten. */
+export function applyCatalogOrder(orderedIds: readonly CardId[]) {
+  return act((current) => restoreCatalogOrder(current, nextOp(active!, "catalog-order"), [...orderedIds]));
 }

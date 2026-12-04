@@ -25,6 +25,9 @@ export type RevealedCard = {
   position?: string;
   revealSequence?: number;
   note?: string;
+  suit?: string;
+  keywords?: string;
+  meaning?: string;
 };
 
 export type ReadingSnapshot = {
@@ -60,6 +63,9 @@ export function projectReading(snapshot: ReadingSnapshot | null | undefined, sco
     position: text(card.position, 150),
     revealSequence: Number.isSafeInteger(card.revealSequence) ? card.revealSequence : null,
     ...(permissions.notes === true ? { note: text(card.note, 600) } : {}),
+    ...(text(card.suit, 80) ? { suit: text(card.suit, 80) } : {}),
+    ...(text(card.keywords, 200) ? { keywords: text(card.keywords, 200) } : {}),
+    ...(text(card.meaning, 1200) ? { meaning: text(card.meaning, 1200) } : {}),
   }));
   return {
     schema: "reading-context/1" as const,
@@ -83,9 +89,13 @@ export function readingEnvelope(text: string): { role: "user" | "assistant"; con
 
 export function formatReadingData(snapshot: ReturnType<typeof projectReading>) {
   if (!snapshot || snapshot.revealed.length === 0) return "";
-  const lines = snapshot.revealed.map((card) => {
+  const lines = snapshot.revealed.flatMap((card) => {
     const name = card.name || card.cardKey;
-    return `${card.position || "Card"}: ${name} (${card.orientation})`;
+    const row = [`${card.position || "Card"}: ${name} (${card.orientation})`];
+    if (card.suit) row.push(`Suit: ${card.suit}`);
+    if (card.keywords) row.push(`Keywords: ${card.keywords}`);
+    if (card.meaning) row.push(`Meaning: ${card.meaning}`);
+    return row;
   });
   const question = "question" in snapshot && snapshot.question ? `Question: ${snapshot.question}` : "";
   return [`Face-up cards only. Spread: ${snapshot.spread || "reading"}. Revision ${snapshot.revision}.`, question, ...lines]
@@ -101,6 +111,9 @@ export type SpreadFace = {
   name: string;
   orientation: "upright" | "reversed" | "unknown";
   revealSequence: number;
+  suit?: string;
+  keywords?: string;
+  meaning?: string;
 };
 
 /** Accept only the safe spread view. Face-down positions are omitted by the caller. */
@@ -123,6 +136,9 @@ export function snapshotFromFaces(input: {
       orientation: face.orientation,
       position: face.position,
       revealSequence: face.revealSequence,
+      ...(face.suit ? { suit: face.suit } : {}),
+      ...(face.keywords ? { keywords: face.keywords } : {}),
+      ...(face.meaning ? { meaning: face.meaning } : {}),
     })),
   };
 }

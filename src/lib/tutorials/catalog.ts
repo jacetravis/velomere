@@ -96,7 +96,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         title: "When you are done",
         demo: "clear",
-        body: "Finish or clear the reading with the controls already on the table. Clearing the layout does not invent a new deck. The order remains the one you left.",
+        body: "Finish or clear the reading with the controls already on the table. Clearing gathers the cards and plays one Table Wash. It does not invent a new deck. Deck history stays on unless you turn it off. On washes the order you left. Off sorts to card order first, then washes once.",
       },
     ],
   },

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { captureLiveReading, faceUpRevision, faceUpSnapshot, publishFaceUpReading } from "./reading-surface.ts";
 import { formatReadingData, projectReading, readingEnvelope, type ReadingScope } from "./reading-context.ts";
+import { canonCardText, liftedSingleFace } from "./shown-face.ts";
 
 const scope = (revision = 1): ReadingScope => ({
   accountId: "reader",
@@ -46,6 +47,40 @@ test("a face-down placement never becomes reading context, and a reveal does not
   assert.equal(captureLiveReading("reader", "session-1", "talk", 1), null);
   assert.equal(calls, 0);
   globalThis.fetch = previous;
+});
+
+test("a lifted single card is visible to Solace, and a face-down card is not", () => {
+  assert.equal(canonCardText("Kept meaning\n\n[PERSONALIZED CONTEXT — affinity]\nDraft"), "Kept meaning");
+  assert.equal(
+    liftedSingleFace({
+      positionName: "Focus",
+      deckKey: "4",
+      card: { id: 9, name: "The Threshold", suit: "Major Arcana", keywords: "door", upright: "The door is open.", reversed: "The door is shut." },
+      orientation: "upright",
+      visible: false,
+    }),
+    null,
+  );
+  const face = liftedSingleFace({
+    positionName: "Focus",
+    deckKey: "4",
+    card: { id: 9, name: "The Threshold", suit: "Major Arcana", keywords: "door", upright: "The door is open.", reversed: "The door is shut." },
+    orientation: "reversed",
+    visible: true,
+  });
+  assert.ok(face);
+  publishFaceUpReading({ spread: "One Card", faces: [face], readingId: "single-shown" });
+  const live = faceUpSnapshot(scope(faceUpRevision().revision));
+  const projected = projectReading(live, live.scope, { ai: true, reading: true, question: false });
+  assert.equal(projected?.spread, "One Card");
+  assert.equal(projected?.revealed[0]?.name, "The Threshold");
+  assert.equal(projected?.revealed[0]?.position, "Focus");
+  assert.equal(projected?.revealed[0]?.orientation, "reversed");
+  const text = formatReadingData(projected);
+  assert.equal(text.includes("The Threshold"), true);
+  assert.equal(text.includes("The door is shut."), true);
+  assert.equal(text.includes("The door is open."), false);
+  assert.equal(text.includes("drawPile"), false);
 });
 
 test("a card that is not marked face up is dropped", () => {

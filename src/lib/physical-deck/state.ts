@@ -424,6 +424,30 @@ export function catalogMembership(state: PhysicalState, op: string, desiredIds: 
   }, { attribution: "catalog", realizedOrder: [...desiredIds] });
 }
 
+/**
+ * Put the draw pile back in configured card order.
+ * The first id is the top card. Every card stays in the deck. Nothing is shuffled.
+ * Already-ordered upright piles are left untouched.
+ */
+export function restoreCatalogOrder(state: PhysicalState, op: string, orderedIds: CardId[]): PhysicalState {
+  const ordered = [...orderedIds];
+  const pile = new Set(state.drawPile);
+  requireThat(
+    state.mode === "ready" && state.slippedCard == null && state.waitingStack.length === 0 && Object.keys(state.table).length === 0,
+    "A reading is still open",
+  );
+  requireThat(ordered.length === state.drawPile.length && new Set(ordered).size === ordered.length, "Catalog order must list every card once");
+  requireThat(ordered.every((id) => pile.has(id)), "Catalog order changed the deck");
+  const upright = ordered.every((id) => (state.orientations[String(id)] ?? 0) === 0);
+  const same = state.drawHistory.length === 0 && upright && state.drawPile.every((id, index) => id === ordered[index]);
+  if (same) return state;
+  return change(state, op, "restore_catalog_order", (next) => {
+    next.drawPile = ordered;
+    next.drawHistory = [];
+    next.orientations = Object.fromEntries(ordered.map((id) => [String(id), 0])) as Record<string, Side>;
+  }, { attribution: "catalog", realizedOrder: ordered });
+}
+
 /** Replay one recorded operation. A legacy shuffle applies its realized order and attribution; it is not re-dealt card by card. */
 export function replayOperation(state: PhysicalState, operation: Operation): PhysicalState {
   const id = operation.id;
@@ -473,6 +497,9 @@ export function replayOperation(state: PhysicalState, operation: Operation): Phy
     case "catalog_membership":
       if (!operation.meta.realizedOrder) throw new Error("The catalog change has no card list.");
       return catalogMembership(state, id, operation.meta.realizedOrder);
+    case "restore_catalog_order":
+      if (!operation.meta.realizedOrder) throw new Error("The catalog order has no card list.");
+      return restoreCatalogOrder(state, id, operation.meta.realizedOrder);
     case "gather_all_to_deck_top":
       return gatherAll(state, id);
     default:

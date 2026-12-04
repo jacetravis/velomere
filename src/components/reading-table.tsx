@@ -34,6 +34,7 @@ import {
   applyDrawWaiting,
   applyEject,
   applyGather,
+  applyCatalogOrder,
   applyPhysicalMotionShuffle,
   applyPutBack,
   applyReturnWaiting,
@@ -56,11 +57,13 @@ import { prefersReducedMotion } from "@/lib/physical-deck/visual/playback";
 import { interruptThickness, sampleThickness, thicknessFromPointer, type ThumbInterrupt } from "@/lib/physical-deck/motion/thickness";
 import { captureSpread } from "@/lib/physical-deck/spread-record";
 import { displayedTableReading, resumeTableReading, tableLaysReading } from "@/lib/physical-deck/table-reading";
+import { catalogPileOrder, deckHistoryOn } from "@/lib/physical-deck/catalog-order";
+import { liftedSingleFace } from "@/lib/solace/shown-face";
 import { waitingSheets } from "@/lib/physical-deck/waiting-stack";
 import { edgeLook, paperTone, sheetLean } from "@/lib/cards/edge";
 import { cardFrame } from "@/lib/cards/shape";
 import { cutSections, latchShuffleCount, SHUFFLE_MAX, SHUFFLE_MIN } from "@/lib/cards/shuffle-count";
-import { DEFAULT_SHUFFLE_ANIMATION, setShuffleAnimation, shuffleAnimation, subscribeShuffleAnimation } from "@/lib/shuffle-animation";
+import { DEFAULT_SHUFFLE_ANIMATION, setShuffleAnimation, shuffleAnimation, subscribeShuffleAnimation, type ShuffleAnimationId } from "@/lib/shuffle-animation";
 import { CUT_HOLD, CUT_STYLES, DEFAULT_CUT_STYLE, EDGE_SLIP, cutStyle, isCutStyle, restSheetStep, setCutStyle, subscribeCutStyle, type CutStyleId } from "@/lib/cut-style";
 import { cutIndex, type PhysicalState } from "@/lib/physical-deck/state";
 import { suitLabel, type Card } from "@/lib/cards/types";
@@ -401,6 +404,7 @@ export function ReadingTable() {
   playbackRef.current = playback;
   const passRef = useRef<null | { token: number; mode: "hold" | "count" | "cut"; index: number; total: number }>(null);
   const countPlan = useRef<number[] | null>(null);
+  const styleRef = useRef<ShuffleAnimationId>(DEFAULT_SHUFFLE_ANIMATION);
   const abandonRef = useRef<() => void>(() => {});
   const ownCommit = useRef(false);
   const [drawn, setDrawn] = useState<{
@@ -443,6 +447,38 @@ export function ReadingTable() {
   useEffect(() => {
     window.localStorage.setItem("solace-spread-overlay", spreadGuides ? "on" : "off");
   }, [spreadGuides]);
+  const [deckHistory, setDeckHistory] = useState(true);
+  const deckHistoryRef = useRef(true);
+  const deckHistoryTouched = useRef(false);
+  useEffect(() => {
+    const key = `solace-deck-history:${user?.id ?? "local"}`;
+    if (deckHistoryTouched.current) {
+      try {
+        window.localStorage.setItem(key, deckHistoryRef.current ? "on" : "off");
+      } catch {
+        /* The choice still applies to this visit. */
+      }
+      return;
+    }
+    try {
+      const on = deckHistoryOn(window.localStorage.getItem(key));
+      deckHistoryRef.current = on;
+      setDeckHistory(on);
+    } catch {
+      deckHistoryRef.current = true;
+      setDeckHistory(true);
+    }
+  }, [user?.id]);
+  const rememberDeckHistory = (on: boolean) => {
+    deckHistoryTouched.current = true;
+    deckHistoryRef.current = on;
+    setDeckHistory(on);
+    try {
+      window.localStorage.setItem(`solace-deck-history:${user?.id ?? "local"}`, on ? "on" : "off");
+    } catch {
+      /* This visit keeps the choice. */
+    }
+  };
   useEffect(() => {
     const stop = () => {
       if (holdWait.current != null) {
@@ -849,7 +885,7 @@ export function ReadingTable() {
     try {
       next = applyPhysicalMotionShuffle({
         before,
-        style: animationChoice,
+        style: styleRef.current,
         ratio,
         turn,
         thickness,
@@ -970,12 +1006,25 @@ export function ReadingTable() {
     settleShuffle();
   };
 
-  const shuffle = (times = 3) => {
-    if (handlingBlocked() || order.length < 2 || phase === "shuffling" || phase === "cutting" || playback) return;
+  const releaseHoldTimers = () => {
+    flyAt.current = 0;
+    if (flyTimer.current != null) {
+      window.clearTimeout(flyTimer.current);
+      flyTimer.current = null;
+    }
+    if (surgeTimer.current != null) {
+      window.clearTimeout(surgeTimer.current);
+      surgeTimer.current = null;
+    }
+  };
+
+  const beginCountedShuffle = (times: number, style: ShuffleAnimationId) => {
+    if (handlingBlocked() || orderRef.current.length < 2) return false;
     const mode = physicalState()?.mode;
-    if (mode !== "ready" && mode !== "collecting") return;
+    if (mode !== "ready" && mode !== "collecting") return false;
     const passes = Math.min(SHUFFLE_MAX, Math.max(SHUFFLE_MIN, Math.round(times)));
-    countThickness.current = gripUsesThickness(animationChoice) ? sampleThickness(thicknessRef.current) : undefined;
+    styleRef.current = style;
+    countThickness.current = gripUsesThickness(style) ? sampleThickness(thicknessRef.current) : undefined;
     const token = shuffleRun.current + 1;
     shuffleRun.current = token;
     countPlan.current = cutSections(passes);
@@ -984,20 +1033,33 @@ export function ReadingTable() {
     setHeld(false);
     setWorked(true);
     clearShuffle();
+    releaseHoldTimers();
+    motionGen.current += 1;
+    setPlayback(null);
     setDrawn(null);
     setFlipped(false);
     setPanel(null);
     setCutPreview(null);
     setCutBeat(null);
+    setCutMotion(null);
+    cutLock.current = false;
+    phaseRef.current = "shuffling";
     setPhase("shuffling");
     setOrigin(0);
     runCountPass(0, token, passes);
+    return true;
+  };
+
+  const shuffle = (times = 3) => {
+    if (phase === "shuffling" || phase === "cutting" || playback) return;
+    beginCountedShuffle(times, animationChoice);
   };
 
   const beginHold = () => {
     if (handlingBlocked() || order.length < 2 || phase === "cutting" || phase === "shuffling" || playback || slip) return;
     const mode = physicalState()?.mode;
     if (mode !== "ready" && mode !== "collecting") return;
+    styleRef.current = animationChoice;
     const token = shuffleRun.current + 1;
     shuffleRun.current = token;
     countPlan.current = null;
@@ -1443,24 +1505,33 @@ export function ReadingTable() {
       publishFaceUpReading({ spread: spreadLive.spread.name, question, faces, readingId: spreadLive.id });
       return;
     }
-    if (drawn && flipped) {
+    const shown = liftedSingleFace({
+      positionName: displayed.spread?.positions[0]?.name || "The card",
+      deckKey: String(active?.id ?? activeDeckId ?? ""),
+      card: drawn
+        ? {
+            id: drawn.card.id,
+            name: drawn.card.name,
+            suit: suitLabel(drawn.card.suit),
+            keywords: drawn.card.keywords,
+            upright: drawn.card.upright,
+            reversed: drawn.card.reversed,
+          }
+        : null,
+      orientation: drawn?.orientation === "reversed" ? "reversed" : "upright",
+      visible: !!(drawn && flipped),
+    });
+    if (shown && drawn) {
       publishFaceUpReading({
-        spread: "One card",
+        spread: displayed.spread?.name || "One card",
         question: drawn.question,
-        faces: [{
-          position: "The card",
-          cardKey: String(drawn.card.id),
-          deckKey: String(active?.id ?? ""),
-          name: drawn.card.name,
-          orientation: drawn.orientation === "reversed" ? "reversed" : "upright",
-          revealSequence: 1,
-        }],
+        faces: [shown],
         readingId: `single-${drawn.pulledAt}`,
       });
       return;
     }
     publishFaceUpReading({ spread: "Reading", faces: [], readingId: spreadLive?.id ?? "table" });
-  }, [shareTable, spreadLaid, spreadLive, spreadSize, drawn, flipped, question, active?.id]);
+  }, [shareTable, spreadLaid, spreadLive, spreadSize, drawn, flipped, question, active?.id, activeDeckId, displayed.spread]);
   useEffect(() => () => clearFaceUpReading(), []);
   const waitingCount = spreadLive?.assignments.filter((item) => item.location === "waiting_stack").length ?? 0;
   const spreadChoices = useMemo(() => {
@@ -1476,10 +1547,29 @@ export function ReadingTable() {
       return;
     }
     try {
+      const before = physicalState();
+      const cardsWereOut = !!drawn || !!slip || !!(before && (
+        before.mode !== "ready"
+        || before.slippedCard != null
+        || before.waitingStack.length > 0
+        || before.drawHistory.length > 0
+        || Object.keys(before.table).length > 0
+      ));
       setPhysicalReading(null);
-      if (physicalState()) {
+      if (before) {
         const next = applyGather();
         showPile(next?.drawPile);
+      }
+      if (!deckHistory) {
+        try {
+          const live = physicalState();
+          if (live) {
+            const ordered = catalogPileOrder(deckRef.current, live.drawPile);
+            showPile(applyCatalogOrder(ordered).drawPile);
+          }
+        } catch (err) {
+          toast(err instanceof Error ? err.message : "The deck could not be sorted into its card order.");
+        }
       }
       useSpreads.getState().discard();
       setDrawn(null);
@@ -1492,6 +1582,7 @@ export function ReadingTable() {
       setSlip(null);
       setOrigin(0);
       setPhase(orderRef.current.length ? "ready" : "still");
+      if (cardsWereOut) beginCountedShuffle(1, "table_wash");
     } catch (err) {
       notePhysical(err);
     }
@@ -1995,11 +2086,12 @@ export function ReadingTable() {
         ) : null}
 
 
-        {spreadSize > 1 ? (
-          <div className="mt-3 flex w-full max-w-md items-center gap-2">
+        <div className="mt-3 flex w-full max-w-md flex-col gap-2">
+          <div className="flex items-center gap-2">
             <Button type="button" variant="secondary" className="flex-1" onClick={clearTable}>
               Clear the table
             </Button>
+            {spreadSize > 1 ? (
             <button
               type="button"
               role="switch"
@@ -2013,8 +2105,16 @@ export function ReadingTable() {
               </span>
               Overlay
             </button>
+            ) : null}
           </div>
-        ) : null}
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2">
+            <div>
+              <Label htmlFor="deck-history" className="text-sm text-fg">Deck history</Label>
+              <p className="text-xs text-subtle">A reading clears with one Table Wash. On starts from the order you left. Off sorts to card order first.</p>
+            </div>
+            <Switch id="deck-history" checked={deckHistory} onCheckedChange={rememberDeckHistory} />
+          </div>
+        </div>
 
         {spreadLaid && spreadLive ? (
           <SpreadReadingBar session={spreadLive} />
