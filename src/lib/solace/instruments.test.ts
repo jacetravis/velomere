@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { LEGACY_BAR_IDS, collectionGeometry, parseInstrumentChoice, resolveInstrument } from "./instruments.ts";
 
@@ -35,4 +36,16 @@ test("the room instruments keep a six pixel edge and a concentric seat inset", (
   assert.equal(geometry.cap + geometry.wall, 6);
   assert.equal(geometry.socketInset - geometry.visualOverhang, 5);
   assert.equal(geometry.seatGap, 4);
+});
+
+test("selene is one elliptical body with a concentric silver collet", () => {
+  const css = readFileSync(new URL("../../instruments.css", import.meta.url), "utf8");
+  const selene = css.slice(css.indexOf("/* Selene"), css.indexOf("/* Emberforge"));
+  const folioWall = css.slice(css.indexOf(".instrument--folio .instrument__wall"), css.indexOf(".solace-dock[data-bar=\"folio\"]"));
+  assert.ok(selene.length > 0, "selene block missing");
+  assert.match(selene, /\.instrument--selene \.instrument__wall \{[^}]*width: 0;/s);
+  assert.match(selene, /radial-gradient\(circle at 50% 50%/);
+  assert.doesNotMatch(selene, /instrument--folio|obsidian|50% 46%/);
+  assert.match(folioWall, /width: 0/);
+  assert.match(css, /\.instrument--folio \{[^}]*--folio-contour: 1\.1rem;/s);
 });
