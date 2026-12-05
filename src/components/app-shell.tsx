@@ -25,8 +25,9 @@ import { TutorialChrome } from "@/components/tutorials/tutorial-layer";
 import { SetupFlow } from "@/components/setup-flow";
 import { useAiEnabled } from "@/lib/ai/client";
 import { buildArchive } from "@/lib/archive";
-import { useLibraryPhase, useLibraryReady } from "@/lib/journal/sync";
+import { useLibraryAttempt, useLibraryPhase, useLibraryReady } from "@/lib/journal/sync";
 import { retryLibrarySync } from "@/lib/journal/ready";
+import { StartupEmblem, StartupRecover, OpeningHold, useBoundedWait } from "@/components/startup-hold";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -42,15 +43,9 @@ const subscribeToNothing = () => () => {};
 export function AppShell({ children }: { children: ReactNode }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  if (!mounted) {
-    return (
-      <div className="grid min-h-dvh place-items-center bg-bg">
-        <img src="/emblem.jpg" alt="" className="size-12 rounded-full opacity-80" />
-      </div>
-    );
-  }
+  if (!mounted) return <StartupEmblem />;
   return (
-    <SignInGate fallback={<SignInScreen />}>
+    <SignInGate pending={<OpeningHold />} fallback={<SignInScreen />}>
       <PrivateShell>{children}</PrivateShell>
     </SignInGate>
   );
@@ -60,6 +55,14 @@ function PrivateShell({ children }: { children: ReactNode }) {
   const { user } = useCurrentUserState();
   const ready = useLibraryReady(user?.id ?? null);
   const phase = useLibraryPhase();
+  const attempt = useLibraryAttempt();
+  const stalled = useBoundedWait(!ready && phase !== "failed", attempt);
+  const claimed = useRef(-1);
+  const retryLibrary = () => {
+    if (claimed.current === attempt) return;
+    claimed.current = attempt;
+    retryLibrarySync();
+  };
   const ai = useAiEnabled();
   const nav = ai ? NAV : NAV.filter((item) => item.to !== "/solace");
   if (phase === "failed") {
@@ -68,18 +71,21 @@ function PrivateShell({ children }: { children: ReactNode }) {
         <div className="grid max-w-sm gap-3">
           <p className="font-display text-2xl">The library did not finish loading.</p>
           <p className="text-sm text-subtle">This is not treated as a new account. Nothing was reset.</p>
-          <Button type="button" onClick={() => retryLibrarySync()}>Try again</Button>
+          <Button type="button" onClick={retryLibrary}>Try again</Button>
         </div>
       </div>
     );
   }
-  if (!ready) {
+  if (stalled) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-bg">
-        <img src="/emblem.jpg" alt="" className="size-12 rounded-full opacity-80" />
-      </div>
+      <StartupRecover
+        title="The library is still loading."
+        detail="Nothing was reset. This is not treated as a new account."
+        onRetry={retryLibrary}
+      />
     );
   }
+  if (!ready) return <StartupEmblem />;
   return (
     <div className="min-h-dvh bg-bg text-fg">
       <UploadConsentHost />

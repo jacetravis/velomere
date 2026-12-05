@@ -80,6 +80,10 @@ export function useLibraryPhase(): "idle" | "loading" | "ready" | "failed" {
   return useSyncExternalStore(subscribeLibraryReady, libraryPhase, () => "idle");
 }
 
+export function useLibraryAttempt(): number {
+  return useSyncExternalStore(subscribeLibraryReady, libraryAttempt, () => 0);
+}
+
 export function useLibraryReady(userId: string | null): boolean {
   const current = useSyncExternalStore(subscribeLibraryReady, libraryReadyAccount, () => null);
   return userId !== null && current === userId;

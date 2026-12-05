@@ -1,4 +1,5 @@
 import { authClient, authEnabled } from "./client";
+import type { StartupPhase } from "@/lib/startup-recovery";
 
 /** Normalized user shape used across the app, auth on or off. */
 export type AppUser = {
@@ -32,9 +33,20 @@ export type CurrentUserState = {
   isPending: boolean;
   /** The authenticated session id, or a stable dev id when auth is off. Null while pending or signed out. */
   sessionId: string | null;
+  /** Which opening step is on screen, if the table is not up yet. */
+  startupKind: "off" | "ready" | "session";
+  /** Spinner, retry, or finished for the sandbox opening step. */
+  startupPhase: StartupPhase;
+  /** Starts one new opening attempt. Ignored while one is already pending. */
+  retryStartup: () => boolean;
 };
 
 const DEV_SESSION_ID = "dev-session";
+const idleStartup = {
+  startupKind: "off" as const,
+  startupPhase: "ready" as const,
+  retryStartup: () => false,
+};
 
 /**
  * Current user + loading state. Same behavior in live preview and when deployed:
@@ -58,24 +70,39 @@ const DEV_SESSION_ID = "dev-session";
  * call keeps a stable hook order across every render of a given component.
  */
 export function useCurrentUserState(): CurrentUserState {
-  if (!authEnabled) return { user: DEV_USER, isPending: false, sessionId: DEV_SESSION_ID };
+  if (!authEnabled) {
+    return { user: DEV_USER, isPending: false, sessionId: DEV_SESSION_ID, ...idleStartup };
+  }
   // eslint-disable-next-line react-hooks/rules-of-hooks -- authEnabled is constant for the app's lifetime
-  const { data, isPending } = authClient.useSession();
+  const { data, isPending, refetch } = authClient.useSession();
   const user = data?.user;
   const sessionId = typeof data?.session?.id === "string" ? data.session.id : null;
-  return {
-    user: user
-      ? {
-          id: user.id,
-          displayName: user.name ?? null,
-          primaryEmail: user.email ?? null,
-          profileImageUrl: user.image ?? null,
-          isDevFallback: false,
-        }
-      : null,
-    isPending,
-    sessionId: user ? sessionId : null,
-  };
+  const sessionUser: AppUser | null = user
+    ? {
+        id: user.id,
+        displayName: user.name ?? null,
+        primaryEmail: user.email ?? null,
+        profileImageUrl: user.image ?? null,
+        isDevFallback: false,
+      }
+    : null;
+  if (sessionUser) {
+    return { user: sessionUser, isPending: false, sessionId, startupKind: "ready", startupPhase: "ready", retryStartup: () => false };
+  }
+  if (isPending) {
+    return {
+      user: null,
+      isPending: true,
+      sessionId: null,
+      startupKind: "session",
+      startupPhase: "pending",
+      retryStartup: () => {
+        void refetch();
+        return true;
+      },
+    };
+  }
+  return { user: null, isPending: false, sessionId: null, startupKind: "ready", startupPhase: "ready", retryStartup: () => false };
 }
 
 /**

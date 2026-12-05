@@ -52,13 +52,15 @@ export function RedirectToSignIn({ to = SIGN_IN_PATH }: { to?: string }) {
 export function SignInGate({
   children,
   fallback,
+  pending,
 }: {
   children: ReactNode;
   fallback?: ReactNode;
+  pending?: ReactNode;
 }) {
   const { user, isPending } = useCurrentUserState();
   const state = resolveSignInGateState({ isPending, hasUser: user !== null });
-  if (state === "pending") return null;
+  if (state === "pending") return <>{pending ?? null}</>;
   if (state === "signed_in") return <>{children}</>;
   return <>{fallback ?? <SignInButtons />}</>;
 }
