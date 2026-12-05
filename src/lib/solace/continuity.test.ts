@@ -8,6 +8,7 @@ import {
   historyOpacity,
   idlePopoutHeight,
   idlePopoutWidth,
+  keyboardDockHeight,
   borderTransparency,
   initialDockSpan,
   linkJournal,
@@ -177,6 +178,10 @@ test("storage failure is reported and a portrait dock stays compact", () => {
   assert.equal(dockSpanHeight("compact", phone), dockSpanHeight("compact", phone));
   assert.equal(initialDockSpan("conversation", 480), "compact");
   assert.equal(initialDockSpan("conversation", 800), "conversation");
+  assert.equal(keyboardDockHeight(350, 436), 96);
+  assert.equal(keyboardDockHeight(80, 436), 80);
+  assert.equal(keyboardDockHeight(350, 70), 70);
+  assert.equal(keyboardDockHeight(Number.NaN, 400), 96);
   assert.equal(shouldFollowTranscript(20), true);
   assert.equal(shouldFollowTranscript(200), false);
   assert.equal(safeReturnPath("/table?card=1"), "/table?card=1");

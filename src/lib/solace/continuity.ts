@@ -130,6 +130,8 @@ export function raisedSpanHeight(spanHeight: number, limit: number) {
 }
 
 export const POPOUT_HEIGHT_MIN = 160;
+/** Handle plus the housed composer. The transcript yields while a keyboard is open. */
+export const KEYBOARD_DOCK_CAP = 96;
 export const POPOUT_WIDTH_MIN = 160;
 export const HISTORY_TRANSPARENCY_KEY = "solace-history-transparency";
 export const HISTORY_IDLE_TRANSPARENCY_KEY = "solace-history-transparency-idle";
@@ -205,6 +207,14 @@ export function idlePopoutHeight(activeHeight: number, visibleHeight: number) {
 /** When the field is not selected, the window is 25% narrower, so it stays at 75% of the full width. */
 export function idlePopoutWidth(activeWidth: number, viewportWidth: number, left = POPOUT_EDGE_LEFT_DEFAULT, right = POPOUT_EDGE_RIGHT_DEFAULT) {
   return snapStep(Math.round(activeWidth * 0.75), 5, 80, popoutWidthLimit(viewportWidth, left, right));
+}
+
+/** A keyboard keeps the housed composer and gives the rest of the visible room back to the table. */
+export function keyboardDockHeight(openHeight: number, visibleRoom: number) {
+  const room = Number.isFinite(visibleRoom) ? Math.max(0, visibleRoom) : 0;
+  const cap = Math.min(room, KEYBOARD_DOCK_CAP);
+  const open = Number.isFinite(openHeight) ? Math.max(0, openHeight) : cap;
+  return Math.min(open, cap);
 }
 
 /** Missing storage is 14px on the left and 19px on the right. */
