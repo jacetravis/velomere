@@ -151,3 +151,21 @@ test("a new device keeps the recorded spread instead of the layout it has open",
   assert.equal(plan.session.assignments.length, physical.drawHistory.length);
   assert.equal(plan.session.spread.positions[0]?.meaningApplication, "");
 });
+
+test("a recovered reading keeps a real deck name and replaces the Deck placeholder", () => {
+  let physical = newState(4, "spread-session", [11, 22, 33, 44]);
+  physical = drawWaiting(physical, "d1");
+  physical = drawWaiting(physical, "d2");
+  const unnamed = repairSpreadSession(physical, null, cards, spread, 4, "Deck");
+  assert.equal(unnamed.action, "replace");
+  if (unnamed.action !== "replace") return;
+  assert.equal(unnamed.session.assignments[0]?.deckName, "Deck");
+  const named = repairSpreadSession(physical, unnamed.session, cards, spread, 4, "Rider–Waite–Smith");
+  assert.equal(named.action, "replace");
+  if (named.action !== "replace") return;
+  assert.deepEqual(named.session.assignments.map((item) => item.deckName), ["Rider–Waite–Smith", "Rider–Waite–Smith"]);
+  assert.deepEqual(named.session.assignments.map((item) => item.cardId), [11, 22]);
+  const kept = repairSpreadSession(physical, named.session, cards, spread, 4, "Deck");
+  assert.equal(kept.action, "keep");
+  assert.equal(named.session.assignments[0]?.deckName, "Rider–Waite–Smith");
+});

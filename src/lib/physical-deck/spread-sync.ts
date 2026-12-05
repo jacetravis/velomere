@@ -25,6 +25,14 @@ function placedSpreads(state: PhysicalState) {
     .filter((item) => Number.isInteger(item.position));
 }
 
+function sourceDeckName(prior: string | undefined, offered: string) {
+  const kept = prior?.trim() ?? "";
+  const next = offered.trim();
+  if (kept && kept !== "Deck") return kept;
+  if (next && next !== "Deck") return next;
+  return kept || next || "Deck";
+}
+
 function statusFor(state: PhysicalState, total: number): Session["status"] {
   const first = state.table["spread:1"];
   const placed = placedSpreads(state);
@@ -86,7 +94,7 @@ export function repairSpreadSession(
       positionOrder: position.order,
       drawIndex: index + 1,
       deckId,
-      deckName: prior?.deckName || deckName,
+      deckName: sourceDeckName(prior?.deckName, deckName),
       cardId,
       cardName: prior?.cardName || card?.name || "Card",
       upright: prior?.upright || card?.upright || "",
@@ -114,7 +122,8 @@ export function repairSpreadSession(
         && item.cardId === next.cardId
         && item.location === next.location
         && item.face === next.face
-        && item.positionOrder === next.positionOrder;
+        && item.positionOrder === next.positionOrder
+        && item.deckName === next.deckName;
     });
   if (same) return { action: "keep" };
   return {

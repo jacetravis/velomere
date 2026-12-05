@@ -556,6 +556,8 @@ export function ReadingTable() {
   const queryClient = useQueryClient();
   const orderRef = useRef<Card[]>([]);
   const deckRef = useRef<Card[]>([]);
+  const deckNameRef = useRef(active?.name || "Deck");
+  deckNameRef.current = active?.name || deckNameRef.current;
   const phaseRef = useRef<Phase>("still");
   const appliedReturn = useRef<string | null>(null);
   const flyTimer = useRef<number | null>(null);
@@ -709,6 +711,14 @@ export function ReadingTable() {
   }, [deck, activeDeckId, user?.id, isPending]);
 
   useEffect(() => {
+    const name = active?.name;
+    if (!name || name === "Deck") return;
+    const next = physicalState();
+    if (!next || physicalPause() || physicalLoading()) return;
+    healOpenSpread(next, deckRef.current, name);
+  }, [active?.name]);
+
+  useEffect(() => {
     return subscribePhysical(() => {
       const note = physicalPause();
       const restoring = physicalLoading() && !note;
@@ -747,7 +757,7 @@ export function ReadingTable() {
         }
         return;
       }
-      if (!healOpenSpread(next, deckRef.current, "Deck")) return;
+      if (!healOpenSpread(next, deckRef.current, deckNameRef.current)) return;
       const cards = cardsIn(next.drawPile, deckRef.current);
       orderRef.current = cards;
       setOrder(cards);
