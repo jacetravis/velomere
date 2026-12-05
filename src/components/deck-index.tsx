@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createDeck, deleteDeck, importCards, listDecks, type DeckRecord } from "@/lib/cards/server";
 import { fileToDataUrl } from "@/lib/cards/image";
-import { readDeckArchive } from "@/lib/cards/zip";
+import { importDeckFile, shownImportError } from "@/lib/cards/zip";
 import { isSuit } from "@/lib/cards/types";
 import { LIBRARY, LIBRARY_LOOK_STAMP, libraryByName, libraryBySlug } from "@/lib/cards/library";
 import type { UploadConsent } from "@/lib/consent";
@@ -175,7 +175,7 @@ export function DeckIndex() {
 
   const uploadZip = async (file: File) => {
     if (!file.name.toLowerCase().endsWith(".zip")) {
-      toast("Choose a deck .zip.");
+      toast("Choose a deck .zip. A spreadsheet is uploaded from inside a deck. A table backup is restored from Settings. Nothing was added.");
       return;
     }
     const deckName = file.name.replace(/\.zip$/i, "").trim().slice(0, 60) || "Deck";
@@ -183,12 +183,13 @@ export function DeckIndex() {
       toast("Velomere is already on the Decks page.");
       return;
     }
-    const consent = await requestUploadConsent();
-    if (!consent) return;
     setImportingZip(true);
+    let started = false;
     try {
-      const archive = await readDeckArchive(new Uint8Array(await file.arrayBuffer()));
-      if (archive.cards.length === 0) throw new Error("No cards in that zip.");
+      const archive = await importDeckFile(new Uint8Array(await file.arrayBuffer()));
+      const consent = await requestUploadConsent();
+      if (!consent) return;
+      started = true;
       const deck = await createDeck({ data: { name: deckName } });
       const journal = useJournal.getState();
       journal.setDeckConsent(deck.id, consent);
@@ -294,10 +295,14 @@ export function DeckIndex() {
       void queryClient.invalidateQueries({ queryKey: ["decks"] });
       setNaming(false);
       setName("");
-      toast(`${deckName} imported.`);
+      const note = archive.warnings[0];
+      const more = archive.warnings.length > 1 ? ` ${archive.warnings.length - 1} more notes were not shown here.` : "";
+      toast(note ? `${deckName} imported. ${note}${more}` : `${deckName} imported.`);
       void navigate({ to: "/deck/$deckId", params: { deckId: String(deck.id) } });
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Could not import that zip.");
+      toast(shownImportError(err, started
+        ? "The import stopped before it finished. Look on the Decks page before trying again."
+        : "That deck was not imported. Nothing was changed. Try again."));
     } finally {
       setImportingZip(false);
       if (zipInput.current) zipInput.current.value = "";
@@ -639,6 +644,7 @@ export function DeckIndex() {
             className="hidden"
             onChange={(event) => {
               const file = event.target.files?.[0];
+              event.target.value = "";
               if (file) void uploadZip(file);
             }}
           />

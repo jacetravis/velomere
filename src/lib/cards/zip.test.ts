@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { parseCsv, readCardZip, readDeckArchive, writeDeckZip } from "./zip.ts";
+import { GUEST_ARCHIVE_KIND } from "../guest-export.ts";
+import { importDeckFile, parseCsv, readCardZip, readDeckArchive, readSpreadsheet, shownImportError, writeDeckZip } from "./zip.ts";
 
 test("an svg saved with the wrong extension is still read as a picture", async () => {
   const svg = strToU8(`<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"></svg>`);
@@ -171,4 +173,102 @@ test("deck settings without luminous fall back to the darker default, and an exp
 
 test("a non-zip is rejected", async () => {
   await assert.rejects(readCardZip(strToU8("hello")), /not a zip archive/);
+});
+
+test("a bad spreadsheet says what to fix, and a corrected one imports", () => {
+  assert.throws(() => readSpreadsheet(""), /spreadsheet is empty/);
+  assert.throws(() => readSpreadsheet("suit,rank\nmajor,1\n"), /no name column/);
+  assert.throws(() => readSpreadsheet("name\n"), /no card rows/);
+  assert.throws(() => readSpreadsheet("name,suit\n,major\n"), /missing a name/);
+  assert.throws(() => readSpreadsheet("name;suit\nLantern;major\n"), /semicolons/);
+  assert.throws(() => readSpreadsheet('[{"name":"Lantern"}]'), /JSON/);
+  assert.throws(() => readSpreadsheet("<html><body>no</body></html>"), /not a card spreadsheet/);
+  const secret = "secret-token-value";
+  assert.throws(() => readSpreadsheet(`keywords\n${secret}\n`), (error: Error) => {
+    assert.match(error.message, /no name column/);
+    assert.equal(error.message.includes(secret), false);
+    return true;
+  });
+  const fixed = readSpreadsheet("name,suit,keywords\nLantern,major,hearth\n,major,\n");
+  assert.equal(fixed.cards.length, 1);
+  assert.equal(fixed.cards[0]?.name, "Lantern");
+  assert.equal(fixed.cards[0]?.suit, "major");
+  assert.match(fixed.warnings.join(" "), /Row 3/);
+  assert.equal(fixed.warnings.join(" ").includes(secret), false);
+});
+
+test("zip import explains the file and does not change what a restore would read", async () => {
+  const missingName = zipSync({
+    "cards.csv": strToU8("suit,rank\nmajor,1\n"),
+    "Lantern.png": new Uint8Array([1]),
+  });
+  assert.equal((await readDeckArchive(missingName)).cards.length, 0);
+  await assert.rejects(importDeckFile(missingName), /cards\.csv has no name column/);
+
+  const unnamed = zipSync({ "cards.csv": strToU8("name,suit\nLantern,major\n,major\n") });
+  assert.equal((await readCardZip(unnamed)).length, 1);
+  const withNote = await importDeckFile(unnamed);
+  assert.equal(withNote.cards[0]?.name, "Lantern");
+  assert.match(withNote.warnings.join(" "), /Row 3/);
+
+  const brokenSettings = zipSync({
+    "cards.csv": strToU8("name,suit\nLantern,major\n"),
+    "deck.json": strToU8("{"),
+  });
+  const imported = await importDeckFile(brokenSettings);
+  assert.equal(imported.cards[0]?.name, "Lantern");
+  assert.equal(imported.settings, null);
+  assert.match(imported.warnings.join(" "), /deck\.json/);
+  assert.equal((await readDeckArchive(brokenSettings)).settings, null);
+
+  const pictures = zipSync({ "The Lantern.png": new Uint8Array([9]) });
+  assert.equal((await importDeckFile(pictures)).cards[0]?.name, "The Lantern");
+  await assert.rejects(importDeckFile(zipSync({ "notes.txt": strToU8("hello") })), /no cards/);
+  await assert.rejects(importDeckFile(zipSync({ "cards.json": strToU8("{") })), /not valid JSON/);
+  await assert.rejects(importDeckFile(strToU8("not a zip")), /not a zip archive/);
+
+  const guest = zipSync({
+    "manifest.json": strToU8(JSON.stringify({ kind: GUEST_ARCHIVE_KIND, version: 1 })),
+    "library.json": strToU8(JSON.stringify({ readings: [{ note: "private-record" }] })),
+  });
+  assert.equal((await readDeckArchive(guest)).cards.length, 0);
+  await assert.rejects(importDeckFile(guest), (error: Error) => {
+    assert.match(error.message, /guest library/);
+    assert.equal(error.message.includes("private-record"), false);
+    return true;
+  });
+  await assert.rejects(
+    importDeckFile(zipSync({ "manifest.json": strToU8(JSON.stringify({ kind: "solace-archive", purpose: "settings" })) })),
+    /settings backup/,
+  );
+  await assert.rejects(
+    importDeckFile(zipSync({ "manifest.json": strToU8(JSON.stringify({ kind: "solace-archive", purpose: "journal" })) })),
+    /journal snapshot/,
+  );
+  await assert.rejects(
+    importDeckFile(zipSync({ "manifest.json": strToU8(JSON.stringify({ kind: "solace-archive", version: 1, decks: [] })) })),
+    /table backup/,
+  );
+
+  const corrected = zipSync({ "cards.csv": strToU8("name,suit\nLantern,major\n") });
+  const again = await importDeckFile(corrected);
+  assert.equal(again.cards.length, 1);
+  assert.equal(again.warnings.length, 0);
+  assert.equal(shownImportError(new Error("read /workspace/src/secret token"), "That file was not imported. Nothing was changed. Try again."), "That file was not imported. Nothing was changed. Try again.");
+});
+
+test("deck import checks the file before it can write a deck or a reading", () => {
+  const zip = readFileSync(new URL("./zip.ts", import.meta.url), "utf8");
+  assert.equal(zip.includes("createDeck"), false);
+  assert.equal(zip.includes("solace-physical"), false);
+  assert.equal(zip.includes("localStorage"), false);
+  const index = readFileSync(new URL("../../components/deck-index.tsx", import.meta.url), "utf8");
+  const upload = index.slice(index.indexOf("const uploadZip"), index.indexOf("const remove"));
+  assert.ok(upload.indexOf("importDeckFile") < upload.indexOf("createDeck"));
+  assert.ok(upload.indexOf("if (!consent) return") < upload.indexOf("started = true"));
+  const page = readFileSync(new URL("../../components/deck-page.tsx", import.meta.url), "utf8");
+  const onFile = page.slice(page.indexOf("const onFile"), page.indexOf("return (", page.indexOf("const onFile")));
+  assert.ok(onFile.indexOf("readSpreadsheet") < onFile.indexOf("onStage"));
+  assert.ok(onFile.indexOf("importDeckFile") < onFile.lastIndexOf("onStage"));
+  assert.ok(onFile.indexOf("readSpreadsheet") < onFile.indexOf("requestUploadConsent"));
 });

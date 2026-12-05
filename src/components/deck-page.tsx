@@ -59,7 +59,7 @@ import {
   suitLabel,
 } from "@/lib/cards/types";
 import { unzipSync } from "fflate";
-import { CARDS_CSV_TEMPLATE, cardsFromSpreadsheet, readDeckArchive, writeDeckZip } from "@/lib/cards/zip";
+import { CARDS_CSV_TEMPLATE, DeckImportError, importDeckFile, readSpreadsheet, shownImportError, writeDeckZip } from "@/lib/cards/zip";
 import { cleanTablePrefs } from "@/lib/table-prefs-data";
 import { DEFAULT_LOOK, applyStarterDecks, completeLook, useJournal, type Orientation } from "@/lib/journal/store";
 import { cardSitting } from "@/lib/solace/sitting";
@@ -2842,24 +2842,25 @@ function ZipImport({ open, onOpenChange, onStage, deckId }: any) {
     if (!file || working) return;
     setError(null);
     setResult(null);
+    setWorking("Reading the file");
     try {
       const lower = file.name.toLowerCase();
       if (!lower.endsWith(".zip") && !lower.endsWith(".csv")) {
-        throw new Error("Choose a .zip or a .csv spreadsheet.");
+        throw new DeckImportError("Choose a .csv spreadsheet or a deck .zip. Other files are not imported. Nothing was changed.");
       }
-      if (file.size > 83886080) throw new Error("That file is larger than 80 MB.");
-      const consent = await requestUploadConsent();
-      if (!consent) return;
-      const stamp = (cards: { name?: string }[]) => {
+      if (file.size > 83886080) {
+        throw new DeckImportError("That file is larger than 80 MB. Remove extra pictures or split the file, then try again. Nothing was changed.");
+      }
+      const stamp = (cards: { name?: string }[], consent: { terms: boolean; rights: boolean; at: string }) => {
         const journal = useJournal.getState();
         journal.setDeckConsent(deckId, consent);
         for (const card of cards) journal.setCardConsent(deckId, String(card.name ?? ""), consent);
       };
       if (lower.endsWith(".csv")) {
-        setWorking("Reading the spreadsheet");
-        const drafts = cardsFromSpreadsheet(await file.text());
-        if (drafts.length === 0) throw new Error("No cards in that spreadsheet.");
-        const prepared = drafts.map((draft) => ({
+        const read = readSpreadsheet(await file.text());
+        const consent = await requestUploadConsent();
+        if (!consent) return;
+        const prepared = read.cards.map((draft) => ({
           name: draft.name,
           suit: draft.suit,
           rank: draft.rank,
@@ -2877,18 +2878,16 @@ function ZipImport({ open, onOpenChange, onStage, deckId }: any) {
         }));
         const suits = [...new Set(prepared.map((card) => card.suit).filter((suit) => suit && !isSuit(suit)))];
         onStage(prepared, null, suits, overwrite);
-        stamp(prepared);
-        setResult({ created: prepared.length, updated: 0, warnings: [] });
-        setWorking(null);
+        stamp(prepared, consent);
+        setResult({ created: prepared.length, updated: 0, warnings: read.warnings });
         return;
       }
-      setWorking("Reading the archive");
-      const archive = await readDeckArchive(new Uint8Array(await file.arrayBuffer()));
+      const archive = await importDeckFile(new Uint8Array(await file.arrayBuffer()));
+      const consent = await requestUploadConsent();
+      if (!consent) return;
       const drafts = archive.cards;
-      if (drafts.length === 0)
-        throw new Error("No cards in that zip. Add a cards.csv, or pictures of the cards.");
       const prepared = [];
-      const warnings = [];
+      const warnings = [...archive.warnings];
       for (let i = 0; i < drafts.length; i += 1) {
         const draft = drafts[i];
         setWorking(`Preparing ${i + 1} of ${drafts.length}`);
@@ -2976,16 +2975,16 @@ function ZipImport({ open, onOpenChange, onStage, deckId }: any) {
         };
       }
       onStage(prepared, imported, importedSuits, overwrite);
-      stamp(prepared);
+      stamp(prepared, consent);
       setResult({
         created: prepared.length,
         updated: 0,
         warnings,
       });
-      setWorking(null);
     } catch (err) {
+      setError(shownImportError(err, "That file was not imported. Nothing was changed. Try again."));
+    } finally {
       setWorking(null);
-      setError(err instanceof Error ? err.message : "Could not import that zip.");
     }
   };
   return (
@@ -3040,7 +3039,7 @@ function ZipImport({ open, onOpenChange, onStage, deckId }: any) {
             onFile={(file) => void onFile(file)}
           />
           {working ? <p className="text-fg">{working}</p> : null}
-          {error ? <p className="text-fg">{error}</p> : null}
+          {error ? <p className="text-fg" role="alert">{error}</p> : null}
           {result ? (
             <div className="flex flex-col gap-2">
               <p className="text-fg">
