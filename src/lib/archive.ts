@@ -21,6 +21,7 @@ import { applyTableLibrary, captureTableLibrary, parseTableLibrary } from "@/lib
 import { applyAccessWithoutIncrease, journalAccess } from "@/lib/solace/speech";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { authClient, authEnabled } from "@/lib/auth/client";
+import { GUEST_LIBRARY_REJECT_MESSAGE } from "@/lib/table-restore-preview";
 
 const KIND = "solace-archive";
 
@@ -290,13 +291,21 @@ async function cardsFromArchive(cards: Awaited<ReturnType<typeof readDeckArchive
   return prepared;
 }
 
+const GUEST_ARCHIVE_KIND = "solace-guest-library";
+
 export async function restoreArchive(data: Uint8Array) {
   const files = await unzipArchive(data);
   const manifestText = textOf(files, "manifest.json");
+  if (!manifestText) throw new Error("That file is not a backup of this table.");
+  let manifest: { kind?: string; decks?: DeckIndex[] };
+  try {
+    manifest = JSON.parse(manifestText) as { kind?: string; decks?: DeckIndex[] };
+  } catch {
+    throw new Error("That file is not a backup of this table.");
+  }
+  if (manifest.kind === GUEST_ARCHIVE_KIND) throw new Error(GUEST_LIBRARY_REJECT_MESSAGE);
   const libraryText = textOf(files, "library.json");
-  if (!manifestText || !libraryText) throw new Error("That file is not a backup of this table.");
-  const manifest = JSON.parse(manifestText) as { kind?: string; decks?: DeckIndex[] };
-  if (manifest.kind !== KIND || !Array.isArray(manifest.decks)) {
+  if (!libraryText || manifest.kind !== KIND || !Array.isArray(manifest.decks)) {
     throw new Error("That file is not a backup of this table.");
   }
   const library = JSON.parse(libraryText) as {
@@ -345,6 +354,7 @@ export async function restoreArchive(data: Uint8Array) {
   const looks = new Map<number, DeckLook>();
   const tablePrefs = new Map<number, NonNullable<ReturnType<typeof cleanTablePrefs>>>();
   const created: number[] = [];
+  const removed = new Set<number>();
   const standardRider = lockedByName.get("rider-waite-smith") ?? lockedByName.get("rider–waite–smith");
   let activeId = current.find((deck) => deck.active)?.id ?? standardRider?.id ?? null;
 
@@ -369,6 +379,13 @@ export async function restoreArchive(data: Uint8Array) {
       if (deck.active) activeId = match.id;
       continue;
     }
+    const wanted = deck.name.trim().toLowerCase();
+    for (const existing of current) {
+      if (existing.locked || created.includes(existing.id) || removed.has(existing.id)) continue;
+      if (existing.name.trim().toLowerCase() !== wanted) continue;
+      await deleteDeck({ data: { id: existing.id } });
+      removed.add(existing.id);
+    }
     const made = await createDeck({ data: { name: deck.name.slice(0, 60) || "Deck", sourceId: null } });
     const inputs = await cardsFromArchive(archive.cards);
     for (let index = 0; index < inputs.length; index += 8) {
@@ -384,7 +401,7 @@ export async function restoreArchive(data: Uint8Array) {
   }
 
   for (const deck of current) {
-    if (!deck.locked && !created.includes(deck.id)) await deleteDeck({ data: { id: deck.id } });
+    if (!deck.locked && !created.includes(deck.id) && !removed.has(deck.id)) await deleteDeck({ data: { id: deck.id } });
   }
   if (activeId) await setActiveDeck({ data: { id: activeId } });
 
