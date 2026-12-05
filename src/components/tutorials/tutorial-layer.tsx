@@ -63,8 +63,8 @@ export function TutorialChrome() {
         <div className="relative">
           <button
             type="button"
-            aria-label="Page Tutorial"
-            title="Page Tutorial"
+            aria-label={`Open the ${page.title.replace(/^The\s+/, "")} guide`}
+            title={`Open the ${page.title.replace(/^The\s+/, "")} guide`}
             className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:text-fg"
             onClick={() => {
               setWelcome(false);

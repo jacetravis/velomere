@@ -3,6 +3,7 @@
 import { lazy, Suspense, useState } from "react";
 import { CircleHelp } from "lucide-react";
 import { GROK_PROVIDERS, signIn } from "@/lib/auth/client";
+import { tutorialById } from "@/lib/tutorials/catalog";
 
 const TutorialPlayer = lazy(() => import("@/components/tutorials/tutorial-player").then((mod) => ({ default: mod.TutorialPlayer })));
 
@@ -10,6 +11,8 @@ export function SignInScreen() {
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guide, setGuide] = useState(false);
+  const arrival = tutorialById("arrival");
+  const arrivalLabel = arrival ? `Open the ${arrival.title.replace(/^The\s+/, "")} guide` : "Open the arrival guide";
 
   const start = (providerId: string) => {
     if (pending) return;
@@ -25,7 +28,8 @@ export function SignInScreen() {
     <div className="relative flex min-h-dvh flex-col items-center justify-center bg-bg px-6 text-fg">
       <button
         type="button"
-        aria-label="Page Tutorial"
+        aria-label={arrivalLabel}
+        title={arrivalLabel}
         className="absolute right-4 top-4 grid size-8 place-items-center rounded-full text-muted hover:text-fg"
         onClick={() => setGuide(true)}
       >

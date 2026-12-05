@@ -2885,6 +2885,8 @@ html[data-theme="numen"] .marble-slab {
   opacity: 1;
 }
 .tutorial-stage.is-still .tutorial-card.lift { transform: translate(-34px, -8px) rotate(-7deg); }
+.tutorial-stage.is-still .tutorial-card.packet { transform: translate(-28px, -12px) rotate(-6deg); }
+.tutorial-stage.is-still .tutorial-card.packet.late { transform: translate(28px, 10px) rotate(5deg); }
 .tutorial-stage.is-still .tutorial-face { transform: none; }
 .tutorial-stage.is-still .tutorial-born { opacity: 1; }
 
@@ -2937,6 +2939,8 @@ html[data-theme="numen"] .marble-slab {
 @media (prefers-reduced-motion: reduce) {
   .tutorial-stage * { animation: none !important; }
   .tutorial-stage .tutorial-card.lift { transform: translate(-34px, -8px) rotate(-7deg); }
+  .tutorial-stage .tutorial-card.packet { transform: translate(-28px, -12px) rotate(-6deg); }
+  .tutorial-stage .tutorial-card.packet.late { transform: translate(28px, 10px) rotate(5deg); }
   .tutorial-born,
   .tutorial-index li,
   .tutorial-page span,

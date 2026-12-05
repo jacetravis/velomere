@@ -7,6 +7,17 @@ import { useAiEnabled } from "@/lib/ai/client";
 import { completeTutorial, completeWelcome, dismissWelcome, updateTutorialProgress } from "@/lib/tutorials/progress";
 import { DemoStage } from "@/components/tutorials/demo-stage";
 
+function tabbable(root: HTMLElement) {
+  const nodes = root.querySelectorAll<HTMLElement>(
+    "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+  );
+  return [...nodes].filter((node) => {
+    if (node.closest("[inert]")) return false;
+    if (node.closest('[aria-hidden="true"]')) return false;
+    return node.tabIndex >= 0;
+  });
+}
+
 function useReducedMotion() {
   return useSyncExternalStore(
     (onChange) => {
@@ -143,6 +154,13 @@ export function TutorialPlayer({
   }, [index]);
 
   useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      if (opener?.isConnected) opener.focus();
+    };
+  }, []);
+
+  useEffect(() => {
     const node = viewportRef.current;
     const dialogNode = dialog.current;
     dialogNode?.focus();
@@ -153,15 +171,43 @@ export function TutorialPlayer({
     let tracking = false;
     let axis: "" | "x" | "y" = "";
     const onKey = (event: KeyboardEvent) => {
+      const root = dialog.current;
+      if (event.key === "Tab") {
+        if (!root) return;
+        const items = tabbable(root);
+        event.stopPropagation();
+        const active = document.activeElement;
+        if (items.length === 0) {
+          event.preventDefault();
+          root.focus();
+          return;
+        }
+        const first = items[0];
+        const last = items[items.length - 1];
+        const listed = active instanceof HTMLElement && items.includes(active);
+        if (event.shiftKey) {
+          if (!listed || active === first) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (!listed || active === last) {
+          event.preventDefault();
+          first.focus();
+        }
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         finishRef.current(false);
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
+        event.stopPropagation();
         if (canMove(1)) animateRef.current(1);
         else finishRef.current(true);
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
+        event.stopPropagation();
         if (canMove(-1)) animateRef.current(-1);
       }
     };
@@ -230,7 +276,7 @@ export function TutorialPlayer({
       node.removeEventListener("pointercancel", up);
       node.removeEventListener("touchmove", onTouchMove);
     };
-  }, [tutorial]);
+  }, [tutorial?.id]);
 
   if (!tutorial) return null;
   const last = tutorial.slides.length - 1;
@@ -262,7 +308,7 @@ export function TutorialPlayer({
   if (!tutorial) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 sm:items-center" onMouseDown={(event) => { if (event.target === event.currentTarget) finish(false); }}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 sm:items-center" onPointerDown={(event) => { if (event.target === event.currentTarget) finish(false); }}>
       <div
         ref={dialog}
         role="dialog"
@@ -272,7 +318,10 @@ export function TutorialPlayer({
         className="tutorial-sheet flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-bg text-fg shadow-2xl outline-none"
       >
         <div className="flex items-center justify-between gap-3 px-4 pt-4">
-          <p className="text-[11px] tracking-[0.14em] text-subtle uppercase">{welcome && index < 0 ? "Welcome" : "Guide"}</p>
+          <p className="text-[11px] tracking-[0.14em] text-subtle uppercase">
+            {welcome && index < 0 ? "Welcome" : "Guide"}
+            {index >= 0 ? <span className="sr-only">{` Step ${index + 1} of ${tutorial.slides.length}`}</span> : null}
+          </p>
           <button type="button" className="rounded-full px-2 py-1 text-sm text-muted hover:text-fg" onClick={() => finish(false)}>
             Close
           </button>
@@ -280,7 +329,7 @@ export function TutorialPlayer({
         <div ref={viewportRef} className="tutorial-viewport">
           <div ref={trackRef} className="tutorial-track">
             {[index - 1, index, index + 1].map((at) => (
-              <div key={at} className="tutorial-pane" aria-hidden={at !== index}>
+              <div key={at} className="tutorial-pane" aria-hidden={at !== index} inert={at !== index}>
                 {at === index ? <div id={titleId}>{show(at)}</div> : show(at)}
               </div>
             ))}
@@ -298,9 +347,13 @@ export function TutorialPlayer({
             </button>
           ) : null}
           {index >= 0 ? (
-            <button type="button" className="rounded-full border border-border px-3 py-2 text-sm" onClick={() => setPlayKey((value) => value + 1)}>
-              {reduced ? "Motion is resting" : "Replay"}
-            </button>
+            reduced ? (
+              <p className="px-3 py-2 text-sm text-muted">The picture stays still.</p>
+            ) : (
+              <button type="button" className="rounded-full border border-border px-3 py-2 text-sm" onClick={() => setPlayKey((value) => value + 1)}>
+                Replay
+              </button>
+            )
           ) : null}
           <button type="button" className="ml-auto rounded-full bg-fg px-4 py-2 text-sm text-bg" onClick={() => (index >= last ? finish(true) : animateTo(1))}>
             {index < 0 ? "Begin Tour" : index >= last ? "Finish" : "Next"}
