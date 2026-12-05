@@ -157,15 +157,29 @@ export function rememberVoice(uri: string) {
   window.localStorage.setItem(VOICE_KEY, uri);
 }
 
+export const SPOKEN_RATE_DEFAULT = 1.1;
+
+function clampSpokenRate(rate: number) {
+  return Math.min(1.4, Math.max(0.6, Math.round(rate * 20) / 20));
+}
+
+/** A saved slider or restore value. Missing and unreadable storage is not a choice. */
+export function explicitSpokenRate(stored: string | null | undefined) {
+  if (stored == null) return null;
+  const text = stored.trim();
+  if (!text) return null;
+  const raw = Number(text);
+  if (!Number.isFinite(raw)) return null;
+  return clampSpokenRate(raw);
+}
+
 export function spokenRate() {
-  if (typeof window === "undefined") return 1;
-  const raw = Number(window.localStorage.getItem(RATE_KEY));
-  if (!Number.isFinite(raw)) return 1;
-  return Math.min(1.4, Math.max(0.6, Math.round(raw * 20) / 20));
+  if (typeof window === "undefined") return SPOKEN_RATE_DEFAULT;
+  return explicitSpokenRate(window.localStorage.getItem(RATE_KEY)) ?? SPOKEN_RATE_DEFAULT;
 }
 
 export function rememberRate(rate: number) {
-  const next = Math.min(1.4, Math.max(0.6, Math.round(rate * 20) / 20));
+  const next = clampSpokenRate(rate);
   window.localStorage.setItem(RATE_KEY, String(next));
 }
 
