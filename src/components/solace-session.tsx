@@ -1282,6 +1282,34 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   }, [typing]);
 
   useEffect(() => {
+    const stopDrag = () => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      window.clearTimeout(holdTimer.current);
+      dragRef.current = null;
+      suppressClick.current = true;
+      const node = launcherRef.current;
+      if (node?.hasPointerCapture(drag.id)) {
+        try { node.releasePointerCapture(drag.id); } catch { /* The pointer already ended. */ }
+      }
+      setDragging(false);
+      setDragPoint(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      stopDrag();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("blur", stopDrag);
+    window.addEventListener("orientationchange", stopDrag);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("blur", stopDrag);
+      window.removeEventListener("orientationchange", stopDrag);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!panel) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -1507,9 +1535,12 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             window.clearTimeout(holdTimer.current);
             if (!drag || drag.id !== event.pointerId) return;
             dragRef.current = null;
+            suppressClick.current = true;
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* The pointer already ended. */ }
+            }
             setDragging(false);
             setDragPoint(null);
-            suppressClick.current = true;
           }}
           onLostPointerCapture={() => {
             const drag = dragRef.current;
@@ -1540,7 +1571,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
               void send();
               return;
             }
-            if (panel && typing) {
+            if (panel) {
               closePanel();
               return;
             }

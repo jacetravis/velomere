@@ -151,3 +151,47 @@ test("a real touch on a card under the faded transcript commits one flip and lea
     await browser.close();
   }
 });
+
+test("the decorative composer shell does not block a card, and Send still owns its tap", async () => {
+  assert.match(css, /\.solace-dock\.solace-dock--anchored > \.solace-dock__composer \{\s*pointer-events:\s*none/);
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    const flip = { current: staged() };
+    const pile = { current: newState(1, "shell", [11, 22, 33]) };
+    const attempts = { flips: 0, cuts: 0 };
+    await bind(page, flip, pile, attempts);
+    await page.setContent(`<!doctype html><html><head><style>${css}</style></head><body style="margin:0">
+      <button id="card" type="button" style="position:fixed;left:30px;top:180px;width:220px;height:120px;z-index:1">Card</button>
+      <section class="solace-dock solace-dock--anchored" data-focus="table" data-bar="obsidian" data-edge="right"
+        style="position:fixed;left:0;top:160px;width:390px;height:160px;z-index:36;display:flex;flex-direction:column">
+        <form class="solace-dock__composer" style="height:120px">
+          <button id="send" type="button" style="width:64px;height:40px;margin-left:300px">Send</button>
+        </form>
+      </section>
+      <script>
+        window.__sends = 0;
+        document.getElementById("card").addEventListener("click", () => { window.__cardClicks = (window.__cardClicks || 0) + 1; void window.commitFlip(); });
+        document.getElementById("send").addEventListener("click", () => { window.__sends += 1; });
+      </script>
+    </body></html>`);
+    const shell = await page.evaluate(() => {
+      const card = document.getElementById("card").getBoundingClientRect();
+      const x = card.x + 40;
+      const y = card.y + 40;
+      const top = document.elementFromPoint(x, y);
+      return { x, y, id: top?.id || null };
+    });
+    assert.equal(shell.id, "card");
+    await page.touchscreen.tap(shell.x, shell.y);
+    await settled(() => attempts.flips === 1);
+    assert.equal(flip.current.operations.filter((item) => item.kind === "flip_first").length, 1);
+    await tap(page, "#send");
+    assert.equal(await page.evaluate(() => window.__sends), 1);
+    assert.equal(attempts.flips, 1);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});

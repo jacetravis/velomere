@@ -516,8 +516,10 @@ export function ReadingTable() {
       setAim(null);
       if (!holding.current && !thicknessDrag.current) return;
       parkRef.current("blur");
+      abandonRef.current();
     };
     window.addEventListener("blur", stop);
+    window.addEventListener("orientationchange", stop);
     const hide = () => {
       if (document.visibilityState === "hidden") stop();
     };
@@ -525,6 +527,7 @@ export function ReadingTable() {
     return () => {
       stop();
       window.removeEventListener("blur", stop);
+      window.removeEventListener("orientationchange", stop);
       document.removeEventListener("visibilitychange", hide);
     };
   }, []);
@@ -898,6 +901,7 @@ export function ReadingTable() {
     }
     setHeld(false);
     setPlayback(null);
+    setMotionStatus((status) => (status === "Shuffling" ? "Shuffle completed" : status === "Cutting" ? "Cut completed" : status));
     setCutPreview(null);
     setCutBeat(null);
     setCutMotion(null);
@@ -1224,8 +1228,13 @@ export function ReadingTable() {
 
   const parkThickness = (reason: ThumbInterrupt = "release") => {
     const active = thicknessDrag.current || holding.current;
+    const pointerId = activePointer.current;
+    const track = thicknessTrack.current;
     thicknessDrag.current = false;
     activePointer.current = null;
+    if (track && pointerId != null && track.hasPointerCapture(pointerId)) {
+      try { track.releasePointerCapture(pointerId); } catch { /* The pointer already ended. */ }
+    }
     endHold();
     if (!active) return;
     const token = springToken.current + 1;
@@ -2057,10 +2066,10 @@ export function ReadingTable() {
                   setAim(null);
                   return;
                 }
-                if (holding.current) return;
                 if (activePointer.current != null && event.pointerId !== activePointer.current) return;
-                if (!thicknessDrag.current) return;
+                if (!holding.current && !thicknessDrag.current) return;
                 parkThickness("cancel");
+                abandonPicture();
               }}
               onPointerLeave={(event) => {
                 const pending = pendingHold.current;

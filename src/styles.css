@@ -737,6 +737,14 @@ body:has(.solace-dock[data-bar="obsidian"]),
   padding-left: calc(var(--obsidian-socket) + var(--obsidian-cap) + 8px);
 }
 
+.solace-dock.solace-dock--anchored > .solace-dock__composer {
+  pointer-events: none;
+}
+
+.solace-dock.solace-dock--anchored > .solace-dock__composer :is(textarea, button, input, select, a, [role="button"]) {
+  pointer-events: auto;
+}
+
 .solace-dock__cradle {
   position: absolute;
   inset: 0;
