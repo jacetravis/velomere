@@ -7,7 +7,8 @@ import { replayPhysicalShuffle } from "../motion/replay.ts";
 import { CUT_STYLES } from "@/lib/cut-style";
 import { compileCutVisual } from "./cut.ts";
 import { compileVisualPass } from "./compile.ts";
-import { compileFluid, cutEdgeCounts, washProxyBudget } from "./choreography.ts";
+import { compileFluid, cutEdgeCounts, projectedGripDuration, SHUFFLE_PROXY_BUDGET, washProxyBudget } from "./choreography.ts";
+import { motionShuffle, newState, replayOperation } from "../state.ts";
 
 function deck(count: number) {
   return Array.from({ length: count }, (_, index) => 101 + 17 * index);
@@ -67,7 +68,20 @@ for (const count of [2, 3, 22, 52, 74, 78, 91, 97]) {
         const shown = show.actors.flatMap((actor) => actor.ids);
         assert.equal(new Set(shown).size, count);
         assert.equal(shown.length, count);
-        if (style === "overhand" || style === "hindu") assert.deepEqual(show.actors.map((actor) => actor.ids), trace.input.groups);
+        if (style === "overhand" || style === "hindu") {
+          assert.deepEqual(show.actors.flatMap((actor) => actor.ids), trace.input.groups!.flat());
+          if (trace.input.groups!.length <= SHUFFLE_PROXY_BUDGET) {
+            assert.deepEqual(show.actors.map((actor) => actor.ids), trace.input.groups);
+          } else {
+            assert.equal(show.actors.length, SHUFFLE_PROXY_BUDGET);
+            assert.ok(show.duration < (style === "overhand" ? Math.min(2000, 1200 + trace.input.groups!.length * 36) : 1500));
+            if (style === "hindu") assert.deepEqual(show.actors.at(-1)!.ids, trace.input.groups!.at(-1));
+          }
+        }
+        if (style === "riffle_bridge" && trace.input.groups!.length > SHUFFLE_PROXY_BUDGET) {
+          assert.equal(show.actors.length, SHUFFLE_PROXY_BUDGET);
+          assert.ok(show.duration < 1680);
+        }
         assert.ok(show.duration < 8000);
         if (show.actors.length > 1) assert.ok(show.actors[1]!.delay < show.actors[0]!.delay + show.actors[0]!.duration);
         assert.equal(compileFluid(scene, 1, true).driver, "reduced");
@@ -217,4 +231,99 @@ test("painted proxies are one card back, never a stack of edges", () => {
   const over = compileFluid(compileVisualPass(before, planPhysicalShuffle({ style: "overhand", before, thickness: 1, seed: 3, ratio: 0.5 })), 1, false);
   assert.ok(over.actors.every((actor) => actor.display === "single-card" && actor.ids.length >= 1));
   assert.ok(over.duration < 4000);
+});
+
+test("visual proxies do not change recorded order at 1, 52, 78, and 91 cards", () => {
+  const gripPath = (style: string) => (style === "riffle_bridge" ? "riffle" : style) as "overhand" | "hindu" | "riffle" | "cut" | "three";
+  for (const count of [1, 52, 78, 91]) {
+    const before = deck(count);
+    for (const style of ["overhand", "hindu", "riffle_bridge", "original", "three_packet_cut", "table_wash"] as const) {
+      const thicknesses = style === "original" || style === "three_packet_cut" ? [undefined] : [0, 1];
+      for (const thickness of thicknesses) {
+        const plan = { style, before, thickness, ratio: 0.42 as const, seed: 11, turn: 1 };
+        const trace = planPhysicalShuffle(plan);
+        const again = planPhysicalShuffle(plan);
+        assert.deepEqual(again.afterOrder, trace.afterOrder);
+        assert.deepEqual(again.events, trace.events);
+        assert.deepEqual(replayPhysicalShuffle(before, trace), trace.afterOrder);
+        assert.equal(trace.afterOrder.length, count);
+        assert.equal(new Set(trace.afterOrder).size, count);
+        const frozen = structuredClone(trace);
+        const scene = compileVisualPass(before, trace);
+        const show = compileFluid(scene, 1, false);
+        const reduced = compileFluid(scene, 1, true);
+        assert.deepEqual(trace, frozen);
+        assert.equal(reduced.driver, "reduced");
+        assert.equal(reduced.duration, 180);
+        if (count < 2) {
+          assert.deepEqual(trace.afterOrder, before);
+          if (style !== "table_wash") {
+            assert.equal(trace.events.length, 0);
+            assert.equal(show.actors.length, 0);
+          }
+          continue;
+        }
+        const shown = show.actors.flatMap((actor) => actor.ids);
+        assert.equal(shown.length, count, `${style} ${count} ${thickness ?? "cut"}`);
+        assert.equal(new Set(shown).size, count);
+        if (style === "overhand" || style === "hindu" || style === "riffle_bridge") {
+          const recorded = trace.events.filter((event) => event.kind === "transfer" && (
+            style === "overhand" ? event.action === "strip_top_to_receiver_top"
+            : style === "hindu" ? event.action === "strip_bottom_to_receiver_top" || event.action === "place_remaining_below_receiver"
+            : event.action.startsWith("riffle_release_")
+          ));
+          assert.ok(show.actors.length >= 1 && show.actors.length <= SHUFFLE_PROXY_BUDGET);
+          assert.ok(show.actors.every((actor) => actor.display === "single-card" && actor.mode === "rigid-packet" && actor.role === "packet" && actor.edges == null && actor.delay === 0));
+          assert.equal(reduced.actors.length, show.actors.length);
+          const seqs = show.actors.flatMap((actor) => actor.eventSeqs);
+          assert.equal(new Set(seqs).size, seqs.length);
+          assert.deepEqual(seqs.slice().sort((left, right) => left - right), recorded.map((event) => event.seq).sort((left, right) => left - right));
+          assert.equal(show.duration, projectedGripDuration(gripPath(style), show.actors.length, recorded.length));
+          if ((trace.input.groups?.length ?? 0) > SHUFFLE_PROXY_BUDGET) {
+            assert.equal(show.actors.length, SHUFFLE_PROXY_BUDGET);
+            assert.ok(show.duration < projectedGripDuration(gripPath(style), recorded.length, recorded.length));
+          }
+        }
+        if (style === "hindu") {
+          assert.deepEqual(show.actors.at(-1)!.ids, trace.input.groups!.at(-1));
+          assert.ok(show.actors.at(-1)!.frames.every((frame) => frame.transform.includes("translate3d(0%, 0%, 0)")));
+          assert.ok(show.actors.slice(0, -1).every((actor) => actor.frames.some((frame) => frame.transform.includes("118%"))));
+        }
+        if (style === "riffle_bridge") {
+          const lanes = new Set(show.actors.map((actor) => (
+            actor.frames.some((frame) => frame.transform.includes("translate3d(-112%")) ? "L"
+            : actor.frames.some((frame) => frame.transform.includes("translate3d(112%")) ? "R" : ""
+          )));
+          assert.equal(lanes.has(""), false);
+          const sides = new Set(trace.events.flatMap((event) => event.kind === "transfer" && event.action.startsWith("riffle_release_") ? [event.from] : []));
+          if (sides.has("left")) assert.equal(lanes.has("L"), true);
+          if (sides.has("right")) assert.equal(lanes.has("R"), true);
+          assert.ok(show.actors.every((actor) => actor.frames.some((frame) => frame.transform.includes("translate3d(0%, -7%"))));
+        }
+        if (style === "overhand") {
+          assert.deepEqual(shown, trace.input.groups!.flat());
+          assert.ok(show.actors.every((actor) => actor.frames.some((frame) => frame.transform.includes("58%"))));
+        }
+        if (style === "original") {
+          assert.equal(show.actors.length, 2);
+          assert.equal(show.duration, 1050);
+        }
+        if (style === "three_packet_cut") {
+          assert.equal(show.actors.length, 3);
+          assert.equal(show.duration, 1580);
+        }
+        if (style === "table_wash") assert.equal(show.actors.length, washProxyBudget(count));
+        const session = `vis-${style}-${count}-${thickness ?? "cut"}`;
+        const saved = motionShuffle(newState(9, session, before), `op-${session}`, trace);
+        assert.deepEqual(saved.drawPile, trace.afterOrder);
+        assert.equal(saved.revision, 1);
+        assert.equal(saved.mode, "ready");
+        const replayed = replayOperation(newState(9, session, before), saved.operations.at(-1)!);
+        assert.deepEqual(replayed.drawPile, trace.afterOrder);
+        assert.equal(replayed.revision, 1);
+        assert.deepEqual(replayed.operations.at(-1)?.meta.motion?.afterOrder, trace.afterOrder);
+        assert.equal(replayed.operations.length, 1);
+      }
+    }
+  }
 });

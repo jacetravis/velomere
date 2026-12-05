@@ -228,13 +228,116 @@ function transfers(framesIn: readonly VisualFrame[], action: string | ((action: 
   return framesIn.filter((frame) => frame.kind === "transfer" && match(frame.action) && frame.packetIds.length);
 }
 
+type RecordedPacket = { ids: number[]; from: string; key: string; seqs: number[] };
+
+/** Painted card backs for one packet grip. Recorded packets above this share a proxy. */
+export const SHUFFLE_PROXY_BUDGET = 12;
+
+function copyPacket(packet: RecordedPacket): RecordedPacket {
+  return { ids: [...packet.ids], from: packet.from, key: packet.key, seqs: [...packet.seqs] };
+}
+
+function mergePackets(slice: RecordedPacket[]): RecordedPacket {
+  const first = slice[0]!;
+  return {
+    ids: slice.flatMap((packet) => packet.ids),
+    from: first.from,
+    key: first.key,
+    seqs: slice.flatMap((packet) => packet.seqs),
+  };
+}
+
+function chunkPackets(packets: RecordedPacket[], slots: number): RecordedPacket[] {
+  const count = packets.length;
+  if (!count) return [];
+  const groups = Math.max(1, Math.min(slots, count));
+  const out: RecordedPacket[] = [];
+  for (let index = 0; index < groups; index += 1) {
+    const start = Math.floor((index * count) / groups);
+    const stop = Math.floor(((index + 1) * count) / groups);
+    if (stop <= start) continue;
+    out.push(mergePackets(packets.slice(start, stop)));
+  }
+  return out;
+}
+
+function allocateSlots(budget: number, counts: number[]) {
+  const alloc = counts.map((count) => (count > 0 ? 1 : 0));
+  let left = Math.min(budget, counts.reduce((sum, count) => sum + count, 0)) - alloc.reduce((sum, count) => sum + count, 0);
+  while (left > 0) {
+    let best = -1;
+    let bestScore = -1;
+    for (let index = 0; index < counts.length; index += 1) {
+      if (alloc[index]! >= counts[index]!) continue;
+      const score = counts[index]! / alloc[index]!;
+      if (score > bestScore) {
+        bestScore = score;
+        best = index;
+      }
+    }
+    if (best < 0) break;
+    alloc[best] = alloc[best]! + 1;
+    left -= 1;
+  }
+  return alloc;
+}
+
+/**
+ * Group recorded packets into a few card backs.
+ * Same-side packets share a proxy. A riffle still weaves, because each side keeps its own backs
+ * in the order that side first moves. The last hindu packet stays alone so the stock can set down.
+ */
+export function projectShufflePackets(packets: readonly RecordedPacket[], budget = SHUFFLE_PROXY_BUDGET, keepLast = false): RecordedPacket[] {
+  const room = Math.max(1, budget);
+  if (packets.length <= room) return packets.map(copyPacket);
+  if (keepLast && packets.length >= 2 && room >= 2) {
+    return [...projectShufflePackets(packets.slice(0, -1), room - 1, false), copyPacket(packets[packets.length - 1]!)];
+  }
+  const sides: string[] = [];
+  for (const packet of packets) if (!sides.includes(packet.from)) sides.push(packet.from);
+  if (sides.length <= 1) return chunkPackets(packets as RecordedPacket[], room);
+  const grouped = new Map<string, RecordedPacket[]>(sides.map((side) => [side, []]));
+  for (const packet of packets) grouped.get(packet.from)!.push(packet);
+  const alloc = allocateSlots(room, sides.map((side) => grouped.get(side)!.length));
+  const chunks: { packet: RecordedPacket; at: number }[] = [];
+  sides.forEach((side, sideIndex) => {
+    const members = grouped.get(side)!;
+    const pieces = chunkPackets(members, alloc[sideIndex]!);
+    const groups = Math.max(1, Math.min(alloc[sideIndex]!, members.length));
+    pieces.forEach((piece, pieceIndex) => {
+      const start = Math.floor((pieceIndex * members.length) / groups);
+      chunks.push({ packet: piece, at: packets.indexOf(members[start]!) });
+    });
+  });
+  chunks.sort((a, b) => a.at - b.at);
+  return chunks.map((chunk) => chunk.packet);
+}
+
+/** A full set of proxies keeps its pace. A coalesced set runs the same choreography and finishes sooner. */
+export function projectedGripDuration(
+  path: "overhand" | "hindu" | "riffle" | "cut" | "manual" | "three",
+  visual: number,
+  physical: number,
+  manualDuration = 0,
+) {
+  if (path === "manual") return manualDuration;
+  if (path === "three") return 1580;
+  if (path === "cut") return 1050;
+  if (path === "overhand") return Math.min(2000, 1200 + Math.max(0, visual) * 36);
+  const full = path === "riffle" ? 1680 : 1500;
+  if (visual >= physical) return full;
+  const scale = Math.min(1, 0.64 + 0.36 * (visual / Math.max(1, physical)));
+  return Math.round(full * scale);
+}
+
 function packetShow(
-  packets: { ids: number[]; from: string; key: string; seqs: number[] }[],
+  packets: RecordedPacket[],
   dir: number,
   reduced: boolean,
   path: "overhand" | "hindu" | "riffle" | "cut" | "manual" | "three",
   cutStyle: CutStyleId = "turn",
   thickness = 75,
+  physicalPackets = packets.length,
 ): FluidShow {
   if (reduced) {
     const actors = packets.map((packet, index) => ({
@@ -255,7 +358,6 @@ function packetShow(
     return { actors, duration: 180, driver: "reduced" };
   }
   const stagger = Math.round(Math.min(160, Math.max(42, 1100 / Math.max(1, packets.length))));
-  const move = path === "cut" || path === "manual" ? 1050 : path === "three" ? 1580 : 680;
   const cutEdges = path === "manual"
     ? manualEdges(packets.map((packet) => packet.ids.length))
     : path === "cut"
@@ -346,7 +448,7 @@ function packetShow(
           ];
     }
     const delay = path === "cut" || path === "manual" || path === "overhand" || path === "riffle" || path === "hindu" || path === "three" ? 0 : stagger * index;
-    const duration = path === "riffle" ? 1680 : path === "hindu" ? 1500 : path === "three" ? 1580 : path === "overhand" ? Math.min(2000, 1200 + packets.length * 36) : path === "manual" ? cutStyleSpec(cutStyle).duration : move;
+    const duration = projectedGripDuration(path, packets.length, physicalPackets, cutStyleSpec(cutStyle).duration);
     const upperCut = (path === "cut" || path === "manual") && (packet.from === "upper" || index === 0);
     return {
       key: packet.key,
@@ -510,38 +612,31 @@ export function compileFluid(scene: VisualScene | CutScene, dir: number, reduced
   }
   if (scene.style === "table_wash") return washShow(scene, dir, reduced);
   if (scene.style === "overhand") {
-    return packetShow(
-      transfers(scene.frames, "strip_top_to_receiver_top").map((frame, index) => ({ ids: [...frame.packetIds], from: "held", key: `over-${index}`, seqs: [frame.seq] })),
-      dir,
-      reduced,
-      "overhand",
-    );
+    const recorded = transfers(scene.frames, "strip_top_to_receiver_top").map((frame, index) => ({
+      ids: [...frame.packetIds],
+      from: "held",
+      key: `over-${index}`,
+      seqs: [frame.seq],
+    }));
+    return packetShow(projectShufflePackets(recorded), dir, reduced, "overhand", "turn", 75, recorded.length);
   }
   if (scene.style === "hindu") {
-    return packetShow(
-      transfers(scene.frames, (action) => action === "strip_bottom_to_receiver_top" || action === "place_remaining_below_receiver").map((frame, index) => ({
-        ids: [...frame.packetIds],
-        from: "held",
-        key: `hindu-${index}`,
-        seqs: [frame.seq],
-      })),
-      dir,
-      reduced,
-      "hindu",
-    );
+    const recorded = transfers(scene.frames, (action) => action === "strip_bottom_to_receiver_top" || action === "place_remaining_below_receiver").map((frame, index) => ({
+      ids: [...frame.packetIds],
+      from: "held",
+      key: `hindu-${index}`,
+      seqs: [frame.seq],
+    }));
+    return packetShow(projectShufflePackets(recorded, SHUFFLE_PROXY_BUDGET, true), dir, reduced, "hindu", "turn", 75, recorded.length);
   }
   if (scene.style === "riffle_bridge") {
-    return packetShow(
-      transfers(scene.frames, (action) => action.startsWith("riffle_release_")).map((frame, index) => ({
-        ids: [...frame.packetIds],
-        from: frame.from ?? "left",
-        key: `riffle-${index}`,
-        seqs: [frame.seq],
-      })),
-      dir,
-      reduced,
-      "riffle",
-    );
+    const recorded = transfers(scene.frames, (action) => action.startsWith("riffle_release_")).map((frame, index) => ({
+      ids: [...frame.packetIds],
+      from: frame.from ?? "left",
+      key: `riffle-${index}`,
+      seqs: [frame.seq],
+    }));
+    return packetShow(projectShufflePackets(recorded), dir, reduced, "riffle", "turn", 75, recorded.length);
   }
   if (scene.style === "three_packet_cut") {
     const made = transfers(scene.frames, (action) => action.startsWith("make_"));
