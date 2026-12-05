@@ -10,6 +10,8 @@ import { nitro } from "nitro/vite";
 import { grokPwaPlugin } from "./scripts/grok-pwa-plugin.mjs";
 // @ts-expect-error JS plugin alongside the TS vite config
 import { appEnvPlugin } from "./scripts/app-env-plugin.mjs";
+// @ts-expect-error JS plugin alongside the TS vite config
+import { buildIdPlugin } from "./scripts/build-id.mjs";
 import { isMigrationFile } from "./scripts/migration-plan.mjs";
 
 function ownedCardsPlugin(): Plugin {
@@ -245,6 +247,7 @@ export default defineConfig(({ command, isPreview }) => ({
   resolve: { tsconfigPaths: true },
   plugins: [
     hideSolaceSeedPlugin(),
+    buildIdPlugin(),
     ownedCardsPlugin(),
     pgliteBootstrapPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.

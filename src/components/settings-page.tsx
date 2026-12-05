@@ -6,6 +6,7 @@ import { ChevronDown, Lock, Mic } from "lucide-react";
 import { Link, useBlocker } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { AccountSignOut, AppShell } from "@/components/app-shell";
+import { BuildIdentity } from "@/components/build-identity";
 import { InstrumentHousing } from "@/components/instrument-housing";
 import { ObsidianHousing } from "@/components/obsidian-housing";
 import { resolveInstrument } from "@/lib/solace/instruments";
@@ -1525,6 +1526,7 @@ function SettingsBody() {
       <div className="mt-6 pb-4">
         <SettingsCommit dirty={dirty} onCommit={save} onDiscard={discard} />
       </div>
+      <BuildIdentity />
       <Dialog open={blocker.status === "blocked"} onOpenChange={(next) => !next && stay()}>
         <DialogContent>
           <DialogHeader>
