@@ -422,7 +422,7 @@ export async function restoreArchive(data: Uint8Array) {
   for (const item of prepared) {
     if (item.lockedMatch != null) {
       idMap.set(item.deck.id, item.lockedMatch);
-      deckLinks.set(item.deck.id, { archiveId: item.deck.id, localId: item.lockedMatch, cardsStable: true });
+      deckLinks.set(item.deck.id, { archiveId: item.deck.id, localId: item.lockedMatch });
       looks.set(item.lockedMatch, item.look);
       if (item.prefs) tablePrefs.set(item.lockedMatch, item.prefs);
       if (item.deck.active) activeId = item.lockedMatch;
@@ -439,7 +439,7 @@ export async function restoreArchive(data: Uint8Array) {
     );
     prior += 1;
     idMap.set(item.deck.id, replaced.createdId);
-    deckLinks.set(item.deck.id, { archiveId: item.deck.id, localId: replaced.createdId, cardsStable: false });
+    deckLinks.set(item.deck.id, { archiveId: item.deck.id, localId: replaced.createdId });
     looks.set(replaced.createdId, item.look);
     if (item.prefs) tablePrefs.set(replaced.createdId, item.prefs);
     created.push(replaced.createdId);

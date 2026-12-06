@@ -1,15 +1,15 @@
 /**
  * Reading Table backup links.
- * Deck ids follow the manifest map only.
- * A card id survives only when that deck's card rows were not recreated and the
- * deck row id is unchanged. The v1 deck file does not store card row ids, so a
- * name is not an identity and a missing target is left unlinked.
+ * A deck id follows the manifest map. That map is the identity v1 records.
+ * A card id does not. The deck file never stores the card row, and the same
+ * deck number after another install or a reprovision is not that row.
+ * The live card id is left unlinked. A card consent key is omitted with it.
+ * Recorded name, notes, labels, spread text, and sources stay on the reading.
  */
 
 export type DeckLink = {
   archiveId: number;
   localId: number;
-  cardsStable: boolean;
 };
 
 export type ReadingLink = {
@@ -18,12 +18,8 @@ export type ReadingLink = {
 };
 
 export function restoreReadingLink(reading: ReadingLink, links: ReadonlyMap<number, DeckLink>): ReadingLink {
-  const cardId = Number.isInteger(reading.cardId) && reading.cardId > 0 ? reading.cardId : 0;
-  if (reading.deckId == null) return { deckId: null, cardId: 0 };
-  const link = links.get(reading.deckId);
-  if (!link) return { deckId: null, cardId: 0 };
-  if (link.cardsStable && link.archiveId === link.localId) return { deckId: link.localId, cardId };
-  return { deckId: link.localId, cardId: 0 };
+  const link = reading.deckId == null ? undefined : links.get(reading.deckId);
+  return { deckId: link ? link.localId : null, cardId: 0 };
 }
 
 export function keepLabelIds(ids: readonly string[], known: ReadonlySet<string>): string[] {
@@ -39,13 +35,12 @@ export function relinkReading<T extends ReadingLink & { labelIds: readonly strin
   return { ...reading, deckId: next.deckId, cardId: next.cardId, labelIds: keepLabelIds(reading.labelIds, labels) };
 }
 
-/** A card consent key survives only with the same unchanged card row. */
+/**
+ * v1 keys a card acknowledgment as deck id plus a card name or number.
+ * Neither value proves the source row is the target row, so the key is omitted.
+ */
 export function restoreCardConsentKey(key: string, links: ReadonlyMap<number, DeckLink>): string | null {
-  const split = key.indexOf(":");
-  if (split < 1) return null;
-  const cardKey = key.slice(split + 1);
-  if (!/^\d+$/.test(cardKey) || Number(cardKey) <= 0) return null;
-  const link = links.get(Number(key.slice(0, split)));
-  if (!link || !link.cardsStable || link.archiveId !== link.localId) return null;
-  return `${link.localId}:${cardKey}`;
+  void key;
+  void links;
+  return null;
 }
