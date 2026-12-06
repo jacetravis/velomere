@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { CircleHelp } from "lucide-react";
 import { useRouterState } from "@tanstack/react-router";
@@ -19,6 +19,9 @@ import {
   tutorialRequest,
   updateTutorialProgress,
 } from "@/lib/tutorials/progress";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { askReset, confirmReset, dismissReset, finishReset, idleResetGate, resetScope } from "@/lib/clear-reading";
 import { useDraftValue } from "@/lib/settings-draft";
 
 const TutorialPlayer = lazy(() => import("@/components/tutorials/tutorial-player").then((mod) => ({ default: mod.TutorialPlayer })));
@@ -111,6 +114,22 @@ export function TutorialSettings() {
   const [suggestions, setSuggestionDraft] = useDraftValue("tutorial-suggestions", progress.suggestions, (on) => {
     updateTutorialProgress((current) => setSuggestions(current, on));
   });
+  const resetGate = useRef(idleResetGate());
+  const [resetOpen, setResetOpen] = useState(false);
+  const guideReset = resetScope("tutorial-progress");
+  const dismissGuideReset = () => {
+    dismissReset(resetGate.current);
+    setResetOpen(false);
+  };
+  const runGuideReset = () => {
+    if (confirmReset(resetGate.current) !== "tutorial-progress") return;
+    try {
+      updateTutorialProgress(() => resetProgress());
+    } finally {
+      finishReset(resetGate.current);
+      setResetOpen(false);
+    }
+  };
   return (
     <div className="grid gap-3 px-1 pb-2">
       <div className="flex flex-wrap gap-2">
@@ -120,7 +139,9 @@ export function TutorialSettings() {
         <button
           type="button"
           className="rounded-full border border-border px-3 py-2 text-sm"
-          onClick={() => updateTutorialProgress(() => resetProgress())}
+          onClick={() => {
+            if (askReset(resetGate.current, "tutorial-progress")) setResetOpen(true);
+          }}
         >
           Reset Tutorial Progress
         </button>
@@ -153,6 +174,18 @@ export function TutorialSettings() {
           })}
         </ul>
       </div>
+      <Dialog open={resetOpen} onOpenChange={(next) => { if (!next) dismissGuideReset(); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{guideReset.title}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted">{guideReset.body}</p>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" autoFocus onClick={dismissGuideReset}>Cancel</Button>
+            <Button type="button" onClick={runGuideReset}>{guideReset.confirm}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

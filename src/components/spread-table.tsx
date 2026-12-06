@@ -18,6 +18,7 @@ import { suitLabel } from "@/lib/cards/types";
 import { project, SpreadCommandError, type Assignment, type Session, type SpreadPosition } from "@/lib/spreads/engine";
 import { fittedCardWidth, expandedPositions } from "@/lib/spreads/fit";
 import { PhysicalCard } from "@/components/tarot-card";
+import { CLEAR_READING } from "@/lib/clear-reading";
 import { useSpreads } from "@/lib/spreads/store";
 import { applyDeliver, applyDrawWaiting, applyFlip, applyGather, pausePhysical, physicalSpread, physicalState, setPhysicalReading, subscribePhysical } from "@/lib/physical-deck/runtime";
 import { displayedTableReading, resumeTableReading } from "@/lib/physical-deck/table-reading";
@@ -510,7 +511,8 @@ export function SpreadTable() {
           >
             Draw {Math.min(view.drawnCount + 1, view.requiredCount)} of {view.requiredCount}
           </Button>
-          {live ? <Button type="button" variant="ghost" onClick={releaseReading}>Discard this reading</Button> : null}
+          {live ? <Button type="button" variant="ghost" onClick={releaseReading}>{CLEAR_READING.label}</Button> : null}
+          {live ? <p className="text-center text-xs text-subtle">{CLEAR_READING.spreadNote}</p> : null}
         </div>
       ) : (
         <div className="relative mt-6">
@@ -568,10 +570,14 @@ export function SpreadTable() {
               <WhenAi>
                 <Button type="button" variant="secondary" onClick={talk}>Chat with Solace</Button>
               </WhenAi>
-              <Button type="button" variant="ghost" onClick={releaseReading}>Clear the table</Button>
+              <Button type="button" variant="ghost" onClick={releaseReading}>{CLEAR_READING.label}</Button>
+              <p className="text-xs text-subtle">{CLEAR_READING.spreadNote}</p>
             </div>
           ) : (
-            <Button type="button" variant="ghost" className="mt-3" onClick={releaseReading}>Discard this reading</Button>
+            <div>
+              <Button type="button" variant="ghost" className="mt-3" onClick={releaseReading}>{CLEAR_READING.label}</Button>
+              <p className="mt-1 text-xs text-subtle">{CLEAR_READING.spreadNote}</p>
+            </div>
           )}
         </div>
       )}

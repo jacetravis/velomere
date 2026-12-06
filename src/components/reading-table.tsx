@@ -23,6 +23,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useAiEnabled } from "@/lib/ai/client";
 import { BAR_STYLE_DEFAULT, BAR_STYLES, POPOUT_BAR_KEY, POPOUT_PREFS_EVENT, readPopoutPrefs, type BarStyle } from "@/lib/solace/continuity";
 import { readingContextEnabled } from "@/lib/solace/capabilities";
+import { CLEAR_READING } from "@/lib/clear-reading";
 import { clearFaceUpReading, publishFaceUpReading } from "@/lib/solace/reading-surface";
 import type { SpreadFace } from "@/lib/solace/reading-context";
 import { project } from "@/lib/spreads/engine";
@@ -2155,7 +2156,7 @@ export function ReadingTable() {
         <div className="mt-3 flex w-full max-w-md flex-col gap-2">
           <div className="flex items-center gap-2">
             <Button type="button" variant="secondary" className="flex-1" onClick={clearTable}>
-              Clear the table
+              {CLEAR_READING.label}
             </Button>
             {spreadSize > 1 ? (
             <button
@@ -2173,6 +2174,7 @@ export function ReadingTable() {
             </button>
             ) : null}
           </div>
+          <p className="text-xs text-subtle">{CLEAR_READING.tableNote}</p>
           <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2">
             <div>
               <Label htmlFor="deck-history" className="text-sm text-fg">Deck history</Label>

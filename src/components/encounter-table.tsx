@@ -18,6 +18,7 @@ import { EncounterDeck, REVEAL_BEAT_MS, type SeatBox } from "@/components/encoun
 import { ExplainSymbols } from "@/components/explain-symbols";
 import { PairedReveal, SingleReveal, WaitingBacks } from "@/components/encounter-reveal";
 import { shuffleCards } from "@/lib/cards/order";
+import { askReset, confirmReset, dismissReset, finishReset, idleResetGate, resetScope } from "@/lib/clear-reading";
 import {
   acceptEncounterCut,
   acceptNextEncounterCut,
@@ -185,6 +186,7 @@ export function EncounterTable() {
   const [preview, setPreview] = useState<Face | null>(null);
   const [zoom, setZoom] = useState<Face | null>(null);
   const [ready, setReady] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   const [deck, setDeck] = useState<number[]>(freshDeck);
   const [cutKey, setCutKey] = useState<string | null>(null);
   const [staging, setStaging] = useState<Staging | null>(null);
@@ -198,6 +200,7 @@ export function EncounterTable() {
   const sealed = useRef(false);
   const revealing = useRef(false);
   const sitting = useRef(0);
+  const resetGate = useRef(idleResetGate());
   const pairReady = seats?.phase === "reveal" && Boolean(seats.leftUrl && seats.rightUrl);
   const leftTrace = useEdgeProgress(Boolean(seats && seats.phase !== "failed"), Boolean(pairReady));
   const rightTrace = useEdgeProgress(seats?.phase === "both" || Boolean(pairReady), Boolean(pairReady));
@@ -287,6 +290,23 @@ export function EncounterTable() {
     setPendingCut(false);
     setDeck(freshDeck());
   };
+  const askEncounterReset = () => {
+    if (askReset(resetGate.current, "encounter-sitting")) setResetOpen(true);
+  };
+  const dismissEncounterReset = () => {
+    dismissReset(resetGate.current);
+    setResetOpen(false);
+  };
+  const runEncounterReset = () => {
+    if (confirmReset(resetGate.current) !== "encounter-sitting") return;
+    try {
+      resetTable();
+    } finally {
+      finishReset(resetGate.current);
+      setResetOpen(false);
+    }
+  };
+  const encounterReset = resetScope("encounter-sitting");
 
   useEffect(() => {
     const saved = sessionStorage.getItem(SESSION_KEY);
@@ -567,9 +587,21 @@ export function EncounterTable() {
         </div>
         <div className="flex flex-col items-end gap-2">
           {session?.remaining === 0 && session.status !== "EMPTY" ? <Button type="button" variant="secondary" onClick={() => again.mutate()}>Reshuffle source pool</Button> : null}
-          <Button type="button" variant="ghost" className="text-muted" onClick={resetTable}>
+          <Button type="button" variant="ghost" className="text-muted" onClick={askEncounterReset}>
             Reset Table
           </Button>
+          <Dialog open={resetOpen} onOpenChange={(next) => { if (!next) dismissEncounterReset(); }}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{encounterReset.title}</DialogTitle>
+              </DialogHeader>
+              <p className="text-sm text-muted">{encounterReset.body}</p>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" autoFocus onClick={dismissEncounterReset}>Cancel</Button>
+                <Button type="button" onClick={runEncounterReset}>{encounterReset.confirm}</Button>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
       {addedNote ? (

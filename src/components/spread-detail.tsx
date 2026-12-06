@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SpreadDiagram } from "@/components/spread-diagram";
+import { askReset, confirmReset, dismissReset, finishReset, idleResetGate, resetScope, type ResetKind } from "@/lib/clear-reading";
 import { useSpreads } from "@/lib/spreads/store";
 
 export function SpreadDetail({ spreadId }: { spreadId: string }) {
@@ -17,7 +18,27 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
   const resetStandard = useSpreads((s) => s.resetStandard);
   const removeCustom = useSpreads((s) => s.removeCustom);
   const modified = useSpreads((s) => !!s.overlays[spreadId]);
-  const [confirm, setConfirm] = useState<"reset" | "delete" | null>(null);
+  const [confirm, setConfirm] = useState<ResetKind | null>(null);
+  const gate = useRef(idleResetGate());
+  const closeConfirm = () => {
+    dismissReset(gate.current);
+    setConfirm(null);
+  };
+  const runConfirm = () => {
+    const kind = confirmReset(gate.current);
+    if (kind == null) return;
+    try {
+      if (kind === "custom-spread") {
+        removeCustom(spread.id);
+        void navigate({ to: "/deck/spreads" });
+      } else if (kind === "spread-overlay") {
+        resetStandard(spread.id);
+        setConfirm(null);
+      }
+    } finally {
+      finishReset(gate.current);
+    }
+  };
   if (!spread) {
     return (
       <AppShell>
@@ -51,30 +72,20 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
           const id = duplicate(spread.id);
           if (id) void navigate({ to: "/deck/spreads/$spreadId", params: { spreadId: id } });
         }}>Duplicate</Button>
-        {modified && !custom ? <Button type="button" variant="secondary" onClick={() => setConfirm("reset")}>Reset to original</Button> : null}
-        {custom ? <Button type="button" variant="secondary" onClick={() => setConfirm("delete")}>Delete</Button> : null}
+        {modified && !custom ? <Button type="button" variant="secondary" onClick={() => { if (askReset(gate.current, "spread-overlay")) setConfirm("spread-overlay"); }}>Reset to original</Button> : null}
+        {custom ? <Button type="button" variant="secondary" onClick={() => { if (askReset(gate.current, "custom-spread")) setConfirm("custom-spread"); }}>Delete</Button> : null}
       </div>
-      <Dialog open={confirm != null} onOpenChange={(open) => !open && setConfirm(null)}>
+      <Dialog open={confirm != null} onOpenChange={(open) => { if (!open) closeConfirm(); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{confirm === "delete" ? "Delete this spread?" : "Reset this spread?"}</DialogTitle>
+            <DialogTitle>{confirm ? resetScope(confirm).title : "Reset"}</DialogTitle>
             <DialogDescription>
-              {confirm === "delete"
-                ? "Your copy goes away. Readings already kept stay as they were."
-                : "Your edits to this standard spread are dropped. The original positions come back. Past readings stay as they were."}
+              {confirm ? resetScope(confirm).body : ""}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setConfirm(null)}>Cancel</Button>
-            <Button onClick={() => {
-              if (confirm === "delete") {
-                removeCustom(spread.id);
-                void navigate({ to: "/deck/spreads" });
-              } else {
-                resetStandard(spread.id);
-                setConfirm(null);
-              }
-            }}>{confirm === "delete" ? "Delete" : "Reset"}</Button>
+            <Button type="button" variant="ghost" autoFocus onClick={closeConfirm}>Cancel</Button>
+            <Button type="button" onClick={runConfirm}>{confirm ? resetScope(confirm).confirm : "Reset"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
