@@ -3,7 +3,8 @@ import type { CardTemplateId } from "./shape.ts";
 import { cleanTablePrefs, type TablePrefs } from "../table-prefs-data.ts";
 import { cleanLearnUrl } from "../links.ts";
 import { normalizeSuit } from "./types.ts";
-import { GUEST_ARCHIVE_KIND } from "../guest-export.ts";
+
+const GUEST_ARCHIVE_KIND = "solace-guest-library";
 
 export const CARDS_CSV_TEMPLATE = `name,suit,rank,keywords,upright,reversed,image,sort_order,image_scale,image_x,image_y,image_radius,learn_url
 Ace of Hearings,hearings,Ace,"listen, attend, opening","The ear opens. This is a beginning, not a verdict.","Noise mistaken for signal.",ace-of-hearings.jpg,,100,0,0,2,

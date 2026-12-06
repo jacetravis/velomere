@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
 import { writeDeckZip, type ZipLookFile } from "./cards/zip.ts";
-import { buildGuestArchive } from "./guest-export.ts";
 import {
   GUEST_FULL_RESTORE_MESSAGE,
   GUEST_LIBRARY_REJECT_MESSAGE,
@@ -10,8 +9,6 @@ import {
   previewTableRestore,
   type TableRestoreCurrent,
 } from "./table-restore-preview.ts";
-
-const selfId = `guest_${"ab".repeat(16)}`;
 
 const look: ZipLookFile = {
   edge: 100,
@@ -130,28 +127,15 @@ function fullArchive(extra: { customFile?: Uint8Array | null; readings?: unknown
 }
 
 const guestZip = () =>
-  buildGuestArchive({
-    userId: selfId,
-    readings: [
-      {
-        id: "reading-kept",
-        cardName: "Kept Stone",
-        suit: "cups",
-        rank: "ace",
-        orientation: "upright",
-        notes: "synthetic-reading-keep-7f3a",
-        question: "synthetic question",
-        pulledAt: "2026-01-01T00:00:00.000Z",
-        updatedAt: "2026-01-01T00:00:00.000Z",
-        deckName: "Synthetic",
-        manual: true,
-      },
-    ],
-    dreams: [],
-    rituals: [],
-    conversations: [],
-    labels: [],
-    decks: [{ id: 3, name: "Synthetic", locked: false, active: true, ownerId: selfId }],
+  zipSync({
+    "manifest.json": strToU8(JSON.stringify({
+      kind: "solace-guest-library",
+      version: 1,
+      decks: [{ id: 3, name: "Synthetic", locked: false, active: true }],
+    })),
+    "library.json": strToU8(JSON.stringify({
+      readings: [{ id: "reading-kept", notes: "synthetic-reading-keep-7f3a" }],
+    })),
   });
 
 test("a guest library selected for full restore is rejected and does not write", async () => {

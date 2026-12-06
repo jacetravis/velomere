@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { GUEST_ARCHIVE_KIND } from "../guest-export.ts";
 import { importDeckFile, parseCsv, readCardZip, readDeckArchive, readSpreadsheet, shownImportError, writeDeckZip } from "./zip.ts";
 
 test("an svg saved with the wrong extension is still read as a picture", async () => {
@@ -228,7 +227,7 @@ test("zip import explains the file and does not change what a restore would read
   await assert.rejects(importDeckFile(strToU8("not a zip")), /not a zip archive/);
 
   const guest = zipSync({
-    "manifest.json": strToU8(JSON.stringify({ kind: GUEST_ARCHIVE_KIND, version: 1 })),
+    "manifest.json": strToU8(JSON.stringify({ kind: "solace-guest-library", version: 1 })),
     "library.json": strToU8(JSON.stringify({ readings: [{ note: "private-record" }] })),
   });
   assert.equal((await readDeckArchive(guest)).cards.length, 0);
