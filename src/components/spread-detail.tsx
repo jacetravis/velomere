@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,6 +18,7 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
   const duplicate = useSpreads((s) => s.duplicate);
   const resetStandard = useSpreads((s) => s.resetStandard);
   const removeCustom = useSpreads((s) => s.removeCustom);
+  const undoRemovedCustom = useSpreads((s) => s.undoRemovedCustom);
   const modified = useSpreads((s) => !!s.overlays[spreadId]);
   const [confirm, setConfirm] = useState<ResetKind | null>(null);
   const gate = useRef(idleResetGate());
@@ -29,8 +31,18 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
     if (kind == null) return;
     try {
       if (kind === "custom-spread") {
-        removeCustom(spread.id);
+        const removed = removeCustom(spread.id);
         void navigate({ to: "/deck/spreads" });
+        if (removed) {
+          toast("Custom spread removed.", {
+            action: {
+              label: "Undo",
+              onClick: () => {
+                if (!undoRemovedCustom()) toast("That spread was not restored.");
+              },
+            },
+          });
+        }
       } else if (kind === "spread-overlay") {
         resetStandard(spread.id);
         setConfirm(null);

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { deleteCustomSpread, noteSpreadUndo, undoCustomSpread } from "@/lib/spread-undo";
 import seeds from "@/data/standard-spreads.json";
 import {
   drawNext,
@@ -67,7 +68,8 @@ type SpreadState = {
   saveSpread: (spread: SpreadDefinition) => void;
   duplicate: (id: string) => string;
   resetStandard: (id: string) => void;
-  removeCustom: (id: string) => void;
+  removeCustom: (id: string) => boolean;
+  undoRemovedCustom: () => boolean;
   setOrders: (orders: { standardOrder?: string[]; customOrder?: string[]; sectionOrder?: string[] }) => void;
   effective: (id: string) => SpreadDefinition | null;
   list: () => { standard: SpreadDefinition[]; mine: SpreadDefinition[] };
@@ -147,12 +149,41 @@ export const useSpreads = create<SpreadState>()(
         set({ overlays });
       },
       removeCustom: (id) => {
-        const activeSpreadId = get().activeSpreadId === id ? file.defaultActiveSpreadId : get().activeSpreadId;
+        const current = get();
+        const result = deleteCustomSpread(
+          {
+            custom: current.custom,
+            customOrder: current.customOrder,
+            activeSpreadId: current.activeSpreadId,
+            session: current.session,
+          },
+          id,
+          file.defaultActiveSpreadId,
+        );
+        if (!result.undo) return false;
+        noteSpreadUndo(result.undo);
         set({
-          custom: get().custom.filter((item) => item.id !== id),
-          customOrder: get().customOrder.filter((item) => item !== id),
-          activeSpreadId,
+          custom: result.shelf.custom,
+          customOrder: result.shelf.customOrder,
+          activeSpreadId: result.shelf.activeSpreadId,
         });
+        return true;
+      },
+      undoRemovedCustom: () => {
+        const current = get();
+        const result = undoCustomSpread({
+          custom: current.custom,
+          customOrder: current.customOrder,
+          activeSpreadId: current.activeSpreadId,
+          session: current.session,
+        });
+        if (!result.restored) return false;
+        set({
+          custom: result.shelf.custom,
+          customOrder: result.shelf.customOrder,
+          activeSpreadId: result.shelf.activeSpreadId,
+        });
+        return true;
       },
       setOrders: (orders) => set(orders),
       effective: (id) => get().overlays[id] ?? get().custom.find((item) => item.id === id) ?? FACTORY.get(id) ?? null,
