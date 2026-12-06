@@ -1,11 +1,14 @@
 import type { SpreadDefinition } from "@/lib/spreads/engine";
 
-/** One deleted custom spread, kept only in memory until undo or the next delete. */
+/** One in-memory removal. A later removal replaces it. Nothing here is written to storage. */
 export type SpreadUndo = {
+  token: string;
   spread: SpreadDefinition;
-  orderIndex: number;
+  leftId: string | null;
+  rightId: string | null;
   activeBefore: string;
   activeAfter: string;
+  session: unknown;
 };
 
 export type SpreadShelf = {
@@ -16,8 +19,10 @@ export type SpreadShelf = {
 };
 
 let noted: SpreadUndo | null = null;
+let toastId: string | number | null = null;
+let seq = 0;
 
-export function noteSpreadUndo(undo: SpreadUndo | null) {
+export function noteSpreadUndo(undo: SpreadUndo) {
   noted = undo;
 }
 
@@ -30,6 +35,7 @@ export function deleteCustomSpread(shelf: SpreadShelf, id: string, fallbackActiv
   if (!spread || spread.categoryId !== "my-spreads") return { shelf, undo: null };
   const orderIndex = shelf.customOrder.indexOf(id);
   const activeAfter = shelf.activeSpreadId === id ? fallbackActive : shelf.activeSpreadId;
+  seq += 1;
   return {
     shelf: {
       custom: shelf.custom.filter((item) => item.id !== id),
@@ -38,30 +44,45 @@ export function deleteCustomSpread(shelf: SpreadShelf, id: string, fallbackActiv
       session: shelf.session,
     },
     undo: {
+      token: `spread-undo-${seq}`,
       spread: structuredClone(spread),
-      orderIndex: orderIndex < 0 ? shelf.customOrder.length : orderIndex,
+      leftId: orderIndex > 0 ? shelf.customOrder[orderIndex - 1] : null,
+      rightId: orderIndex >= 0 && orderIndex < shelf.customOrder.length - 1 ? shelf.customOrder[orderIndex + 1] : null,
       activeBefore: shelf.activeSpreadId,
       activeAfter,
+      session: shelf.session,
     },
   };
 }
 
+function place(order: readonly string[], undo: SpreadUndo): number | null {
+  if (order.includes(undo.spread.id)) return null;
+  const leftAt = undo.leftId == null ? -1 : order.indexOf(undo.leftId);
+  const rightAt = undo.rightId == null ? -1 : order.indexOf(undo.rightId);
+  if (undo.leftId == null && undo.rightId == null) return order.length === 0 ? 0 : null;
+  if (undo.leftId == null) return rightAt === 0 ? 0 : null;
+  if (undo.rightId == null) return leftAt === order.length - 1 ? order.length : null;
+  if (leftAt >= 0 && rightAt === leftAt + 1) return rightAt;
+  return null;
+}
+
 /**
- * Puts the noted spread back. Refuses when that id is already present.
- * Does not replace the session.
+ * Restores only the removal named by token.
+ * A stale token changes nothing and leaves the current removal in place.
  */
-export function undoCustomSpread(shelf: SpreadShelf): { shelf: SpreadShelf; restored: boolean } {
+export function undoCustomSpread(shelf: SpreadShelf, token: string): { shelf: SpreadShelf; restored: boolean } {
+  if (!noted || noted.token !== token) return { shelf, restored: false };
   const undo = noted;
-  if (!undo) return { shelf, restored: false };
+  noted = null;
   if (shelf.custom.some((item) => item.id === undo.spread.id) || shelf.customOrder.includes(undo.spread.id)) {
-    noted = null;
     return { shelf, restored: false };
   }
+  const at = place(shelf.customOrder, undo);
+  if (at == null) return { shelf, restored: false };
   const customOrder = [...shelf.customOrder];
-  const at = Math.max(0, Math.min(undo.orderIndex, customOrder.length));
   customOrder.splice(at, 0, undo.spread.id);
-  const activeSpreadId = shelf.activeSpreadId === undo.activeAfter ? undo.activeBefore : shelf.activeSpreadId;
-  noted = null;
+  const sameReading = shelf.session === undo.session;
+  const activeSpreadId = sameReading && shelf.activeSpreadId === undo.activeAfter ? undo.activeBefore : shelf.activeSpreadId;
   return {
     shelf: {
       custom: [...shelf.custom, structuredClone(undo.spread)],
@@ -71,4 +92,14 @@ export function undoCustomSpread(shelf: SpreadShelf): { shelf: SpreadShelf; rest
     },
     restored: true,
   };
+}
+
+/** Shows one undo toast. A newer removal dismisses the previous toast id. */
+export function bindSpreadUndoToast(
+  token: string,
+  announce: (token: string) => string | number,
+  dismiss: (id: string | number) => void,
+) {
+  if (toastId != null) dismiss(toastId);
+  toastId = announce(token);
 }

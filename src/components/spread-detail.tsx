@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SpreadDiagram } from "@/components/spread-diagram";
 import { askReset, confirmReset, dismissReset, finishReset, idleResetGate, resetScope, type ResetKind } from "@/lib/clear-reading";
+import { bindSpreadUndoToast } from "@/lib/spread-undo";
 import { useSpreads } from "@/lib/spreads/store";
 
 export function SpreadDetail({ spreadId }: { spreadId: string }) {
@@ -18,7 +19,6 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
   const duplicate = useSpreads((s) => s.duplicate);
   const resetStandard = useSpreads((s) => s.resetStandard);
   const removeCustom = useSpreads((s) => s.removeCustom);
-  const undoRemovedCustom = useSpreads((s) => s.undoRemovedCustom);
   const modified = useSpreads((s) => !!s.overlays[spreadId]);
   const [confirm, setConfirm] = useState<ResetKind | null>(null);
   const gate = useRef(idleResetGate());
@@ -31,17 +31,21 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
     if (kind == null) return;
     try {
       if (kind === "custom-spread") {
-        const removed = removeCustom(spread.id);
+        const token = removeCustom(spread.id);
         void navigate({ to: "/deck/spreads" });
-        if (removed) {
-          toast("Custom spread removed.", {
-            action: {
-              label: "Undo",
-              onClick: () => {
-                if (!undoRemovedCustom()) toast("That spread was not restored.");
+        if (token) {
+          bindSpreadUndoToast(
+            token,
+            (current) => toast("Custom spread removed.", {
+              action: {
+                label: "Undo",
+                onClick: () => {
+                  if (!useSpreads.getState().undoRemovedCustom(current)) toast("That spread was not restored.");
+                },
               },
-            },
-          });
+            }),
+            (id) => toast.dismiss(id),
+          );
         }
       } else if (kind === "spread-overlay") {
         resetStandard(spread.id);

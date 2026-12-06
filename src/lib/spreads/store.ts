@@ -68,8 +68,8 @@ type SpreadState = {
   saveSpread: (spread: SpreadDefinition) => void;
   duplicate: (id: string) => string;
   resetStandard: (id: string) => void;
-  removeCustom: (id: string) => boolean;
-  undoRemovedCustom: () => boolean;
+  removeCustom: (id: string) => string | false;
+  undoRemovedCustom: (token: string) => boolean;
   setOrders: (orders: { standardOrder?: string[]; customOrder?: string[]; sectionOrder?: string[] }) => void;
   effective: (id: string) => SpreadDefinition | null;
   list: () => { standard: SpreadDefinition[]; mine: SpreadDefinition[] };
@@ -167,16 +167,16 @@ export const useSpreads = create<SpreadState>()(
           customOrder: result.shelf.customOrder,
           activeSpreadId: result.shelf.activeSpreadId,
         });
-        return true;
+        return result.undo.token;
       },
-      undoRemovedCustom: () => {
+      undoRemovedCustom: (token) => {
         const current = get();
         const result = undoCustomSpread({
           custom: current.custom,
           customOrder: current.customOrder,
           activeSpreadId: current.activeSpreadId,
           session: current.session,
-        });
+        }, token);
         if (!result.restored) return false;
         set({
           custom: result.shelf.custom,
