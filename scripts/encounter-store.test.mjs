@@ -133,12 +133,23 @@ test("encounter commit is once, adoption needs approval, style cancel keeps the 
   assert.equal(listed[0].landing, true);
   assert.equal(listed[0].cards, 1);
   const named = await createCollection(db, owner, "Night work");
-  await assert.rejects(
-    () => previewStyle(db, owner, { collectionId: saved.collectionId, scope: "unlocked_only", presetId: "forged_relief", idempotencyKey: "style-1", confirmUnlockAll: false }),
-    /No unlocked/,
-  );
-  const detail = await db.query("select id, render_id, scene_hash from vel_collection_memberships where collection_id = $1", [saved.collectionId]);
+  const detail = await db.query("select id, render_id, scene_hash, art_role, style_locked from vel_collection_memberships where collection_id = $1", [saved.collectionId]);
   const before = detail[0].render_id;
+  const watched = await previewStyle(db, owner, {
+    collectionId: saved.collectionId,
+    scope: "unlocked_only",
+    presetId: "forged_relief",
+    idempotencyKey: "style-1",
+    confirmUnlockAll: false,
+  });
+  assert.equal(watched.candidates.length, 1);
+  assert.notEqual(watched.candidates[0].renderId, before);
+  const during = await db.query("select render_id, scene_hash, art_role, style_locked from vel_collection_memberships where id = $1", [detail[0].id]);
+  assert.equal(during[0].render_id, before);
+  assert.equal(during[0].scene_hash, detail[0].scene_hash);
+  assert.equal(during[0].art_role, detail[0].art_role);
+  assert.equal(Number(during[0].style_locked), 0);
+  await cancelStyle(db, owner, watched.jobId);
   await setLock(db, owner, { membershipId: detail[0].id, locked: false });
   const preview = await previewStyle(db, owner, {
     collectionId: saved.collectionId,
@@ -178,6 +189,13 @@ test("encounter commit is once, adoption needs approval, style cancel keeps the 
     idempotencyKey: "style-4",
     confirmUnlockAll: false,
   });
+  await assert.rejects(
+    () => publishStyle(db, owner, { jobId: staged.jobId, approved: false }),
+    /looked at the previews/,
+  );
+  const unapproved = await db.query("select render_id, art_role, style_locked from vel_collection_memberships where id = $1", [detail[0].id]);
+  assert.equal(unapproved[0].render_id, before);
+  assert.notEqual(unapproved[0].art_role, "companion");
   await publishStyle(db, owner, { jobId: staged.jobId, approved: true });
   const published = await db.query("select render_id, art_role, geometry_render_id, style_locked from vel_collection_memberships where id = $1", [detail[0].id]);
   assert.equal(published[0].render_id, staged.candidates[0].renderId);
@@ -185,6 +203,20 @@ test("encounter commit is once, adoption needs approval, style cancel keeps the 
   assert.equal(published[0].geometry_render_id, staged.candidates[0].geometryRenderId);
   assert.notEqual(published[0].render_id, published[0].geometry_render_id);
   assert.equal(Number(published[0].style_locked), 1);
+  await assert.rejects(
+    () => previewStyle(db, owner, { collectionId: saved.collectionId, scope: "unlocked_only", presetId: "forged_relief", idempotencyKey: "style-locked", confirmUnlockAll: false }),
+    /No unlocked/,
+  );
+  await assert.rejects(
+    () => previewStyle(db, owner, { collectionId: saved.collectionId, scope: "unlock_all", presetId: "forged_relief", idempotencyKey: "style-locked-all", confirmUnlockAll: false }),
+    /confirmation/,
+  );
+  const held = await db.query("select render_id, geometry_render_id, art_role, style_locked, scene_hash from vel_collection_memberships where id = $1", [detail[0].id]);
+  assert.equal(held[0].render_id, staged.candidates[0].renderId);
+  assert.equal(held[0].geometry_render_id, staged.candidates[0].geometryRenderId);
+  assert.equal(held[0].art_role, "companion");
+  assert.equal(Number(held[0].style_locked), 1);
+  assert.equal(held[0].scene_hash, detail[0].scene_hash);
   const beforeMeta = await db.query("select quality_json from vel_art_renders where id = $1", [staged.candidates[0].renderId]);
   const savedPrefs = await saveArtPreferences(db, owner, { style: "cyber_matrix", freedom: 100 });
   assert.equal(savedPrefs.freedom, 100);
@@ -192,7 +224,10 @@ test("encounter commit is once, adoption needs approval, style cancel keeps the 
   assert.equal((await readArtPreferences(db, owner)).saved, true);
   const afterMeta = await db.query("select quality_json from vel_art_renders where id = $1", [staged.candidates[0].renderId]);
   assert.equal(afterMeta[0].quality_json, beforeMeta[0].quality_json);
-  assert.equal(published[0].render_id, staged.candidates[0].renderId);
+  const afterPrefs = await db.query("select render_id, geometry_render_id, art_role, style_locked, scene_hash from vel_collection_memberships where id = $1", [detail[0].id]);
+  assert.deepEqual(afterPrefs[0], held[0]);
+  const preset = await db.query("select style_preset from vel_encounter_collections where id = $1", [saved.collectionId]);
+  assert.equal(preset[0].style_preset, "veiled_luminescence");
   await setLock(db, owner, { membershipId: detail[0].id, locked: false });
   setCompanionDriver(companionOf("after-pref"));
   const inherited = await previewStyle(db, owner, {
@@ -219,6 +254,19 @@ test("encounter commit is once, adoption needs approval, style cancel keeps the 
     /four|Custom|no cards/i,
   );
   await pg.close();
+});
+
+test("opening style controls does not rewrite locks or room art", async () => {
+  const style = await readFile(new URL("../src/components/encounter-style-deck.tsx", import.meta.url), "utf8");
+  const cardStyle = await readFile(new URL("../src/components/card-art-style.tsx", import.meta.url), "utf8");
+  const themes = await readFile(new URL("../src/lib/themes.ts", import.meta.url), "utf8");
+  const preferences = await readFile(new URL("../src/components/art-preferences.tsx", import.meta.url), "utf8");
+  assert.equal(style.includes("if (card.locked) lock.mutate"), false);
+  assert.equal(style.includes("locked: stylized"), false);
+  assert.ok(style.includes("locked: !card.locked"));
+  assert.equal(cardStyle.includes("setEncounterLock"), false);
+  assert.equal(themes.includes("style_preset") || themes.includes("render_id") || themes.includes("vel_reader_preferences"), false);
+  assert.equal(preferences.includes("previewStyle") || preferences.includes("publishStyle"), false);
 });
 
 test("a settled cut keeps the true top and bottom, and hides them until both are revealed", async () => {

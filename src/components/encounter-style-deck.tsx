@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -84,21 +84,6 @@ export function EncounterStyleDeck({ collectionId }: { collectionId: string }) {
     onSuccess: refresh,
     onError: (err: Error) => toast(err.message),
   });
-  const aligned = useRef(false);
-  useEffect(() => {
-    const cards = deck.data?.cards as Array<{ membershipId: string; locked: boolean; artRole?: string }> | undefined;
-    if (aligned.current || !cards) return;
-    aligned.current = true;
-    const landing = Boolean(deck.data?.landing);
-    for (const card of cards) {
-      if (landing) {
-        if (card.locked) lock.mutate({ membershipId: card.membershipId, locked: false });
-        continue;
-      }
-      const stylized = card.artRole === "companion" || card.artRole === "legacy";
-      if (Boolean(card.locked) !== stylized) lock.mutate({ membershipId: card.membershipId, locked: stylized });
-    }
-  }, [deck.data, lock]);
 
   const preview = useMutation({
     mutationFn: async () => {
