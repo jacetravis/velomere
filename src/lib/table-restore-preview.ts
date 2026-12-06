@@ -8,14 +8,21 @@ import {
   readingFromBackup,
   ritualFromBackup,
 } from "@/lib/journal/backup";
+import { isThemeId } from "@/lib/themes";
 
 const GUEST_ARCHIVE_KIND = "solace-guest-library";
 export const GUEST_FULL_RESTORE_MESSAGE = "Full restore is not available for this browser. Nothing was changed.";
 export const GUEST_LIBRARY_REJECT_MESSAGE = "This is a guest library download, not a full table backup. Nothing was changed.";
 export const RESTORE_CANCELLED_MESSAGE = "Import cancelled. Nothing was changed.";
+export const TABLE_RESTORE_VERSION = 1;
+export const TABLE_RESTORE_NO_CHECKSUM =
+  "This format has no checksum. The check is only that the zip opens and the required manifest, library, and listed deck files can be read. That is not a cryptographic integrity guarantee.";
 
 const FULL_KIND = "solace-archive";
 const MAX_BYTES = 80_000_000;
+const REJECTED_INTEGRITY = "No checksum was checked. This format does not carry one, and none was invented for this file.";
+const CONFIRM_ACTION = "Confirm is available. It replaces this table library.";
+const REJECT_ACTION = "Confirm is not available. Nothing was changed.";
 
 export type TableRestoreDeck = {
   id: number;
@@ -39,6 +46,8 @@ export type TableRestoreCategory = {
   count: number;
 };
 
+export type TableRestoreCompleteness = "complete" | "optional-omissions" | "incomplete" | "rejected";
+
 export type TableRestorePreview = {
   ok: boolean;
   format: string;
@@ -46,6 +55,11 @@ export type TableRestorePreview = {
   categories: TableRestoreCategory[];
   conflicts: string[];
   unsupported: string[];
+  version: string;
+  integrity: string;
+  completeness: TableRestoreCompleteness;
+  omissions: string[];
+  action: string;
 };
 
 type ManifestDeck = {
@@ -56,13 +70,18 @@ type ManifestDeck = {
   file?: unknown;
 };
 
-const empty = (format: string, message: string): TableRestorePreview => ({
+const rejected = (format: string, message: string, version = "rejected"): TableRestorePreview => ({
   ok: false,
   format,
   message,
   categories: [],
   conflicts: [],
   unsupported: [],
+  version,
+  integrity: REJECTED_INTEGRITY,
+  completeness: "rejected",
+  omissions: [],
+  action: REJECT_ACTION,
 });
 
 function unzipArchive(data: Uint8Array) {
@@ -131,58 +150,107 @@ function lockedLookup(decks: readonly TableRestoreDeck[]) {
   return byName;
 }
 
+function versionLabel(value: unknown) {
+  if (value == null) return "missing";
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value === "string" && value.trim()) return value.trim().slice(0, 40);
+  return "unreadable";
+}
+
+function roomOmissions(library: Record<string, unknown>) {
+  const omissions: string[] = [];
+  if (!(typeof library.theme === "string" && isThemeId(library.theme))) {
+    omissions.push("Room theme is not in this file and will be left as it is.");
+  }
+  if (!(typeof library.cutStyle === "string" && isCutStyle(library.cutStyle))) {
+    omissions.push("Cut is not in this file and will be left as it is.");
+  }
+  if (library.spreadOverlay !== "on" && library.spreadOverlay !== "off") {
+    omissions.push("Spread overlay is not in this file and will be left as it is.");
+  }
+  if (!library.spreads || typeof library.spreads !== "object" || Array.isArray(library.spreads)) {
+    omissions.push("Spreads are not in this file and will be left as they are.");
+  }
+  return omissions;
+}
+
+function acceptedMessage(completeness: TableRestoreCompleteness) {
+  if (completeness === "complete") {
+    return "Complete for solace-archive version 1. Manifest, library, and deck files were read. Nothing is written until you confirm.";
+  }
+  if (completeness === "optional-omissions") {
+    return "Supported older solace-archive version 1. Optional room fields are missing and will be left as they are. Nothing is written until you confirm.";
+  }
+  return "This solace-archive version 1 is not complete. Some listed rows or deck files would be skipped. Nothing is written until you confirm.";
+}
+
 /**
  * Read a zip for the full-table restore dialog. This does not create, delete, or replace anything.
  * A guest library, settings file, journal snapshot, Velomere Archive, or unreadable deck is not restorable.
+ * Version 1 has no checksum. Optional room fields can be absent. Missing required parts cannot be confirmed.
  */
 export async function previewTableRestore(data: Uint8Array, current: TableRestoreCurrent): Promise<TableRestorePreview> {
-  if (data.byteLength > MAX_BYTES) return empty("too-large", "That backup is too large. Nothing was changed.");
+  if (data.byteLength > MAX_BYTES) return rejected("too-large", "That backup is too large. Nothing was changed.");
   let files: Record<string, Uint8Array>;
   try {
     files = await unzipArchive(data);
   } catch {
-    return empty("unreadable", "That file could not be read. Nothing was changed.");
+    return rejected("unreadable", "This file is truncated or could not be read as a zip. Nothing was changed.");
   }
   let inflated = 0;
   for (const entry of Object.values(files)) inflated += entry.byteLength;
-  if (inflated > MAX_BYTES) return empty("too-large", "That backup is too large. Nothing was changed.");
+  if (inflated > MAX_BYTES) return rejected("too-large", "That backup is too large. Nothing was changed.");
 
   const manifestText = textOf(files, "manifest.json");
-  if (!manifestText) return empty("unreadable", "That file is not a full table backup. Nothing was changed.");
+  if (!manifestText) return rejected("unreadable", "The backup manifest is missing. Nothing was changed.");
   let manifest: { kind?: unknown; version?: unknown; purpose?: unknown; format?: unknown; decks?: unknown };
   try {
     manifest = JSON.parse(manifestText) as typeof manifest;
   } catch {
-    return empty("unreadable", "That file is not a full table backup. Nothing was changed.");
+    return rejected("unreadable", "The backup manifest could not be read. Nothing was changed.");
   }
   if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
-    return empty("unreadable", "That file is not a full table backup. Nothing was changed.");
+    return rejected("unreadable", "The backup manifest could not be read. Nothing was changed.");
   }
-  if (manifest.kind === GUEST_ARCHIVE_KIND) return empty(GUEST_ARCHIVE_KIND, GUEST_LIBRARY_REJECT_MESSAGE);
+  if (manifest.kind === GUEST_ARCHIVE_KIND) return rejected(GUEST_ARCHIVE_KIND, GUEST_LIBRARY_REJECT_MESSAGE);
   if (manifest.format === "velomere-archive-v1") {
-    return empty("velomere-archive-v1", "This is a Velomere Archive, not a full table backup. Nothing was changed.");
+    return rejected("velomere-archive-v1", "This is a Velomere Archive, not a full table backup. Nothing was changed.");
   }
   if (manifest.kind === FULL_KIND && manifest.purpose === "settings") {
-    return empty("settings", "This is a settings-only backup, not a full table backup. Nothing was changed.");
+    return rejected("settings", "This is a settings-only backup, not a full table backup. Nothing was changed.");
   }
   if (manifest.kind === FULL_KIND && (manifest.purpose === "journal" || manifest.version === 2)) {
-    return empty("journal", "This is a journal snapshot, not a full table backup. Nothing was changed.");
+    return rejected("journal", "This is a journal snapshot, not a full table backup. Nothing was changed.", "2");
   }
-  if (manifest.kind !== FULL_KIND || manifest.version !== 1 || manifest.purpose != null || !Array.isArray(manifest.decks)) {
-    return empty(typeof manifest.kind === "string" ? manifest.kind : "unknown", "That file is not a full table backup. Nothing was changed.");
+  if (manifest.kind !== FULL_KIND) {
+    return rejected(typeof manifest.kind === "string" ? manifest.kind : "unknown", "That file is not a full table backup. Nothing was changed.");
+  }
+  if (manifest.purpose != null) {
+    return rejected(FULL_KIND, "This file is a different backup type, not a full table backup. Nothing was changed.");
+  }
+  if (manifest.version !== TABLE_RESTORE_VERSION) {
+    const version = versionLabel(manifest.version);
+    return rejected(
+      FULL_KIND,
+      `Unsupported backup version ${version}. Full table restore supports solace-archive version 1 only. Nothing was changed.`,
+      version,
+    );
+  }
+  if (!Array.isArray(manifest.decks)) {
+    return rejected(FULL_KIND, "The backup manifest is missing the deck list. Nothing was changed.", "1");
   }
 
   const libraryText = textOf(files, "library.json");
-  if (!libraryText) return empty(FULL_KIND, "That file is not a full table backup. Nothing was changed.");
+  if (!libraryText) return rejected(FULL_KIND, "library.json is missing. A full table backup requires it. Nothing was changed.", "1");
   let library: Record<string, unknown>;
   try {
     const parsed = JSON.parse(libraryText) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return empty(FULL_KIND, "That file is not a full table backup. Nothing was changed.");
+      return rejected(FULL_KIND, "library.json could not be read. Nothing was changed.", "1");
     }
     library = parsed as Record<string, unknown>;
   } catch {
-    return empty(FULL_KIND, "That file is not a full table backup. Nothing was changed.");
+    return rejected(FULL_KIND, "library.json could not be read. Nothing was changed.", "1");
   }
 
   const lockedByName = lockedLookup(current.decks);
@@ -193,7 +261,7 @@ export async function previewTableRestore(data: Uint8Array, current: TableRestor
   for (const entry of manifest.decks) {
     const deck = entry as ManifestDeck;
     if (!deck || typeof deck !== "object" || typeof deck.name !== "string" || typeof deck.file !== "string") {
-      return empty(FULL_KIND, "A deck in that backup could not be read. Nothing was changed.");
+      return rejected(FULL_KIND, "A deck in that backup could not be read. Nothing was changed.", "1");
     }
     const name = shownName(deck.name.slice(0, 60) || "Deck");
     const bytes = files[deck.file] ?? findFile(files, deck.file);
@@ -205,7 +273,7 @@ export async function previewTableRestore(data: Uint8Array, current: TableRestor
     try {
       archive = await readDeckArchive(bytes);
     } catch {
-      return empty(FULL_KIND, "A deck in that backup could not be read. Nothing was changed.");
+      return rejected(FULL_KIND, "A deck in that backup could not be read. Nothing was changed.", "1");
     }
     if (deck.locked) {
       const match = lockedByName.get(deck.name.trim().toLowerCase());
@@ -275,13 +343,20 @@ export async function previewTableRestore(data: Uint8Array, current: TableRestor
     categories.push({ key: "customSpreads", label: "Custom spreads", count: (spreads as { custom: unknown[] }).custom.length });
   }
 
+  const omissions = roomOmissions(library);
+  const completeness: TableRestoreCompleteness = unsupported.length ? "incomplete" : omissions.length ? "optional-omissions" : "complete";
   return {
     ok: true,
     format: FULL_KIND,
-    message: "Full table backup (solace-archive v1). Nothing is written until you confirm.",
+    message: acceptedMessage(completeness),
     categories,
     conflicts,
     unsupported,
+    version: "1",
+    integrity: `${TABLE_RESTORE_NO_CHECKSUM} An older journal row with only an id and a card name still counts.`,
+    completeness,
+    omissions,
+    action: CONFIRM_ACTION,
   };
 }
 

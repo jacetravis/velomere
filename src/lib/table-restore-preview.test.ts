@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
 import { writeDeckZip, type ZipLookFile } from "./cards/zip.ts";
 import {
   GUEST_FULL_RESTORE_MESSAGE,
   GUEST_LIBRARY_REJECT_MESSAGE,
+  TABLE_RESTORE_NO_CHECKSUM,
   decideTableRestore,
   previewTableRestore,
   type TableRestoreCurrent,
@@ -87,7 +89,7 @@ function currentTable(): TableRestoreCurrent {
   };
 }
 
-function fullArchive(extra: { customFile?: Uint8Array | null; readings?: unknown[] } = {}) {
+function fullArchive(extra: { customFile?: Uint8Array | null; readings?: unknown[]; room?: boolean } = {}) {
   const customFile = extra.customFile === undefined ? deckZip() : extra.customFile;
   const files: Record<string, Uint8Array> = {
     "decks/2.zip": deckZip(),
@@ -108,6 +110,9 @@ function fullArchive(extra: { customFile?: Uint8Array | null; readings?: unknown
         rituals: [],
         conversations: [],
         labels: [],
+        ...(extra.room
+          ? { theme: "rite", cutStyle: "turn", spreadOverlay: "on", spreads: { custom: [], overlays: {} } }
+          : {}),
       }),
     ),
     "manifest.json": strToU8(
@@ -166,7 +171,14 @@ test("a supported backup previews counts and conflicts without writing", async (
   assert.equal(confirmed.write, true);
   assert.equal(preview.ok, true);
   assert.equal(preview.format, "solace-archive");
+  assert.equal(preview.version, "1");
+  assert.equal(preview.completeness, "incomplete");
+  assert.match(preview.message, /not complete/);
   assert.match(preview.message, /Nothing is written until you confirm/);
+  assert.equal(preview.integrity.includes(TABLE_RESTORE_NO_CHECKSUM), true);
+  assert.match(preview.integrity, /not a cryptographic integrity guarantee/);
+  assert.match(preview.action, /Confirm is available/);
+  assert.ok(preview.omissions.some((item) => item.startsWith("Room theme")));
   assert.equal(preview.categories.find((item) => item.key === "readings")?.count, 1);
   assert.equal(preview.categories.find((item) => item.key === "rituals")?.count, 0);
   assert.equal(preview.categories.find((item) => item.key === "customDecks")?.count, 1);
@@ -203,7 +215,9 @@ test("cancel, malformed, and unsupported files never write", async () => {
     fullArchive({ customFile: null }),
   ];
   const previews = await Promise.all(cases.map((bytes) => previewTableRestore(bytes, current)));
-  assert.match(previews[0]?.message ?? "", /could not be read/);
+  assert.match(previews[0]?.message ?? "", /truncated or could not be read/);
+  assert.equal(previews[0]?.completeness, "rejected");
+  assert.match(previews[0]?.action ?? "", /Confirm is not available/);
   assert.match(previews[1]?.message ?? "", /settings-only/);
   assert.match(previews[2]?.message ?? "", /journal snapshot/);
   assert.match(previews[3]?.message ?? "", /Velomere Archive/);
@@ -253,4 +267,87 @@ test("restoreArchive rejects a guest library before any write", async () => {
   );
   assert.ok(guest > 0);
   assert.ok(write > guest);
+});
+
+test("version, missing parts, an older file, and a corrected backup stay non-writing until confirm", async () => {
+  const current = currentTable();
+  const before = JSON.stringify(current);
+  const unsupported = await previewTableRestore(
+    zipSync({
+      "manifest.json": strToU8(JSON.stringify({ kind: "solace-archive", version: 3, decks: [] })),
+      "library.json": strToU8("{}"),
+    }),
+    current,
+  );
+  const missingManifest = await previewTableRestore(zipSync({ "library.json": strToU8("{}") }), current);
+  const brokenManifest = await previewTableRestore(zipSync({ "manifest.json": strToU8("{") }), current);
+  const missingLibrary = await previewTableRestore(
+    zipSync({ "manifest.json": strToU8(JSON.stringify({ kind: "solace-archive", version: 1, decks: [] })) }),
+    current,
+  );
+  const missingDecks = await previewTableRestore(
+    zipSync({
+      "manifest.json": strToU8(JSON.stringify({ kind: "solace-archive", version: 1 })),
+      "library.json": strToU8("{}"),
+    }),
+    current,
+  );
+  const older = await previewTableRestore(
+    fullArchive({ readings: [{ id: "old-row", cardName: "Kept Name" }] }),
+    current,
+  );
+  const corrected = await previewTableRestore(
+    fullArchive({ readings: [{ id: "reading-1", cardName: "Linked Stone" }], room: true }),
+    current,
+  );
+  assert.equal(unsupported.ok, false);
+  assert.equal(unsupported.version, "3");
+  assert.match(unsupported.message, /Unsupported backup version 3/);
+  assert.match(unsupported.message, /version 1 only/);
+  assert.doesNotMatch(unsupported.message, /guest library/);
+  assert.equal(decideTableRestore({ guest: false, preview: unsupported, choice: "confirm" }).write, false);
+  assert.match(missingManifest.message, /manifest is missing/);
+  assert.match(brokenManifest.message, /manifest could not be read/);
+  assert.match(missingLibrary.message, /library.json is missing/);
+  assert.match(missingDecks.message, /missing the deck list/);
+  for (const preview of [unsupported, missingManifest, brokenManifest, missingLibrary, missingDecks]) {
+    assert.equal(preview.completeness, "rejected");
+    assert.equal(preview.ok, false);
+    const decision = decideTableRestore({ guest: false, preview, choice: "confirm" });
+    assert.equal(decision.write, false);
+    if (!decision.write) assert.match(decision.message, /Nothing was changed/);
+    const cancelled = decideTableRestore({ guest: false, preview, choice: "cancel" });
+    assert.equal(cancelled.write, false);
+  }
+  assert.equal(older.ok, true);
+  assert.equal(older.completeness, "optional-omissions");
+  assert.equal(older.categories.find((item) => item.key === "readings")?.count, 1);
+  assert.match(older.message, /Supported older solace-archive version 1/);
+  assert.ok(older.omissions.some((item) => item.startsWith("Spreads")));
+  assert.equal(decideTableRestore({ guest: false, preview: older, choice: "cancel" }).write, false);
+  assert.equal(decideTableRestore({ guest: false, preview: older, choice: "confirm" }).write, true);
+  assert.equal(corrected.ok, true);
+  assert.equal(corrected.version, "1");
+  assert.equal(corrected.completeness, "complete");
+  assert.deepEqual(corrected.omissions, []);
+  assert.match(corrected.message, /Complete for solace-archive version 1/);
+  assert.match(corrected.integrity, /not a cryptographic integrity guarantee/);
+  assert.match(corrected.integrity, /only an id and a card name still counts/);
+  assert.equal(decideTableRestore({ guest: false, preview: corrected, choice: "preview" }).write, false);
+  assert.equal(decideTableRestore({ guest: false, preview: corrected, choice: "cancel" }).write, false);
+  assert.equal(decideTableRestore({ guest: false, preview: corrected, choice: "confirm" }).write, true);
+  const guest = await previewTableRestore(guestZip(), current);
+  assert.equal(guest.format, "solace-guest-library");
+  assert.doesNotMatch(guest.message, /Unsupported backup version/);
+  const page = readFileSync(new URL("../components/settings-page.tsx", import.meta.url), "utf8");
+  const verdict = page.indexOf("preview.integrity");
+  const action = page.indexOf("preview.action");
+  const omissions = page.indexOf("Optional omissions");
+  const confirm = page.indexOf("Replace with this file");
+  assert.ok(verdict > 0 && action > verdict && omissions > action && confirm > omissions);
+  const previewSource = readFileSync(new URL("./table-restore-preview.ts", import.meta.url), "utf8");
+  assert.equal(previewSource.includes("useJournal"), false);
+  assert.equal(previewSource.includes("applyDraw"), false);
+  assert.equal(previewSource.includes("sha256"), false);
+  assert.equal(JSON.stringify(current), before);
 });

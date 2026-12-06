@@ -426,6 +426,20 @@ function LibraryBackup() {
             {preview ? (
               <section aria-label="Backup preview" className="grid gap-2 text-sm text-fg">
                 <p>{preview.message}</p>
+                <p>{preview.integrity}</p>
+                <p>{preview.action}</p>
+                {preview.omissions.length ? (
+                  <>
+                    <h3 className="font-display text-base">Optional omissions</h3>
+                    <ul className="grid gap-1">
+                      {preview.omissions.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : preview.completeness === "complete" ? (
+                  <p>Complete for this format. No optional room fields were missing.</p>
+                ) : null}
                 <h3 className="font-display text-base">Included</h3>
                 <ul className="grid gap-1">
                   {preview.categories.map((item) => (
