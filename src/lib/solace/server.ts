@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
+import { isSandboxGuestId } from "@/lib/auth/sandbox-guest";
 import { getSql } from "@/lib/db";
 import { adoptionPacket } from "@/lib/encounters/store.mjs";
 import { claimsSolace, NAME_LIMIT, NOTE_LIMIT, spokenName, THREAD_LIMIT, VOICE_LIMIT } from "@/lib/solace/voice";
@@ -7,7 +8,7 @@ import { rejectForeignAccount } from "@/lib/solace/continuity";
 import { enforceJournalText, packJournalContext, parseJournalAccess, sourceFromLibrary } from "@/lib/solace/journal-context";
 import { currentFaceNote, formatReadingData, modelReadingPermissions, projectReading, readingEnvelope, shownCardNote, type ReadingPermissions, type ReadingScope, type ReadingSnapshot } from "@/lib/solace/reading-context";
 import { acceptedFocus, DOCUMENTED_CATALOG, resonanceEnvelope, retrieveResonance, type LibraryCard } from "@/lib/solace/resonance";
-import { assignEvidence, evidencePrompt, journalsCitedIn, mentionFromMessage, REFERENCE_INSTRUCTION, resolveQualified, selectReferenceCards, settleModelReply, type AcceptedReference, type EvidencePacket, type OwnedCard } from "@/lib/solace/reference-card";
+import { assignEvidence, evidencePrompt, journalEvidenceEntries, journalsCitedIn, mentionFromMessage, REFERENCE_INSTRUCTION, resolveQualified, selectReferenceCards, settleModelReply, type AcceptedReference, type EvidencePacket, type OwnedCard } from "@/lib/solace/reference-card";
 import { SOLACE_SYSTEM_PREFIX } from "@/lib/solace/references.mjs";
 import { requireAiEnabled } from "@/lib/ai/api";
 import { runConsented } from "@/lib/ai/dispatch";
@@ -197,22 +198,32 @@ async function referencePacketFor(
     proposal: proposal ?? null,
   });
   let journals: EvidencePacket["journals"] = [];
-  try {
-    const sql = await getSql();
-    const stored = await sql.query<{ data: unknown }>(`select data from user_libraries where user_id = $1`, [userId]);
-    let data = stored[0]?.data;
-    if (typeof data === "string") {
-      try {
-        data = JSON.parse(data) as unknown;
-      } catch {
-        data = null;
+  if (!isSandboxGuestId(userId)) {
+    try {
+      const sql = await getSql();
+      const stored = await sql.query<{ data: unknown }>(`select data from user_libraries where user_id = $1`, [userId]);
+      let data = stored[0]?.data;
+      if (typeof data === "string") {
+        try {
+          data = JSON.parse(data) as unknown;
+        } catch {
+          data = null;
+        }
       }
+      const access = parseJournalAccess(data && typeof data === "object" ? (data as { journalAccess?: unknown }).journalAccess : undefined);
+      const packed = packJournalContext({ access, source: sourceFromLibrary(data), focus: { text: message } });
+      const presentIds = new Set(packed.manifest.map((entry) => `${entry.category}:${entry.entryId}`));
+      const cited = journalsCitedIn(packed.manifest, journalText);
+      journals = assignEvidence([], journalEvidenceEntries({
+        entries: cited,
+        access,
+        guest: false,
+        accountVerified: true,
+        presentIds,
+      })).journals;
+    } catch {
+      journals = [];
     }
-    const access = parseJournalAccess(data && typeof data === "object" ? (data as { journalAccess?: unknown }).journalAccess : undefined);
-    const packed = packJournalContext({ access, source: sourceFromLibrary(data), focus: { text: message } });
-    journals = assignEvidence([], journalsCitedIn(packed.manifest, journalText)).journals;
-  } catch {
-    journals = [];
   }
   if (proposal) {
     const exact = resolveQualified(rows, userId, { deckHint: proposal.deckName, cardHint: proposal.cardName });

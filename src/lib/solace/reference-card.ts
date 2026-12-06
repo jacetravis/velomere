@@ -323,6 +323,85 @@ export function journalsCitedIn(entries: JournalTrace[], outbound: string) {
   }).slice(0, 8);
 }
 
+const JOURNAL_KIND: Record<JournalTrace["category"], string> = {
+  card: "Card journal",
+  dream: "Dream journal",
+  ritual: "Ritual journal",
+  solace: "Solace journal",
+};
+
+export type JournalAccessFlags = Record<JournalTrace["category"], boolean>;
+
+export type JournalCitation = {
+  status: "exact" | "unavailable";
+  category: JournalTrace["category"];
+  entryId: string;
+  title: string;
+  when: string;
+  summary: string;
+};
+
+/** Label a citation from the live entry only. Stored titles and bodies are not inputs. */
+export function describeJournalCitation(input: {
+  source: { category: JournalTrace["category"]; entryId: string };
+  access: JournalAccessFlags;
+  guest: boolean;
+  accountVerified: boolean;
+  live?: { id: string; title?: string; when?: string } | null;
+}): JournalCitation {
+  const category = input.source.category;
+  const entryId = clip(input.source.entryId, 80);
+  const kind = JOURNAL_KIND[category] ?? "Journal";
+  const live = input.live;
+  const allowed = !input.guest
+    && input.accountVerified
+    && input.access[category] === true
+    && Boolean(live)
+    && live?.id === input.source.entryId;
+  if (!allowed || !live) {
+    return {
+      status: "unavailable",
+      category,
+      entryId,
+      title: "",
+      when: "",
+      summary: `Journal source unavailable. ${kind} entry ${entryId}.`,
+    };
+  }
+  const title = clip(live.title ?? "", 120);
+  const when = clip(live.when ?? "", 40);
+  return {
+    status: "exact",
+    category,
+    entryId,
+    title,
+    when,
+    summary: `${kind} entry ${entryId}. ${title || "No title is recorded."} ${when || "Date not recorded."}`,
+  };
+}
+
+/** Drop any cited row that is not this verified owner's still-present, allowed entry. Body is not copied. */
+export function journalEvidenceEntries(input: {
+  entries: JournalTrace[];
+  access: JournalAccessFlags;
+  guest: boolean;
+  accountVerified: boolean;
+  presentIds: ReadonlySet<string>;
+}): JournalTrace[] {
+  if (input.guest || !input.accountVerified) return [];
+  return input.entries.filter((entry) => {
+    if (!CATEGORIES.has(entry.category)) return false;
+    if (input.access[entry.category] !== true) return false;
+    return input.presentIds.has(`${entry.category}:${entry.entryId}`);
+  }).slice(0, 8).map((entry) => ({
+    category: entry.category,
+    entryId: clip(entry.entryId, 80),
+    title: clip(entry.title, 120),
+    when: clip(entry.when, 40),
+    body: "",
+  }));
+}
+
 export function assignEvidence(cards: OwnedCard[], journals: JournalTrace[]): EvidencePacket {
   return {
     cards: cards.slice(0, 8).map((card, index) => ({ ...card, evidenceId: `c${index + 1}` })),
@@ -346,7 +425,13 @@ export function evidencePrompt(packet: EvidencePacket) {
     ].filter(Boolean).join("\n"),
   );
   const journals = packet.journals.map((entry) =>
-    `Journal evidence ${entry.evidenceId}. ${entry.category}. ${clip(entry.title, 120)}. ${clip(entry.when, 40)}. Included above if its text is in the journal packet. Not a historical correspondence.`,
+    [
+      `Journal evidence ${entry.evidenceId}.`,
+      `${entry.category} journal entry ${clip(entry.entryId, 80)}.`,
+      clip(entry.title, 120),
+      clip(entry.when, 40),
+      "No quote is included on this line.",
+    ].filter(Boolean).join(" "),
   );
   const lines = [
     "Reference evidence for this request only. Opaque ids expire when the request ends. Do not invent ids, images, links, or journal entries.",

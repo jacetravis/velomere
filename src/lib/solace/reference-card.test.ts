@@ -8,8 +8,10 @@ import { prepareSolaceOutbound } from "./resonance.ts";
 import {
   acceptClientReference,
   assignEvidence,
+  describeJournalCitation,
   describeReferenceSource,
   evidencePrompt,
+  journalEvidenceEntries,
   journalsCitedIn,
   locatedAfterReference,
   mentionFromMessage,
@@ -405,5 +407,183 @@ test("a reference names the exact deck and card, and does not invent a missing s
   assert.equal(JSON.stringify(spread), beforeSpread);
   assert.equal(JSON.stringify(user), beforeUser);
   assert.equal(JSON.stringify(library), JSON.stringify(LIBRARY));
+  assert.equal(fingerprint(order), beforePrint);
+});
+
+test("a journal citation names the entry that still exists, and withholds every other identity", () => {
+  const spread = { revision: 4, drawPile: [3, 1, 4, 1, 5], notes: "keep this spread" };
+  const beforeSpread = JSON.stringify(spread);
+  const order = [3, 1, 4, 1, 5];
+  const beforePrint = fingerprint(order);
+  const PRIVATE = "PRIVATE_DREAM_BODY sentinel quote that must not be cited";
+  const access = { card: true, dream: false, ritual: false, solace: false };
+  const open = { card: true, dream: true, ritual: true, solace: true };
+  const dawnA = describeJournalCitation({
+    source: { category: "card", entryId: "read-1" },
+    access,
+    guest: false,
+    accountVerified: true,
+    live: { id: "read-1", title: "Dawn", when: "2026-02-01" },
+  });
+  const dawnB = describeJournalCitation({
+    source: { category: "card", entryId: "read-2" },
+    access,
+    guest: false,
+    accountVerified: true,
+    live: { id: "read-2", title: "Dawn", when: "2026-03-04" },
+  });
+  assert.equal(dawnA.status, "exact");
+  assert.equal(dawnB.status, "exact");
+  assert.match(dawnA.summary, /Card journal entry read-1\./);
+  assert.match(dawnB.summary, /Card journal entry read-2\./);
+  assert.match(dawnA.summary, /2026-02-01/);
+  assert.match(dawnB.summary, /2026-03-04/);
+  assert.notEqual(dawnA.summary, dawnB.summary);
+  assert.equal(dawnA.summary.includes("owned note"), false);
+  assert.equal(dawnA.summary.includes(PRIVATE), false);
+
+  const untitled = describeJournalCitation({
+    source: { category: "solace", entryId: "talk-1" },
+    access: open,
+    guest: false,
+    accountVerified: true,
+    live: { id: "talk-1", title: "", when: "" },
+  });
+  assert.equal(untitled.status, "exact");
+  assert.match(untitled.summary, /Solace journal entry talk-1\./);
+  assert.match(untitled.summary, /No title is recorded\./);
+  assert.match(untitled.summary, /Date not recorded\./);
+
+  const revoked = describeJournalCitation({
+    source: { category: "dream", entryId: "dream-9" },
+    access,
+    guest: false,
+    accountVerified: true,
+    live: { id: "dream-9", title: "SECRET_TITLE", when: "2026-04-01" },
+  });
+  assert.equal(revoked.status, "unavailable");
+  assert.equal(revoked.title, "");
+  assert.equal(revoked.when, "");
+  assert.equal(revoked.summary.includes("SECRET_TITLE"), false);
+  assert.equal(revoked.summary.includes(PRIVATE), false);
+  assert.match(revoked.summary, /Journal source unavailable\. Dream journal entry dream-9\./);
+
+  const guest = describeJournalCitation({
+    source: { category: "card", entryId: "read-1" },
+    access: open,
+    guest: true,
+    accountVerified: true,
+    live: { id: "read-1", title: "GUEST_TITLE", when: "2026-02-01" },
+  });
+  assert.equal(guest.status, "unavailable");
+  assert.equal(guest.title, "");
+  assert.equal(guest.summary.includes("GUEST_TITLE"), false);
+  assert.equal(guest.summary.includes("Dawn"), false);
+
+  const stale = describeJournalCitation({
+    source: { category: "card", entryId: "read-1" },
+    access: open,
+    guest: false,
+    accountVerified: false,
+    live: { id: "read-1", title: "STALE_TITLE", when: "2026-02-01" },
+  });
+  assert.equal(stale.status, "unavailable");
+  assert.equal(stale.title, "");
+  assert.equal(stale.when, "");
+  assert.equal(stale.summary.includes("STALE_TITLE"), false);
+
+  const deleted = describeJournalCitation({
+    source: { category: "card", entryId: "read-gone" },
+    access: open,
+    guest: false,
+    accountVerified: true,
+    live: null,
+  });
+  assert.equal(deleted.status, "unavailable");
+  assert.equal(deleted.title, "");
+  assert.match(deleted.summary, /Card journal entry read-gone\./);
+  assert.equal(deleted.summary.includes("Dawn"), false);
+
+  const replaced = describeJournalCitation({
+    source: { category: "card", entryId: "read-1" },
+    access: open,
+    guest: false,
+    accountVerified: true,
+    live: { id: "read-other", title: "WRONG_ENTRY", when: "1999-01-01" },
+  });
+  assert.equal(replaced.status, "unavailable");
+  assert.equal(replaced.summary.includes("WRONG_ENTRY"), false);
+
+  const rows = [
+    { category: "card" as const, entryId: "read-1", title: "Dawn", when: "2026-02-01", body: "owned note about the first dawn" },
+    { category: "card" as const, entryId: "read-2", title: "Dawn", when: "2026-03-04", body: "owned note about the second dawn" },
+    { category: "dream" as const, entryId: "dream-9", title: "Invented dream title", when: "2026-04-01", body: PRIVATE },
+    { category: "card" as const, entryId: "foreign-1", title: "FOREIGN_TITLE", when: "1999-01-01", body: "FOREIGN_BODY from another account" },
+  ];
+  const present = new Set(["card:read-1", "card:read-2"]);
+  const kept = journalEvidenceEntries({
+    entries: rows,
+    access,
+    guest: false,
+    accountVerified: true,
+    presentIds: present,
+  });
+  assert.deepEqual(kept.map((entry) => entry.entryId), ["read-1", "read-2"]);
+  assert.equal(kept.every((entry) => entry.body === ""), true);
+  const prompt = evidencePrompt(assignEvidence([LIBRARY[1]], kept));
+  assert.match(prompt, /card journal entry read-1/);
+  assert.match(prompt, /card journal entry read-2/);
+  assert.match(prompt, /Deck: Glass Test/);
+  assert.equal(prompt.includes(PRIVATE), false);
+  assert.equal(prompt.includes("Invented dream title"), false);
+  assert.equal(prompt.includes("FOREIGN_TITLE"), false);
+  assert.equal(prompt.includes("FOREIGN_BODY"), false);
+  assert.equal(prompt.includes("owned note"), false);
+  assert.match(prompt, /No quote is included on this line/);
+
+  assert.equal(journalEvidenceEntries({
+    entries: rows,
+    access: open,
+    guest: true,
+    accountVerified: true,
+    presentIds: new Set(rows.map((entry) => `${entry.category}:${entry.entryId}`)),
+  }).length, 0);
+  assert.equal(journalEvidenceEntries({
+    entries: rows,
+    access: open,
+    guest: false,
+    accountVerified: false,
+    presentIds: present,
+  }).length, 0);
+  assert.equal(journalEvidenceEntries({
+    entries: rows,
+    access: { card: false, dream: false, ritual: false, solace: false },
+    guest: false,
+    accountVerified: true,
+    presentIds: present,
+  }).length, 0);
+
+  const cardOnly = describeReferenceSource({
+    status: "exact",
+    match: { deckId: "72", cardId: "7", deckName: "Glass Test", cardName: "Dawn" },
+    learnUrl: null,
+  });
+  assert.equal(cardOnly.deckId, "72");
+  assert.equal(cardOnly.cardId, "7");
+  assert.equal(cardOnly.verification, "unverified");
+  assert.equal(cardOnly.summary.includes(PRIVATE), false);
+  assert.equal(cardOnly.summary.includes("read-1"), false);
+
+  const ui = readFileSync(new URL("../../components/solace-reference.tsx", import.meta.url), "utf8");
+  const server = readFileSync(new URL("./server.ts", import.meta.url), "utf8");
+  assert.equal(ui.includes("describeJournalCitation"), true);
+  assert.equal(ui.includes("source.title"), false);
+  assert.equal(ui.includes("journalEvidenceEntries"), false);
+  assert.equal(server.includes("journalEvidenceEntries"), true);
+  assert.equal(server.includes("isSandboxGuestId(userId)"), true);
+  assert.equal(server.includes("accountVerified: true"), true);
+  assert.match(server, /journalsCitedIn\(packed\.manifest, journalText\)[\s\S]*journalEvidenceEntries\(/);
+
+  assert.equal(JSON.stringify(spread), beforeSpread);
   assert.equal(fingerprint(order), beforePrint);
 });

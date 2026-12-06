@@ -12,10 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAiEnabled } from "@/lib/ai/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { isSandboxGuestId } from "@/lib/auth/sandbox-guest";
 import { listCards } from "@/lib/cards/server";
 import { useJournal } from "@/lib/journal/store";
 import { referenceCardsEnabled, resonanceLookupEnabled } from "@/lib/solace/capabilities";
-import { describeReferenceSource, type PublicJournalSource } from "@/lib/solace/reference-card";
+import { describeJournalCitation, describeReferenceSource, type PublicJournalSource } from "@/lib/solace/reference-card";
 import {
   bindReferenceAccount,
   bindReferenceConversation,
@@ -27,17 +28,10 @@ import {
   subscribeReference,
   type ReferenceOffer,
 } from "@/lib/solace/reference-surface";
-import { journalAccess } from "@/lib/solace/speech";
+import { journalAccess, journalAccountVerified } from "@/lib/solace/speech";
 import { useSolace } from "@/lib/solace/store";
 
 type Offer = ReferenceOffer;
-
-const JOURNAL_LABEL = {
-  card: "Card Journal",
-  dream: "Dream Journal",
-  ritual: "Ritual Journal",
-  solace: "Solace Journal",
-} as const;
 
 type InstalledCard = {
   name: string;
@@ -193,6 +187,7 @@ export function SolaceReferenceLayer() {
     <>
       {thumb}
       <ReferenceDetail
+        accountId={accountId}
         offer={viewing}
         card={cardFor(viewing)}
         pending={cardQuery.isPending}
@@ -217,6 +212,7 @@ export function SolaceReferenceLayer() {
 }
 
 function ReferenceDetail({
+  accountId,
   offer,
   card,
   pending,
@@ -224,6 +220,7 @@ function ReferenceDetail({
   onDismiss,
   onJournal,
 }: {
+  accountId: string | null;
   offer: Offer | null;
   card: InstalledCard | null;
   pending: boolean;
@@ -309,15 +306,15 @@ function ReferenceDetail({
               </p>
             </li>
             {offer?.sources.filter((source): source is PublicJournalSource => source.kind === "journal").map((source) => {
-              const live = liveJournal(source, { readings, dreams, rituals, conversations });
+              const citation = journalCitation(source, accountId, { readings, dreams, rituals, conversations });
               return (
                 <li key={`${source.category}:${source.entryId}`}>
-                  {live ? (
+                  {citation.status === "exact" ? (
                     <button type="button" className="text-left underline underline-offset-2" onClick={() => onJournal(source)}>
-                      Journal: {live.title}{live.when ? ` · ${live.when}` : ""} · cited from your {JOURNAL_LABEL[source.category]}
+                      {citation.summary}
                     </button>
                   ) : (
-                    <span>Journal source unavailable</span>
+                    <span>{citation.summary}</span>
                   )}
                 </li>
               );
@@ -333,33 +330,56 @@ function ReferenceDetail({
   );
 }
 
-function liveJournal(
+function liveJournalRecord(
   source: PublicJournalSource,
   library: {
     readings: { id: string; cardName?: string; spreadName?: string; pulledAt?: string }[];
     dreams: { id: string; title?: string; dreamedOn?: string }[];
     rituals: { id: string; title?: string; heldOn?: string }[];
-    conversations: { id: string; savedAt?: string; updatedAt?: string }[];
+    conversations: { id: string; updatedAt?: string; savedAt?: string }[];
   },
 ) {
-  const access = journalAccess();
-  if (!access[source.category]) return null;
   if (source.category === "card") {
     const found = library.readings.find((entry) => entry.id === source.entryId);
     if (!found) return null;
-    return { title: found.cardName || found.spreadName || "A reading", when: found.pulledAt || "" };
+    return { id: found.id, title: found.cardName || found.spreadName || "", when: found.pulledAt || "" };
   }
   if (source.category === "dream") {
     const found = library.dreams.find((entry) => entry.id === source.entryId);
     if (!found) return null;
-    return { title: found.title || "A dream", when: found.dreamedOn || "" };
+    return { id: found.id, title: found.title || "", when: found.dreamedOn || "" };
   }
   if (source.category === "ritual") {
     const found = library.rituals.find((entry) => entry.id === source.entryId);
     if (!found) return null;
-    return { title: found.title || "A ritual", when: found.heldOn || "" };
+    return { id: found.id, title: found.title || "", when: found.heldOn || "" };
   }
   const found = library.conversations.find((entry) => entry.id === source.entryId);
   if (!found) return null;
-  return { title: "Saved conversation", when: found.updatedAt || found.savedAt || "" };
+  return { id: found.id, title: "", when: found.updatedAt || found.savedAt || "" };
+}
+
+function journalCitation(
+  source: PublicJournalSource,
+  accountId: string | null,
+  library: {
+    readings: { id: string; cardName?: string; spreadName?: string; pulledAt?: string }[];
+    dreams: { id: string; title?: string; dreamedOn?: string }[];
+    rituals: { id: string; title?: string; heldOn?: string }[];
+    conversations: { id: string; updatedAt?: string; savedAt?: string }[];
+  },
+) {
+  const access = journalAccess();
+  const guest = isSandboxGuestId(accountId);
+  const accountVerified = journalAccountVerified();
+  const live = !guest && accountVerified && access[source.category]
+    ? liveJournalRecord(source, library)
+    : null;
+  return describeJournalCitation({
+    source: { category: source.category, entryId: source.entryId },
+    access,
+    guest,
+    accountVerified,
+    live,
+  });
 }
