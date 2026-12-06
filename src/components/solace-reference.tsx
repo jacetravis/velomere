@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAiEnabled } from "@/lib/ai/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { isSandboxGuestId } from "@/lib/auth/sandbox-guest";
 import { listCards } from "@/lib/cards/server";
 import { useJournal } from "@/lib/journal/store";
 import { referenceCardsEnabled, resonanceLookupEnabled } from "@/lib/solace/capabilities";
@@ -30,6 +29,11 @@ import {
 } from "@/lib/solace/reference-surface";
 import { journalAccess, journalAccountVerified } from "@/lib/solace/speech";
 import { useSolace } from "@/lib/solace/store";
+
+/** Official accounts are not guest sessions. This shape still cannot label a journal. */
+function isSandboxGuestId(id: string | null | undefined): boolean {
+  return typeof id === "string" && /^guest_[0-9a-f]{32}$/.test(id);
+}
 
 type Offer = ReferenceOffer;
 

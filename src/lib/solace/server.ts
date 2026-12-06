@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
-import { isSandboxGuestId } from "@/lib/auth/sandbox-guest";
 import { getSql } from "@/lib/db";
 import { adoptionPacket } from "@/lib/encounters/store.mjs";
 import { claimsSolace, NAME_LIMIT, NOTE_LIMIT, spokenName, THREAD_LIMIT, VOICE_LIMIT } from "@/lib/solace/voice";
@@ -14,6 +13,11 @@ import { requireAiEnabled } from "@/lib/ai/api";
 import { runConsented } from "@/lib/ai/dispatch";
 
 type Turn = { role: "user" | "assistant"; content: string };
+
+/** Official accounts are not guest sessions. This shape still cannot carry journal text. */
+function isSandboxGuestId(id: string | null | undefined): boolean {
+  return typeof id === "string" && /^guest_[0-9a-f]{32}$/.test(id);
+}
 
 function calledHerVectari(messages: Turn[]) {
   return messages.some((turn) => turn.role === "user" && /\bmy\s+vectari\b/i.test(turn.content));
