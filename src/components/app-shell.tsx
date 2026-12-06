@@ -25,6 +25,7 @@ import { TutorialChrome } from "@/components/tutorials/tutorial-layer";
 import { SetupFlow } from "@/components/setup-flow";
 import { useAiEnabled } from "@/lib/ai/client";
 import { buildArchive } from "@/lib/archive";
+import { TABLE_BACKUP_EXPORT_COPY } from "@/lib/export-labels";
 import { useLibraryAttempt, useLibraryPhase, useLibraryReady } from "@/lib/journal/sync";
 import { retryLibrarySync } from "@/lib/journal/ready";
 import { StartupEmblem, StartupRecover, OpeningHold, useBoundedWait } from "@/components/startup-hold";
@@ -242,7 +243,7 @@ function SignOutConfirm({ open, onOpenChange }: { open: boolean; onOpenChange: (
         <DialogHeader>
           <DialogTitle>Sign out?</DialogTitle>
           <DialogDescription>
-            A backup can help if an update doesn’t keep everything while you are signed out.
+            {TABLE_BACKUP_EXPORT_COPY}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

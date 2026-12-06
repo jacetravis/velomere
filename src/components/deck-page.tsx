@@ -60,6 +60,7 @@ import {
 } from "@/lib/cards/types";
 import { unzipSync } from "fflate";
 import { CARDS_CSV_TEMPLATE, DeckImportError, importDeckFile, readSpreadsheet, shownImportError, writeDeckZip } from "@/lib/cards/zip";
+import { DECK_ZIP_EXPORT_COPY } from "@/lib/export-labels";
 import { cleanTablePrefs } from "@/lib/table-prefs-data";
 import { DEFAULT_LOOK, applyStarterDecks, completeLook, useJournal, type Orientation } from "@/lib/journal/store";
 import { cardSitting } from "@/lib/solace/sitting";
@@ -1324,7 +1325,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
           <DialogHeader>
             <DialogTitle>Export this deck</DialogTitle>
             <DialogDescription>
-              {`Export a zip of ${deck?.name ?? "this deck"}?`}
+              {DECK_ZIP_EXPORT_COPY}
             </DialogDescription>
           </DialogHeader>
           <form

@@ -41,6 +41,7 @@ import { libraryReadyFor } from "@/lib/journal/ready";
 import { useJournal } from "@/lib/journal/store";
 import { journalRevision, commitJournalPlan, planJournalRestore, readBackupPayload } from "@/lib/journal/snapshot";
 import { categories } from "@/lib/journal/restore-plan";
+import { SETTINGS_EXPORT_COPY } from "@/lib/export-labels";
 import { atmospherePrefs } from "@/lib/solace/atmosphere";
 import { enterSends, handsFreeEnabled, journalAccess, listenSeconds, silenceSeconds, speakEnabled, spokenRate } from "@/lib/solace/speech";
 import { useSpreads } from "@/lib/spreads/store";
@@ -328,7 +329,7 @@ export function SettingsSavePanel({ purpose = "settings", onFinished }: { purpos
 
   return (
     <div className="grid gap-3">
-      <p className="text-sm text-subtle">A settings file keeps your choices. It does not include journals, deck pictures, or sign-in. A download starts in the browser. It is not a confirmed save.</p>
+      <p className="text-sm text-subtle">{SETTINGS_EXPORT_COPY}</p>
       <label className="grid gap-1 text-sm">
         Optional password
         <input className="rounded-xl border border-border bg-bg px-3 py-2" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />

@@ -15,6 +15,7 @@ import { driveBackupBytes, driveBackupChoices, ensureDrive, prepareJournalBytes,
 import { libraryReadyFor } from "@/lib/journal/ready";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { assertPreviewFresh, categories, scopeOf, type ConflictChoice, type JournalCategory, type PreviewBinding, type RestorePlans } from "@/lib/journal/restore-plan";
+import { journalDownloadCopy } from "@/lib/export-labels";
 import { commitJournalPlan, journalRevision, planJournalRestore, readBackupPayload } from "@/lib/journal/snapshot";
 
 const CATEGORY_LABEL: Record<JournalCategory, string> = {
@@ -89,6 +90,11 @@ export function JournalBackup() {
       left.journals.solace === right.journals.solace,
   );
   const prefs = { ...stored, ...slice };
+  const journalDrift =
+    stored.journals.card !== slice.journals.card ||
+    stored.journals.dream !== slice.journals.dream ||
+    stored.journals.ritual !== slice.journals.ritual ||
+    stored.journals.solace !== slice.journals.solace;
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -437,6 +443,10 @@ export function JournalBackup() {
           </div>
         </div>
       ) : null}
+      <p className="text-sm text-subtle">
+        {journalDownloadCopy(slice.journals)}
+        {journalDrift ? " Unsaved journal switches are not downloaded until backup settings are committed. Nothing is written while they differ." : ""}
+      </p>
       <div className="flex flex-wrap gap-2 border-t border-border pt-4">
         <Button type="button" variant="secondary" disabled={busy} onClick={() => void download()}>Download backup</Button>
         <Button type="button" variant="secondary" disabled={busy || !prefs.folderName} onClick={() => void writeFolder()}>Save to folder</Button>

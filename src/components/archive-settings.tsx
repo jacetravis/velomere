@@ -21,6 +21,7 @@ import { isShuffleAnimation, setShuffleAnimation, shuffleAnimation } from "@/lib
 import { isThemeId, setThemeId, themeId } from "@/lib/themes";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { ARCHIVE_COMPLETE_RESTORE_COPY, ARCHIVE_DECK_RESTORE_COPY, STANDARD_SHEET_RESTORE_COPY } from "@/lib/export-labels";
 
 type Manifest = {
   label?: string;
@@ -302,6 +303,7 @@ export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
           <p className="mt-3 text-sm text-subtle">{STANDARD_EXPORT_LIMIT}</p>
           <p className="mt-2 text-sm">Included: the 12-column spreadsheet (name, suit, rank, keywords, upright, reversed, image name, order, placement). The deck page Export zip still carries pictures, picture placement, the original card back, and table settings. It is still not a complete backup.</p>
           <p className="mt-2 text-sm text-subtle">Left out: Encounter lineage, geometric scores, companion art, journals, and saved art defaults.</p>
+          <p className="mt-2 text-sm text-subtle">{STANDARD_SHEET_RESTORE_COPY}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button type="button" variant="secondary" disabled={busy} onClick={() => void loadReadingDecks()}>Choose a deck</Button>
             <Label className="sr-only" htmlFor="standard-deck">Reading deck</Label>
@@ -315,6 +317,7 @@ export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
           <summary className="cursor-pointer font-display text-xl">Velomere deck archive</summary>
           <p className="mt-3 text-sm text-subtle">Included: the chosen Encounter deck, its cards, meanings, original geometry, approved pictures, locks, and the ancestors required to restore that deck by itself.</p>
           <p className="mt-2 text-sm text-subtle">Left out: unrelated decks, journals, reader preferences, Solace transcripts, open drafts, and the live table.</p>
+          <p className="mt-2 text-sm text-subtle">{ARCHIVE_DECK_RESTORE_COPY}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button type="button" variant="secondary" disabled={busy} onClick={() => void loadDecks()}>Choose a deck</Button>
             <Label className="sr-only" htmlFor="archive-deck">Deck</Label>
@@ -340,6 +343,7 @@ export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
             <input type="checkbox" checked={includeDrafts} onChange={(event) => setIncludeDrafts(event.target.checked)} />
             Include saved drafts as drafts. They are not new Encounters. Their conversation stays out unless the box above is checked.
           </label>
+          <p className="mt-3 text-sm text-subtle">{ARCHIVE_COMPLETE_RESTORE_COPY}</p>
           <Button className="mt-3" type="button" disabled={busy} onClick={() => void runExport("complete")}>{busy ? "Working…" : "Export Complete Velomere Archive"}</Button>
         </details>
         <details className="rounded-2xl border border-border p-4">

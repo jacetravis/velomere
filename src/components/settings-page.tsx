@@ -62,6 +62,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { buildArchive } from "@/lib/archive";
+import { TABLE_BACKUP_EXPORT_COPY } from "@/lib/export-labels";
 import { decideTableRestore, previewTableRestore, type TableRestorePreview } from "@/lib/table-restore-preview";
 import { listDecks } from "@/lib/cards/server";
 import { JournalBackup } from "@/components/journal-backup";
@@ -333,12 +334,12 @@ function LibraryBackup() {
     clearPreview();
   };
 
+  const exportCopy = TABLE_BACKUP_EXPORT_COPY;
+
   return (
     <div className="rounded-2xl bg-surface p-3">
       <h2 className="font-display text-lg">Reading Table library</h2>
-      <p className="mt-2 text-sm text-subtle">
-        This is the table backup: journals, reading decks, spreads, the room theme, the cut, the overlay, and table settings. It is not a Velomere Archive and it does not replace Encounter history.
-      </p>
+      <p className="mt-2 text-sm text-subtle">{exportCopy}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button type="button" variant="secondary" disabled={archiving} onClick={() => setChoose(true)}>
           {archiving ? "Preparing backup…" : "Export / Import"}
@@ -348,7 +349,7 @@ function LibraryBackup() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Export or import</DialogTitle>
-            <DialogDescription>Export the Reading Table library, or replace it from a backup.</DialogDescription>
+            <DialogDescription>{exportCopy}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
             <Button
@@ -397,6 +398,7 @@ function LibraryBackup() {
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
+            <p className="text-sm text-subtle">{exportCopy}</p>
             <Button type="button" variant="secondary" disabled={archiving || checking || confirming} onClick={() => void download()}>
               {archiving ? "Preparing backup…" : "Export a backup first"}
             </Button>
