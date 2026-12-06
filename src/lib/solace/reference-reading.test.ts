@@ -1,7 +1,10 @@
+/**
+ * Default reference and physical-handler checks. This file does not launch a browser.
+ * The static HTML hit test is opt-in: npm run test:reference-browser
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
-import { chromium } from "playwright";
 import {
   applyDeliver,
   applyDrawWaiting,
@@ -139,6 +142,9 @@ test("reference handlers do not import a draw, a consent write, or the physical 
   assert.equal(ui.includes('className="pointer-events-none fixed z-20'), true);
   assert.equal(ui.includes('className="pointer-events-auto w-[7.5rem]"'), true);
   assert.equal(ui.includes("physical-deck"), false);
+  const self = readFileSync(new URL("./reference-reading.test.ts", import.meta.url), "utf8");
+  assert.equal(/from ["']playwright["']/.test(self), false);
+  assert.equal(self.includes("chromium" + ".launch"), false);
   for (const name of ["applyDraw", "applyFlip", "applyDeliver", "applyStage", "publishFaceUpReading", "setPhysicalReading", "addReading", "setCardConsent", "setDeckConsent"]) {
     assert.equal(ui.includes(name), false, name);
   }
@@ -352,135 +358,4 @@ test("opening, closing, dismissing, and reopening a reference leaves the partial
   resetReferenceSurface();
   clearFaceUpReading();
 });
-
-test("a click on the reference projection does not draw, and a click past it still delivers", async () => {
-  removeWindow();
-  resetPhysicalForTests();
-  resetReferenceSurface();
-  const opened = bootPhysical("reader-ref-16b", 161, [201, 202, 203, 204]);
-  assert.ok(opened);
-  applyDrawWaiting();
-  applyDrawWaiting();
-  applyStage();
-  applyFlip();
-  const before = physicalRecordOf(161);
-  assert.equal(before.waitingStack.length, 1);
-  bindReferenceAccount("reader-ref-16b");
-  bindReferenceConversation("talk-16b");
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await page.exposeFunction("referenceOpen", () => {
-      openReferenceDetail();
-      const label = describeReferenceSource({
-        status: "exact",
-        match: { deckId: "72", cardId: "7", deckName: "Glass Test", cardName: "Dawn" },
-        learnUrl: "https://www.learntarot.com/maj00.htm",
-      });
-      return { detail: peekReference().detail, summary: label.summary, link: label.link, revision: physicalState()?.revision ?? -1 };
-    });
-    await page.exposeFunction("referenceClose", () => {
-      closeReferenceDetail();
-      return { detail: peekReference().detail, shown: peekReference().shown?.cardId ?? "", revision: physicalState()?.revision ?? -1 };
-    });
-    await page.exposeFunction("referenceDismiss", () => {
-      dismissReference();
-      return { shown: peekReference().shown?.cardId ?? "", revision: physicalState()?.revision ?? -1 };
-    });
-    await page.exposeFunction("referenceReoffer", () => offerReference(offer("reply-click")));
-    await page.exposeFunction("tableDeliver", () => {
-      const next = applyDeliver();
-      return { revision: next.revision, waiting: next.waitingStack.length, face: next.table["spread:2"]?.face ?? "" };
-    });
-    await page.setContent(`<!doctype html><html><body style="margin:0">
-      <button id="under" type="button" style="position:fixed;left:240px;top:70px;width:140px;height:230px;z-index:1">Deliver</button>
-      <div class="pointer-events-none" style="position:fixed;left:240px;top:70px;width:140px;height:230px;z-index:20;pointer-events:none">
-        <div class="pointer-events-auto" style="pointer-events:auto;width:72px;margin-left:auto">
-          <button id="ref-open" type="button" style="display:block;width:72px;height:108px">Solace reference, Dawn, deck 72 Glass Test, card 7. Not drawn. Open the card.</button>
-          <button id="ref-dismiss" type="button">Dismiss reference</button>
-        </div>
-      </div>
-      <div id="detail" hidden>
-        <p id="source"></p>
-        <button id="ref-close" type="button">Close</button>
-      </div>
-      <script>
-        window.__under = 0;
-        document.getElementById("ref-open").addEventListener("click", async (event) => {
-          event.stopPropagation();
-          const result = await window.referenceOpen();
-          document.getElementById("source").textContent = result.summary + (result.link ? " Recorded link." : "");
-          document.getElementById("detail").hidden = false;
-        });
-        document.getElementById("ref-close").addEventListener("click", async (event) => {
-          event.stopPropagation();
-          await window.referenceClose();
-          document.getElementById("detail").hidden = true;
-        });
-        document.getElementById("ref-dismiss").addEventListener("click", async (event) => {
-          event.stopPropagation();
-          await window.referenceDismiss();
-        });
-        document.getElementById("under").addEventListener("click", async () => {
-          await window.tableDeliver();
-          window.__under += 1;
-        });
-      </script>
-    </body></html>`);
-    assert.equal(offerReference({ ...offer("reply-click"), accountId: "reader-ref-16b", conversationId: "talk-16b" }), "shown");
-    const hit = await page.evaluate(() => {
-      const open = document.getElementById("ref-open")?.getBoundingClientRect();
-      const through = document.elementFromPoint(250, 200);
-      const button = document.elementFromPoint((open?.x ?? 0) + 8, (open?.y ?? 0) + 8);
-      return { through: through?.id ?? "", button: button?.id ?? "" };
-    });
-    assert.equal(hit.button, "ref-open");
-    assert.equal(hit.through, "under");
-    await page.locator("#ref-open").click();
-    assert.equal(peekReference().detail, true);
-    assert.match(await page.locator("#source").innerText(), /Deck 72/);
-    assert.match(await page.locator("#source").innerText(), /card 7/);
-    assert.match(await page.locator("#source").innerText(), /Recorded link/);
-    assert.equal(await page.locator("#source").innerText().then((text) => text.includes("example.invalid")), false);
-    await page.locator("#ref-close").click();
-    assert.equal(peekReference().detail, false);
-    assert.equal(peekReference().shown?.cardId, "7");
-    await page.locator("#ref-open").click();
-    await page.locator("#ref-close").click();
-    await page.locator("#ref-dismiss").click();
-    assert.equal(peekReference().shown, null);
-    assert.equal(await page.evaluate(() => (window as unknown as { __under: number }).__under), 0);
-    assert.deepEqual(physicalRecordOf(161), before);
-    await page.mouse.click(250, 200);
-    await page.waitForFunction(() => (window as unknown as { __under: number }).__under === 1);
-    const after = physicalState();
-    assert.ok(after);
-    assert.equal(after.revision, before.revision + 1);
-    assert.equal(after.waitingStack.length, 0);
-    assert.equal(after.table["spread:2"]?.face, "up");
-    assert.equal(after.sessionId, before.sessionId);
-    assert.equal(await page.evaluate(() => (window as unknown as { __under: number }).__under), 1);
-    await page.close();
-  } finally {
-    await browser.close();
-    removeWindow();
-    resetPhysicalForTests();
-    resetReferenceSurface();
-  }
 });
-});
-
-function physicalRecordOf(deckId: number) {
-  const state = physicalState();
-  assert.ok(state);
-  assert.equal(state.deckId, deckId);
-  return {
-    sessionId: state.sessionId,
-    revision: state.revision,
-    mode: state.mode,
-    drawPile: [...state.drawPile],
-    waitingStack: [...state.waitingStack],
-    table: Object.fromEntries(Object.entries(state.table).map(([key, card]) => [key, { cardId: card.cardId, face: card.face }])),
-    orientations: { ...state.orientations },
-  };
-}
