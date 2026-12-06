@@ -89,13 +89,13 @@ function currentTable(): TableRestoreCurrent {
   };
 }
 
-function fullArchive(extra: { customFile?: Uint8Array | null; readings?: unknown[]; room?: boolean } = {}) {
+function fullArchive(extra: { customFile?: Uint8Array | null; lockedFile?: Uint8Array; readings?: unknown[]; rawReadings?: unknown; room?: boolean } = {}) {
   const customFile = extra.customFile === undefined ? deckZip() : extra.customFile;
   const files: Record<string, Uint8Array> = {
-    "decks/2.zip": deckZip(),
+    "decks/2.zip": extra.lockedFile ?? deckZip(),
     "library.json": strToU8(
       JSON.stringify({
-        readings: extra.readings ?? [
+        readings: extra.rawReadings !== undefined ? extra.rawReadings : extra.readings ?? [
           {
             id: "reading-1",
             cardName: "Linked Stone",
@@ -160,7 +160,16 @@ test("a supported backup previews counts and conflicts without writing", async (
   const current = currentTable();
   const before = JSON.stringify(current);
   let writes = 0;
-  const preview = await previewTableRestore(fullArchive(), current);
+  const preview = await previewTableRestore(fullArchive({
+    readings: [{
+      id: "reading-1",
+      cardName: "Linked Stone",
+      deckId: 4,
+      deckName: "Synthetic Deck",
+      notes: "linked-note-7f3a",
+      question: "linked-question-7f3a",
+    }],
+  }), current);
   for (const choice of ["preview", "cancel"] as const) {
     const decision = decideTableRestore({ guest: false, preview, choice });
     if (decision.write) writes += 1;
@@ -172,13 +181,15 @@ test("a supported backup previews counts and conflicts without writing", async (
   assert.equal(preview.ok, true);
   assert.equal(preview.format, "solace-archive");
   assert.equal(preview.version, "1");
-  assert.equal(preview.completeness, "incomplete");
-  assert.match(preview.message, /not complete/);
+  assert.equal(preview.completeness, "optional-omissions");
+  assert.match(preview.message, /Optional room fields are missing/);
   assert.match(preview.message, /Nothing is written until you confirm/);
   assert.equal(preview.integrity.includes(TABLE_RESTORE_NO_CHECKSUM), true);
   assert.match(preview.integrity, /not a cryptographic integrity guarantee/);
+  assert.match(preview.integrity, /not a missing archive/);
   assert.match(preview.action, /Confirm is available/);
   assert.ok(preview.omissions.some((item) => item.startsWith("Room theme")));
+  assert.equal(preview.unsupported.some((item) => item.includes("could not be read")), false);
   assert.equal(preview.categories.find((item) => item.key === "readings")?.count, 1);
   assert.equal(preview.categories.find((item) => item.key === "rituals")?.count, 0);
   assert.equal(preview.categories.find((item) => item.key === "customDecks")?.count, 1);
@@ -189,7 +200,6 @@ test("a supported backup previews counts and conflicts without writing", async (
   assert.ok(preview.conflicts.some((item) => item.includes("Readings would be replaced: 2 on this table, 1 in the file.")));
   assert.ok(preview.conflicts.some((item) => item.includes("Rituals would be cleared: 1 on this table, none in the file.")));
   assert.ok(preview.conflicts.some((item) => item.includes("Locked standard decks stay.")));
-  assert.ok(preview.unsupported.some((item) => item.includes("1 reading could not be read")));
   assert.equal(preview.unsupported.some((item) => item.includes("Thoth")), false);
   assert.equal(JSON.stringify(current), before);
   assert.doesNotMatch(preview.conflicts.join("\n"), /merge|reset/i);
@@ -222,9 +232,12 @@ test("cancel, malformed, and unsupported files never write", async () => {
   assert.match(previews[2]?.message ?? "", /journal snapshot/);
   assert.match(previews[3]?.message ?? "", /Velomere Archive/);
   assert.match(previews[4]?.message ?? "", /could not be read/);
-  assert.equal(previews[5]?.ok, true);
-  assert.ok(previews[5]?.unsupported.some((item) => item.includes('Custom deck "Synthetic Deck" has no deck file')));
-  assert.equal(previews[5]?.categories.find((item) => item.key === "customDecks")?.count, 0);
+  assert.equal(previews[5]?.ok, false);
+  assert.equal(previews[5]?.completeness, "incomplete");
+  assert.match(previews[5]?.message ?? "", /no deck archive/);
+  assert.match(previews[5]?.message ?? "", /Full replacement is not available/);
+  assert.match(previews[5]?.action ?? "", /Confirm is not available/);
+  assert.equal(decideTableRestore({ guest: false, preview: previews[5]!, choice: "confirm" }).write, false);
   for (const preview of previews) {
     if (!preview) continue;
     const decision = decideTableRestore({
@@ -349,5 +362,52 @@ test("version, missing parts, an older file, and a corrected backup stay non-wri
   assert.equal(previewSource.includes("useJournal"), false);
   assert.equal(previewSource.includes("applyDraw"), false);
   assert.equal(previewSource.includes("sha256"), false);
+  assert.equal(JSON.stringify(current), before);
+});
+
+test("a missing archive or invalid record blocks replacement, and omitted pictures do not", async () => {
+  const current = currentTable();
+  const before = JSON.stringify(current);
+  const kept = { id: "reading-1", cardName: "Linked Stone", notes: "kept-note" };
+  const bareLocked = writeDeckZip([], look);
+  const missing = await previewTableRestore(fullArchive({ customFile: null, lockedFile: bareLocked, readings: [kept], room: true }), current);
+  const invalid = await previewTableRestore(fullArchive({ readings: [kept, { nope: true }], room: true }), current);
+  const notAList = await previewTableRestore(fullArchive({ rawReadings: { bad: true }, room: true }), current);
+  const omitted = await previewTableRestore(fullArchive({ lockedFile: bareLocked, readings: [kept], room: true }), current);
+  assert.equal(missing.ok, false);
+  assert.equal(missing.completeness, "incomplete");
+  assert.match(missing.message, /Synthetic Deck/);
+  assert.match(missing.message, /no deck archive/);
+  assert.match(missing.message, /Full replacement is not available/);
+  assert.match(missing.action, /Confirm is not available/);
+  assert.equal(invalid.ok, false);
+  assert.match(invalid.message, /1 reading could not be read/);
+  assert.match(invalid.message, /Nothing was changed/);
+  assert.equal(notAList.ok, false);
+  assert.match(notAList.message, /Readings were not a list/);
+  for (const preview of [missing, invalid, notAList]) {
+    assert.equal(decideTableRestore({ guest: false, preview, choice: "cancel" }).write, false);
+    assert.equal(decideTableRestore({ guest: false, preview, choice: "confirm" }).write, false);
+  }
+  assert.equal(omitted.ok, true);
+  assert.equal(omitted.completeness, "complete");
+  assert.equal(decideTableRestore({ guest: false, preview: omitted, choice: "confirm" }).write, true);
+  assert.ok(omitted.omissions.some((item) => item.includes("no card pictures")));
+  assert.ok(omitted.omissions.some((item) => item.includes("not a missing archive")));
+  assert.equal(omitted.categories.find((item) => item.key === "customCards")?.count, 1);
+  assert.equal(omitted.unsupported.some((item) => item.includes("no deck archive")), false);
+  const corrected = await previewTableRestore(fullArchive({ lockedFile: bareLocked, readings: [kept], room: true }), current);
+  assert.equal(corrected.ok, true);
+  assert.equal(decideTableRestore({ guest: false, preview: corrected, choice: "cancel" }).write, false);
+  assert.equal(decideTableRestore({ guest: false, preview: corrected, choice: "confirm" }).write, true);
+  const page = readFileSync(new URL("../components/settings-page.tsx", import.meta.url), "utf8");
+  const start = page.indexOf("const confirmRestore");
+  const handler = page.slice(start, start + 1600);
+  const gate = handler.indexOf("if (!decision.write)");
+  const restore = handler.indexOf("restoreArchive(");
+  assert.ok(gate > 0 && restore > gate);
+  const inspectStart = page.indexOf("const inspect =");
+  const inspect = page.slice(inspectStart, start);
+  assert.ok(inspect.indexOf("if (!looked.ok || !blocked.write)") < inspect.indexOf("setPreview(looked)"));
   assert.equal(JSON.stringify(current), before);
 });

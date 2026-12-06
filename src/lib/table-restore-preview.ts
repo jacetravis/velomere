@@ -175,13 +175,10 @@ function roomOmissions(library: Record<string, unknown>) {
 }
 
 function acceptedMessage(completeness: TableRestoreCompleteness) {
-  if (completeness === "complete") {
-    return "Complete for solace-archive version 1. Manifest, library, and deck files were read. Nothing is written until you confirm.";
-  }
   if (completeness === "optional-omissions") {
     return "Supported older solace-archive version 1. Optional room fields are missing and will be left as they are. Nothing is written until you confirm.";
   }
-  return "This solace-archive version 1 is not complete. Some listed rows or deck files would be skipped. Nothing is written until you confirm.";
+  return "Complete for solace-archive version 1. Manifest, library, and deck files were read. Nothing is written until you confirm.";
 }
 
 /**
@@ -254,7 +251,9 @@ export async function previewTableRestore(data: Uint8Array, current: TableRestor
   }
 
   const lockedByName = lockedLookup(current.decks);
-  const unsupported: string[] = [];
+  const blocking: string[] = [];
+  const notes: string[] = [];
+  const lockedArt: string[] = [];
   const added: string[] = [];
   let customCards = 0;
   let lockedKept = 0;
@@ -266,7 +265,7 @@ export async function previewTableRestore(data: Uint8Array, current: TableRestor
     const name = shownName(deck.name.slice(0, 60) || "Deck");
     const bytes = files[deck.file] ?? findFile(files, deck.file);
     if (!bytes) {
-      unsupported.push(`${deck.locked ? "Locked" : "Custom"} deck "${name}" has no deck file and would be skipped.`);
+      blocking.push(`${deck.locked ? "Locked" : "Custom"} deck "${name}" has no deck archive. That file is required.`);
       continue;
     }
     let archive: Awaited<ReturnType<typeof readDeckArchive>>;
@@ -277,8 +276,11 @@ export async function previewTableRestore(data: Uint8Array, current: TableRestor
     }
     if (deck.locked) {
       const match = lockedByName.get(deck.name.trim().toLowerCase());
-      if (!match) unsupported.push(`Locked deck "${name}" is not on this table and would be skipped.`);
+      if (!match) notes.push(`Locked deck "${name}" is not on this table and would be skipped.`);
       else lockedKept += 1;
+      if (archive.cards.length === 0) {
+        lockedArt.push(`Locked deck "${name}" includes no card pictures. Locked standard art is left out on purpose and is not a missing archive.`);
+      }
       continue;
     }
     added.push(name);
@@ -298,7 +300,7 @@ export async function previewTableRestore(data: Uint8Array, current: TableRestor
     ["label", "labels", labels.dropped],
   ];
   for (const [one, many, count] of dropped) {
-    if (count > 0) unsupported.push(`${count} ${count === 1 ? one : many} could not be read and would be left out.`);
+    if (count > 0) blocking.push(`${count} ${count === 1 ? one : many} could not be read. That record is required for a full replacement.`);
   }
   for (const [key, label] of [
     ["readings", "Readings"],
@@ -308,7 +310,7 @@ export async function previewTableRestore(data: Uint8Array, current: TableRestor
     ["labels", "Labels"],
   ] as const) {
     if (!Array.isArray(library[key]) && library[key] != null) {
-      unsupported.push(`${label} were not a list and would be left out.`);
+      blocking.push(`${label} were not a list. That record is required for a full replacement.`);
     }
   }
 
@@ -343,17 +345,34 @@ export async function previewTableRestore(data: Uint8Array, current: TableRestor
     categories.push({ key: "customSpreads", label: "Custom spreads", count: (spreads as { custom: unknown[] }).custom.length });
   }
 
-  const omissions = roomOmissions(library);
-  const completeness: TableRestoreCompleteness = unsupported.length ? "incomplete" : omissions.length ? "optional-omissions" : "complete";
+  const room = roomOmissions(library);
+  if (blocking.length) {
+    return {
+      ok: false,
+      format: FULL_KIND,
+      message: `${blocking.slice(0, 3).join(" ")} Full replacement is not available. Nothing was changed.`,
+      categories,
+      conflicts,
+      unsupported: blocking,
+      version: "1",
+      integrity: `${TABLE_RESTORE_NO_CHECKSUM} A missing deck archive or an unreadable required record stops replacement. Nothing was inferred or repaired.`,
+      completeness: "incomplete",
+      omissions: [],
+      action: REJECT_ACTION,
+    };
+  }
+
+  const omissions = [...room, ...lockedArt];
+  const completeness: TableRestoreCompleteness = room.length ? "optional-omissions" : "complete";
   return {
     ok: true,
     format: FULL_KIND,
     message: acceptedMessage(completeness),
     categories,
     conflicts,
-    unsupported,
+    unsupported: notes,
     version: "1",
-    integrity: `${TABLE_RESTORE_NO_CHECKSUM} An older journal row with only an id and a card name still counts.`,
+    integrity: `${TABLE_RESTORE_NO_CHECKSUM} An older journal row with only an id and a card name still counts. Card pictures left out of a deck file are not a missing archive.`,
     completeness,
     omissions,
     action: CONFIRM_ACTION,
