@@ -27,7 +27,9 @@ import { CLEAR_READING } from "@/lib/clear-reading";
 import { clearFaceUpReading, publishFaceUpReading } from "@/lib/solace/reading-surface";
 import type { SpreadFace } from "@/lib/solace/reading-context";
 import { project } from "@/lib/spreads/engine";
+import { ZoneCue } from "@/components/zone-cue";
 import { PhysicalShuffleMotion, type PicturedScene } from "@/components/physical-shuffle-motion";
+import { zoneCue } from "@/lib/physical-deck/zone-cues";
 import {
   applyAcceptSlip,
   applyCut,
@@ -1600,6 +1602,10 @@ export function ReadingTable() {
     clearReference();
   }, []);
   const waitingCount = spreadLive?.assignments.filter((item) => item.location === "waiting_stack").length ?? 0;
+  const waitingShown = Math.max(0, waitingCount - (flight > 0 ? 1 : 0));
+  const tableCards = spreadLaid && spreadLive
+    ? spreadLive.assignments.filter((item) => item.location === "table").length
+    : drawn ? 1 : 0;
   const spreadChoices = useMemo(() => {
     const { standard, mine } = useSpreads.getState().list();
     return [...standard, ...mine];
@@ -1739,6 +1745,8 @@ export function ReadingTable() {
         {ai ? <TableChatBar /> : null}
         <div
           ref={tableBand}
+          role="group"
+          aria-label={zoneCue("table", tableCards).name}
           className={cn("marble-slab relative", ai ? "mt-2" : "mt-6", (handoff || spreadLaid) && "is-opening")}
           style={{
             ...(phase === "cutting" || phase === "shuffling" || cutPreview != null || phase === "drawn" ? { overflow: "visible" } : null),
@@ -1760,6 +1768,9 @@ export function ReadingTable() {
             }}
           />
           <div className="table-overhead pointer-events-none absolute inset-0 z-[1]" aria-hidden />
+          <span className="zone-cue-table">
+            <ZoneCue kind="table" count={tableCards} />
+          </span>
           <div
             className="pointer-events-none absolute inset-0 z-10"
             style={{
@@ -1895,13 +1906,13 @@ export function ReadingTable() {
               type="button"
               ref={pileRef}
               className="absolute right-3 bottom-3 z-30 disabled:pointer-events-none"
-              style={{ width: `calc(${frame.width} * 0.46)`, visibility: waitingCount - (flight > 0 ? 1 : 0) > 0 ? "visible" : "hidden" }}
-              aria-label="Return the latest card to the deck"
+              style={{ width: `calc(${frame.width} * 0.46)`, visibility: waitingShown > 0 ? "visible" : "hidden" }}
+              aria-label={waitingShown > 0 ? `${zoneCue("waiting-stack", waitingShown).name} Return the latest card to the deck.` : "Return the latest card to the deck"}
               disabled={waitingCount < 1 || phase === "shuffling" || phase === "cutting" || !!slip}
               onClick={returnWaiting}
             >
               <div className="relative" style={{ aspectRatio: frame.aspect }}>
-                {waitingSheets(waitingCount - (flight > 0 ? 1 : 0)).map((sheet) => (
+                {waitingSheets(waitingShown).map((sheet) => (
                   <div
                     key={sheet.index}
                     className="absolute inset-0 overflow-hidden shadow-card"
@@ -1915,6 +1926,11 @@ export function ReadingTable() {
                   </div>
                 ))}
               </div>
+              {waitingShown > 0 ? (
+                <span className="zone-cue-wait">
+                  <ZoneCue kind="waiting-stack" count={waitingShown} />
+                </span>
+              ) : null}
             </button>
           ) : null}
           {flight > 0 && spreadSize > 1 && !spreadLaid ? (
@@ -2995,7 +3011,7 @@ export function DeckStack({
         <button
           type="button"
           className="deck-side"
-          aria-label="Tap the deck to flip the top card. Drag to cut."
+          aria-label={`${zoneCue("draw-pile", count).name} Tap the deck to flip the top card. Drag to cut.`}
           disabled={busy}
           onPointerDown={(event) => {
             if (busy) return;
@@ -3035,6 +3051,9 @@ export function DeckStack({
           }}
         />
       </div>
+      <span className="zone-cue-anchor">
+        <ZoneCue kind="draw-pile" count={count} />
+      </span>
     </div>
   );
 }

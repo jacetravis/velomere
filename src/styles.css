@@ -1688,6 +1688,85 @@ html[data-theme="numen"] .marble-slab {
   outline-offset: 2px;
 }
 
+.zone-cue-anchor,
+.zone-cue-table,
+.zone-cue-wait {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  max-width: calc(100% - 12px);
+}
+
+.zone-cue-table {
+  top: 8px;
+  left: 8px;
+}
+
+.zone-cue-anchor {
+  left: 50%;
+  top: auto;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+
+.zone-cue-wait {
+  left: 50%;
+  top: auto;
+  bottom: calc(100% + 2px);
+  transform: translateX(-50%);
+}
+
+.zone-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #f4efe6;
+  font-size: 0.625rem;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow: 0 0 1px #1c1610, 0 1px 0 #1c1610;
+}
+
+.zone-cue__mark {
+  width: 12px;
+  height: 10px;
+  flex: none;
+  box-sizing: border-box;
+}
+
+.zone-cue--stack .zone-cue__mark {
+  border: 1.5px solid currentColor;
+  border-radius: 1px;
+}
+
+.zone-cue--offset .zone-cue__mark {
+  border: 1.5px dashed currentColor;
+  border-radius: 1px;
+}
+
+.zone-cue--field .zone-cue__mark {
+  width: 9px;
+  height: 9px;
+  border-bottom: 1.5px solid currentColor;
+  border-left: 1.5px solid currentColor;
+}
+
+@media (max-width: 390px) {
+  .zone-cue {
+    font-size: 0.5625rem;
+    letter-spacing: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zone-cue,
+  .zone-cue__mark {
+    transition: none;
+    animation: none;
+  }
+}
+
 .deck-pile.is-aiming:not([data-cut]) .deck-sheet,
 .deck-pile.is-aiming:not([data-cut]) .deck-top,
 .deck-pile.is-aiming:not([data-cut]) .deck-rest {

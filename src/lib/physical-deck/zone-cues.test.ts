@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { zoneCue } from "./zone-cues.ts";
+
+test("zone cues name the pile, the stack, and the table by text and shape, not by a card", () => {
+  const draw = zoneCue("draw-pile", 78);
+  const waiting = zoneCue("waiting-stack", 1);
+  const table = zoneCue("table", 0);
+  assert.equal(draw.title, "Draw");
+  assert.equal(draw.shape, "stack");
+  assert.equal(draw.name, "Draw pile, 78 cards. Face down.");
+  assert.equal(waiting.shape, "offset");
+  assert.equal(waiting.name, "Waiting stack, 1 card. Face down.");
+  assert.equal(table.shape, "field");
+  assert.equal(table.name, "Table, 0 cards placed.");
+  assert.equal(`${draw.name} ${waiting.name} ${table.name}`.includes("The Moon"), false);
+  const page = readFileSync(new URL("../../components/reading-table.tsx", import.meta.url), "utf8");
+  const lay = readFileSync(new URL("../../components/spread-table.tsx", import.meta.url), "utf8");
+  const mark = readFileSync(new URL("../../components/zone-cue.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../../styles.css", import.meta.url), "utf8");
+  assert.equal(page.includes('zoneCue("draw-pile"'), true);
+  assert.equal(page.includes("Tap the deck to flip the top card. Drag to cut."), true);
+  assert.equal(page.includes("Return the latest card to the deck."), true);
+  assert.equal(page.includes('role="group"'), true);
+  assert.equal(lay.includes('zoneCue("waiting-stack"'), true);
+  assert.equal(lay.includes("Reveal next card, position"), true);
+  assert.equal(lay.includes("Drag to move the stack."), true);
+  assert.equal(mark.includes('aria-hidden="true"'), true);
+  assert.equal(mark.includes("<button"), false);
+  assert.equal(mark.includes("aria-live"), false);
+  assert.equal(css.includes(".zone-cue--stack"), true);
+  assert.equal(css.includes("border-style") || css.includes("dashed"), true);
+  assert.equal(css.includes("border-left"), true);
+  assert.equal(css.includes("prefers-reduced-motion"), true);
+  assert.equal(css.includes("max-width: 390px"), true);
+});

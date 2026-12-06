@@ -18,6 +18,8 @@ import { suitLabel } from "@/lib/cards/types";
 import { project, SpreadCommandError, type Assignment, type Session, type SpreadPosition } from "@/lib/spreads/engine";
 import { fittedCardWidth, expandedPositions } from "@/lib/spreads/fit";
 import { PhysicalCard } from "@/components/tarot-card";
+import { ZoneCue } from "@/components/zone-cue";
+import { zoneCue } from "@/lib/physical-deck/zone-cues";
 import { CLEAR_READING } from "@/lib/clear-reading";
 import { useSpreads } from "@/lib/spreads/store";
 import { applyDeliver, applyDrawWaiting, applyFlip, applyGather, pausePhysical, physicalSpread, physicalState, setPhysicalReading, subscribePhysical } from "@/lib/physical-deck/runtime";
@@ -854,7 +856,7 @@ export function SpreadLay({
       {view.waitingStackRemaining > 0 ? (
         <button
           type="button"
-          aria-label={view.nextPosition ? `Reveal next card, position ${view.nextPosition.order}, ${view.nextPosition.name}. ${view.waitingStackRemaining} left. Drag to move the stack.` : `${view.waitingStackRemaining} cards left. Drag to move the stack.`}
+          aria-label={view.nextPosition ? `${zoneCue("waiting-stack", view.waitingStackRemaining).name} Reveal next card, position ${view.nextPosition.order}, ${view.nextPosition.name}. ${view.waitingStackRemaining} left. Drag to move the stack.` : `${zoneCue("waiting-stack", view.waitingStackRemaining).name} ${view.waitingStackRemaining} cards left. Drag to move the stack.`}
           className={`absolute z-40 -translate-x-1/2 -translate-y-1/2 touch-none ${view.nextAction === "reveal_next_from_stack" ? "" : "opacity-80"}`}
           style={{ left: `${pile.x * 100}%`, top: `${pile.y * 100}%`, borderRadius: Math.max(1, shape.radius * 0.34) }}
           onPointerDown={(event) => {
@@ -910,6 +912,9 @@ export function SpreadLay({
           <span className={`relative block shadow-card ${stackGlow ? "card-beckon" : ""}`} style={pileStyle}>
             <img src={backSrc} alt="" className="absolute inset-0 h-full w-full object-cover" style={backStyle} />
             <span className="absolute right-0.5 bottom-0.5 rounded-full bg-black/70 px-1.5 text-[10px] leading-4 text-white">{view.waitingStackRemaining}</span>
+          </span>
+          <span className="zone-cue-wait">
+            <ZoneCue kind="waiting-stack" count={view.waitingStackRemaining} />
           </span>
         </button>
       ) : null}
