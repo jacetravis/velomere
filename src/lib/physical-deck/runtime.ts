@@ -1,4 +1,6 @@
 import { shuffleCards } from "@/lib/cards/order";
+import { isSandboxGuestId } from "@/lib/auth/sandbox-guest";
+import { readWriteFailure, rememberWriteError } from "@/lib/storage-notice";
 import type { PhysicalCommit } from "./commit";
 import { planPhysicalShuffle, type ShufflePlan } from "./motion/mechanics";
 import type { ShuffleStyle } from "./motion/events";
@@ -136,6 +138,23 @@ export function physicalState() {
 
 export function physicalPause() {
   return active?.paused ?? null;
+}
+
+const DECK_SAVE_PAUSE = "This browser could not save the deck. Handling is paused.";
+const DECK_QUOTA_PAUSE = "This browser could not save the deck because it reported no room. Handling is paused. That change was not saved. Nothing already stored was deleted.";
+
+function deckSavePause(error: unknown) {
+  return readWriteFailure(error) === "quota" ? DECK_QUOTA_PAUSE : DECK_SAVE_PAUSE;
+}
+
+/** Record a real write failure. An intentional pause, such as another tab, is not one. */
+function noteDeckWrite(scope: Scope, error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  const intentional = message === DECK_SAVE_PAUSE
+    || message === DECK_QUOTA_PAUSE
+    || /another tab|not be overwritten|could not be read|could not be replayed/.test(message);
+  if (!intentional) rememberWriteError(error, isSandboxGuestId(scope.ownerId) ? "guest" : "account");
+  if (!scope.paused) scope.paused = deckSavePause(error);
 }
 
 export function physicalLoading() {
@@ -401,8 +420,8 @@ function remember(scope: Scope, next: PhysicalState) {
       throw new Error(scope.paused);
     }
   } catch (err) {
-    if (!scope.paused) scope.paused = "This browser could not save the deck. Handling is paused.";
-    throw err instanceof Error ? err : new Error(scope.paused);
+    noteDeckWrite(scope, err);
+    throw err instanceof Error ? err : new Error(scope.paused ?? DECK_SAVE_PAUSE);
   }
   scope.state = saved;
   scope.outbox = items;
@@ -589,9 +608,9 @@ async function drain(scope: Scope, generation: number, seen: number) {
         emit(scope);
         return;
       }
-    } catch {
+    } catch (error) {
       scope.supersede = supersede;
-      if (!scope.paused) scope.paused = "This browser could not save the deck. Handling is paused.";
+      noteDeckWrite(scope, error);
       emit(scope);
       return;
     }
@@ -625,14 +644,14 @@ function adopt(scope: Scope, remote: PhysicalState, spread: SpreadSnapshot | nul
       scope.supersede = previous.supersede;
       return;
     }
-  } catch {
+  } catch (error) {
     scope.state = previous.state;
     scope.outbox = previous.outbox;
     scope.spread = previous.spread;
     scope.reading = previous.reading;
     scope.sync = previous.sync;
     scope.supersede = previous.supersede;
-    if (!scope.paused) scope.paused = "This browser could not save the deck. Handling is paused.";
+    noteDeckWrite(scope, error);
     return;
   }
   scope.state = saved;
@@ -801,8 +820,8 @@ async function reconcileScope(scope: Scope, cardIds: readonly CardId[], allowCre
     }
     try {
       if (scope.state) writeJournal(scope, scope.state, scope.outbox);
-    } catch {
-      if (!scope.paused) scope.paused = "This browser could not save the deck. Handling is paused.";
+    } catch (error) {
+      noteDeckWrite(scope, error);
       scope.loading = false;
       emit(scope);
       return;
@@ -816,8 +835,8 @@ async function reconcileScope(scope: Scope, cardIds: readonly CardId[], allowCre
     scope.spread = account.spread;
     try {
       writeJournal(scope, scope.state, scope.outbox);
-    } catch {
-      if (!scope.paused) scope.paused = "This browser could not save the deck. Handling is paused.";
+    } catch (error) {
+      noteDeckWrite(scope, error);
     }
   }
   scope.loading = false;
@@ -860,9 +879,9 @@ export function setPhysicalReading(link: ReadingLink | null, spread?: SpreadSnap
   if (!scope.state) return;
   try {
     writeJournal(scope, scope.state, scope.outbox);
-  } catch {
-    if (!scope.paused) pausePhysical("This browser could not save the deck. Handling is paused.");
-    else pausePhysical(scope.paused);
+  } catch (error) {
+    noteDeckWrite(scope, error);
+    pausePhysical(scope.paused ?? DECK_SAVE_PAUSE);
   }
   if (scope.sync === "ready" && spread && scope.state) void pushSpread(scope);
 }

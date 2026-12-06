@@ -194,6 +194,30 @@ test("a conflict or a full browser keeps the unsent action", async () => {
   } finally {
     storage.setItem = (key: string, value: string) => original(key, value);
   }
+
+  memory.delete("solace-physical-v1:reader-quota:84");
+  resetPhysicalForTests();
+  const quotaOpened = bootPhysical("reader-quota", 84, [4, 5, 6, 7]);
+  assert.ok(quotaOpened);
+  const quotaPile = [...quotaOpened.drawPile];
+  const quotaKey = "solace-physical-v1:reader-quota:84";
+  const quotaStored = memory.get(quotaKey);
+  const quotaOriginal = storage.setItem.bind(storage);
+  storage.setItem = () => {
+    const refused = new Error("The quota has been exceeded.");
+    refused.name = "QuotaExceededError";
+    throw refused;
+  };
+  try {
+    assert.throws(() => applyCut(quotaPile, 0.4));
+    assert.match(physicalPause() ?? "", /could not save/);
+    assert.match(physicalPause() ?? "", /reported no room/);
+    assert.match(physicalPause() ?? "", /was not saved/);
+    assert.deepEqual(physicalState()?.drawPile, quotaPile);
+    assert.equal(memory.get(quotaKey), quotaStored);
+  } finally {
+    storage.setItem = (key: string, value: string) => quotaOriginal(key, value);
+  }
 });
 
 test("another tab cannot replace the local order or its outbox", () => {

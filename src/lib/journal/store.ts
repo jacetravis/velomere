@@ -8,6 +8,7 @@ import type { CardTemplateId } from "@/lib/cards/shape";
 import type { UploadConsent } from "@/lib/consent";
 import { cleanOrigin, type ConversationOrigin } from "@/lib/solace/origin";
 import type { TablePrefs } from "@/lib/table-prefs-data";
+import { rememberWriteError } from "@/lib/storage-notice";
 
 export type CollectionSection = { id: string; name: string };
 
@@ -504,7 +505,11 @@ function phoneStorage(): StateStorage {
     if (!pending) return;
     const item = pending;
     pending = null;
-    window.localStorage.setItem(item.name, item.value);
+    try {
+      window.localStorage.setItem(item.name, item.value);
+    } catch (error) {
+      rememberWriteError(error, "unknown");
+    }
   };
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => {
