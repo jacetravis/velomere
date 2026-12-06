@@ -1767,6 +1767,43 @@ html[data-theme="numen"] .marble-slab {
   }
 }
 
+.spread-face-label {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  z-index: 5;
+  width: max-content;
+  max-width: min(9.5rem, 46vw);
+  transform: translateX(-50%);
+  padding: 1px 4px 2px;
+  border-bottom-right-radius: 3px;
+  border-bottom-left-radius: 3px;
+  color: inherit;
+  font-size: 0.6875rem;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  transition: none;
+}
+
+.spread-face-label.is-shown {
+  background: rgb(244 239 230 / 0.88);
+  color: #1c1610;
+}
+
+.spread-face-label.is-open {
+  background: rgb(28 22 16 / 0.45);
+  color: #f4efe6;
+}
+
+@media (max-width: 390px) {
+  .spread-face-label {
+    max-width: min(8.5rem, 44vw);
+    font-size: 0.6875rem;
+  }
+}
+
 .deck-pile.is-aiming:not([data-cut]) .deck-sheet,
 .deck-pile.is-aiming:not([data-cut]) .deck-top,
 .deck-pile.is-aiming:not([data-cut]) .deck-rest {

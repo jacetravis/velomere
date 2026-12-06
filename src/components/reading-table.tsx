@@ -2208,7 +2208,7 @@ export function ReadingTable() {
               {drawn.orientation === "reversed" ? "Reversed" : "Upright"} ·{" "}
               {suitLabel(drawn.card.suit)}
             </p>
-            <h2 className="mt-1 font-display text-3xl font-medium tracking-tight">
+            <h2 className="mt-1 max-w-full px-4 font-display text-3xl font-medium tracking-tight break-words">
               {drawn.card.name}
             </h2>
             {storyNumber(drawn.card.name) > 0 ? (

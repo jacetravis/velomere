@@ -17,6 +17,7 @@ import { listCards, listDecks } from "@/lib/cards/server";
 import { suitLabel } from "@/lib/cards/types";
 import { project, SpreadCommandError, type Assignment, type Session, type SpreadPosition } from "@/lib/spreads/engine";
 import { fittedCardWidth, expandedPositions } from "@/lib/spreads/fit";
+import { facingLabel } from "@/lib/spreads/facing-label";
 import { PhysicalCard } from "@/components/tarot-card";
 import { ZoneCue } from "@/components/zone-cue";
 import { zoneCue } from "@/lib/physical-deck/zone-cues";
@@ -768,13 +769,14 @@ export function SpreadLay({
         const spot = placed.find((item) => item.id === slot.position.id) ?? slot.position;
         const liftIndex = lifted?.indexOf(slot.position.order) ?? -1;
         const shift = liftIndex < 0 ? "" : ` translate(${(liftIndex - ((lifted?.length ?? 1) - 1) / 2) * 42}px, -52px) scale(1.08)`;
+        const facing = slot.visual === "revealed_face_up" ? facingLabel(slot.revealed?.physicalAngle) : null;
         return (
         <div key={slot.position.id} className="absolute" style={{ left: `${spot.x * 100}%`, top: `${spot.y * 100}%`, zIndex: liftIndex >= 0 ? 70 + liftIndex : slot.position.zIndex, pointerEvents: slot.visual === "ghost" ? "none" : "auto", transform: `translate(-50%, -50%)${shift}`, transition: "transform 280ms var(--ease-smooth-out)", visibility: travel?.order === slot.position.order || (arriving && slot.position.order === 1) ? "hidden" : "visible" }}>
           <div className="relative" style={{ ...cardStyle, rotate: `${spot.rotationDeg}deg` }}>
           {slot.visual === "first_face_down" || slot.visual === "revealed_face_up" ? (
             <button
               type="button"
-              aria-label={slot.visual === "first_face_down" ? "Flip first card" : slot.revealed?.cardName}
+              aria-label={slot.visual === "first_face_down" ? "Flip first card" : `${slot.revealed?.cardName}, ${facing}`}
               className="relative z-10 block w-full leading-none"
               style={{ borderRadius: shape.radius }}
               onClick={() => {
@@ -838,18 +840,18 @@ export function SpreadLay({
           ) : (
             <div className="h-full w-full" style={{ aspectRatio: String(shape.aspect) }} />
           )}
+          </div>
           {guides ? (
           <button
             type="button"
-            aria-label={`About ${slot.position.name}`}
-            className={`pointer-events-auto absolute top-full left-1/2 z-0 -translate-x-1/2 px-2 py-px text-[10px] leading-none ${slot.visual === "revealed_face_up" ? "bg-surface/70 text-fg/80" : "bg-surface/15 text-fg/35"}`}
-            style={{ marginTop: -1, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }}
+            aria-label={facing ? `About ${slot.position.name}, ${facing}` : `About ${slot.position.name}`}
+            className={`spread-face-label pointer-events-auto ${slot.visual === "revealed_face_up" ? "is-shown" : "is-open"}`}
             onClick={() => setInfoOrder(slot.position.order)}
           >
-            {slot.position.name}
+            <span className="block">{slot.position.name}</span>
+            {facing ? <span className="block">{facing}</span> : null}
           </button>
           ) : null}
-          </div>
         </div>
         );
       })}
