@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fingerprint } from "../physical-deck/state.ts";
 import { capabilityFromBackup } from "./capabilities.ts";
@@ -7,6 +8,7 @@ import { prepareSolaceOutbound } from "./resonance.ts";
 import {
   acceptClientReference,
   assignEvidence,
+  describeReferenceSource,
   evidencePrompt,
   journalsCitedIn,
   locatedAfterReference,
@@ -256,4 +258,152 @@ test("a dismissed reference does not return, and an open detail is not replaced"
   assert.equal(shouldAutoFollowLiftedCard(true, false), true);
   assert.equal(fingerprint(order), before);
   assert.deepEqual(mentionFromMessage('the Eight of Disks from my Thoth deck'), { cardHint: "Eight of Disks", deckHint: "Thoth" });
+});
+
+test("a reference names the exact deck and card, and does not invent a missing source", () => {
+  const spread = { revision: 4, drawPile: [3, 1, 4, 1, 5], notes: "keep this spread" };
+  const user = { consent: "no", journal: "untouched", decks: ["Glass Test", "Copper Test"] };
+  const beforeSpread = JSON.stringify(spread);
+  const beforeUser = JSON.stringify(user);
+  const order = [3, 1, 4, 1, 5];
+  const beforePrint = fingerprint(order);
+  const library = LIBRARY.map((card) => ({ ...card }));
+
+  const glass = resolveQualified(library, "reader-a", { deckHint: "Glass", cardHint: "Dawn" });
+  const copper = resolveQualified(library, "reader-a", { deckHint: "Copper", cardHint: "Dawn" });
+  assert.equal(glass.status, "exact");
+  assert.equal(copper.status, "exact");
+  assert.equal(glass.card?.deckId, "72");
+  assert.equal(copper.card?.deckId, "73");
+  assert.equal(glass.card?.cardId, "7");
+  assert.equal(copper.card?.cardId, "7");
+
+  const glassSource = describeReferenceSource({
+    status: glass.status,
+    match: glass.matches[0],
+    matches: glass.matches,
+    learnUrl: "https://www.learntarot.com/maj00.htm",
+  });
+  const copperSource = describeReferenceSource({
+    status: copper.status,
+    match: copper.matches[0],
+    matches: copper.matches,
+    learnUrl: null,
+  });
+  assert.equal(glassSource.verification, "recorded-link");
+  assert.equal(glassSource.deckId, "72");
+  assert.equal(glassSource.cardId, "7");
+  assert.equal(glassSource.link, "https://www.learntarot.com/maj00.htm");
+  assert.equal(glassSource.edition, null);
+  assert.equal(glassSource.page, null);
+  assert.match(glassSource.summary, /Deck 72, Glass Test, card 7, Dawn/);
+  assert.match(glassSource.summary, /Edition is not recorded/);
+  assert.match(glassSource.summary, /Page is not recorded/);
+  assert.match(glassSource.summary, /A stored link is recorded/);
+  assert.equal(glassSource.summary.includes("73"), false);
+  assert.equal(glassSource.summary.includes("Cultivate"), false);
+  assert.equal(copperSource.verification, "unverified");
+  assert.equal(copperSource.deckId, "73");
+  assert.equal(copperSource.link, null);
+  assert.equal(copperSource.edition, null);
+  assert.equal(copperSource.page, null);
+  assert.match(copperSource.summary, /Deck 73, Copper Test, card 7, Dawn/);
+  assert.match(copperSource.summary, /No source link is recorded/);
+  assert.equal(copperSource.summary.includes("72"), false);
+  assert.equal(copperSource.summary.includes("learntarot"), false);
+
+  const ambiguous = resolveQualified(library, "reader-a", { cardHint: "Dawn" });
+  assert.equal(ambiguous.status, "ambiguous");
+  assert.equal(ambiguous.card, null);
+  assert.deepEqual(ambiguous.matches.map((item) => item.deckId).sort(), ["72", "73"]);
+  assert.equal(ambiguous.matches.some((item) => item.deckId === "99"), false);
+  const shown = describeReferenceSource({
+    status: ambiguous.status,
+    matches: ambiguous.matches,
+    learnUrl: "https://example.com/should-not-attach",
+  });
+  assert.equal(shown.verification, "ambiguous");
+  assert.equal(shown.deckId, null);
+  assert.equal(shown.cardId, null);
+  assert.equal(shown.link, null);
+  assert.equal(shown.edition, null);
+  assert.equal(shown.page, null);
+  assert.match(shown.summary, /None was chosen/);
+  assert.match(shown.summary, /Deck 72, Glass Test, card 7, Dawn/);
+  assert.match(shown.summary, /Deck 73, Copper Test, card 7, Dawn/);
+  assert.equal(shown.summary.includes("example.com"), false);
+  assert.equal(shown.summary.includes("Never expose"), false);
+
+  const disks = resolveQualified(library, "reader-a", { cardHint: "Eight of Disks" });
+  assert.equal(disks.status, "ambiguous");
+  assert.equal(disks.card, null);
+  assert.deepEqual(disks.matches.map((item) => `${item.deckId}:${item.cardId}`).sort(), ["80:8", "81:8"]);
+  const thought = resolveQualified(library, "reader-a", { deckHint: "Thought", cardHint: "Eight of Disks" });
+  const thoughtSource = describeReferenceSource({
+    status: thought.status,
+    match: thought.matches[0],
+    matches: thought.matches,
+    learnUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=90",
+  });
+  assert.equal(thoughtSource.deckId, "81");
+  assert.equal(thoughtSource.cardId, "8");
+  assert.equal(thoughtSource.verification, "recorded-link");
+  assert.equal(thoughtSource.page, null);
+  assert.equal(thoughtSource.edition, null);
+  assert.equal(thoughtSource.summary.includes("Thoth"), false);
+  assert.equal(thoughtSource.summary.includes("page"), false);
+
+  const missing = resolveQualified(library, "reader-a", { cardHint: "No Such Card" });
+  assert.equal(missing.status, "none");
+  assert.equal(missing.matches.length, 0);
+  const missingLabel = describeReferenceSource({
+    status: missing.status,
+    matches: missing.matches,
+    learnUrl: "https://example.com/invented",
+  });
+  assert.equal(missingLabel.verification, "missing");
+  assert.equal(missingLabel.link, null);
+  assert.equal(missingLabel.summary.includes("example.com"), false);
+  assert.match(missingLabel.summary, /No installed card was identified/);
+
+  const bad = describeReferenceSource({
+    status: "exact",
+    match: { deckId: "72", cardId: "7", deckName: "Glass Test", cardName: "Dawn" },
+    learnUrl: "javascript:alert(1)",
+  });
+  assert.equal(bad.link, null);
+  assert.equal(bad.verification, "unverified");
+  assert.equal(bad.summary.includes("javascript"), false);
+
+  const unmatched = describeReferenceSource({
+    status: "unmatched",
+    match: { deckId: "72", cardId: "7", deckName: "Glass Test", cardName: "Dawn" },
+    learnUrl: "https://example.com/gone",
+  });
+  assert.equal(unmatched.verification, "missing");
+  assert.equal(unmatched.link, null);
+  assert.match(unmatched.summary, /not available in this library/);
+  assert.match(unmatched.summary, /Not chosen by title/);
+  assert.equal(unmatched.summary.includes("example.com"), false);
+
+  const contradicted = describeReferenceSource({
+    status: "exact",
+    match: glass.matches[0],
+    matches: ambiguous.matches,
+    learnUrl: "https://www.learntarot.com/maj00.htm",
+  });
+  assert.equal(contradicted.verification, "ambiguous");
+  assert.equal(contradicted.link, null);
+  assert.equal(contradicted.deckId, null);
+
+  const ui = readFileSync(new URL("../../components/solace-reference.tsx", import.meta.url), "utf8");
+  assert.equal(ui.includes("describeReferenceSource"), true);
+  assert.equal(ui.includes("String(card.id) === offer?.cardId") || ui.includes("String(card.id) === offer.cardId"), true);
+  assert.equal(/find\(\(card\) => card\.name/.test(ui), false);
+  assert.equal(/find\(\(item\) => item\.name/.test(ui), false);
+
+  assert.equal(JSON.stringify(spread), beforeSpread);
+  assert.equal(JSON.stringify(user), beforeUser);
+  assert.equal(JSON.stringify(library), JSON.stringify(LIBRARY));
+  assert.equal(fingerprint(order), beforePrint);
 });

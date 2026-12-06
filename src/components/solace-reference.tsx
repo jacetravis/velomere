@@ -15,7 +15,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { listCards } from "@/lib/cards/server";
 import { useJournal } from "@/lib/journal/store";
 import { referenceCardsEnabled, resonanceLookupEnabled } from "@/lib/solace/capabilities";
-import type { PublicJournalSource } from "@/lib/solace/reference-card";
+import { describeReferenceSource, type PublicJournalSource } from "@/lib/solace/reference-card";
 import {
   bindReferenceAccount,
   bindReferenceConversation,
@@ -153,7 +153,7 @@ export function SolaceReferenceLayer() {
                 type="button"
                 className="block w-full overflow-hidden rounded-md shadow-card"
                 style={{ opacity: 0.68 }}
-                aria-label={`Solace reference, ${shown.cardName}, ${shown.deckName}. Not drawn. Open the card.`}
+                aria-label={`Solace reference, ${shown.cardName}, deck ${shown.deckId} ${shown.deckName}, card ${shown.cardId}. Not drawn. Open the card.`}
                 onClick={open}
               >
                 <span className="relative block aspect-[2/3] overflow-hidden bg-[#f7f3ea]">
@@ -180,6 +180,7 @@ export function SolaceReferenceLayer() {
               <p className="text-[10px] leading-tight text-fg">Solace reference</p>
               <p className="text-[10px] leading-tight text-fg">{shown.cardName}</p>
               <p className="text-[10px] leading-tight text-subtle">{shown.deckName}</p>
+              <p className="text-[10px] leading-tight text-subtle">Deck {shown.deckId} · Card {shown.cardId}</p>
             </div>
             <p className="sr-only">Not drawn. This card is not on the table.</p>
           </div>
@@ -234,13 +235,39 @@ function ReferenceDetail({
   const dreams = useJournal((state) => state.dreams);
   const rituals = useJournal((state) => state.rituals);
   const conversations = useJournal((state) => state.conversations);
+  const cited = offer
+    ? card
+      ? describeReferenceSource({
+          status: "exact",
+          match: {
+            deckId: offer.deckId,
+            cardId: offer.cardId,
+            deckName: offer.deckName,
+            cardName: card.name || offer.cardName,
+          },
+          learnUrl: card.learnUrl,
+        })
+      : pending
+        ? null
+        : describeReferenceSource({
+            status: "unmatched",
+            match: {
+              deckId: offer.deckId,
+              cardId: offer.cardId,
+              deckName: offer.deckName,
+              cardName: offer.cardName,
+            },
+          })
+    : null;
   return (
     <Dialog open={offer !== null} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{card?.name || offer?.cardName}</DialogTitle>
           <DialogDescription>
-            {offer?.deckName ? `${offer.deckName}. ` : ""}Solace reference. Not drawn, and not a position in this reading.
+            {offer?.deckName ? `${offer.deckName}. ` : ""}
+            {offer ? `Deck ${offer.deckId}, card ${offer.cardId}. ` : ""}
+            Solace reference. Not drawn, and not a position in this reading.
           </DialogDescription>
         </DialogHeader>
         {card ? (
@@ -265,12 +292,21 @@ function ReferenceDetail({
             <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={card.reversed} />
           </div>
         ) : null}
-        {card?.learnUrl ? <ExternalLink href={card.learnUrl} className="text-sm">More about this card</ExternalLink> : null}
         <div>
           <p className="text-xs tracking-[0.16em] text-subtle uppercase">From your library</p>
           <ul className="mt-2 grid gap-2 text-sm">
             <li>
-              {offer?.cardName} · {offer?.deckName} · {offer?.grounding === "located-after" ? "Located in your deck after this reply" : "Installed card text supplied for this reply"}
+              {cited ? (
+                <>
+                  <p>{cited.summary}</p>
+                  {cited.link ? <ExternalLink href={cited.link} className="mt-1 text-sm">Recorded link</ExternalLink> : null}
+                </>
+              ) : (
+                <p>Checking deck {offer?.deckId}, card {offer?.cardId}.</p>
+              )}
+              <p className="text-subtle">
+                {offer?.grounding === "located-after" ? "Located in your deck after this reply. Not drawn." : "Installed card text supplied for this reply. Not drawn."}
+              </p>
             </li>
             {offer?.sources.filter((source): source is PublicJournalSource => source.kind === "journal").map((source) => {
               const live = liveJournal(source, { readings, dreams, rituals, conversations });

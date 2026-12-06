@@ -1,3 +1,5 @@
+import { cleanLearnUrl } from "@/lib/links";
+
 /** Read-only reference selection. Model metadata is untrusted. Nothing here draws a card or mutates a deck. */
 
 export type OwnedCard = {
@@ -112,30 +114,176 @@ function cardMatches(name: string, hint: string) {
   return head === right;
 }
 
+export type QualifiedMatch = {
+  deckId: string;
+  cardId: string;
+  deckName: string;
+  cardName: string;
+};
+
+export type ReferenceSourceLabel = {
+  status: "exact" | "ambiguous" | "none" | "unmatched";
+  verification: "recorded-link" | "unverified" | "ambiguous" | "missing";
+  deckId: string | null;
+  cardId: string | null;
+  deckName: string;
+  cardName: string;
+  link: string | null;
+  edition: null;
+  page: null;
+  matches: QualifiedMatch[];
+  summary: string;
+};
+
+function asMatch(card: OwnedCard): QualifiedMatch {
+  return {
+    deckId: card.deckId,
+    cardId: card.cardId,
+    deckName: clip(card.deckName, 80),
+    cardName: clip(card.name, 120),
+  };
+}
+
 export function resolveQualified(
   cards: OwnedCard[],
   accountId: string,
   query: { deckHint?: string | null; cardHint?: string | null },
-): { status: "exact" | "ambiguous" | "none"; card: OwnedCard | null } {
+): { status: "exact" | "ambiguous" | "none"; card: OwnedCard | null; matches: QualifiedMatch[] } {
   const owned = cards.filter((card) => !card.ownerId || card.ownerId === accountId);
   const deckHint = query.deckHint?.trim() || "";
   const cardHint = query.cardHint?.trim() || "";
-  if (!cardHint) return { status: "none", card: null };
+  if (!cardHint) return { status: "none", card: null, matches: [] };
   let pool = owned;
   if (deckHint) {
     const decks = new Map<string, string>();
     for (const card of owned) {
       if (deckMatches(card.deckName, deckHint)) decks.set(card.deckId, card.deckName);
     }
-    if (decks.size === 0) return { status: "none", card: null };
-    if (decks.size > 1) return { status: "ambiguous", card: null };
+    if (decks.size === 0) return { status: "none", card: null, matches: [] };
+    if (decks.size > 1) {
+      const titled = owned.filter((card) => decks.has(card.deckId) && cardMatches(card.name, cardHint));
+      return { status: "ambiguous", card: null, matches: titled.map(asMatch) };
+    }
     const deckId = [...decks.keys()][0];
     pool = owned.filter((card) => card.deckId === deckId);
   }
   const hits = pool.filter((card) => cardMatches(card.name, cardHint));
-  if (hits.length === 1) return { status: "exact", card: hits[0] };
-  if (hits.length > 1) return { status: "ambiguous", card: null };
-  return { status: "none", card: null };
+  if (hits.length === 1) return { status: "exact", card: hits[0], matches: [asMatch(hits[0])] };
+  if (hits.length > 1) return { status: "ambiguous", card: null, matches: hits.map(asMatch) };
+  return { status: "none", card: null, matches: [] };
+}
+
+const ABSENT = "Edition is not recorded. Page is not recorded. No source link is recorded.";
+
+function validIdentity(match: QualifiedMatch) {
+  return /^\d+$/.test(match.deckId) && /^\d+$/.test(match.cardId);
+}
+
+function copyMatch(match: QualifiedMatch): QualifiedMatch {
+  return {
+    deckId: match.deckId,
+    cardId: match.cardId,
+    deckName: clip(match.deckName, 80),
+    cardName: clip(match.cardName, 120),
+  };
+}
+
+function uniqueMatches(items: readonly QualifiedMatch[]) {
+  const seen = new Set<string>();
+  const out: QualifiedMatch[] = [];
+  for (const item of items) {
+    if (!validIdentity(item)) continue;
+    const key = `${item.deckId}:${item.cardId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(copyMatch(item));
+    if (out.length === 8) break;
+  }
+  return out;
+}
+
+function named(match: QualifiedMatch) {
+  const deck = match.deckName ? `, ${match.deckName}` : "";
+  const card = match.cardName ? `, ${match.cardName}` : "";
+  return `Deck ${match.deckId}${deck}, card ${match.cardId}${card}`;
+}
+
+function blankSource(
+  status: ReferenceSourceLabel["status"],
+  verification: ReferenceSourceLabel["verification"],
+  summary: string,
+  matches: QualifiedMatch[] = [],
+): ReferenceSourceLabel {
+  return {
+    status,
+    verification,
+    deckId: null,
+    cardId: null,
+    deckName: "",
+    cardName: "",
+    link: null,
+    edition: null,
+    page: null,
+    matches,
+    summary,
+  };
+}
+
+/** Read-only label. A title shared by two decks stays ambiguous. Nothing here is fetched or written. */
+export function describeReferenceSource(input: {
+  status: "exact" | "ambiguous" | "none" | "unmatched";
+  match?: QualifiedMatch | null;
+  matches?: readonly QualifiedMatch[];
+  learnUrl?: string | null;
+}): ReferenceSourceLabel {
+  const listed = uniqueMatches(input.matches ?? []);
+  const chosen = input.match && validIdentity(input.match) ? copyMatch(input.match) : null;
+  const pool = uniqueMatches(chosen ? [chosen, ...listed] : listed);
+  const contradicted = Boolean(chosen && pool.some((item) => item.deckId !== chosen.deckId || item.cardId !== chosen.cardId));
+  if (input.status === "ambiguous" || contradicted || (input.status === "exact" && !chosen && pool.length > 1)) {
+    const shown = pool.length ? pool : listed;
+    const extra = (input.matches?.length ?? 0) > shown.length ? " Further matches were not listed and were not chosen." : "";
+    const body = shown.length > 1
+      ? `More than one installed card matches this title. None was chosen. ${shown.map(named).join(". ")}.${extra}`
+      : shown.length === 1
+        ? `The deck was not distinct, so no card was chosen. ${named(shown[0])}.${extra}`
+        : "More than one deck matches. No card was chosen.";
+    return blankSource("ambiguous", "ambiguous", `${body} ${ABSENT}`, shown);
+  }
+  const exact = input.status === "exact" ? chosen ?? (pool.length === 1 ? pool[0] : null) : null;
+  if (exact && input.status === "exact") {
+    const link = cleanLearnUrl(typeof input.learnUrl === "string" ? input.learnUrl : "");
+    const recorded = link ? "A stored link is recorded." : "No source link is recorded. Unverified.";
+    return {
+      status: "exact",
+      verification: link ? "recorded-link" : "unverified",
+      deckId: exact.deckId,
+      cardId: exact.cardId,
+      deckName: exact.deckName,
+      cardName: exact.cardName,
+      link,
+      edition: null,
+      page: null,
+      matches: [exact],
+      summary: `${named(exact)}. Edition is not recorded. Page is not recorded. ${recorded}`,
+    };
+  }
+  if (input.status === "unmatched" && chosen) {
+    return {
+      status: "unmatched",
+      verification: "missing",
+      deckId: chosen.deckId,
+      cardId: chosen.cardId,
+      deckName: chosen.deckName,
+      cardName: chosen.cardName,
+      link: null,
+      edition: null,
+      page: null,
+      matches: [],
+      summary: `${named(chosen)} is not available in this library. Not chosen by title. Unverified. ${ABSENT}`,
+    };
+  }
+  return blankSource("none", "missing", `No installed card was identified. Unverified. ${ABSENT}`);
 }
 
 export function selectReferenceCards(input: {
