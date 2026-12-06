@@ -24,6 +24,7 @@ import { isDeveloperEmail } from "@/lib/auth/developer";
 import { authClient, authEnabled } from "@/lib/auth/client";
 import { GUEST_LIBRARY_REJECT_MESSAGE } from "@/lib/table-restore-preview";
 import { replaceOneCustomDeck, unfinishedReplace, unusedAsides } from "@/lib/table-replace-boundary";
+import { keepLabelIds, relinkReading, restoreCardConsentKey, restoreReadingLink, type DeckLink } from "@/lib/restore-links";
 
 const KIND = "solace-archive";
 
@@ -353,6 +354,7 @@ export async function restoreArchive(data: Uint8Array) {
     for (const key of keys) if (!lockedByName.has(key)) lockedByName.set(key, deck);
   }
   const idMap = new Map<number, number>();
+  const deckLinks = new Map<number, DeckLink>();
   const looks = new Map<number, DeckLook>();
   const tablePrefs = new Map<number, NonNullable<ReturnType<typeof cleanTablePrefs>>>();
   const created: number[] = [];
@@ -420,6 +422,7 @@ export async function restoreArchive(data: Uint8Array) {
   for (const item of prepared) {
     if (item.lockedMatch != null) {
       idMap.set(item.deck.id, item.lockedMatch);
+      deckLinks.set(item.deck.id, { archiveId: item.deck.id, localId: item.lockedMatch, cardsStable: true });
       looks.set(item.lockedMatch, item.look);
       if (item.prefs) tablePrefs.set(item.lockedMatch, item.prefs);
       if (item.deck.active) activeId = item.lockedMatch;
@@ -436,6 +439,7 @@ export async function restoreArchive(data: Uint8Array) {
     );
     prior += 1;
     idMap.set(item.deck.id, replaced.createdId);
+    deckLinks.set(item.deck.id, { archiveId: item.deck.id, localId: replaced.createdId, cardsStable: false });
     looks.set(replaced.createdId, item.look);
     if (item.prefs) tablePrefs.set(replaced.createdId, item.prefs);
     created.push(replaced.createdId);
@@ -464,13 +468,14 @@ export async function restoreArchive(data: Uint8Array) {
   for (const [id, look] of looks) deckLooks[String(id)] = look;
   for (const [id, prefs] of tablePrefs) deckTablePrefs[String(id)] = prefs;
   const activeLook = activeId != null ? deckLooks[String(activeId)] : undefined;
+  const labels = Array.isArray(library.labels)
+    ? library.labels.map(labelFromBackup).filter((item): item is NonNullable<ReturnType<typeof labelFromBackup>> => item != null)
+    : [];
+  const knownLabels = new Set(labels.map((label) => label.id));
   const readings = (Array.isArray(library.readings) ? library.readings : [])
     .map(readingFromBackup)
     .filter((item): item is Reading => item != null)
-    .map((reading) => {
-      const nextId = reading.deckId != null ? idMap.get(reading.deckId) : undefined;
-      return nextId != null ? { ...reading, deckId: nextId } : reading;
-    });
+    .map((reading) => relinkReading(reading, deckLinks, knownLabels));
   const readingHand = library.readingHand ?? library.hand;
   if (readingHand === "left" || readingHand === "right") setReadingHand(readingHand);
   if (library.velomereHand === "left" || library.velomereHand === "right") setVelomereHand(library.velomereHand);
@@ -492,19 +497,29 @@ export async function restoreArchive(data: Uint8Array) {
   }
   useJournal.setState({
     readings,
-    dreams: Array.isArray(library.dreams) ? library.dreams.map(dreamFromBackup).filter((item): item is Dream => item != null) : [],
-    rituals: Array.isArray(library.rituals) ? library.rituals.map(ritualFromBackup).filter((item): item is Ritual => item != null) : [],
+    dreams: Array.isArray(library.dreams)
+      ? library.dreams
+          .map(dreamFromBackup)
+          .filter((item): item is Dream => item != null)
+          .map((dream) => ({ ...dream, labelIds: keepLabelIds(dream.labelIds, knownLabels) }))
+      : [],
+    rituals: Array.isArray(library.rituals)
+      ? library.rituals
+          .map(ritualFromBackup)
+          .filter((item): item is Ritual => item != null)
+          .map((ritual) => ({ ...ritual, labelIds: keepLabelIds(ritual.labelIds, knownLabels) }))
+      : [],
     conversations: Array.isArray(library.conversations)
       ? library.conversations
           .map(conversationFromBackup)
           .filter((item): item is Conversation => item != null)
-          .map((conversation) => remapConversationDeck(conversation, idMap))
+          .map((conversation) => remapConversationDeck(conversation, deckLinks))
       : [],
-    labels: Array.isArray(library.labels) ? library.labels.map(labelFromBackup).filter((item): item is NonNullable<ReturnType<typeof labelFromBackup>> => item != null) : [],
+    labels,
     customSuits: Array.isArray(library.customSuits) ? library.customSuits : [],
     suitOrders: remapSuitOrders(library.suitOrders, idMap),
     deckConsents: remapKeyedConsents(library.deckConsents, idMap),
-    cardConsents: remapCardConsents(library.cardConsents, idMap),
+    cardConsents: remapCardConsents(library.cardConsents, deckLinks),
     shuffleLocked: library.shuffleLocked !== false,
     includeReversals: library.includeReversals === true,
     deckLooks,
@@ -540,12 +555,12 @@ function remappedDeckOrder(value: unknown, idMap: Map<number, number>, current: 
   return next;
 }
 
-function remapConversationDeck(conversation: Conversation, idMap: Map<number, number>): Conversation {
+function remapConversationDeck(conversation: Conversation, links: ReadonlyMap<number, DeckLink>): Conversation {
   const origin = conversation.origin;
-  if (!origin || origin.kind !== "card" || origin.deckId == null) return conversation;
-  const nextId = idMap.get(origin.deckId);
-  if (nextId == null) return conversation;
-  return { ...conversation, origin: { ...origin, deckId: nextId } };
+  if (!origin || origin.kind !== "card") return conversation;
+  const next = restoreReadingLink({ deckId: origin.deckId, cardId: origin.cardId }, links);
+  if (next.deckId === origin.deckId && next.cardId === origin.cardId) return conversation;
+  return { ...conversation, origin: { ...origin, deckId: next.deckId, cardId: next.cardId } };
 }
 
 function remapKeyedConsents(raw: unknown, idMap: Map<number, number>): Record<string, UploadConsent> {
@@ -558,15 +573,12 @@ function remapKeyedConsents(raw: unknown, idMap: Map<number, number>): Record<st
   return out;
 }
 
-function remapCardConsents(raw: unknown, idMap: Map<number, number>): Record<string, UploadConsent> {
+function remapCardConsents(raw: unknown, links: ReadonlyMap<number, DeckLink>): Record<string, UploadConsent> {
   const kept = keptConsents(raw);
   const out: Record<string, UploadConsent> = {};
   for (const [key, consent] of Object.entries(kept)) {
-    const split = key.indexOf(":");
-    if (split < 1) continue;
-    const nextId = idMap.get(Number(key.slice(0, split)));
-    if (nextId == null) continue;
-    out[`${nextId}:${key.slice(split + 1)}`] = consent;
+    const next = restoreCardConsentKey(key, links);
+    if (next) out[next] = consent;
   }
   return out;
 }
