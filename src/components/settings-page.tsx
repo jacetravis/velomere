@@ -64,6 +64,7 @@ import { Switch } from "@/components/ui/switch";
 import { buildArchive } from "@/lib/archive";
 import { TABLE_BACKUP_EXPORT_COPY } from "@/lib/export-labels";
 import { decideTableRestore, previewTableRestore, type TableRestorePreview } from "@/lib/table-restore-preview";
+import { claimTableReplace, releaseTableReplace, replaceIsStale } from "@/lib/table-replace-boundary";
 import { listDecks } from "@/lib/cards/server";
 import { JournalBackup } from "@/components/journal-backup";
 import { PresenceBench } from "@/components/solace-presence";
@@ -246,6 +247,7 @@ function LibraryBackup() {
   const [notice, setNotice] = useState<string | null>(null);
   const [preview, setPreview] = useState<Extract<TableRestorePreview, { ok: true }> | null>(null);
   const inspectGen = useRef(0);
+  const replaceLock = useRef({ held: false });
   const [accessOffer, setAccessOffer] = useState<Array<"card" | "dream" | "ritual" | "solace">>([]);
 
   const clearPreview = () => {

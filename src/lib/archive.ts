@@ -6,6 +6,7 @@ import {
   importCards,
   listCards,
   listDecks,
+  renameDeck,
   setActiveDeck,
 } from "@/lib/cards/server";
 import { libraryByName, libraryBySlug } from "@/lib/cards/library";
@@ -22,6 +23,7 @@ import { applyAccessWithoutIncrease, journalAccess } from "@/lib/solace/speech";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { authClient, authEnabled } from "@/lib/auth/client";
 import { GUEST_LIBRARY_REJECT_MESSAGE } from "@/lib/table-restore-preview";
+import { replaceOneCustomDeck, unfinishedReplace, unusedAsides } from "@/lib/table-replace-boundary";
 
 const KIND = "solace-archive";
 
@@ -358,6 +360,15 @@ export async function restoreArchive(data: Uint8Array) {
   const standardRider = lockedByName.get("rider-waite-smith") ?? lockedByName.get("rider–waite–smith");
   let activeId = current.find((deck) => deck.active)?.id ?? standardRider?.id ?? null;
 
+  const prepared: {
+    deck: DeckIndex;
+    look: DeckLook;
+    prefs: ReturnType<typeof cleanTablePrefs>;
+    lockedMatch: number | null;
+    batches: Awaited<ReturnType<typeof cardsFromArchive>>[];
+    asides: { id: number; name: string }[];
+  }[] = [];
+
   for (const deck of manifest.decks) {
     const bytes = files[deck.file] ?? findFile(files, deck.file);
     if (!bytes) continue;
@@ -373,37 +384,80 @@ export async function restoreArchive(data: Uint8Array) {
     if (deck.locked) {
       const match = lockedByName.get(deck.name.trim().toLowerCase());
       if (!match) continue;
-      idMap.set(deck.id, match.id);
-      looks.set(match.id, look);
-      if (prefs) tablePrefs.set(match.id, prefs);
-      if (deck.active) activeId = match.id;
+      prepared.push({ deck, look, prefs, lockedMatch: match.id, batches: [], asides: [] });
       continue;
     }
     const wanted = deck.name.trim().toLowerCase();
+    const asides: { id: number; name: string }[] = [];
     for (const existing of current) {
-      if (existing.locked || created.includes(existing.id) || removed.has(existing.id)) continue;
+      if (existing.locked) continue;
       if (existing.name.trim().toLowerCase() !== wanted) continue;
-      await deleteDeck({ data: { id: existing.id } });
-      removed.add(existing.id);
+      asides.push({ id: existing.id, name: existing.name });
     }
-    const made = await createDeck({ data: { name: deck.name.slice(0, 60) || "Deck", sourceId: null } });
     const inputs = await cardsFromArchive(archive.cards);
+    const batches: Awaited<ReturnType<typeof cardsFromArchive>>[] = [];
     for (let index = 0; index < inputs.length; index += 8) {
       const batch = inputs.slice(index, index + 8);
-      if (batch.length === 0) continue;
-      await importCards({ data: { deckId: made.id, cards: batch } });
+      if (batch.length > 0) batches.push(batch);
     }
-    idMap.set(deck.id, made.id);
-    looks.set(made.id, look);
-    if (prefs) tablePrefs.set(made.id, prefs);
-    created.push(made.id);
-    if (deck.active) activeId = made.id;
+    prepared.push({ deck, look, prefs, lockedMatch: null, batches, asides });
+  }
+
+  const deckOps = {
+    rename: async (id: number, name: string) => {
+      await renameDeck({ data: { id, name } });
+    },
+    create: async (name: string) => createDeck({ data: { name, sourceId: null } }),
+    importBatch: async (deckId: number, cards: Awaited<ReturnType<typeof cardsFromArchive>>) => {
+      await importCards({ data: { deckId, cards } });
+    },
+    deleteDeck: async (id: number) => {
+      await deleteDeck({ data: { id } });
+    },
+  };
+
+  let prior = 0;
+  for (const item of prepared) {
+    if (item.lockedMatch != null) {
+      idMap.set(item.deck.id, item.lockedMatch);
+      looks.set(item.lockedMatch, item.look);
+      if (item.prefs) tablePrefs.set(item.lockedMatch, item.prefs);
+      if (item.deck.active) activeId = item.lockedMatch;
+      continue;
+    }
+    const replaced = await replaceOneCustomDeck(
+      {
+        name: item.deck.name.slice(0, 60) || "Deck",
+        batches: item.batches,
+        asides: unusedAsides(item.asides, [...removed]),
+        priorCommitted: prior,
+      },
+      deckOps,
+    );
+    prior += 1;
+    idMap.set(item.deck.id, replaced.createdId);
+    looks.set(replaced.createdId, item.look);
+    if (item.prefs) tablePrefs.set(replaced.createdId, item.prefs);
+    created.push(replaced.createdId);
+    for (const id of replaced.removedIds) removed.add(id);
+    if (item.deck.active) activeId = replaced.createdId;
   }
 
   for (const deck of current) {
-    if (!deck.locked && !created.includes(deck.id) && !removed.has(deck.id)) await deleteDeck({ data: { id: deck.id } });
+    if (deck.locked || created.includes(deck.id) || removed.has(deck.id)) continue;
+    try {
+      await deleteDeck({ data: { id: deck.id } });
+    } catch (error) {
+      throw unfinishedReplace(prior, error instanceof Error ? error.message : "A custom deck that was not in the file could not be removed.");
+    }
   }
-  if (activeId) await setActiveDeck({ data: { id: activeId } });
+  if (activeId) {
+    try {
+      await setActiveDeck({ data: { id: activeId } });
+    } catch (error) {
+      throw unfinishedReplace(prior, error instanceof Error ? error.message : "The active deck was not switched.");
+    }
+  }
 
   const deckLooks: Record<string, DeckLook> = {};
   const deckTablePrefs: Record<string, NonNullable<ReturnType<typeof cleanTablePrefs>>> = {};
