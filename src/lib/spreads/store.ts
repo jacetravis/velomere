@@ -1,6 +1,8 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { deleteCustomSpread, noteSpreadUndo, undoCustomSpread } from "@/lib/spread-undo";
+import { confirmSavedSpread, nextCustomSpread, readDeviceSpreadRaw, SPREAD_STORAGE_KEY } from "@/lib/spread-save";
+import { rememberWriteError } from "@/lib/storage-notice";
 import seeds from "@/data/standard-spreads.json";
 import {
   drawNext,
@@ -56,6 +58,28 @@ export function factorySpreads(): SpreadDefinition[] {
 
 const FACTORY = new Map(factorySpreads().map((spread) => [spread.id, spread]));
 
+let holdSpreadWrites = false;
+
+function deviceSpreadStorage(): StateStorage {
+  if (typeof window === "undefined") throw new Error("Browser storage is not available.");
+  const storage = () => {
+    const current = window.localStorage;
+    if (!current) throw new Error("Browser storage is not available.");
+    return current;
+  };
+  return {
+    getItem: (name) => storage().getItem(name),
+    setItem: (name, value) => {
+      if (holdSpreadWrites) return;
+      storage().setItem(name, value);
+    },
+    removeItem: (name) => {
+      if (holdSpreadWrites) return;
+      storage().removeItem(name);
+    },
+  };
+}
+
 type SpreadState = {
   overlays: Record<string, SpreadDefinition>;
   custom: SpreadDefinition[];
@@ -66,6 +90,7 @@ type SpreadState = {
   session: Session | null;
   setActive: (id: string) => void;
   saveSpread: (spread: SpreadDefinition) => void;
+  saveCustom: (spread: SpreadDefinition) => { status: "saved"; spread: SpreadDefinition } | { status: "failed"; error: unknown };
   duplicate: (id: string) => string;
   resetStandard: (id: string) => void;
   removeCustom: (id: string) => string | false;
@@ -127,6 +152,42 @@ export const useSpreads = create<SpreadState>()(
           return;
         }
         set({ overlays: { ...get().overlays, [spread.id]: { ...next, categoryId: "standard", factoryTemplateId: spread.id } } });
+      },
+      saveCustom: (spread) => {
+        if (spread.categoryId !== "my-spreads") {
+          return { status: "failed", error: new Error("This save is only for a custom spread.") };
+        }
+        const current = get();
+        const before = { custom: current.custom, customOrder: current.customOrder };
+        const next = nextCustomSpread(current, spread);
+        const rollback = () => {
+          holdSpreadWrites = true;
+          try {
+            set(before);
+          } finally {
+            holdSpreadWrites = false;
+          }
+        };
+        try {
+          set({ custom: next.custom, customOrder: next.customOrder });
+        } catch (error) {
+          rollback();
+          rememberWriteError(error, "unknown");
+          return { status: "failed", error };
+        }
+        const read = readDeviceSpreadRaw(SPREAD_STORAGE_KEY);
+        if (!read.ok) {
+          rollback();
+          rememberWriteError(read.error, "unknown");
+          return { status: "failed", error: read.error };
+        }
+        const confirmed = confirmSavedSpread(read.raw, next.spread);
+        if (!confirmed.ok) {
+          rollback();
+          rememberWriteError(confirmed.error, "unknown");
+          return { status: "failed", error: confirmed.error };
+        }
+        return { status: "saved", spread: next.spread };
       },
       duplicate: (id) => {
         const source = get().effective(id);
@@ -259,6 +320,7 @@ export const useSpreads = create<SpreadState>()(
     }),
     {
       name: "solace-spreads",
+      storage: createJSONStorage(deviceSpreadStorage),
       partialize: (state) => ({
         overlays: state.overlays,
         custom: state.custom,

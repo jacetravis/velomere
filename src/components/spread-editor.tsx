@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { renumber, useSpreads } from "@/lib/spreads/store";
+import { readWriteFailure } from "@/lib/storage-notice";
 import { fittedCardWidth } from "@/lib/spreads/fit";
 import type { QuarterTurn, SpreadDefinition, SpreadPosition } from "@/lib/spreads/engine";
 
@@ -93,10 +94,35 @@ export function SpreadEditor({ spreadId }: { spreadId: string }) {
             setDraft(next);
           }}>Redo</Button>
           <SaveButton dirty={dirty} onClick={() => {
-            const positions = renumber(draft.positions);
-            saveSpread({ ...draft, positions });
-            setDirty(false);
-            dirtyRef.current = false;
+            if (saveLock.current) return;
+            saveLock.current = true;
+            try {
+              const positions = renumber(draft.positions);
+              const body = { ...draft, positions };
+              if (body.categoryId !== "my-spreads") {
+                saveSpread(body);
+                setDirty(false);
+                dirtyRef.current = false;
+                return;
+              }
+              let result: { status: "saved"; spread: SpreadDefinition } | { status: "failed"; error: unknown };
+              try {
+                result = useSpreads.getState().saveCustom(body);
+              } catch (error) {
+                setSaveNote(readWriteFailure(error) === "quota" ? "quota" : "failed");
+                return;
+              }
+              if (result.status !== "saved") {
+                setSaveNote(readWriteFailure(result.error) === "quota" ? "quota" : "failed");
+                return;
+              }
+              setDraft(structuredClone(result.spread));
+              setDirty(false);
+              dirtyRef.current = false;
+              setSaveNote("saved");
+            } finally {
+              saveLock.current = false;
+            }
           }}>Save</SaveButton>
         </div>
       </div>
