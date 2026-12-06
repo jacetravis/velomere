@@ -32,9 +32,12 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
     try {
       if (kind === "custom-spread") {
         const token = removeCustom(spread.id);
+        if (!token) {
+          toast("That spread was not removed. It is still here.");
+          return;
+        }
         void navigate({ to: "/deck/spreads" });
-        if (token) {
-          bindSpreadUndoToast(
+        bindSpreadUndoToast(
             token,
             (current) => toast("Custom spread removed.", {
               action: {
@@ -45,8 +48,7 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
               },
             }),
             (id) => toast.dismiss(id),
-          );
-        }
+        );
       } else if (kind === "spread-overlay") {
         resetStandard(spread.id);
         setConfirm(null);

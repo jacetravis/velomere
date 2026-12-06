@@ -60,6 +60,9 @@ test("a stale draft revision does not win, and a different readback is not a sav
   assert.equal(next.spread.name, "Beta");
   const raw = JSON.stringify({ state: { custom: [next.spread] }, version: 0 });
   assert.equal(confirmSavedSpread(raw, next.spread).ok, true);
+  const moved = { ...next.spread, positions: [{ ...next.spread.positions[0], x: 0.66, angleNotes: { ...next.spread.positions[0].angleNotes, "0": "A different note" } }] };
+  assert.equal(confirmSavedSpread(JSON.stringify({ state: { custom: [moved] }, version: 0 }), next.spread).ok, false);
+  assert.equal(confirmSavedSpread(JSON.stringify({ state: { custom: [next.spread] }, version: 0 }), moved).ok, false);
   const newer = JSON.stringify({ state: { custom: [{ ...next.spread, name: "Newer", revision: 9 }] }, version: 0 });
   assert.equal(confirmSavedSpread(newer, next.spread).ok, false);
   assert.equal(confirmSavedSpread("{", next.spread).ok, false);

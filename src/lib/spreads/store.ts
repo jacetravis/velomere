@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
-import { deleteCustomSpread, noteSpreadUndo, undoCustomSpread } from "@/lib/spread-undo";
+import { deleteCustomSpread, noteSpreadUndo, notedSpreadUndo, undoCustomSpread } from "@/lib/spread-undo";
 import { confirmSavedSpread, nextCustomSpread, readDeviceSpreadRaw, SPREAD_STORAGE_KEY } from "@/lib/spread-save";
 import { rememberWriteError } from "@/lib/storage-notice";
 import seeds from "@/data/standard-spreads.json";
@@ -59,6 +59,7 @@ export function factorySpreads(): SpreadDefinition[] {
 const FACTORY = new Map(factorySpreads().map((spread) => [spread.id, spread]));
 
 let holdSpreadWrites = false;
+let lastSpreadPersistError: unknown = null;
 
 function deviceSpreadStorage(): StateStorage {
   if (typeof window === "undefined") throw new Error("Browser storage is not available.");
@@ -68,16 +69,44 @@ function deviceSpreadStorage(): StateStorage {
     return current;
   };
   return {
-    getItem: (name) => storage().getItem(name),
+    getItem: (name) => {
+      try {
+        return storage().getItem(name);
+      } catch (error) {
+        rememberWriteError(error, "unknown");
+        return null;
+      }
+    },
     setItem: (name, value) => {
       if (holdSpreadWrites) return;
-      storage().setItem(name, value);
+      try {
+        storage().setItem(name, value);
+        lastSpreadPersistError = null;
+      } catch (error) {
+        lastSpreadPersistError = error;
+        rememberWriteError(error, "unknown");
+      }
     },
     removeItem: (name) => {
       if (holdSpreadWrites) return;
-      storage().removeItem(name);
+      try {
+        storage().removeItem(name);
+      } catch (error) {
+        lastSpreadPersistError = error;
+        rememberWriteError(error, "unknown");
+      }
     },
   };
+}
+
+function beginSpreadWrite() {
+  lastSpreadPersistError = null;
+}
+
+function takeSpreadWriteError() {
+  const error = lastSpreadPersistError;
+  lastSpreadPersistError = null;
+  return error;
 }
 
 type SpreadState = {
@@ -168,12 +197,12 @@ export const useSpreads = create<SpreadState>()(
             holdSpreadWrites = false;
           }
         };
-        try {
-          set({ custom: next.custom, customOrder: next.customOrder });
-        } catch (error) {
+        beginSpreadWrite();
+        set({ custom: next.custom, customOrder: next.customOrder });
+        const writeError = takeSpreadWriteError();
+        if (writeError) {
           rollback();
-          rememberWriteError(error, "unknown");
-          return { status: "failed", error };
+          return { status: "failed", error: writeError };
         }
         const read = readDeviceSpreadRaw(SPREAD_STORAGE_KEY);
         if (!read.ok) {
@@ -222,16 +251,32 @@ export const useSpreads = create<SpreadState>()(
           file.defaultActiveSpreadId,
         );
         if (!result.undo) return false;
-        noteSpreadUndo(result.undo);
+        const before = {
+          custom: current.custom,
+          customOrder: current.customOrder,
+          activeSpreadId: current.activeSpreadId,
+        };
+        beginSpreadWrite();
         set({
           custom: result.shelf.custom,
           customOrder: result.shelf.customOrder,
           activeSpreadId: result.shelf.activeSpreadId,
         });
+        if (takeSpreadWriteError()) {
+          holdSpreadWrites = true;
+          try {
+            set(before);
+          } finally {
+            holdSpreadWrites = false;
+          }
+          return false;
+        }
+        noteSpreadUndo(result.undo);
         return result.undo.token;
       },
       undoRemovedCustom: (token) => {
         const current = get();
+        const pending = notedSpreadUndo();
         const result = undoCustomSpread({
           custom: current.custom,
           customOrder: current.customOrder,
@@ -239,11 +284,27 @@ export const useSpreads = create<SpreadState>()(
           session: current.session,
         }, token);
         if (!result.restored) return false;
+        const before = {
+          custom: current.custom,
+          customOrder: current.customOrder,
+          activeSpreadId: current.activeSpreadId,
+        };
+        beginSpreadWrite();
         set({
           custom: result.shelf.custom,
           customOrder: result.shelf.customOrder,
           activeSpreadId: result.shelf.activeSpreadId,
         });
+        if (takeSpreadWriteError()) {
+          holdSpreadWrites = true;
+          try {
+            set(before);
+          } finally {
+            holdSpreadWrites = false;
+          }
+          if (pending && pending.token === token) noteSpreadUndo(pending);
+          return false;
+        }
         return true;
       },
       setOrders: (orders) => set(orders),

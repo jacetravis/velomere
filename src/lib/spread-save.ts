@@ -33,12 +33,18 @@ export function confirmSavedSpread(raw: string | null, expected: SpreadDefinitio
     const custom = parsed?.state?.custom;
     if (!Array.isArray(custom)) return { ok: false, error: readbackError() };
     const found = custom.find((item) => !!item && typeof item === "object" && (item as { id?: unknown }).id === expected.id) as Partial<SpreadDefinition> | undefined;
-    if (!found || found.name !== expected.name || found.revision !== expected.revision || found.description !== expected.description) {
+    if (!found || found.name !== expected.name || found.revision !== expected.revision || found.description !== expected.description || found.openingQuestion !== expected.openingQuestion) {
       return { ok: false, error: readbackError() };
     }
     if (!Array.isArray(found.positions) || found.positions.length !== expected.positions.length) return { ok: false, error: readbackError() };
     for (let index = 0; index < expected.positions.length; index += 1) {
-      if (found.positions[index]?.id !== expected.positions[index]?.id) return { ok: false, error: readbackError() };
+      const actual = found.positions[index];
+      const wanted = expected.positions[index];
+      const notes = ["0", "90", "180", "270"] as const;
+      const sameNotes = notes.every((turn) => (actual?.angleNotes?.[turn] ?? "") === (wanted?.angleNotes?.[turn] ?? ""));
+      if (!actual || actual.id !== wanted.id || actual.name !== wanted.name || actual.x !== wanted.x || actual.y !== wanted.y || actual.rotationDeg !== wanted.rotationDeg || actual.question !== wanted.question || actual.meaningApplication !== wanted.meaningApplication || !sameNotes) {
+        return { ok: false, error: readbackError() };
+      }
     }
     return { ok: true };
   } catch (error) {
