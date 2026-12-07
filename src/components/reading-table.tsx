@@ -31,6 +31,7 @@ import { project } from "@/lib/spreads/engine";
 import { ZoneCue } from "@/components/zone-cue";
 import { PhysicalShuffleMotion, type PicturedScene } from "@/components/physical-shuffle-motion";
 import { zoneCue } from "@/lib/physical-deck/zone-cues";
+import { operationSequence } from "@/lib/physical-deck/operation-sequence";
 import {
   applyAcceptSlip,
   applyCut,
@@ -453,6 +454,7 @@ export function ReadingTable() {
   const [panel, setPanel] = useState<"meaning" | "journal" | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [movesOpen, setMovesOpen] = useState(false);
   const [deckScale, setDeckScale] = useState(100);
   const [savePrefsOpen, setSavePrefsOpen] = useState(false);
   const [saveGlobal, setSaveGlobal] = useState(false);
@@ -2584,6 +2586,29 @@ export function ReadingTable() {
               >
                 Save
               </Button>
+            </div>
+          ) : null}
+        </section>
+
+        <section className="mt-3 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-surface">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+            aria-expanded={movesOpen}
+            aria-controls="deck-moves"
+            onClick={() => setMovesOpen((open) => !open)}
+          >
+            <span>
+              <span className="block text-sm">How the deck moves</span>
+              <span className="block text-xs text-subtle">Shuffle, cut, and draw. Open to read those steps.</span>
+            </span>
+            <ChevronDown className={cn("size-4 text-muted transition-transform", movesOpen && "rotate-180")} />
+          </button>
+          {movesOpen ? (
+            <div id="deck-moves" className="grid gap-3 border-t border-border px-4 py-4">
+              {operationSequence(spreadSize).map((note) => (
+                <p key={note} className="text-sm leading-relaxed text-muted">{note}</p>
+              ))}
             </div>
           ) : null}
         </section>
