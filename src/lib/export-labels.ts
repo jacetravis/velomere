@@ -2,7 +2,7 @@ import { JOURNAL_BACKUP_LABELS, type JournalToggleKey } from "@/lib/backup/prefs
 
 /** Shown before the signed-in Reading Table zip is downloaded. Not a new format. */
 export const TABLE_BACKUP_EXPORT_COPY =
-  "Included: private journal entries already saved for this account (readings, dreams, rituals, and conversations), reading decks, spreads, the room theme, the cut, the overlay, and table settings. Locked standard decks are listed without their card pictures, unless this is a developer account. Left out: Encounter history, the live physical shuffle, sign-in, session credentials, and any other account. This file can be restored from Import all, and that restore replaces this table library. It is not a Velomere Archive, a journal snapshot, a settings file, or a guest library download. If it cannot be prepared, nothing already stored is changed.";
+  "Included: private journal entries already saved for this account (readings, dreams, rituals, and conversations), reading decks, spreads, the room theme, the cut, the overlay, and table settings. Locked standard decks are listed without their card pictures, unless this is a developer account. Left out: Encounter history, the live physical shuffle, sign-in, session credentials, and any other account. Import all can check this file. Replacing the table stays off until the new decks can be finished before the old ones are removed. It is not a Velomere Archive, a journal snapshot, a settings file, or a guest library download. If it cannot be prepared, nothing already stored is changed.";
 
 /** Shown before threshold-settings.zip. Journals stay out. */
 export const SETTINGS_EXPORT_COPY =

@@ -24,6 +24,8 @@ export function SpreadEditor({ spreadId }: { spreadId: string }) {
   const past = useRef<SpreadDefinition[]>([]);
   const future = useRef<SpreadDefinition[]>([]);
   const dirtyRef = useRef(false);
+  const saveLock = useRef(false);
+  const [saveNote, setSaveNote] = useState<null | "saved" | "quota" | "failed">(null);
   dirtyRef.current = dirty;
   const shouldBlockFn = useCallback(() => dirtyRef.current, []);
   const blockUnload = useCallback(() => dirtyRef.current, []);
@@ -126,6 +128,10 @@ export function SpreadEditor({ spreadId }: { spreadId: string }) {
           }}>Save</SaveButton>
         </div>
       </div>
+      {saveNote === "saved" ? <p role="status" className="mt-2 text-sm text-subtle">Saved on this device.</p> : null}
+      {saveNote === "quota" || saveNote === "failed" ? (
+        <p role="status" className="mt-2 text-sm text-subtle">Not saved. Use Save to try again.</p>
+      ) : null}
       <div className="mt-4 grid gap-3">
         <Label htmlFor="spread-name">Name</Label>
         <Input id="spread-name" value={draft.name} maxLength={80} onChange={(event) => change({ ...draft, name: event.target.value })} />

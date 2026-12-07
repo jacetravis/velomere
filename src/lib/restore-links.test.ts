@@ -109,13 +109,13 @@ test("a missing deck stays unlinked and does not borrow a same-name card", () =>
 test("confirm does not rebuild card permission from a discarded key", () => {
   const page = readFileSync(new URL("../components/settings-page.tsx", import.meta.url), "utf8");
   const start = page.indexOf("const confirmRestore");
-  const end = page.indexOf("const guest", start);
-  const body = page.slice(start, end);
+  const body = page.slice(start, start + 500);
   const discarded = { "5:18": { terms: true, rights: true, at: "2026-11-02T12:01:00.000Z" }, "5:The Moon": { terms: true, rights: true, at: "2026-11-02T12:01:00.000Z" } };
   assert.equal(body.includes("cardConsents"), false);
   assert.equal(body.includes("setCardConsent"), false);
+  assert.equal(body.includes("deckConsents"), false);
+  assert.equal(body.includes("restoreArchive"), false);
   assert.equal(body.includes("5:18"), false);
-  assert.equal(body.includes("deckConsents"), true);
   assert.equal(Object.hasOwn(discarded, "5:18"), true);
   assert.equal(body.includes(JSON.stringify(discarded)), false);
 });
@@ -126,8 +126,10 @@ test("restore does not treat a matching deck number as a card", () => {
   assert.equal(source.includes("cardsStable"), false);
   assert.equal(source.includes("cardName"), false);
   assert.equal(archive.includes("cardsStable"), false);
-  assert.equal(archive.includes("relinkReading("), true);
-  assert.equal(archive.includes("restoreCardConsentKey("), true);
+  assert.equal(archive.includes("relinkReading("), false);
+  assert.equal(archive.includes("restoreCardConsentKey("), false);
+  assert.equal(archive.includes("deleteDeck("), false);
+  assert.match(archive, /TABLE_REPLACE_DEFERRED/);
   assert.equal(source.includes("useJournal"), false);
   assert.equal(source.includes("previewKeepBoth"), false);
   assert.equal(source.includes("solace-physical"), false);

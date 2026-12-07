@@ -70,7 +70,7 @@ function stepFor(audience: StorageAudience): string {
     return "You can download a library file from Import & Export. That guest file cannot restore this table. This notice does not download it or delete anything.";
   }
   if (audience === "account") {
-    return "You can export the Reading Table backup from Import & Export. Confirming that file later replaces this library. This notice does not start the export or delete anything.";
+    return "You can export the Reading Table backup from Import & Export. Replacing the table stays off until the new decks can be finished before the old ones are removed. This notice does not start the export or delete anything.";
   }
   return "You can use Import & Export if you want a file. A guest library file cannot restore this table. This notice does not download anything or delete anything.";
 }

@@ -9,6 +9,7 @@ import {
   ritualFromBackup,
 } from "@/lib/journal/backup";
 import { isThemeId } from "@/lib/themes";
+import { isCutStyle } from "@/lib/cut-style";
 
 const GUEST_ARCHIVE_KIND = "solace-guest-library";
 export const GUEST_FULL_RESTORE_MESSAGE = "Full restore is not available for this browser. Nothing was changed.";
@@ -21,7 +22,8 @@ export const TABLE_RESTORE_NO_CHECKSUM =
 const FULL_KIND = "solace-archive";
 const MAX_BYTES = 80_000_000;
 const REJECTED_INTEGRITY = "No checksum was checked. This format does not carry one, and none was invented for this file.";
-const CONFIRM_ACTION = "Confirm is available. It replaces this table library.";
+const CONFIRM_ACTION =
+  "Full replacement stays off until the new decks can be finished before the old ones are removed. Nothing was changed.";
 const REJECT_ACTION = "Confirm is not available. Nothing was changed.";
 
 export type TableRestoreDeck = {
@@ -176,9 +178,9 @@ function roomOmissions(library: Record<string, unknown>) {
 
 function acceptedMessage(completeness: TableRestoreCompleteness) {
   if (completeness === "optional-omissions") {
-    return "Supported older solace-archive version 1. Optional room fields are missing and will be left as they are. Nothing is written until you confirm.";
+    return "Supported older solace-archive version 1. Optional room fields are missing and will be left as they are. Nothing is written by this check. Full replacement stays off.";
   }
-  return "Complete for solace-archive version 1. Manifest, library, and deck files were read. Nothing is written until you confirm.";
+  return "Complete for solace-archive version 1. Manifest, library, and deck files were read. Nothing is written by this check. Full replacement stays off.";
 }
 
 /**

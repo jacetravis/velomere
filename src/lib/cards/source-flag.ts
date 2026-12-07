@@ -1,5 +1,3 @@
-import { isSandboxGuestId } from "@/lib/auth/sandbox-guest";
-
 /** Local source-issue flags. Nothing here is fetched, exported, or written onto a card. */
 
 export const SOURCE_FLAG_REASONS = [
@@ -29,6 +27,15 @@ const PREFIX = "solace-source-flag:v1:";
 const REASONS = new Set<string>(SOURCE_FLAG_REASONS.map((item) => item.id));
 const SLOT = /^\d+:\d+:(?:upright|reversed)$/;
 const CAP = 40;
+const GUEST_SHAPED = /^guest_[0-9a-f]{32}$/;
+
+/** A signed-in account id. Guest-shaped ids are not an official account. */
+export function sourceFlagAccountId(ownerId: string | null | undefined): string | null {
+  if (typeof ownerId !== "string") return null;
+  const id = ownerId.trim();
+  if (!id || id.length > 200 || GUEST_SHAPED.test(id)) return null;
+  return id;
+}
 
 export function sourceFlagLabel(reason: SourceFlagReason) {
   return SOURCE_FLAG_REASONS.find((item) => item.id === reason)?.label ?? "Other";
@@ -42,10 +49,10 @@ function digits(value: string | number | null | undefined) {
   return trimmed;
 }
 
-/** Null unless the face is up and the guest, deck, card, and role are exact. */
+/** Null unless the face is up and the account, deck, card, and role are exact. */
 export function sourceFlagScopeKey(scope: SourceFlagScope | null | undefined): string | null {
   if (!scope || scope.face !== "up") return null;
-  if (!isSandboxGuestId(scope.ownerId)) return null;
+  if (!sourceFlagAccountId(scope.ownerId)) return null;
   const deckId = digits(scope.deckId);
   const cardId = digits(scope.cardId);
   if (!deckId || !cardId) return null;
@@ -90,9 +97,10 @@ export function readSourceFlag(
   store: FlagStore | null = browserStore(),
 ): { status: "saved"; reason: SourceFlagReason } | { status: "none" } | { status: "unavailable" } {
   const key = sourceFlagScopeKey(scope);
-  if (!key || !store || !scope?.ownerId) return { status: "unavailable" };
+  const ownerId = sourceFlagAccountId(scope?.ownerId);
+  if (!key || !store || !ownerId) return { status: "unavailable" };
   try {
-    const reason = readMap(store, scope.ownerId)[key];
+    const reason = readMap(store, ownerId)[key];
     return reason ? { status: "saved", reason } : { status: "none" };
   } catch {
     return { status: "unavailable" };
@@ -106,15 +114,16 @@ export function saveSourceFlag(
 ): { saved: true } | { saved: false } {
   const key = sourceFlagScopeKey(scope);
   const next = reasonOf(reason);
-  if (!key || !next || !store || !scope?.ownerId) return { saved: false };
+  const ownerId = sourceFlagAccountId(scope?.ownerId);
+  if (!key || !next || !store || !ownerId) return { saved: false };
   try {
-    const map = readMap(store, scope.ownerId);
+    const map = readMap(store, ownerId);
     if (!map[key] && Object.keys(map).length >= CAP) return { saved: false };
     map[key] = next;
     const body = JSON.stringify(map);
     if (body.includes("http://") || body.includes("https://")) return { saved: false };
-    store.setItem(bucket(scope.ownerId), body);
-    if (readMap(store, scope.ownerId)[key] !== next) return { saved: false };
+    store.setItem(bucket(ownerId), body);
+    if (readMap(store, ownerId)[key] !== next) return { saved: false };
     return { saved: true };
   } catch {
     return { saved: false };
@@ -126,13 +135,14 @@ export function clearSourceFlag(
   store: FlagStore | null = browserStore(),
 ): { cleared: true } | { cleared: false } {
   const key = sourceFlagScopeKey(scope);
-  if (!key || !store || !scope?.ownerId) return { cleared: false };
+  const ownerId = sourceFlagAccountId(scope?.ownerId);
+  if (!key || !store || !ownerId) return { cleared: false };
   try {
-    const map = readMap(store, scope.ownerId);
+    const map = readMap(store, ownerId);
     delete map[key];
-    if (Object.keys(map).length === 0) store.removeItem(bucket(scope.ownerId));
-    else store.setItem(bucket(scope.ownerId), JSON.stringify(map));
-    if (readMap(store, scope.ownerId)[key]) return { cleared: false };
+    if (Object.keys(map).length === 0) store.removeItem(bucket(ownerId));
+    else store.setItem(bucket(ownerId), JSON.stringify(map));
+    if (readMap(store, ownerId)[key]) return { cleared: false };
     return { cleared: true };
   } catch {
     return { cleared: false };

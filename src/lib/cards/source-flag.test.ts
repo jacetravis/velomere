@@ -15,9 +15,10 @@ import {
   type FlagStore,
 } from "./source-flag.ts";
 
-const GUEST_A = `guest_${"ab".repeat(16)}`;
-const GUEST_B = `guest_${"cd".repeat(16)}`;
-const UP = { ownerId: GUEST_A, deckId: "72", cardId: "7", role: "upright" as const, face: "up" as const };
+const ACCOUNT = "dev-user";
+const OTHER_ACCOUNT = "reader-22";
+const GUEST = `guest_${"ab".repeat(16)}`;
+const UP = { ownerId: ACCOUNT, deckId: "72", cardId: "7", role: "upright" as const, face: "up" as const };
 const REVERSED = { ...UP, role: "reversed" as const };
 const OTHER = { ...UP, cardId: "8" };
 
@@ -31,10 +32,11 @@ function memory(): FlagStore & { dump(): string } {
   };
 }
 
-test("a flag stays on one face-up guest, deck, card, and role", () => {
+test("a flag stays on one face-up account, deck, card, and role", () => {
   assert.equal(REVIEWED_SOURCE_EVIDENCE.length, 0);
   assert.equal(sourceFlagScopeKey({ ...UP, face: "down" }), null);
-  assert.equal(sourceFlagScopeKey({ ...UP, ownerId: "dev-user" }), null);
+  assert.equal(sourceFlagScopeKey({ ...UP, ownerId: GUEST }), null);
+  assert.notEqual(sourceFlagScopeKey({ ...UP, ownerId: ACCOUNT }), null);
   assert.equal(sourceFlagScopeKey({ ...UP, role: null }), null);
   assert.equal(sourceFlagScopeKey({ ...UP, deckId: "072" }) === sourceFlagScopeKey(UP), false);
   const store = memory();
@@ -42,7 +44,7 @@ test("a flag stays on one face-up guest, deck, card, and role", () => {
   assert.equal(readSourceFlag(UP, store).status, "saved");
   assert.equal(readSourceFlag(REVERSED, store).status, "none");
   assert.equal(readSourceFlag(OTHER, store).status, "none");
-  assert.equal(readSourceFlag({ ...UP, ownerId: GUEST_B }, store).status, "none");
+  assert.equal(readSourceFlag({ ...UP, ownerId: OTHER_ACCOUNT }, store).status, "none");
   assert.equal(readSourceFlag({ ...UP, face: "down" }, store).status, "unavailable");
   assert.equal(store.dump().includes("http"), false);
   assert.equal(store.dump().includes("wrong-card"), true);
@@ -71,7 +73,7 @@ test("flag storage does not touch a journal, a card, or the network", () => {
   assert.equal(source.includes("useJournal"), false);
   assert.equal(source.includes("listCards"), false);
   assert.equal(source.includes("localStorage.clear"), false);
-  assert.equal(source.includes(GUEST_A), false);
+  assert.equal(source.includes(GUEST), false);
   assert.equal(view.includes("localStorage.clear"), false);
   assert.equal(existsSync(new URL("../../../public/source-flag.html", import.meta.url)), false);
   const table = readFileSync(new URL("../../components/reading-table.tsx", import.meta.url), "utf8");
@@ -127,7 +129,7 @@ test("keyboard save and clear stay on one subject, and denied storage is not suc
     }
     assert.equal(await page.locator("[data-case=down] button").count(), 0);
     assert.match(await page.locator("[data-case=missing]").innerText(), /Not saved on this device/);
-    const stored = await page.evaluate((owner) => localStorage.getItem(`solace-source-flag:v1:${owner}`), GUEST_A);
+    const stored = await page.evaluate((owner) => localStorage.getItem(`solace-source-flag:v1:${owner}`), ACCOUNT);
     assert.match(stored ?? "", /wrong-card/);
     assert.equal((stored ?? "").includes("http"), false);
     assert.equal((stored ?? "").includes("guest_"), false);
@@ -155,14 +157,14 @@ test("keyboard save and clear stay on one subject, and denied storage is not suc
     const deniedText = await denied.locator("[data-case=up]").innerText();
     assert.match(deniedText, /Not saved on this device/);
     assert.equal(deniedText.includes("Saved on this device"), false);
-    assert.equal(await denied.evaluate((owner) => localStorage.getItem(`solace-source-flag:v1:${owner}`), GUEST_A), null);
+    assert.equal(await denied.evaluate((owner) => localStorage.getItem(`solace-source-flag:v1:${owner}`), ACCOUNT), null);
     await deniedContext.close();
     await page.locator("[data-case=up]").getByRole("button", { name: "Clear source issue" }).focus();
     await page.keyboard.press("Enter");
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector("[data-case=up] button");
     assert.equal((await page.locator("[data-case=up]").innerText()).includes("Saved on this device"), false);
-    assert.equal(await page.evaluate((owner) => localStorage.getItem(`solace-source-flag:v1:${owner}`), GUEST_A), null);
+    assert.equal(await page.evaluate((owner) => localStorage.getItem(`solace-source-flag:v1:${owner}`), ACCOUNT), null);
     assert.equal(requests.every((url) => url.startsWith("http://127.0.0.1:8096/")), true);
     assert.equal(errors.length, 0, errors.join(" | "));
   } finally {
@@ -191,8 +193,8 @@ test("the source-flag fixture is not in the production build", { timeout: 180000
       if (!/\.(html|js|mjs|css|txt|json)$/.test(file)) continue;
       const text = readFileSync(file, "utf8");
       assert.equal(text.includes("__source-flag"), false, file);
-      assert.equal(text.includes(GUEST_A), false, file);
-      assert.equal(text.includes(GUEST_B), false, file);
+      assert.equal(text.includes(GUEST), false, file);
+      assert.equal(text.includes(OTHER_ACCOUNT), false, file);
       assert.equal(text.includes("localStorage.clear"), false, file);
     }
   } finally {

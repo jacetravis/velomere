@@ -64,9 +64,9 @@ import { Switch } from "@/components/ui/switch";
 import { buildArchive } from "@/lib/archive";
 import { TABLE_BACKUP_EXPORT_COPY } from "@/lib/export-labels";
 import { decideTableRestore, previewTableRestore, type TableRestorePreview } from "@/lib/table-restore-preview";
-import { claimTableReplace, releaseTableReplace, replaceIsStale } from "@/lib/table-replace-boundary";
 import { listDecks } from "@/lib/cards/server";
 import { JournalBackup } from "@/components/journal-backup";
+import { StorageNotice } from "@/components/storage-notice";
 import { PresenceBench } from "@/components/solace-presence";
 import { AiSettings } from "@/components/setup-flow";
 import { SettingsPortability } from "@/components/settings-portability";
@@ -340,6 +340,7 @@ function LibraryBackup() {
 
   return (
     <div className="rounded-2xl bg-surface p-3">
+      <StorageNotice audience="account" />
       <h2 className="font-display text-lg">Reading Table library</h2>
       <p className="mt-2 text-sm text-subtle">{exportCopy}</p>
       <div className="mt-3 flex flex-wrap gap-2">

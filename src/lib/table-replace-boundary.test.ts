@@ -127,7 +127,7 @@ test("a second confirm and a stale preview do not start another replace", () => 
   assert.notEqual(asideDeckName("Velomere", 1).toLowerCase(), "velomere");
 });
 
-test("the boundary is wired after the confirm gate and does not enable Keep both", () => {
+test("full replacement stays unwired, and the boundary does not enable Keep both", () => {
   const source = readFileSync(new URL("./table-replace-boundary.ts", import.meta.url), "utf8");
   const archive = readFileSync(new URL("./archive.ts", import.meta.url), "utf8");
   const page = readFileSync(new URL("../components/settings-page.tsx", import.meta.url), "utf8");
@@ -135,19 +135,19 @@ test("the boundary is wired after the confirm gate and does not enable Keep both
   assert.equal(source.includes("previewKeepBoth"), false);
   assert.equal(source.includes("solace-physical"), false);
   assert.equal(source.includes("restoreArchive"), false);
+  assert.equal(source.includes("crossStoreAtomic: false"), true);
   const body = archive.slice(archive.indexOf("export async function restoreArchive"));
-  const guest = body.indexOf("GUEST_ARCHIVE_KIND");
-  const prepare = body.indexOf("const prepared");
-  const stage = body.indexOf("replaceOneCustomDeck(");
-  const journal = body.indexOf("useJournal.setState(");
-  assert.ok(guest > 0 && prepare > guest && stage > prepare && journal > stage);
+  assert.ok(body.indexOf("GUEST_ARCHIVE_KIND") > 0);
+  assert.equal(body.includes("deleteDeck("), false);
+  assert.equal(body.includes("createDeck("), false);
+  assert.equal(body.includes("replaceOneCustomDeck("), false);
+  assert.equal(body.includes("useJournal.setState("), false);
+  assert.match(body, /TABLE_REPLACE_DEFERRED/);
   const start = page.indexOf("const confirmRestore");
-  const handler = page.slice(start, start + 1600);
-  const gate = handler.indexOf("if (!decision.write)");
-  const claim = handler.indexOf("claimTableReplace(");
-  const restore = handler.indexOf("restoreArchive(");
-  assert.ok(gate > 0 && claim > gate && restore > claim);
+  const handler = page.slice(start, start + 500);
+  assert.equal(handler.includes("restoreArchive("), false);
+  assert.equal(handler.includes("claimTableReplace("), false);
+  assert.match(handler, /Nothing was changed/);
   assert.equal(page.includes("Keep both"), false);
-  assert.equal(page.includes("replaceIsStale("), true);
-  assert.equal(page.includes("A cache refresh is not a rollback."), true);
+  assert.equal(page.includes("claimTableReplace("), false);
 });

@@ -13,31 +13,11 @@ import {
   TABLE_BACKUP_EXPORT_COPY,
   journalDownloadCopy,
 } from "./export-labels.ts";
-import { GUEST_ARCHIVE_KIND, GUEST_EXPORT_SCOPE, buildGuestArchive } from "./guest-export.ts";
 import { readingToBackup } from "./journal/backup.ts";
 import type { Reading } from "./journal/store.ts";
 import { packJournalSnapshot, readBackupPayload } from "./journal/snapshot.ts";
-import { decideTableRestore, previewTableRestore } from "./table-restore-preview.ts";
 
-const selfId = `guest_${"ab".repeat(16)}`;
-const otherId = `guest_${"cd".repeat(16)}`;
 const SECRET = /solace-sandbox-guest-token|solace_sandbox_guest|DATABASE_URL|BEGIN [A-Z ]*PRIVATE KEY|solace-physical-v1:/i;
-
-const reading = {
-  id: "reading-kept",
-  cardName: "Kept Stone",
-  suit: "cups",
-  rank: "ace",
-  orientation: "upright",
-  notes: "private-note-21",
-  question: "synthetic question",
-  pulledAt: "2026-12-06T00:00:00.000Z",
-  updatedAt: "2026-12-06T00:00:00.000Z",
-  deckName: "Synthetic",
-  manual: true,
-  image: "data:image/png;base64,SECRET",
-  token: "solace-sandbox-guest-token",
-};
 
 function settingsDocument(): SettingsDocument {
   return {
@@ -62,11 +42,9 @@ function settingsDocument(): SettingsDocument {
 }
 
 test("download labels name contents and whether that file can be restored", () => {
-  assert.match(GUEST_EXPORT_SCOPE, /private journal entries/);
-  assert.match(GUEST_EXPORT_SCOPE, /browser-local file is library-only and cannot be restored/);
-  assert.match(GUEST_EXPORT_SCOPE, /not a full table backup/);
   assert.match(TABLE_BACKUP_EXPORT_COPY, /private journal entries/);
-  assert.match(TABLE_BACKUP_EXPORT_COPY, /can be restored from Import all/);
+  assert.match(TABLE_BACKUP_EXPORT_COPY, /Replacing the table stays off/);
+  assert.doesNotMatch(TABLE_BACKUP_EXPORT_COPY, /can be restored from Import all/);
   assert.match(TABLE_BACKUP_EXPORT_COPY, /live physical shuffle/);
   assert.match(TABLE_BACKUP_EXPORT_COPY, /session credentials/);
   assert.match(TABLE_BACKUP_EXPORT_COPY, /or a guest library download/);
@@ -86,58 +64,6 @@ test("download labels name contents and whether that file can be restored", () =
   assert.match(cardOnly, /Card journal/);
   assert.doesNotMatch(cardOnly, /Dream journal|Ritual journal|Solace journal/);
   assert.deepEqual(backupPrefs("synthetic-account-21").journals, defaults.journals);
-});
-
-test("a guest library file keeps that guest's private note, drops secrets, and cannot be restored", async () => {
-  const readings = [reading];
-  const before = JSON.stringify(readings);
-  let file: Uint8Array | null = null;
-  const choose = (choice: "cancel" | "download") => {
-    if (choice !== "download") return;
-    file = buildGuestArchive({
-      userId: selfId,
-      readings,
-      dreams: [],
-      rituals: [],
-      conversations: [],
-      labels: [],
-      decks: [],
-    });
-  };
-  choose("cancel");
-  assert.equal(file, null);
-  assert.equal(JSON.stringify(readings), before);
-  assert.throws(() => buildGuestArchive({
-    userId: selfId,
-    readings: [{ ...reading, notes: `see ${otherId}` }],
-    dreams: [],
-    rituals: [],
-    conversations: [],
-    labels: [],
-    decks: [],
-  }), /not available/);
-  assert.equal(JSON.stringify(readings), before);
-  choose("download");
-  assert.ok(file);
-  const saved = file as Uint8Array;
-  const unzipped = unzipSync(saved);
-  const manifest = JSON.parse(strFromU8(unzipped["manifest.json"])) as { kind: string; ownerId: string };
-  const library = JSON.parse(strFromU8(unzipped["library.json"])) as { readings: Record<string, unknown>[] };
-  assert.equal(manifest.kind, GUEST_ARCHIVE_KIND);
-  assert.equal(manifest.ownerId, selfId);
-  assert.equal(library.readings[0]?.notes, "private-note-21");
-  assert.equal("image" in library.readings[0], false);
-  assert.equal("token" in library.readings[0], false);
-  assert.doesNotMatch(Buffer.from(saved).toString("utf8"), SECRET);
-  const current = { decks: [], readings: 1, dreams: 0, rituals: 0, conversations: 0, labels: 0 };
-  const preview = await previewTableRestore(saved, current);
-  assert.equal(preview.ok, false);
-  assert.equal(preview.format, GUEST_ARCHIVE_KIND);
-  assert.match(preview.message, /guest library download, not a full table backup/);
-  assert.equal(decideTableRestore({ guest: true, preview, choice: "confirm" }).write, false);
-  assert.equal(decideTableRestore({ guest: false, preview, choice: "confirm" }).write, false);
-  assert.equal(decideTableRestore({ guest: false, preview, choice: "cancel" }).write, false);
-  assert.equal(JSON.stringify(readings), before);
 });
 
 test("a journal snapshot and a settings file keep their own scopes and no session secret", async () => {
@@ -202,7 +128,10 @@ test("the existing download controls show those labels and the table builder doe
   const deck = readFileSync(new URL("../components/deck-page.tsx", import.meta.url), "utf8");
   const archiveSettings = readFileSync(new URL("../components/archive-settings.tsx", import.meta.url), "utf8");
   const archive = readFileSync(new URL("./archive.ts", import.meta.url), "utf8");
-  assert.match(page, /const exportCopy = guest \? GUEST_EXPORT_SCOPE : TABLE_BACKUP_EXPORT_COPY/);
+  assert.match(page, /const exportCopy = TABLE_BACKUP_EXPORT_COPY/);
+  assert.equal(page.includes("GUEST_EXPORT_SCOPE"), false);
+  assert.equal(page.includes("buildGuestArchive"), false);
+  assert.equal(page.includes("restoreArchive("), false);
   assert.doesNotMatch(page, /This is the table backup:/);
   assert.ok(page.indexOf("{exportCopy}") < page.indexOf("Export all"));
   assert.ok(shell.indexOf("TABLE_BACKUP_EXPORT_COPY") < shell.indexOf("Export backup"));

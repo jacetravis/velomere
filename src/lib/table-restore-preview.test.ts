@@ -183,11 +183,12 @@ test("a supported backup previews counts and conflicts without writing", async (
   assert.equal(preview.version, "1");
   assert.equal(preview.completeness, "optional-omissions");
   assert.match(preview.message, /Optional room fields are missing/);
-  assert.match(preview.message, /Nothing is written until you confirm/);
+  assert.match(preview.message, /Nothing is written by this check/);
   assert.equal(preview.integrity.includes(TABLE_RESTORE_NO_CHECKSUM), true);
   assert.match(preview.integrity, /not a cryptographic integrity guarantee/);
   assert.match(preview.integrity, /not a missing archive/);
-  assert.match(preview.action, /Confirm is available/);
+  assert.match(preview.action, /Full replacement stays off/);
+  assert.match(preview.action, /Nothing was changed/);
   assert.ok(preview.omissions.some((item) => item.startsWith("Room theme")));
   assert.equal(preview.unsupported.some((item) => item.includes("could not be read")), false);
   assert.equal(preview.categories.find((item) => item.key === "readings")?.count, 1);
@@ -356,7 +357,7 @@ test("version, missing parts, an older file, and a corrected backup stay non-wri
   const verdict = page.indexOf("preview.integrity");
   const action = page.indexOf("preview.action");
   const omissions = page.indexOf("Optional omissions");
-  const confirm = page.indexOf("Replace with this file");
+  const confirm = page.indexOf("Keep the preview only");
   assert.ok(verdict > 0 && action > verdict && omissions > action && confirm > omissions);
   const previewSource = readFileSync(new URL("./table-restore-preview.ts", import.meta.url), "utf8");
   assert.equal(previewSource.includes("useJournal"), false);
@@ -402,10 +403,9 @@ test("a missing archive or invalid record blocks replacement, and omitted pictur
   assert.equal(decideTableRestore({ guest: false, preview: corrected, choice: "confirm" }).write, true);
   const page = readFileSync(new URL("../components/settings-page.tsx", import.meta.url), "utf8");
   const start = page.indexOf("const confirmRestore");
-  const handler = page.slice(start, start + 1600);
-  const gate = handler.indexOf("if (!decision.write)");
-  const restore = handler.indexOf("restoreArchive(");
-  assert.ok(gate > 0 && restore > gate);
+  const handler = page.slice(start, start + 500);
+  assert.equal(handler.includes("restoreArchive("), false);
+  assert.match(handler, /Nothing was changed/);
   const inspectStart = page.indexOf("const inspect =");
   const inspect = page.slice(inspectStart, start);
   assert.ok(inspect.indexOf("if (!looked.ok || !blocked.write)") < inspect.indexOf("setPreview(looked)"));

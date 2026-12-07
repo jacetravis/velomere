@@ -1,8 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { SourceProvenanceNote } from "../src/components/card-detail-text.tsx";
 
-const guestA = `guest_${"ab".repeat(16)}`;
-const guestB = `guest_${"cd".repeat(16)}`;
+const accountA = "dev-user";
+const accountB = "reader-22";
 
 function Case({
   name,
@@ -30,11 +30,11 @@ const root = document.getElementById("root");
 if (root) {
   createRoot(root).render(
     <main data-flag-fixture="synthetic">
-      <Case name="up" ownerId={guestA} deckId="72" cardId="7" role="upright" face="up" />
-      <Case name="reversed" ownerId={guestA} deckId="72" cardId="7" role="reversed" face="up" />
-      <Case name="other" ownerId={guestA} deckId="72" cardId="8" role="upright" face="up" />
-      <Case name="guest" ownerId={guestB} deckId="72" cardId="7" role="upright" face="up" />
-      <Case name="down" ownerId={guestA} deckId="72" cardId="7" role="upright" face="down" />
+      <Case name="up" ownerId={accountA} deckId="72" cardId="7" role="upright" face="up" />
+      <Case name="reversed" ownerId={accountA} deckId="72" cardId="7" role="reversed" face="up" />
+      <Case name="other" ownerId={accountA} deckId="72" cardId="8" role="upright" face="up" />
+      <Case name="guest" ownerId={accountB} deckId="72" cardId="7" role="upright" face="up" />
+      <Case name="down" ownerId={accountA} deckId="72" cardId="7" role="upright" face="down" />
       <Case name="missing" deckId="72" cardId="7" role="upright" face="up" />
     </main>,
   );

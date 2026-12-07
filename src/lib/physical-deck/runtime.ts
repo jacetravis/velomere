@@ -1,5 +1,4 @@
 import { shuffleCards } from "@/lib/cards/order";
-import { isSandboxGuestId } from "@/lib/auth/sandbox-guest";
 import { readWriteFailure, rememberWriteError } from "@/lib/storage-notice";
 import type { PhysicalCommit } from "./commit";
 import { planPhysicalShuffle, type ShufflePlan } from "./motion/mechanics";
@@ -153,7 +152,7 @@ function noteDeckWrite(scope: Scope, error: unknown) {
   const intentional = message === DECK_SAVE_PAUSE
     || message === DECK_QUOTA_PAUSE
     || /another tab|not be overwritten|could not be read|could not be replayed/.test(message);
-  if (!intentional) rememberWriteError(error, isSandboxGuestId(scope.ownerId) ? "guest" : "account");
+  if (!intentional) rememberWriteError(error, "account");
   if (!scope.paused) scope.paused = deckSavePause(error);
 }
 
