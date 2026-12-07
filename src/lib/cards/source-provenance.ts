@@ -139,6 +139,25 @@ function normalize(input: RecordedSource | null | undefined): Normalized {
   };
 }
 
+function contentDigest(text: string) {
+  let fnv = 2166136261;
+  let djb = 5381;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    fnv ^= code;
+    fnv = Math.imul(fnv, 16777619);
+    djb = Math.imul(djb, 33) ^ code;
+  }
+  return `cv1:${(fnv >>> 0).toString(16)}:${(djb >>> 0).toString(16)}:${text.length}`;
+}
+
+/** Digest of the stored wording. A caller-supplied label is not this value. */
+export function reviewedContentVersion(text: string | null | undefined): string | null {
+  const stored = storedText(text);
+  if (!stored) return null;
+  return contentDigest(stored);
+}
+
 function recordId(value: string | null | undefined) {
   if (typeof value !== "string") return "";
   const trimmed = value.trim();
@@ -153,9 +172,17 @@ function binds(subject: Normalized, evidence: ReviewedSourceEvidence) {
   if (evidence.role !== subject.role || !subject.role) return false;
   const evidenceText = storedText(evidence.text);
   const evidenceVersion = versionOf(evidence.contentVersion);
-  if (!evidenceText && !evidenceVersion) return false;
-  if (evidenceText && evidenceText !== subject.storedText) return false;
-  if (evidenceVersion && evidenceVersion !== subject.version) return false;
+  if (evidenceText) {
+    if (evidenceText !== subject.storedText) return false;
+    const derived = contentDigest(evidenceText);
+    if (evidenceVersion && evidenceVersion !== derived) return false;
+    if (subject.version && subject.version !== derived) return false;
+    return true;
+  }
+  if (!evidenceVersion || !subject.storedText) return false;
+  const derived = contentDigest(subject.storedText);
+  if (evidenceVersion !== derived) return false;
+  if (subject.version && subject.version !== derived) return false;
   return true;
 }
 

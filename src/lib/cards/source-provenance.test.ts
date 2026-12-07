@@ -7,16 +7,18 @@ import test from "node:test";
 import { createServer, type ViteDevServer } from "vite";
 import { chromium, type Browser } from "playwright";
 import { describeReferenceSource } from "../solace/reference-card.ts";
-import { REVIEWED_SOURCE_EVIDENCE, sourceProvenance, type ReviewedSourceEvidence } from "./source-provenance.ts";
+import { REVIEWED_SOURCE_EVIDENCE, reviewedContentVersion, sourceProvenance, type ReviewedSourceEvidence } from "./source-provenance.ts";
 
+const TEXT = "Checked wording.";
+const DERIVED = reviewedContentVersion(TEXT);
 const TRUSTED: readonly ReviewedSourceEvidence[] = [
   {
     id: "trusted-synthetic-source-42",
     deckId: "72",
     cardId: "7",
     role: "upright",
-    text: "Checked wording.",
-    contentVersion: "wording-v1",
+    text: TEXT,
+    contentVersion: DERIVED,
     edition: "Reviewed edition",
     locator: "p. 14",
     url: "https://example.invalid/reviewed",
@@ -27,8 +29,8 @@ const BOUND = {
   deckId: "72",
   cardId: "7",
   role: "upright" as const,
-  text: "Checked wording.",
-  contentVersion: "wording-v1",
+  text: TEXT,
+  contentVersion: DERIVED,
 };
 
 test("missing source fields stay unknown and the shipped registry is empty", () => {
@@ -103,10 +105,21 @@ test("verification is bound to the deck, card, role, and reviewed wording", () =
   assert.equal(filled.url.value, "https://example.invalid/reviewed");
 
   const versionOnly = sourceProvenance(
-    { deckId: 72, cardId: 7, role: "upright", contentVersion: "wording-v1" },
-    [{ ...TRUSTED[0], text: null }],
+    { deckId: "72", cardId: "7", role: "upright", text: TEXT },
+    [{ ...TRUSTED[0], text: null, contentVersion: DERIVED }],
   );
   assert.equal(versionOnly.verification, "verified");
+  const claimed = sourceProvenance(
+    { deckId: "72", cardId: "7", role: "upright", text: TEXT, contentVersion: "wording-v1" },
+    [{ ...TRUSTED[0], text: null, contentVersion: "wording-v1" }],
+  );
+  assert.notEqual(claimed.verification, "verified");
+  const stale = sourceProvenance(
+    { deckId: "72", cardId: "7", role: "upright", text: "Changed wording.", contentVersion: DERIVED },
+    [{ ...TRUSTED[0], text: null, contentVersion: DERIVED }],
+  );
+  assert.notEqual(stale.verification, "verified");
+  assert.equal(stale.edition.value === "Reviewed edition", false);
 
   const failures = [
     { ...BOUND, cardId: "8" },

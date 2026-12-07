@@ -1,15 +1,17 @@
 import { createRoot } from "react-dom/client";
 import { SourceProvenanceNote } from "../src/components/card-detail-text.tsx";
-import type { ReviewedSourceEvidence } from "../src/lib/cards/source-provenance.ts";
+import { reviewedContentVersion, type ReviewedSourceEvidence } from "../src/lib/cards/source-provenance.ts";
 
+const text = "Checked wording.";
+const version = reviewedContentVersion(text);
 const trusted: readonly ReviewedSourceEvidence[] = [
   {
     id: "trusted-synthetic-source-42",
     deckId: "72",
     cardId: "7",
     role: "upright",
-    text: "Checked wording.",
-    contentVersion: "wording-v1",
+    text,
+    contentVersion: version,
     edition: "Reviewed edition",
     locator: "p. 14",
     url: "https://example.invalid/reviewed",
@@ -51,7 +53,7 @@ if (root) {
             cardId: "7",
             role: "upright",
             text: "Checked wording.",
-            contentVersion: "wording-v1",
+            contentVersion: version,
             edition: "1909",
             url: "https://example.invalid/waite",
             evidenceId: "copied-id-not-the-proof",

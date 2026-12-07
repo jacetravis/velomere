@@ -1515,6 +1515,8 @@ export function DeckPage({ deckId, focusCardId }: any) {
                 </div>
               </div>
               <SourceProvenanceNote
+                face="up"
+                ownerId={user?.id ?? null}
                 linkLabel="Learn more"
                 recorded={{
                   deckId,

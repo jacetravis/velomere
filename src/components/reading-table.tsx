@@ -2350,6 +2350,8 @@ export function ReadingTable() {
                               </>
                             ) : null}
                             <SourceProvenanceNote
+                              face="up"
+                              ownerId={user?.id ?? null}
                               linkLabel="Learn more"
                               recorded={{
                                 deckId: active?.id ?? activeDeckId,
@@ -2749,7 +2751,13 @@ export function ReadingTable() {
       <Sheet open={panel !== null} onOpenChange={(open) => !open && setPanel(null)}>
         <SheetContent>
           {drawn && panel === "meaning" ? (
-            <MeaningPanel card={drawn.card} orientation={drawn.orientation} deckId={active?.id ?? activeDeckId} />
+            <MeaningPanel
+              card={drawn.card}
+              orientation={drawn.orientation}
+              deckId={active?.id ?? activeDeckId}
+              ownerId={user?.id ?? null}
+              face={flipped ? "up" : "down"}
+            />
           ) : null}
           {drawn && panel === "journal" ? (
             <JournalPanel
@@ -3318,10 +3326,14 @@ function MeaningPanel({
   card,
   orientation,
   deckId,
+  ownerId,
+  face,
 }: {
   card: Card;
   orientation: Orientation;
   deckId: number | null;
+  ownerId: string | null;
+  face: "up" | "down";
 }) {
   const primary = splitMeaning(orientation === "reversed" ? card.reversed : card.upright);
   const other = splitMeaning(orientation === "reversed" ? card.upright : card.reversed);
@@ -3364,6 +3376,8 @@ function MeaningPanel({
         </div>
       ) : null}
       <SourceProvenanceNote
+        face={face}
+        ownerId={ownerId}
         linkLabel="Learn more"
         recorded={{
           deckId,

@@ -211,6 +211,7 @@ function HoldArt({ onHold, children }: { onHold: () => void; children: ReactNode
 }
 
 function SpreadCardRead({ card, position }: { card: Assignment; position: SpreadPosition | null }) {
+  const { user } = useCurrentUserState();
   const [zoom, setZoom] = useState(false);
   const angle = card.physicalAngle;
   const turned = angle === 180;
@@ -275,6 +276,8 @@ function SpreadCardRead({ card, position }: { card: Assignment; position: Spread
           <CardMeaningBlocks text={card.reversed} empty="No reversed meaning yet." />
         </div>
         <SourceProvenanceNote
+          face={card.face}
+          ownerId={user?.id ?? null}
           recorded={{
             deckId: card.deckId,
             cardId: card.cardId,
