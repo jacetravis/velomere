@@ -13,9 +13,8 @@ import { toast } from "sonner";
 import { DendriteEncounter } from "@/components/dendrite-encounter";
 import { SpreadLay, SpreadReadingBar } from "@/components/spread-table";
 import { SpreadPreviewBody } from "@/components/spread-diagram";
-import { SavedLinkNotice } from "@/components/card-detail-text";
+import { SourceProvenanceNote } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
-import { ExternalLink } from "@/components/external-link";
 import { PhysicalCard } from "@/components/tarot-card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -2350,14 +2349,16 @@ export function ReadingTable() {
                                 </p>
                               </>
                             ) : null}
-                            {drawn.card.learnUrl ? (
-                              <div className="mt-4">
-                                <ExternalLink href={drawn.card.learnUrl} className="text-sm">
-                                  Learn more
-                                </ExternalLink>
-                                <SavedLinkNotice />
-                              </div>
-                            ) : null}
+                            <SourceProvenanceNote
+                              linkLabel="Learn more"
+                              recorded={{
+                                deckId: active?.id ?? activeDeckId,
+                                cardId: drawn.card.id,
+                                role: drawn.orientation,
+                                text: drawn.orientation === "reversed" ? drawn.card.reversed : drawn.card.upright,
+                                url: drawn.card.learnUrl,
+                              }}
+                            />
                           </>
                         );
                       })()}
@@ -2748,7 +2749,7 @@ export function ReadingTable() {
       <Sheet open={panel !== null} onOpenChange={(open) => !open && setPanel(null)}>
         <SheetContent>
           {drawn && panel === "meaning" ? (
-            <MeaningPanel card={drawn.card} orientation={drawn.orientation} />
+            <MeaningPanel card={drawn.card} orientation={drawn.orientation} deckId={active?.id ?? activeDeckId} />
           ) : null}
           {drawn && panel === "journal" ? (
             <JournalPanel
@@ -3316,9 +3317,11 @@ function splitMeaning(text: string | null | undefined) {
 function MeaningPanel({
   card,
   orientation,
+  deckId,
 }: {
   card: Card;
   orientation: Orientation;
+  deckId: number | null;
 }) {
   const primary = splitMeaning(orientation === "reversed" ? card.reversed : card.upright);
   const other = splitMeaning(orientation === "reversed" ? card.upright : card.reversed);
@@ -3360,14 +3363,16 @@ function MeaningPanel({
           ) : null}
         </div>
       ) : null}
-      {card.learnUrl ? (
-        <div className="mt-6">
-          <ExternalLink href={card.learnUrl} className="text-sm">
-            Learn more
-          </ExternalLink>
-          <SavedLinkNotice />
-        </div>
-      ) : null}
+      <SourceProvenanceNote
+        linkLabel="Learn more"
+        recorded={{
+          deckId,
+          cardId: card.id,
+          role: orientation,
+          text: orientation === "reversed" ? card.reversed : card.upright,
+          url: card.learnUrl,
+        }}
+      />
     </div>
   );
 }

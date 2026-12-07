@@ -5,8 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ExternalLink } from "@/components/external-link";
-import { CardMeaningBlocks, SavedLinkNotice } from "@/components/card-detail-text";
+import { CardMeaningBlocks, SourceProvenanceNote } from "@/components/card-detail-text";
 import { cardImageSrc, placedArtStyle, TarotCardFace } from "@/components/tarot-card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -300,12 +299,15 @@ function ReferenceDetail({
               {cited ? (
                 <>
                   <p>{cited.summary}</p>
-                  {cited.link ? (
-                    <div className="mt-1">
-                      <ExternalLink href={cited.link} className="text-sm">Recorded link</ExternalLink>
-                      <SavedLinkNotice />
-                    </div>
-                  ) : null}
+                  <SourceProvenanceNote
+                    className="mt-2"
+                    linkLabel="Recorded link"
+                    recorded={{
+                      deckId: offer?.deckId,
+                      cardId: offer?.cardId,
+                      url: card?.learnUrl ?? null,
+                    }}
+                  />
                 </>
               ) : (
                 <p>Checking deck {offer?.deckId}, card {offer?.cardId}.</p>

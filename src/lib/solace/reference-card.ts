@@ -1,4 +1,5 @@
 import { cleanLearnUrl } from "@/lib/links";
+import { recordedCitation } from "@/lib/cards/source-provenance";
 
 /** Read-only reference selection. Model metadata is untrusted. Nothing here draws a card or mutates a deck. */
 
@@ -129,8 +130,8 @@ export type ReferenceSourceLabel = {
   deckName: string;
   cardName: string;
   link: string | null;
-  edition: null;
-  page: null;
+  edition: string | null;
+  page: string | null;
   matches: QualifiedMatch[];
   summary: string;
 };
@@ -235,6 +236,8 @@ export function describeReferenceSource(input: {
   match?: QualifiedMatch | null;
   matches?: readonly QualifiedMatch[];
   learnUrl?: string | null;
+  edition?: string | null;
+  page?: string | null;
 }): ReferenceSourceLabel {
   const listed = uniqueMatches(input.matches ?? []);
   const chosen = input.match && validIdentity(input.match) ? copyMatch(input.match) : null;
@@ -253,7 +256,11 @@ export function describeReferenceSource(input: {
   const exact = input.status === "exact" ? chosen ?? (pool.length === 1 ? pool[0] : null) : null;
   if (exact && input.status === "exact") {
     const link = cleanLearnUrl(typeof input.learnUrl === "string" ? input.learnUrl : "");
+    const edition = recordedCitation(input.edition);
+    const page = recordedCitation(input.page);
     const recorded = link ? "A stored link is recorded." : "No source link is recorded. Unverified.";
+    const editionSentence = edition ? `Edition ${edition}.` : "Edition is not recorded.";
+    const pageSentence = page ? `Page ${page}.` : "Page is not recorded.";
     return {
       status: "exact",
       verification: link ? "recorded-link" : "unverified",
@@ -262,10 +269,10 @@ export function describeReferenceSource(input: {
       deckName: exact.deckName,
       cardName: exact.cardName,
       link,
-      edition: null,
-      page: null,
+      edition,
+      page,
       matches: [exact],
-      summary: `${named(exact)}. Edition is not recorded. Page is not recorded. ${recorded}`,
+      summary: `${named(exact)}. ${editionSentence} ${pageSentence} ${recorded}`,
     };
   }
   if (input.status === "unmatched" && chosen) {

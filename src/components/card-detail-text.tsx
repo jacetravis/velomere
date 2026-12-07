@@ -2,7 +2,9 @@
 
 import { MeaningText } from "@/components/meaning-text";
 import { Textarea } from "@/components/ui/textarea";
+import { ExternalLink } from "@/components/external-link";
 import { classifyCardText, type SourceClaim, type TrustedSourceEvidence } from "@/lib/cards/detail-provenance";
+import { sourceProvenance, type RecordedSource, type ReviewedSourceEvidence, type SourceVerification } from "@/lib/cards/source-provenance";
 
 const LABEL = "text-xs tracking-[0.16em] text-subtle uppercase";
 
@@ -41,6 +43,68 @@ export function CardMeaningBlocks({
 
 export function SavedLinkNotice() {
   return <p className="text-xs text-subtle">Saved link. Not a verified source.</p>;
+}
+
+const VERIFICATION_LABEL: Record<SourceVerification, string> = {
+  verified: "Verified",
+  unverified: "Not verified",
+  unknown: "Unknown",
+};
+
+function fieldText(state: string, value: string | null) {
+  if ((state === "recorded" || state === "legacy") && value) return value;
+  return "Unknown";
+}
+
+/** Edition, page, link, and verification from recorded values only. */
+export function SourceProvenanceNote({
+  recorded,
+  trusted,
+  linkLabel = "Recorded link",
+  className = "mt-4",
+}: {
+  recorded: RecordedSource;
+  trusted?: readonly ReviewedSourceEvidence[];
+  linkLabel?: string;
+  className?: string;
+}) {
+  const shown = sourceProvenance(recorded, trusted);
+  const edition = fieldText(shown.edition.state, shown.edition.value);
+  const locator = fieldText(shown.locator.state, shown.locator.value);
+  return (
+    <div data-source-provenance={shown.verification} className={`grid gap-1 text-sm ${className}`}>
+      <p className={LABEL}>Source</p>
+      <p>
+        Edition <span data-source-edition={shown.edition.state}>{edition}</span>
+      </p>
+      <p>
+        Page or locator <span data-source-locator={shown.locator.state}>{locator}</span>
+      </p>
+      <p>
+        Link{" "}
+        {shown.url.actionable && shown.url.value ? (
+          <ExternalLink href={shown.url.value}>{linkLabel}</ExternalLink>
+        ) : (
+          <span data-source-link={shown.url.state}>Unknown</span>
+        )}
+      </p>
+      {shown.url.state === "unsafe" || shown.url.state === "legacy" ? (
+        <p className="text-xs text-subtle">This link is not opened.</p>
+      ) : null}
+      {shown.verification !== "verified" && shown.url.state !== "unknown" ? <SavedLinkNotice /> : null}
+      <p>
+        Verification <span data-source-verification={shown.verification}>{VERIFICATION_LABEL[shown.verification]}</span>
+      </p>
+      {shown.verification === "verified" ? (
+        <p className="text-xs text-subtle">Reviewed for this deck, card, and text role. Edition, page, and link are not the review.</p>
+      ) : null}
+      {shown.canonicalStatus ? (
+        <p data-canonical-status="">
+          Canonical status <span>{shown.canonicalStatus}</span>
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 export function UserNoteField({

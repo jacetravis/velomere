@@ -12,8 +12,7 @@ import { ArtZoom } from "@/components/art-zoom";
 import { DeckSuits, cardSequence } from "@/components/deck-suits";
 import { ChatWithSolace, ConsentLine } from "@/components/entry-links";
 import { FilePicker } from "@/components/file-picker";
-import { CardMeaningBlocks, SavedLinkNotice } from "@/components/card-detail-text";
-import { ExternalLink } from "@/components/external-link";
+import { CardMeaningBlocks, SourceProvenanceNote } from "@/components/card-detail-text";
 import { TarotCardFace, VelomereBorder, cardImageSrc, placedArtStyle } from "@/components/tarot-card";
 import { Button, SaveButton } from "@/components/ui/button";
 import {
@@ -1515,14 +1514,16 @@ export function DeckPage({ deckId, focusCardId }: any) {
                   <CardMeaningBlocks text={previewCard.reversed} empty="No reversed meaning yet." />
                 </div>
               </div>
-              {previewCard.learnUrl ? (
-                <div>
-                  <ExternalLink href={previewCard.learnUrl} className="text-sm">
-                    Learn more
-                  </ExternalLink>
-                  <SavedLinkNotice />
-                </div>
-              ) : null}
+              <SourceProvenanceNote
+                linkLabel="Learn more"
+                recorded={{
+                  deckId,
+                  cardId: previewCard.id,
+                  role: previewFacing,
+                  text: previewFacing === "reversed" ? previewCard.reversed : previewCard.upright,
+                  url: previewCard.learnUrl,
+                }}
+              />
             </div>
           ) : null}
           {previewCard ? (
