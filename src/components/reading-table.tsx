@@ -13,12 +13,14 @@ import { toast } from "sonner";
 import { DendriteEncounter } from "@/components/dendrite-encounter";
 import { SpreadLay, SpreadReadingBar } from "@/components/spread-table";
 import { SpreadPreviewBody } from "@/components/spread-diagram";
+import { SavedLinkNotice } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
 import { ExternalLink } from "@/components/external-link";
 import { PhysicalCard } from "@/components/tarot-card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { classifyCardText } from "@/lib/cards/detail-provenance";
 import { listCards, listDecks, updateCardMeaning } from "@/lib/cards/server";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useAiEnabled } from "@/lib/ai/client";
@@ -2333,24 +2335,28 @@ export function ReadingTable() {
                         );
                         return (
                           <>
-                            <p className="text-xs tracking-[0.16em] text-subtle uppercase">Canonical</p>
+                            <p className="text-xs tracking-[0.16em] text-subtle uppercase">{shown.label}</p>
+                            {shown.kind === "unverified" ? <p className="mt-1 text-xs text-subtle">Provenance is not recorded.</p> : null}
                             <MeaningText
                               className="mt-2 text-sm leading-relaxed text-fg"
                               text={shown.canon || "No description written yet."}
                             />
                             {shown.proposal ? (
                               <>
-                                <p className="mt-4 text-xs tracking-[0.16em] text-subtle uppercase">
-                                  Proposed context · affinity {shown.affinity} · draft
-                                </p>
+                                <p className="mt-4 text-xs tracking-[0.16em] text-subtle uppercase">Generated text</p>
                                 <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={shown.proposal} />
-                                <p className="mt-2 text-xs text-subtle">The original meaning stays canonical.</p>
+                                <p className="mt-2 text-xs text-subtle">
+                                  Generated text is not a source.{shown.affinity ? ` Affinity ${shown.affinity}.` : ""} The card text above is unchanged.
+                                </p>
                               </>
                             ) : null}
                             {drawn.card.learnUrl ? (
-                              <ExternalLink href={drawn.card.learnUrl} className="mt-4 text-sm">
-                                Learn more
-                              </ExternalLink>
+                              <div className="mt-4">
+                                <ExternalLink href={drawn.card.learnUrl} className="text-sm">
+                                  Learn more
+                                </ExternalLink>
+                                <SavedLinkNotice />
+                              </div>
                             ) : null}
                           </>
                         );
@@ -3297,13 +3303,13 @@ export function DrawnFace({
 }
 
 function splitMeaning(text: string | null | undefined) {
-  const raw = text ?? "";
-  const match = raw.match(/\n\n\[PERSONALIZED (CONTEXT|COUNTERREADING) — ([^\]]+)\]\n([\s\S]*)$/);
-  if (!match || match.index == null) return { canon: raw, proposal: "", affinity: null as string | null };
+  const parts = classifyCardText({ text });
   return {
-    canon: raw.slice(0, match.index).trim(),
-    proposal: match[3].trim(),
-    affinity: match[2].trim(),
+    kind: parts.kind,
+    label: parts.label,
+    canon: parts.text,
+    proposal: parts.generated,
+    affinity: parts.affinity,
   };
 }
 
@@ -3325,35 +3331,42 @@ function MeaningPanel({
           {orientation === "reversed" ? "Reversed" : "Upright"} · {suitLabel(card.suit)}
         </SheetDescription>
       </SheetHeader>
-      <p className="mt-6 text-xs tracking-[0.16em] text-subtle uppercase">Canonical</p>
+      <p className="mt-6 text-xs tracking-[0.16em] text-subtle uppercase">{primary.label}</p>
+      {primary.kind === "unverified" ? <p className="mt-1 text-xs text-subtle">Provenance is not recorded.</p> : null}
       <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={primary.canon || "No meaning written yet."} />
       {primary.proposal ? (
-        <div className="mt-6">
-          <p className="text-xs tracking-[0.16em] text-subtle uppercase">
-            Proposed context · affinity {primary.affinity} · draft
-          </p>
+        <div className="mt-6" data-provenance="generated">
+          <p className="text-xs tracking-[0.16em] text-subtle uppercase">Generated text</p>
           <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={primary.proposal} />
-          <p className="mt-2 text-xs text-subtle">The original meaning above stays canonical. This proposal is not a replacement.</p>
+          <p className="mt-2 text-xs text-subtle">
+            Generated text is not a source.{primary.affinity ? ` Affinity ${primary.affinity}.` : ""} The card text above is unchanged.
+          </p>
         </div>
       ) : null}
-      {other.canon ? (
+      {other.canon || other.proposal ? (
         <div className="mt-8">
-          <p className="text-xs tracking-[0.16em] text-subtle uppercase">{otherLabel} · canonical</p>
-          <MeaningText className="mt-2 text-sm leading-relaxed text-muted" text={other.canon} />
+          <p className="text-xs tracking-[0.16em] text-subtle uppercase">{otherLabel}</p>
+          <p className="mt-2 text-xs tracking-[0.16em] text-subtle uppercase">{other.label}</p>
+          {other.kind === "unverified" ? <p className="mt-1 text-xs text-subtle">Provenance is not recorded.</p> : null}
+          {other.canon ? <MeaningText className="mt-2 text-sm leading-relaxed text-muted" text={other.canon} /> : null}
           {other.proposal ? (
             <>
-              <p className="mt-4 text-xs tracking-[0.16em] text-subtle uppercase">
-                {otherLabel} proposal · affinity {other.affinity} · draft
-              </p>
+              <p className="mt-4 text-xs tracking-[0.16em] text-subtle uppercase">Generated text</p>
               <MeaningText className="mt-2 text-sm leading-relaxed text-muted" text={other.proposal} />
+              <p className="mt-2 text-xs text-subtle">
+                Generated text is not a source.{other.affinity ? ` Affinity ${other.affinity}.` : ""} The card text above is unchanged.
+              </p>
             </>
           ) : null}
         </div>
       ) : null}
       {card.learnUrl ? (
-        <ExternalLink href={card.learnUrl} className="mt-6 text-sm">
-          Learn more
-        </ExternalLink>
+        <div className="mt-6">
+          <ExternalLink href={card.learnUrl} className="text-sm">
+            Learn more
+          </ExternalLink>
+          <SavedLinkNotice />
+        </div>
       ) : null}
     </div>
   );

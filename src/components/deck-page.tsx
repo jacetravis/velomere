@@ -12,7 +12,7 @@ import { ArtZoom } from "@/components/art-zoom";
 import { DeckSuits, cardSequence } from "@/components/deck-suits";
 import { ChatWithSolace, ConsentLine } from "@/components/entry-links";
 import { FilePicker } from "@/components/file-picker";
-import { MeaningText } from "@/components/meaning-text";
+import { CardMeaningBlocks, SavedLinkNotice } from "@/components/card-detail-text";
 import { ExternalLink } from "@/components/external-link";
 import { TarotCardFace, VelomereBorder, cardImageSrc, placedArtStyle } from "@/components/tarot-card";
 import { Button, SaveButton } from "@/components/ui/button";
@@ -1501,10 +1501,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
                   }}
                 >
                   <p className="text-xs tracking-[0.16em] text-subtle uppercase">Upright</p>
-                  <MeaningText
-                    className="mt-2 text-sm leading-relaxed text-fg"
-                    text={previewCard.upright || "No upright meaning yet."}
-                  />
+                  <CardMeaningBlocks text={previewCard.upright} empty="No upright meaning yet." />
                 </div>
                 <div
                   ref={reversedRef}
@@ -1515,16 +1512,16 @@ export function DeckPage({ deckId, focusCardId }: any) {
                   }}
                 >
                   <p className="text-xs tracking-[0.16em] text-subtle uppercase">Reversed</p>
-                  <MeaningText
-                    className="mt-2 text-sm leading-relaxed text-fg"
-                    text={previewCard.reversed || "No reversed meaning yet."}
-                  />
+                  <CardMeaningBlocks text={previewCard.reversed} empty="No reversed meaning yet." />
                 </div>
               </div>
               {previewCard.learnUrl ? (
-                <ExternalLink href={previewCard.learnUrl} className="text-sm">
-                  Learn more
-                </ExternalLink>
+                <div>
+                  <ExternalLink href={previewCard.learnUrl} className="text-sm">
+                    Learn more
+                  </ExternalLink>
+                  <SavedLinkNotice />
+                </div>
               ) : null}
             </div>
           ) : null}

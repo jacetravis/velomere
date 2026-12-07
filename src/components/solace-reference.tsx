@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ExternalLink } from "@/components/external-link";
-import { MeaningText } from "@/components/meaning-text";
+import { CardMeaningBlocks, SavedLinkNotice } from "@/components/card-detail-text";
 import { cardImageSrc, placedArtStyle, TarotCardFace } from "@/components/tarot-card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -284,13 +284,13 @@ function ReferenceDetail({
         {card?.upright ? (
           <div>
             <p className="text-xs tracking-[0.16em] text-subtle uppercase">Upright</p>
-            <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={card.upright} />
+            <CardMeaningBlocks text={card.upright} />
           </div>
         ) : null}
         {card?.reversed ? (
           <div>
             <p className="text-xs tracking-[0.16em] text-subtle uppercase">Reversed</p>
-            <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={card.reversed} />
+            <CardMeaningBlocks text={card.reversed} />
           </div>
         ) : null}
         <div>
@@ -300,7 +300,12 @@ function ReferenceDetail({
               {cited ? (
                 <>
                   <p>{cited.summary}</p>
-                  {cited.link ? <ExternalLink href={cited.link} className="mt-1 text-sm">Recorded link</ExternalLink> : null}
+                  {cited.link ? (
+                    <div className="mt-1">
+                      <ExternalLink href={cited.link} className="text-sm">Recorded link</ExternalLink>
+                      <SavedLinkNotice />
+                    </div>
+                  ) : null}
                 </>
               ) : (
                 <p>Checking deck {offer?.deckId}, card {offer?.cardId}.</p>

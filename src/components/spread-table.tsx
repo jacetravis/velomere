@@ -7,8 +7,8 @@ import { Info } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
 import { ChatWithSolace, WhenAi } from "@/components/entry-links";
+import { CardMeaningBlocks, UserNoteField } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
 import { ArtZoom } from "@/components/art-zoom";
 import { TarotCardFace, VelomereBorder, cardImageSrc } from "@/components/tarot-card";
@@ -268,11 +268,11 @@ function SpreadCardRead({ card, position }: { card: Assignment; position: Spread
         {card.keywords ? <p className="text-sm leading-relaxed text-muted">{card.keywords}</p> : null}
         <div>
           <p className="text-xs tracking-[0.16em] text-subtle uppercase">Upright</p>
-          <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={card.upright || "No upright meaning yet."} />
+          <CardMeaningBlocks text={card.upright} empty="No upright meaning yet." />
         </div>
         <div>
           <p className="text-xs tracking-[0.16em] text-subtle uppercase">Reversed</p>
-          <MeaningText className="mt-2 text-sm leading-relaxed text-fg" text={card.reversed || "No reversed meaning yet."} />
+          <CardMeaningBlocks text={card.reversed} empty="No reversed meaning yet." />
         </div>
       </div>
       {zoom ? (
@@ -300,22 +300,14 @@ function CardPullNote({
   return (
     <div className="grid gap-4 text-sm">
       <SpreadCardRead card={card} position={position} />
-      <div>
-        <label htmlFor={`spread-card-note-${card.positionOrder}`} className="text-xs tracking-[0.16em] text-subtle uppercase">
-          Notes
-        </label>
-        <Textarea
-          id={`spread-card-note-${card.positionOrder}`}
-          value={text}
-          placeholder="Notes on this card"
-          className="mt-2 min-h-24"
-          onChange={(event) => {
-            const next = event.target.value;
-            setText(next);
-            noteCard(card.positionOrder, next);
-          }}
-        />
-      </div>
+      <UserNoteField
+        id={`spread-card-note-${card.positionOrder}`}
+        value={text}
+        onChange={(next) => {
+          setText(next);
+          noteCard(card.positionOrder, next);
+        }}
+      />
     </div>
   );
 }
