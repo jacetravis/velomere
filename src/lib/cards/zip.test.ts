@@ -264,7 +264,8 @@ test("deck import checks the file before it can write a deck or a reading", () =
   const index = readFileSync(new URL("../../components/deck-index.tsx", import.meta.url), "utf8");
   const upload = index.slice(index.indexOf("const uploadZip"), index.indexOf("const remove"));
   assert.ok(upload.indexOf("importDeckFile") < upload.indexOf("createDeck"));
-  assert.ok(upload.indexOf("if (!consent) return") < upload.indexOf("started = true"));
+  assert.ok(upload.indexOf("if (!consent) return") < upload.indexOf("createDeck"));
+  assert.ok(upload.indexOf("createDeck") < upload.indexOf("deleteDeck"));
   const page = readFileSync(new URL("../../components/deck-page.tsx", import.meta.url), "utf8");
   const onFile = page.slice(page.indexOf("const onFile"), page.indexOf("return (", page.indexOf("const onFile")));
   assert.ok(onFile.indexOf("readSpreadsheet") < onFile.indexOf("onStage"));
