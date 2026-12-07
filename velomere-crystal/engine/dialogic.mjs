@@ -498,10 +498,19 @@ export function compileScene(sources, hostIndex, affinity, date, orientations = 
     applyAttention(hostLine, guestLine[20].x, hostToward);
     applyAttention(guestLine, hostLine[20].x, guestToward);
   }
-  if (guestLine && (!hostToward || !guestToward)) {
+  if (guestLine && !hostToward) {
     landmarks.push({
       key: "depth-reveal",
-      participant: !hostToward ? "host" : "guest",
+      participant: "host",
+      term: linked?.term || null,
+      quote: null,
+      cause: "Shadow looks away and recedes in z so a later looking-back stays possible. Upright looks toward. Neither is good or bad, and neither erases the card.",
+    });
+  }
+  if (guestLine && !guestToward) {
+    landmarks.push({
+      key: "depth-reveal",
+      participant: "guest",
       term: linked?.term || null,
       quote: null,
       cause: "Shadow looks away and recedes in z so a later looking-back stays possible. Upright looks toward. Neither is good or bad, and neither erases the card.",
