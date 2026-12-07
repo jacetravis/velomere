@@ -18,3 +18,10 @@ vendor
 .grok
 rollback
 catalog-masters
+# Local clones used for the integration. Not part of the published app.
+velomere
+velomere-sandbox
+
+# Web-sized catalog cards. Downloaded from GitHub during build so the
+# phone upload stays well under the 100MB limit.
+public/cards/catalog

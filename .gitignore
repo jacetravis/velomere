@@ -43,3 +43,7 @@ __pycache__/
 # copies in public/cards/catalog. These stay off the Vercel upload.
 catalog-masters/
 
+# Local integration clones. Not part of the app.
+velomere/
+velomere-sandbox/
+
