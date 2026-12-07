@@ -234,6 +234,43 @@ async function cardRow(sql, ownerId, cardId) {
   };
 }
 
+function clipStored(value, max) {
+  if (typeof value !== "string") return null;
+  const text = value.replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  return text.slice(0, max);
+}
+
+export function revisitFacts(card) {
+  const compound = card?.compound && typeof card.compound === "object" && !Array.isArray(card.compound) ? card.compound : {};
+  const meaning = card?.meaning && typeof card.meaning === "object" && !Array.isArray(card.meaning) ? card.meaning : {};
+  const compoundProvenance = compound.provenance && typeof compound.provenance === "object" && !Array.isArray(compound.provenance)
+    ? compound.provenance
+    : null;
+  const meaningProvenance = meaning.provenance && typeof meaning.provenance === "object" && !Array.isArray(meaning.provenance)
+    ? meaning.provenance
+    : null;
+  const stored = compoundProvenance || meaningProvenance;
+  const relation = clipStored(stored ? stored.relation : compound.relation, 80);
+  const term = clipStored(stored ? stored.term : compound.term, 80);
+  const note = clipStored(stored?.note, 400);
+  const why = stored && Array.isArray(stored.hypotheses)
+    ? stored.hypotheses.map((item) => clipStored(item, 400)).filter(Boolean)
+    : [];
+  const orientation = compound.orientation === "upright" || compound.orientation === "reversed" ? compound.orientation : null;
+  const relationRecorded = Boolean(relation || note);
+  return {
+    orientationRecorded: orientation != null,
+    orientation,
+    relationRecorded,
+    relation: relationRecorded ? relation : null,
+    relationTerm: relationRecorded ? term : null,
+    relationNote: relationRecorded ? note : null,
+    cardWhyRecorded: why.length > 0,
+    cardWhy: why,
+  };
+}
+
 function publicCard(card) {
   const role = card.artRole || "legacy";
   const geometryId = card.geometryRenderId || (role === "geometry" ? card.renderId : null);
@@ -260,6 +297,7 @@ function publicCard(card) {
     joins,
     canonicalIndex: card.canonicalIndex,
     parentIds: card.parentIds,
+    ...revisitFacts(card),
     backend: role === "companion" ? "grok-imagine-image" : "procedural_heightfield/18.1",
     qualityTier: role === "companion" ? "companion-image" : "heightfield-2.5d",
   };
@@ -497,7 +535,20 @@ function cutHandOf(value) {
 }
 
 function concealedCard(card, side) {
-  return { id: card.id, imageUrl: card.renderId ? `/encounters/art/${card.renderId}` : null, side, face: "BACK" };
+  return {
+    id: card.id,
+    imageUrl: card.renderId ? `/encounters/art/${card.renderId}` : null,
+    side,
+    face: "BACK",
+    orientationRecorded: false,
+    orientation: null,
+    relationRecorded: false,
+    relation: null,
+    relationTerm: null,
+    relationNote: null,
+    cardWhyRecorded: false,
+    cardWhy: [],
+  };
 }
 
 export async function reserveInitialCut(sql, ownerId, input) {
@@ -1468,6 +1519,8 @@ export async function collectionDetail(sql, ownerId, collectionId) {
       const snapshot = parse(row.source_snapshot_json, {});
       const role = row.art_role || "legacy";
       const geometryId = row.geometry_render_id || (role === "geometry" ? row.render_id : null);
+      const savedMeaning = snapshot.meaning && typeof snapshot.meaning === "object" ? snapshot.meaning : {};
+      const savedCompound = snapshot.compound && typeof snapshot.compound === "object" ? snapshot.compound : {};
       return {
         membershipId: row.id,
         adoptedId: row.adopted_card_id,
@@ -1484,6 +1537,7 @@ export async function collectionDetail(sql, ownerId, collectionId) {
         geometryRenderId: geometryId,
         geometryUrl: geometryId ? `/encounters/art/${geometryId}` : null,
         joins: Array.isArray(snapshot.geometry?.joins) ? snapshot.geometry.joins.length : null,
+        ...revisitFacts({ compound: savedCompound, meaning: savedMeaning }),
       };
     }),
   };

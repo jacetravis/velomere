@@ -28,6 +28,46 @@ import { useAiEnabled } from "@/lib/ai/client";
 
 const STYLES = ENCOUNTER_STYLE_CHOICES;
 
+type SavedCard = {
+  membershipId: string;
+  adoptedId: string;
+  name: string;
+  upright: string;
+  locked: boolean;
+  sceneHash: string;
+  imageUrl: string | null;
+  geometryUrl?: string | null;
+  artLabel?: string;
+  artRole?: string;
+  joins?: number | null;
+  orientationRecorded?: boolean;
+  orientation?: "upright" | "reversed" | null;
+  relationRecorded?: boolean;
+  relation?: string | null;
+  relationTerm?: string | null;
+  relationNote?: string | null;
+  cardWhyRecorded?: boolean;
+  cardWhy?: string[];
+};
+
+function StoredEncounterFacts({ card }: { card: SavedCard }) {
+  return (
+    <>
+      <p className="mt-2 text-sm">
+        {card.orientationRecorded && card.orientation ? `Drawn ${card.orientation}.` : "Orientation was not recorded."}
+      </p>
+      <p className="text-sm">
+        {card.relationRecorded
+          ? `Why this relation.${card.relationNote ? ` ${card.relationNote}` : " No explanation was stored."}${card.relation ? ` Stored relation: ${card.relation}.` : " No relation name was stored."}${card.relationTerm ? ` Stored term: ${card.relationTerm}.` : " No term was stored."}`
+          : "Why this relation was not recorded."}
+      </p>
+      <p className="text-sm">
+        {card.cardWhyRecorded && card.cardWhy?.length ? `Why this card. ${card.cardWhy.join(" ")}` : "Why this card was not recorded."}
+      </p>
+    </>
+  );
+}
+
 function key() {
   return `s${crypto.randomUUID().replace(/-/g, "")}`;
 }
@@ -264,7 +304,7 @@ export function EncounterStyleDeck({ collectionId }: { collectionId: string }) {
         </div>
       ) : null}
       <div id="deck-cards" className="mt-6 grid gap-4">
-        {(data?.cards ?? []).map((card: { membershipId: string; adoptedId: string; name: string; upright: string; locked: boolean; sceneHash: string; imageUrl: string | null; geometryUrl?: string | null; artLabel?: string; artRole?: string; joins?: number | null }) => (
+        {(data?.cards ?? []).map((card: SavedCard) => (
           <GeometryCard
             key={card.membershipId}
             card={card}
@@ -298,7 +338,7 @@ function GeometryCard({
   move,
   createDeck,
 }: {
-  card: { membershipId: string; adoptedId: string; name: string; upright: string; locked: boolean; sceneHash: string; imageUrl: string | null; geometryUrl?: string | null; artLabel?: string; artRole?: string; joins?: number | null };
+  card: SavedCard;
   lock: { mutate: (input: { membershipId: string; locked: boolean }) => void };
   collections: Array<{ id: string; name: string }>;
   collectionId: string;
@@ -347,6 +387,7 @@ function GeometryCard({
         <ExplainSymbols membershipId={card.membershipId} />
       </div>
       <p className="mt-2 text-sm">{card.upright}</p>
+      <StoredEncounterFacts card={card} />
       {stylized ? (
       <div className="mt-3 grid gap-2">
         <label className="text-xs text-subtle" htmlFor={`dest-${card.membershipId}`}>Destination deck</label>

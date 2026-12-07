@@ -50,6 +50,14 @@ type Face = {
   artRole?: string;
   geometryUrl?: string | null;
   joins?: number | null;
+  orientationRecorded?: boolean;
+  orientation?: "upright" | "reversed" | null;
+  relationRecorded?: boolean;
+  relation?: string | null;
+  relationTerm?: string | null;
+  relationNote?: string | null;
+  cardWhyRecorded?: boolean;
+  cardWhy?: string[];
 };
 
 type HistoryItem = { id: string; outcome: string; left: Face; right: Face; child: Face };
@@ -720,7 +728,7 @@ export function EncounterTable() {
             imageY: 0,
             imageRadius: 2,
           }}
-          orientation="upright"
+          orientation={zoom.orientationRecorded && zoom.orientation === "reversed" ? "reversed" : "upright"}
           onClose={() => setZoom(null)}
         />
       ) : null}
@@ -748,7 +756,26 @@ function CardDetail({ card, session }: { card: Face; session: SessionView | null
       <p className="text-sm">{card.core}</p>
       <p className="text-sm"><span className="text-subtle">Upright. </span>{card.upright}</p>
       <p className="text-sm"><span className="text-subtle">Shadow. </span>{card.shadow}</p>
+      <StoredEncounterFacts card={card} />
       <Lineage session={session} card={card} />
+    </>
+  );
+}
+
+function StoredEncounterFacts({ card }: { card: Face }) {
+  return (
+    <>
+      <p className="text-sm">
+        {card.orientationRecorded && card.orientation ? `Drawn ${card.orientation}.` : "Orientation was not recorded."}
+      </p>
+      <p className="text-sm">
+        {card.relationRecorded
+          ? `Why this relation.${card.relationNote ? ` ${card.relationNote}` : " No explanation was stored."}${card.relation ? ` Stored relation: ${card.relation}.` : " No relation name was stored."}${card.relationTerm ? ` Stored term: ${card.relationTerm}.` : " No term was stored."}`
+          : "Why this relation was not recorded."}
+      </p>
+      <p className="text-sm">
+        {card.cardWhyRecorded && card.cardWhy?.length ? `Why this card. ${card.cardWhy.join(" ")}` : "Why this card was not recorded."}
+      </p>
     </>
   );
 }

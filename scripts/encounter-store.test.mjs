@@ -8,6 +8,7 @@ import {
   beginDraft,
   cancelStyle,
   commitPair,
+  collectionDetail,
   createCollection,
   listCollections,
   openSession,
@@ -332,3 +333,328 @@ test("a settled cut keeps the true top and bottom, and hides them until both are
   assert.equal(Number(cards[1].canonical_index), 0);
   await pg.close();
 });
+
+test("reopening a saved encounter keeps the stored cards and does not invent a missing explanation", async () => {
+  const pg = new PGlite();
+  await pg.waitReady;
+  await migrate(pg);
+  const db = sqlOf(pg);
+  const owner = "user-revisit";
+  const note = "Both passages carry “hearth”. That is not whole-card agreement.";
+  const otherNote = "A later compiler wrote a different sentence.";
+  const why = "Both passages were checked for “hearth”. The relation is boundary.";
+  const hiddenNote = "HIDDEN_RELATION_NOTE_19";
+  const geometry = { hash: "scene-child-19", joins: [{ id: "stem" }, { id: "return" }] };
+  const leftGeometry = { hash: "scene-left-19", joins: [] };
+  const rightGeometry = { hash: "scene-right-19", joins: [] };
+  const oldGeometry = { hash: "scene-old-19", joins: [] };
+  const pool = [4, 10, 22, 70];
+  await db.query(
+    `insert into vel_encounter_sessions
+       (id, owner_id, recipe_date, affinity, status, active_ids_json, draw_pool_json, history_json, version, pending_json, pair_revealed)
+     values
+       ('sess-partial-19', $1, '2020-01-01', 0, 'PAIR_READY', $2, $3, '[]', 2, $4, 0),
+       ('sess-empty-19', $1, '2019-05-05', 3, 'RENDERING', '[]', $5, '[]', 1, '{"kind":"pair"}', 0),
+       ('sess-saved-19', $1, '2021-08-08', 1, 'SINGLE_READY', '["child-19"]', $3, '["commit-19","commit-old-19"]', 6, null, 1)`,
+    [
+      owner,
+      JSON.stringify(["left-hidden-19", "right-hidden-19"]),
+      JSON.stringify(pool),
+      JSON.stringify({ kind: "pair", above: 77, below: 0 }),
+      JSON.stringify([9, 8, 7]),
+    ],
+  );
+  const hiddenMeaning = {
+    name: "Should Stay Hidden",
+    core: "secret core",
+    upright: "secret upright",
+    shadow: "secret shadow",
+    provenance: { relation: "disagreement", term: "secret", note: hiddenNote, hypotheses: ["do not show this"] },
+  };
+  await insertCard(db, {
+    id: "left-hidden-19",
+    owner,
+    sessionId: "sess-partial-19",
+    kind: "canonical_draw",
+    index: 77,
+    meaning: hiddenMeaning,
+    compound: { orientation: "reversed", provenance: hiddenMeaning.provenance, side: "ABOVE" },
+    scene: leftGeometry,
+  });
+  await insertCard(db, {
+    id: "right-hidden-19",
+    owner,
+    sessionId: "sess-partial-19",
+    kind: "canonical_draw",
+    index: 0,
+    meaning: { ...hiddenMeaning, name: "Also Hidden" },
+    compound: { side: "BELOW" },
+    scene: rightGeometry,
+  });
+  await insertCard(db, {
+    id: "left-19",
+    owner,
+    sessionId: "sess-saved-19",
+    kind: "canonical_draw",
+    index: 11,
+    meaning: { name: "Left Source", core: "left core", upright: "left upright", shadow: "left shadow" },
+    compound: { orientation: "reversed", side: "ABOVE" },
+    scene: leftGeometry,
+  });
+  await insertCard(db, {
+    id: "right-19",
+    owner,
+    sessionId: "sess-saved-19",
+    kind: "canonical_draw",
+    index: 22,
+    meaning: { name: "Right Source", core: "right core", upright: "right upright", shadow: "right shadow", orientation: "reversed" },
+    compound: { orientation: "shadow", side: "BELOW" },
+    scene: rightGeometry,
+  });
+  await insertCard(db, {
+    id: "child-19",
+    owner,
+    sessionId: "sess-saved-19",
+    kind: "emergent",
+    index: null,
+    parents: ["left-19", "right-19"],
+    meaning: {
+      name: "Kept Meeting",
+      core: "kept core",
+      upright: "kept upright",
+      shadow: "kept shadow",
+      provenance: { relation: "mutual-term", term: "other", note: otherNote, hypotheses: ["A different why."] },
+    },
+    compound: {
+      parents: ["Left Source", "Right Source"],
+      term: "hearth",
+      relation: "boundary",
+      outcome: "understood_boundary",
+      provenance: { relation: "boundary", term: "hearth", note, hypotheses: [why] },
+    },
+    scene: geometry,
+    outcome: "understood_boundary",
+  });
+  await insertCard(db, {
+    id: "old-child-19",
+    owner,
+    sessionId: "sess-saved-19",
+    kind: "emergent",
+    index: null,
+    parents: ["left-19", "right-19"],
+    meaning: { name: "Older Meeting", core: "old core", upright: "old upright", shadow: "old shadow" },
+    compound: { parents: ["Left Source", "Right Source"] },
+    scene: oldGeometry,
+    outcome: "earned_confluence",
+  });
+  await db.query(
+    `insert into vel_encounter_commits
+       (id, session_id, owner_id, left_parent_id, right_parent_id, child_id, outcome, commit_sha256, idempotency_key)
+     values
+       ('commit-19', 'sess-saved-19', $1, 'left-19', 'right-19', 'child-19', 'understood_boundary', 'sha-child-19', 'commit-key-19'),
+       ('commit-old-19', 'sess-saved-19', $1, 'left-19', 'right-19', 'old-child-19', 'earned_confluence', 'sha-old-19', 'commit-key-old-19')`,
+    [owner],
+  );
+  const before = await freezeEncounter(db);
+
+  const partial = await readSession(db, owner, "sess-partial-19");
+  assert.equal(partial.status, "PAIR_READY");
+  assert.equal(partial.revealed, false);
+  assert.deepEqual(partial.pool, pool);
+  assert.deepEqual(partial.active.map((card) => card.id), ["left-hidden-19", "right-hidden-19"]);
+  assert.equal(partial.active[0].face, "BACK");
+  assert.equal(partial.active[1].face, "BACK");
+  assert.equal(partial.active[0].relationRecorded, false);
+  assert.equal(partial.active[0].cardWhyRecorded, false);
+  assert.equal(partial.active[0].orientationRecorded, false);
+  const hiddenText = JSON.stringify(partial.active);
+  assert.equal(hiddenText.includes(hiddenNote), false);
+  assert.equal(hiddenText.includes("Should Stay Hidden"), false);
+  assert.equal(hiddenText.includes("secret upright"), false);
+
+  const preparing = await readSession(db, owner, "sess-empty-19");
+  assert.equal(preparing.status, "RENDERING");
+  assert.deepEqual(preparing.active, []);
+  assert.deepEqual(preparing.pool, [9, 8, 7]);
+  assert.equal(preparing.history.length, 0);
+
+  const saved = await readSession(db, owner, "sess-saved-19");
+  assert.deepEqual(saved.pool, pool);
+  assert.deepEqual(saved.active.map((card) => card.id), ["child-19"]);
+  const child = saved.active[0];
+  assert.equal(child.kind, "emergent");
+  assert.equal(child.name, "Kept Meeting");
+  assert.equal(child.canonicalIndex, null);
+  assert.deepEqual(child.parentIds, ["left-19", "right-19"]);
+  assert.equal(child.sceneHash, "scene-child-19");
+  assert.equal(child.orientationRecorded, false);
+  assert.equal(child.orientation, null);
+  assert.equal(child.relationRecorded, true);
+  assert.equal(child.relation, "boundary");
+  assert.equal(child.relationTerm, "hearth");
+  assert.equal(child.relationNote, note);
+  assert.deepEqual(child.cardWhy, [why]);
+  assert.equal(JSON.stringify(child).includes(otherNote), false);
+  assert.equal(child.joins, 2);
+  const historyChild = saved.history.find((item) => item.child.id === "child-19");
+  assert.equal(historyChild.left.id, "left-19");
+  assert.equal(historyChild.right.id, "right-19");
+  assert.equal(historyChild.left.canonicalIndex, 11);
+  assert.equal(historyChild.right.canonicalIndex, 22);
+  assert.equal(historyChild.left.orientation, "reversed");
+  assert.equal(historyChild.left.orientationRecorded, true);
+  assert.equal(historyChild.right.orientationRecorded, false);
+  assert.equal(historyChild.left.relationRecorded, false);
+  assert.equal(historyChild.child.relationNote, note);
+  const older = saved.history.find((item) => item.child.id === "old-child-19").child;
+  assert.equal(older.name, "Older Meeting");
+  assert.equal(older.outcome, "earned_confluence");
+  assert.equal(older.relationRecorded, false);
+  assert.equal(older.relation, null);
+  assert.equal(older.relationNote, null);
+  assert.equal(older.cardWhyRecorded, false);
+  assert.equal(older.orientationRecorded, false);
+  assert.equal(older.sceneHash, "scene-old-19");
+
+  const again = await readSession(db, owner, "sess-saved-19");
+  assert.equal(again.version, saved.version);
+  assert.equal(again.active[0].relationNote, note);
+  assert.deepEqual(await freezeEncounter(db), before);
+
+  await db.query(
+    `insert into vel_encounter_collections
+       (id, owner_id, name, landing_zone, style_preset, style_version, version, deck_id)
+     values ('col-19', $1, 'Kept shelf', 0, 'veiled_luminescence', '18.1.0', 1, 19)`,
+    [owner],
+  );
+  const oldSnapshot = { meaning: { name: "Older Meeting", upright: "old upright" }, sceneHash: "scene-old-19", geometry: oldGeometry, kind: "emergent" };
+  const keptSnapshot = {
+    meaning: {
+      name: "Kept Meeting",
+      upright: "kept upright",
+      provenance: { relation: "boundary", term: "hearth", note, hypotheses: [why] },
+    },
+    compound: { orientation: "upright" },
+    sceneHash: "scene-child-19",
+    geometry,
+    kind: "emergent",
+  };
+  await db.query(
+    `insert into vel_adopted_cards
+       (id, owner_id, source_card_id, source_snapshot_json, personal_json, author_version, approval_json)
+     values
+       ('adopt-old-19', $1, 'old-child-19', $2, $3, 1, '{}'),
+       ('adopt-19', $1, 'child-19', $4, $5, 1, '{}')`,
+    [
+      owner,
+      JSON.stringify(oldSnapshot),
+      JSON.stringify({ name: "Older personal", upright: "DO_NOT_USE_AS_WHY", shadow: "personal shadow", keywords: ["old"] }),
+      JSON.stringify(keptSnapshot),
+      JSON.stringify({ name: "Kept personal", upright: "DO_NOT_USE_AS_WHY", shadow: "personal shadow", keywords: ["kept"] }),
+    ],
+  );
+  await db.query(
+    `insert into vel_collection_memberships
+       (id, collection_id, adopted_card_id, owner_id, position, render_id, styled, style_locked, scene_hash, geometry_render_id, art_role)
+     values
+       ('mem-old-19', 'col-19', 'adopt-old-19', $1, 1, null, 0, 0, 'scene-old-19', null, 'geometry'),
+       ('mem-19', 'col-19', 'adopt-19', $1, 2, null, 0, 0, 'scene-child-19', null, 'geometry')`,
+    [owner],
+  );
+  const detail = await collectionDetail(db, owner, "col-19");
+  assert.equal(detail.deckId, 19);
+  assert.deepEqual(detail.cards.map((card) => card.adoptedId), ["adopt-old-19", "adopt-19"]);
+  assert.equal(detail.cards[0].name, "Older personal");
+  assert.equal(detail.cards[0].upright, "DO_NOT_USE_AS_WHY");
+  assert.equal(detail.cards[0].relationRecorded, false);
+  assert.equal(detail.cards[0].cardWhyRecorded, false);
+  assert.equal(detail.cards[0].orientationRecorded, false);
+  assert.equal(detail.cards[0].sceneHash, "scene-old-19");
+  assert.equal(detail.cards[1].relation, "boundary");
+  assert.equal(detail.cards[1].relationTerm, "hearth");
+  assert.equal(detail.cards[1].relationNote, note);
+  assert.deepEqual(detail.cards[1].cardWhy, [why]);
+  assert.equal(detail.cards[1].orientation, "upright");
+  assert.equal(detail.cards[1].upright, "DO_NOT_USE_AS_WHY");
+  assert.equal(JSON.stringify(detail.cards[1]).includes(otherNote), false);
+  const snapshots = await db.query("select source_snapshot_json from vel_adopted_cards where owner_id = $1 order by id", [owner]);
+  assert.equal(snapshots[0].source_snapshot_json, JSON.stringify(keptSnapshot));
+  assert.equal(snapshots[1].source_snapshot_json, JSON.stringify(oldSnapshot));
+
+  const source = await readFile(new URL("../src/lib/encounters/store.mjs", import.meta.url), "utf8");
+  const readBody = source.slice(source.indexOf("export async function readSession"), source.indexOf("export async function beginDraft"));
+  const detailBody = source.slice(source.indexOf("export async function collectionDetail"), source.indexOf("export async function setLock"));
+  for (const body of [readBody, detailBody]) {
+    assert.equal(body.includes("compileEncounterPair"), false);
+    assert.equal(body.includes("renderGeometry"), false);
+    assert.equal(body.includes("previewEncounterGeometry"), false);
+    assert.equal(body.includes("compileCodexManifest"), false);
+    assert.equal(body.includes("explainCodex"), false);
+  }
+  const table = await readFile(new URL("../src/components/encounter-table.tsx", import.meta.url), "utf8");
+  const shelf = await readFile(new URL("../src/components/encounter-style-deck.tsx", import.meta.url), "utf8");
+  const bench = await readFile(new URL("../src/components/encounter-diagnostics.tsx", import.meta.url), "utf8");
+  for (const file of [table, shelf]) {
+    assert.equal(file.includes("Orientation was not recorded."), true);
+    assert.equal(file.includes("Why this relation was not recorded."), true);
+    assert.equal(file.includes("Why this card was not recorded."), true);
+    assert.equal(file.includes("previewEncounterGeometry"), false);
+    assert.equal(file.includes("compileEncounterPair"), false);
+  }
+  assert.equal(bench.includes("previewEncounterGeometry"), true);
+  assert.equal(bench.includes("Show this relation"), true);
+  assert.equal(bench.includes("Why this card?"), true);
+  await pg.close();
+});
+
+async function insertCard(db, card) {
+  await db.query(
+    `insert into vel_encounter_cards
+       (id, owner_id, session_id, kind, canon_hash, canonical_index, parent_ids_json, semantics_json, compound_json, outcome, evidence_json, scene_hash, scene_json)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'[]',$11,$12)`,
+    [
+      card.id,
+      card.owner,
+      card.sessionId,
+      card.kind,
+      CANON_HASH,
+      card.index,
+      JSON.stringify(card.parents || []),
+      JSON.stringify(card.meaning),
+      JSON.stringify(card.compound),
+      card.outcome || "solo",
+      card.scene.hash,
+      JSON.stringify(card.scene),
+    ],
+  );
+}
+
+async function freezeEncounter(db) {
+  const cards = await db.query(
+    "select id, compound_json, semantics_json, scene_hash, scene_json, canonical_index, parent_ids_json from vel_encounter_cards order by id",
+  );
+  const sessions = await db.query(
+    "select id, status, active_ids_json, draw_pool_json, history_json, version, pair_revealed, pending_json from vel_encounter_sessions order by id",
+  );
+  const commits = await db.query(
+    "select id, outcome, left_parent_id, right_parent_id, child_id from vel_encounter_commits order by id",
+  );
+  const counts = await db.query(
+    `select
+       (select count(*)::int from vel_encounter_cards) as cards,
+       (select count(*)::int from vel_art_renders) as renders,
+       (select count(*)::int from vel_generation_events) as events,
+       (select count(*)::int from vel_encounter_commits) as commits`,
+  );
+  return {
+    cards,
+    sessions,
+    commits,
+    counts: {
+      cards: Number(counts[0].cards),
+      renders: Number(counts[0].renders),
+      events: Number(counts[0].events),
+      commits: Number(counts[0].commits),
+    },
+  };
+}
