@@ -619,6 +619,15 @@ export function SpreadTable() {
   );
 }
 
+function motionReduced() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function spreadFocusLost() {
+  const active = document.activeElement;
+  return active == null || active === document.body || active === document.documentElement;
+}
+
 export function SpreadLay({
   session,
   backSrc,
@@ -642,7 +651,7 @@ export function SpreadLay({
   const skipClick = useRef(false);
   const [travel, setTravel] = useState<{ order: number; x: number; y: number; rotation: number } | null>(null);
   const [showFace, setShowFace] = useState(false);
-  const [arriving, setArriving] = useState(session.status === "staged");
+  const [arriving, setArriving] = useState(() => session.status === "staged" && !motionReduced());
   const [stackGlow, setStackGlow] = useState(session.status === "revealing");
   const canvasRef = useRef<HTMLDivElement>(null);
   const dealt = useRef(session.status !== "staged");
@@ -659,6 +668,7 @@ export function SpreadLay({
   });
   const pileRef = useRef(pile);
   const dragRef = useRef<{ pointer: number; ox: number; oy: number; moved: boolean } | null>(null);
+  const deliverGate = useRef(false);
   const placed = useMemo(() => expandedPositions(session.spread.positions), [session.spread]);
   const flip = useSpreads((s) => s.flip);
   const deliver = useSpreads((s) => s.deliver);
@@ -703,8 +713,8 @@ export function SpreadLay({
   useEffect(() => {
     if (dealt.current || session.status !== "staged") return;
     dealt.current = true;
-    setArriving(true);
-  }, [session.status]);
+    setArriving(!reduce);
+  }, [session.status, reduce]);
   useEffect(() => {
     setStackGlow(session.status === "revealing");
   }, [session.status]);
@@ -756,6 +766,39 @@ export function SpreadLay({
       window.setTimeout(() => setBusy(false), reduce ? 0 : 280);
     }
   };
+  const placeNext = (node?: HTMLElement | null) => {
+    if (deliverGate.current) return;
+    if (busy || view.nextAction !== "reveal_next_from_stack" || travel != null) return;
+    const next = view.nextPosition;
+    if (!next) return;
+    const position = placed.find((item) => item.order === next.order);
+    if (!position) return;
+    const focused = node != null && document.activeElement === node;
+    const order = next.order;
+    deliverGate.current = true;
+    requestAnimationFrame(() => {
+      deliverGate.current = false;
+    });
+    try {
+      applyDeliver();
+      deliver(crypto.randomUUID());
+      if (!reduce) {
+        setShowFace(false);
+        setTravel({ order: next.order, x: position.x, y: position.y, rotation: position.rotationDeg });
+        setBusy(true);
+      }
+    } catch (err) {
+      deliverGate.current = false;
+      alignSpread();
+      toast(err instanceof Error ? err.message : "That step did not finish.");
+      return;
+    }
+    if (!focused || !node) return;
+    requestAnimationFrame(() => {
+      if (node.isConnected || !spreadFocusLost()) return;
+      document.querySelector<HTMLElement>(`[data-spread-order="${order}"]`)?.focus();
+    });
+  };
   return (
     <div className="absolute inset-0 z-20">
       <div ref={canvasRef} className="absolute inset-0">
@@ -776,8 +819,9 @@ export function SpreadLay({
           {slot.visual === "first_face_down" || slot.visual === "revealed_face_up" ? (
             <button
               type="button"
+              data-spread-order={slot.position.order}
               aria-label={slot.visual === "first_face_down" ? "Flip first card" : `${slot.revealed?.cardName}, ${facing}`}
-              className="relative z-10 block w-full leading-none"
+              className="spread-key relative z-10 block w-full leading-none"
               style={{ borderRadius: shape.radius }}
               onClick={() => {
                 if (skipClick.current) {
@@ -858,8 +902,9 @@ export function SpreadLay({
       {view.waitingStackRemaining > 0 ? (
         <button
           type="button"
+          data-spread-stack=""
           aria-label={view.nextPosition ? `${zoneCue("waiting-stack", view.waitingStackRemaining).name} Reveal next card, position ${view.nextPosition.order}, ${view.nextPosition.name}. ${view.waitingStackRemaining} left. Drag to move the stack.` : `${zoneCue("waiting-stack", view.waitingStackRemaining).name} ${view.waitingStackRemaining} cards left. Drag to move the stack.`}
-          className={`absolute z-40 -translate-x-1/2 -translate-y-1/2 touch-none ${view.nextAction === "reveal_next_from_stack" ? "" : "opacity-80"}`}
+          className={`spread-key absolute z-40 -translate-x-1/2 -translate-y-1/2 touch-none ${view.nextAction === "reveal_next_from_stack" ? "" : "opacity-80"}`}
           style={{ left: `${pile.x * 100}%`, top: `${pile.y * 100}%`, borderRadius: Math.max(1, shape.radius * 0.34) }}
           onPointerDown={(event) => {
             const rect = canvasRef.current?.getBoundingClientRect();
@@ -892,23 +937,20 @@ export function SpreadLay({
               localStorage.setItem("solace-spread-stack", JSON.stringify(pileRef.current));
               return;
             }
-            if (busy || view.nextAction !== "reveal_next_from_stack" || travel != null) return;
-            const next = view.nextPosition;
-            if (!next) return;
-            const position = placed.find((item) => item.order === next.order);
-            if (!position) return;
-            try {
-              applyDeliver();
-              deliver(crypto.randomUUID());
-              if (!reduce) {
-                setShowFace(false);
-                setTravel({ order: next.order, x: position.x, y: position.y, rotation: position.rotationDeg });
-                setBusy(true);
-              }
-            } catch (err) {
-              alignSpread();
-              toast(err instanceof Error ? err.message : "That step did not finish.");
-            }
+            placeNext(event.currentTarget);
+          }}
+          onClick={(event) => {
+            if (event.detail !== 0) return;
+            placeNext(event.currentTarget);
+          }}
+          onBlur={(event) => {
+            const node = event.currentTarget;
+            const order = view.nextPosition?.order;
+            queueMicrotask(() => {
+              if (node.isConnected || !spreadFocusLost()) return;
+              if (order == null) return;
+              document.querySelector<HTMLElement>(`[data-spread-order="${order}"]`)?.focus();
+            });
           }}
         >
           <span className={`relative block shadow-card ${stackGlow ? "card-beckon" : ""}`} style={pileStyle}>

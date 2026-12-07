@@ -1271,7 +1271,7 @@ export function ReadingTable() {
   };
 
   const cut = (ratio: number) => {
-    if (handlingBlocked() || order.length < 2 || phase === "shuffling" || phase === "cutting" || phase === "drawn" || playback) {
+    if (handlingBlocked() || cutLock.current || order.length < 2 || phase === "shuffling" || phase === "cutting" || phase === "drawn" || playback) {
       return;
     }
     if (physicalState()?.mode !== "ready" && physicalState()?.mode !== "collecting") return;
@@ -1290,6 +1290,7 @@ export function ReadingTable() {
     const index = operation?.meta.index;
     showPile(next.drawPile);
     if (!operation || operation.kind !== "cut" || typeof index !== "number") return;
+    cutLock.current = true;
     let scene;
     try {
       scene = compileCutVisual(before, index, {
@@ -1299,6 +1300,7 @@ export function ReadingTable() {
         index,
       }, cutChoice);
     } catch (err) {
+      cutLock.current = false;
       notePhysical(err);
       setPhase(orderRef.current.length ? "ready" : "still");
       return;
@@ -1703,6 +1705,22 @@ export function ReadingTable() {
     applySpread(id);
   };
 
+  const revealLine = useRef("");
+  useEffect(() => {
+    if (drawn && flipped) {
+      const facing = drawn.orientation === "reversed" ? "Reversed" : "Upright";
+      const text = `${drawn.card.name}, ${facing}.`;
+      revealLine.current = text;
+      setMotionStatus(text);
+      return;
+    }
+    if (!drawn && revealLine.current) {
+      const previous = revealLine.current;
+      revealLine.current = "";
+      setMotionStatus((status) => (status === previous ? "" : status));
+    }
+  }, [drawn, flipped]);
+
   useLayoutEffect(() => {
     if (phase === "drawn" || spreadLaid || !tableBand.current) return;
     const node = tableBand.current;
@@ -1775,6 +1793,7 @@ export function ReadingTable() {
           <span className="zone-cue-table">
             <ZoneCue kind="table" count={tableCards} />
           </span>
+          <p className="sr-only" role="status" aria-live="polite">{motionStatus}</p>
           <div
             className="pointer-events-none absolute inset-0 z-10"
             style={{
@@ -1844,7 +1863,6 @@ export function ReadingTable() {
             </DrawnFace>
           ) : (
             <>
-            <p className="sr-only" role="status" aria-live="polite">{motionStatus}</p>
             <DeckStack
               phase={phase}
               preview={cutPreview}
@@ -1871,6 +1889,8 @@ export function ReadingTable() {
               onPreview={previewCut}
               onCut={cut}
               onTap={draw}
+              successor={() => document.querySelector<HTMLElement>("[data-return-card]")
+                ?? document.querySelector<HTMLElement>('[data-spread-order="1"]')}
               departing={handoff}
             />
             {slip && typeof document !== "undefined"
@@ -1914,6 +1934,11 @@ export function ReadingTable() {
               aria-label={waitingShown > 0 ? `${zoneCue("waiting-stack", waitingShown).name} Return the latest card to the deck.` : "Return the latest card to the deck"}
               disabled={waitingCount < 1 || phase === "shuffling" || phase === "cutting" || !!slip}
               onClick={returnWaiting}
+              onBlur={(event) => {
+                const node = event.currentTarget;
+                handoffFocus(node, () => document.querySelector<HTMLElement>('[data-spread-order="1"]')
+                  ?? document.querySelector<HTMLElement>(".deck-side:not(:disabled)"));
+              }}
             >
               <div className="relative" style={{ aspectRatio: frame.aspect }}>
                 {waitingSheets(waitingShown).map((sheet) => (
@@ -1975,6 +2000,12 @@ export function ReadingTable() {
                 {spreadLive?.drawnCount ?? 0} of {spreadSize} cards drawn for {spreadLive?.spread.name ?? spreadChoices.find((item) => item.id === spreadId)?.name ?? "this spread"}
               </p>
             ) : null}
+            <DeckCutButton
+              count={order.length}
+              concealed={!!drawn || phase === "drawn"}
+              disabled={!!slip || !!physicalNote || phase === "shuffling" || !!playback}
+              onCut={cut}
+            />
             <div
               ref={thicknessTrack}
               role="slider"
@@ -2888,6 +2919,56 @@ export function ShuffleSlider({
   );
 }
 
+function focusIsLost() {
+  const active = document.activeElement;
+  return active == null || active === document.body || active === document.documentElement;
+}
+
+/** When a control unmounts, move focus only if nothing else took it. */
+function handoffFocus(node: HTMLElement, pick: () => HTMLElement | null) {
+  queueMicrotask(() => {
+    if (node.isConnected || !focusIsLost()) return;
+    pick()?.focus();
+  });
+}
+
+export function DeckCutButton({
+  count,
+  concealed = false,
+  disabled = false,
+  onCut,
+}: {
+  count: number;
+  concealed?: boolean;
+  disabled?: boolean;
+  onCut: (ratio: number) => void;
+}) {
+  if (count < 2 || concealed) return null;
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      className="w-full"
+      data-cut-deck="true"
+      disabled={disabled}
+      onKeyDown={(event) => {
+        if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+      }}
+      onClick={() => onCut(0.5)}
+      onBlur={(event) => {
+        const node = event.currentTarget;
+        handoffFocus(
+          node,
+          () => document.querySelector<HTMLElement>("[data-return-card]")
+            ?? document.querySelector<HTMLElement>(".deck-side:not(:disabled)"),
+        );
+      }}
+    >
+      Cut the deck
+    </Button>
+  );
+}
+
 /** Enough sheets that each edge is a real pixel. A full 78-card stack is thinner than a shadow. */
 const STACK_SHEETS = 16;
 
@@ -2916,6 +2997,7 @@ export function DeckStack({
   onPreview,
   onCut,
   onTap,
+  successor,
   working = false,
   approach = false,
   departing = false,
@@ -2944,6 +3026,7 @@ export function DeckStack({
   onPreview: (ratio: number | null) => void;
   onCut: (ratio: number) => void;
   onTap: () => void;
+  successor?: () => HTMLElement | null;
   working?: boolean;
   approach?: boolean;
   departing?: boolean;
@@ -3065,7 +3148,9 @@ export function DeckStack({
         <button
           type="button"
           className="deck-side"
-          aria-label={`${zoneCue("draw-pile", count).name} Tap the deck to flip the top card. Drag to cut.`}
+          aria-label={count >= 2
+            ? `${zoneCue("draw-pile", count).name} Tap the deck to flip the top card. Drag to cut.`
+            : `${zoneCue("draw-pile", count).name} Tap the deck to flip the top card.`}
           disabled={busy}
           onPointerDown={(event) => {
             if (busy) return;
@@ -3087,11 +3172,18 @@ export function DeckStack({
           }}
           onPointerUp={(event) => {
             if (busy) return;
+            const node = event.currentTarget;
+            const focused = document.activeElement === node;
             const active = gesture.current;
             gesture.current = null;
             if (active?.dragged) onCut(cutRatio(event));
             else onTap();
             onPreview(null);
+            if (!focused || !successor) return;
+            requestAnimationFrame(() => {
+              if (node.isConnected || !focusIsLost()) return;
+              successor()?.focus();
+            });
           }}
           onPointerCancel={() => {
             gesture.current = null;
@@ -3101,7 +3193,20 @@ export function DeckStack({
             if (!event.currentTarget.hasPointerCapture(event.pointerId)) onPreview(null);
           }}
           onClick={(event) => {
-            if (event.detail === 0) onTap();
+            if (event.detail !== 0) return;
+            const node = event.currentTarget;
+            const focused = document.activeElement === node;
+            onTap();
+            if (!focused || !successor) return;
+            requestAnimationFrame(() => {
+              if (node.isConnected || !focusIsLost()) return;
+              successor()?.focus();
+            });
+          }}
+          onBlur={(event) => {
+            if (!successor) return;
+            const node = event.currentTarget;
+            handoffFocus(node, successor);
           }}
         />
       </div>
@@ -3112,7 +3217,7 @@ export function DeckStack({
   );
 }
 
-function DrawnFace({
+export function DrawnFace({
   children,
   onReturn,
   onHold,
@@ -3122,14 +3227,32 @@ function DrawnFace({
   onHold: () => void;
 }) {
   const press = useRef<{ x: number; y: number; moved: boolean; held: boolean; timer: number } | null>(null);
+  const gate = useRef(false);
   const clear = () => {
     const active = press.current;
     if (active) window.clearTimeout(active.timer);
     press.current = null;
   };
+  const release = (node?: HTMLElement | null) => {
+    if (gate.current) return;
+    gate.current = true;
+    requestAnimationFrame(() => {
+      gate.current = false;
+    });
+    const focused = node != null && document.activeElement === node;
+    onReturn();
+    if (!focused || !node) return;
+    requestAnimationFrame(() => {
+      if (node.isConnected || !focusIsLost()) return;
+      document.querySelector<HTMLElement>(".deck-side:not(:disabled)")?.focus();
+    });
+  };
   return (
-    <div
-      className="relative touch-none"
+    <button
+      type="button"
+      className="card-return relative touch-none"
+      data-return-card=""
+      aria-label="Return this card to the deck"
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         const active = {
@@ -3151,16 +3274,25 @@ function DrawnFace({
         if (!active) return;
         if (Math.hypot(event.clientX - active.x, event.clientY - active.y) > 8) active.moved = true;
       }}
-      onPointerUp={() => {
+      onPointerUp={(event) => {
+        const node = event.currentTarget;
         const active = press.current;
         clear();
-        if (active && !active.moved && !active.held) onReturn();
+        if (active && !active.moved && !active.held) release(node);
       }}
       onPointerCancel={clear}
+      onClick={(event) => {
+        if (event.detail !== 0) return;
+        release(event.currentTarget);
+      }}
       onContextMenu={(event) => event.preventDefault()}
+      onBlur={(event) => {
+        const node = event.currentTarget;
+        handoffFocus(node, () => document.querySelector<HTMLElement>(".deck-side:not(:disabled)"));
+      }}
     >
       {children}
-    </div>
+    </button>
   );
 }
 

@@ -1683,9 +1683,19 @@ html[data-theme="numen"] .marble-slab {
   cursor: default;
 }
 
-.deck-side:focus-visible {
+.deck-side:focus-visible,
+.card-return:focus-visible,
+.spread-key:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+.card-return {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 
 .zone-cue-anchor,
