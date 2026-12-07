@@ -22,6 +22,9 @@ import "@/styles.css";
 
 const GUEST = `guest_${"ab".repeat(16)}`;
 const NAMES: Record<number, string> = { 101: "Ash", 118: "Birch" };
+const query = new URLSearchParams(location.search);
+const initialSize: 1 | 2 = query.get("fixture") === "one" ? 1 : 2;
+const backSrc = query.get("assets") === "http://127.0.0.1:8099" ? "http://127.0.0.1:8099/card-back.jpg" : "/card-back.jpg";
 
 const SPREAD: SpreadDefinition = {
   id: "keys-two",
@@ -104,7 +107,6 @@ function statusLine() {
 }
 
 function TableKeys() {
-  const [size, setSize] = useState<1 | 2>(2);
   const [live, setLive] = useState(false);
   const [spreadOpen, setSpreadOpen] = useState(false);
   const [error, setError] = useState("");
@@ -120,7 +122,7 @@ function TableKeys() {
         if (useSpreads.persist?.rehydrate) await useSpreads.persist.rehydrate();
         useSpreads.getState().discard();
         resetPhysicalForTests();
-        await boot(402, [101, 118]);
+        await boot(initialSize === 1 ? 401 : 402, initialSize === 1 ? [101] : [101, 118]);
         if (!gone) setLive(true);
       } catch (err) {
         if (!gone) setError(err instanceof Error ? err.message : String(err));
@@ -139,24 +141,6 @@ function TableKeys() {
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
-  };
-
-  const showOne = () => {
-    void (async () => {
-      try {
-        useSpreads.getState().discard();
-        resetPhysicalForTests();
-        setSpreadOpen(false);
-        setSize(1);
-        setLive(false);
-        await boot(401, [101]);
-        setError("");
-        setLive(true);
-        setTick((value) => value + 1);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      }
-    })();
   };
 
   const openSpread = () => {
@@ -180,14 +164,13 @@ function TableKeys() {
 
   return (
     <>
-      <button type="button" onClick={showOne}>Show one card</button>
-      <div data-fixture={size === 1 ? "one" : "two"} data-live={live ? "yes" : "no"}>
+      <div data-fixture={initialSize === 1 ? "one" : "two"} data-live={live ? "yes" : "no"}>
         {live && state && laid && session ? (
           <div style={{ position: "relative", height: 520 }}>
             <SpreadLay
               session={session}
               guides={false}
-              backSrc="/card-back.jpg"
+              backSrc={backSrc}
               shape={{ width: "140px", aspect: 0.6, radius: 5 }}
             />
           </div>
@@ -209,7 +192,7 @@ function TableKeys() {
                     keywords: "",
                   }}
                   orientation="upright"
-                  backSrc="/card-back.jpg"
+                  backSrc={backSrc}
                   frame={{ radius: 5 }}
                   style={{ width: "168px", aspectRatio: "0.6" }}
                 />
@@ -230,7 +213,7 @@ function TableKeys() {
                   thickness={75}
                   radius={5}
                   frame={{ width: "168px", aspect: 0.6 }}
-                  backSrc="/card-back.jpg"
+                  backSrc={backSrc}
                   backStyle={{}}
                   hand="right"
                   onPreview={() => {}}
@@ -250,7 +233,7 @@ function TableKeys() {
                 />
               </>
             )}
-            {size === 2 && state.mode === "ready" ? (
+            {initialSize === 2 && state.mode === "ready" ? (
               <button type="button" onClick={openSpread}>Open the two-card spread</button>
             ) : null}
           </div>
