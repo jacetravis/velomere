@@ -408,10 +408,32 @@ function nextOp(scope: Scope, kind: string) {
   return `${kind}-${Date.now().toString(36)}-${scope.sequence}`;
 }
 
+function rememberPrepared(scope: Scope, saved: PhysicalState) {
+  try {
+    const wrote = writeJournal(scope, saved, []);
+    if (!wrote) {
+      scope.paused = "This browser could not save the deck. Handling is paused.";
+      throw new Error(scope.paused);
+    }
+  } catch (err) {
+    noteDeckWrite(scope, err);
+    throw err instanceof Error ? err : new Error(scope.paused ?? DECK_SAVE_PAUSE);
+  }
+  scope.state = saved;
+  scope.outbox = [];
+  return saved;
+}
+
 function remember(scope: Scope, next: PhysicalState) {
   const saved = checkpoint(next);
   const operation = saved.operations.at(-1);
-  if (!operation) throw new Error("The deck action was not recorded.");
+  // Fewer than two cards is not a shuffle, so a fresh one-card deck has nothing to record.
+  if (!operation) {
+    if (saved.revision !== 0 || saved.inventory.length !== 1 || scope.outbox.length !== 0) {
+      throw new Error("The deck action was not recorded.");
+    }
+    return rememberPrepared(scope, saved);
+  }
   const items = [...scope.outbox, { operation, snapshot: saved }];
   try {
     const wrote = writeJournal(scope, saved, items);
@@ -957,6 +979,8 @@ export function applyPhysicalMotionShuffle(input: {
 export function applyCut(before: readonly CardId[], ratio: number) {
   return act((current) => {
     if (current.drawPile.join(",") !== before.join(",")) throw new Error("The deck moved before this cut could be saved.");
+    if (current.mode !== "ready" && current.mode !== "collecting") throw new Error("Deck not ready");
+    if (current.drawPile.length < 2) return current;
     return cut(current, nextOp(active!, "cut"), cutIndex(before.length, ratio));
   });
 }
