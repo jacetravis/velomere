@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { SpreadDefinition } from "@/lib/spreads/engine";
 import { fittedCardWidth } from "@/lib/spreads/fit";
+import { spreadPreview } from "@/lib/spreads/spread-preview";
 import { cn } from "@/lib/utils";
 
 export function SpreadTile({
@@ -87,6 +88,25 @@ export function SpreadDiagram({
           {position.order}
         </span>
       ))}
+    </div>
+  );
+}
+
+export function SpreadPreviewBody({ spread }: { spread: SpreadDefinition }) {
+  const view = spreadPreview(spread);
+  return (
+    <div>
+      <p className="text-sm text-muted">Preview only. No cards are drawn, and the table stays as it is.</p>
+      <SpreadDiagram spread={spread} className="mt-3 max-h-64" />
+      <ol className="mt-3 grid max-h-48 gap-2 overflow-y-auto" aria-label={`${view.name} preview`}>
+        {view.positions.map((position) => (
+          <li key={position.id} className="break-words text-sm leading-snug">
+            <span className="tabular-nums">{position.order}. </span>
+            {position.name}
+            <span className="mt-0.5 block text-xs text-subtle">{position.facing}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

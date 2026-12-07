@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SpreadDiagram } from "@/components/spread-diagram";
+import { SpreadDiagram, SpreadPreviewBody } from "@/components/spread-diagram";
 import { askReset, confirmReset, dismissReset, finishReset, idleResetGate, resetScope, type ResetKind } from "@/lib/clear-reading";
 import { bindSpreadUndoToast } from "@/lib/spread-undo";
 import { useSpreads } from "@/lib/spreads/store";
@@ -21,6 +21,7 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
   const removeCustom = useSpreads((s) => s.removeCustom);
   const modified = useSpreads((s) => !!s.overlays[spreadId]);
   const [confirm, setConfirm] = useState<ResetKind | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const gate = useRef(idleResetGate());
   const closeConfirm = () => {
     dismissReset(gate.current);
@@ -84,6 +85,7 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
         ))}
       </ol>
       <div className="mt-6 flex flex-wrap gap-2">
+        {custom ? <Button type="button" variant="secondary" onClick={() => setPreviewing(true)}>Preview</Button> : null}
         <Button type="button" onClick={() => setActive(spread.id)} disabled={activeId === spread.id}>Make active</Button>
         <Button type="button" variant="secondary" onClick={() => void navigate({ to: "/deck/spreads/$spreadId/edit", params: { spreadId: spread.id } })}>Edit</Button>
         <Button type="button" variant="secondary" onClick={() => {
@@ -93,6 +95,18 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
         {modified && !custom ? <Button type="button" variant="secondary" onClick={() => { if (askReset(gate.current, "spread-overlay")) setConfirm("spread-overlay"); }}>Reset to original</Button> : null}
         {custom ? <Button type="button" variant="secondary" onClick={() => { if (askReset(gate.current, "custom-spread")) setConfirm("custom-spread"); }}>Delete</Button> : null}
       </div>
+      <Dialog open={previewing} onOpenChange={setPreviewing}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Preview {spread.name}</DialogTitle>
+            <DialogDescription>This does not select the spread or start a reading.</DialogDescription>
+          </DialogHeader>
+          <SpreadPreviewBody spread={spread} />
+          <DialogFooter>
+            <Button type="button" variant="ghost" autoFocus onClick={() => setPreviewing(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={confirm != null} onOpenChange={(open) => { if (!open) closeConfirm(); }}>
         <DialogContent>
           <DialogHeader>

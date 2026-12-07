@@ -12,6 +12,7 @@ import { ChatWithSolace, LinkFields } from "@/components/entry-links";
 import { toast } from "sonner";
 import { DendriteEncounter } from "@/components/dendrite-encounter";
 import { SpreadLay, SpreadReadingBar } from "@/components/spread-table";
+import { SpreadPreviewBody } from "@/components/spread-diagram";
 import { MeaningText } from "@/components/meaning-text";
 import { ExternalLink } from "@/components/external-link";
 import { PhysicalCard } from "@/components/tarot-card";
@@ -552,6 +553,7 @@ export function ReadingTable() {
     };
   }, []);
   const [pendingSpread, setPendingSpread] = useState<string | null>(null);
+  const [previewSpread, setPreviewSpread] = useState<string | null>(null);
   const [physicalNote, setPhysicalNote] = useState<string | null>(null);
   const [canFresh, setCanFresh] = useState(false);
   const bootKey = useRef("");
@@ -2480,7 +2482,15 @@ export function ReadingTable() {
                   id="spread-choice"
                   className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
                   value={spreadId}
-                  onChange={(event) => chooseSpread(event.target.value)}
+                  onChange={(event) => {
+                    const id = event.target.value;
+                    const chosen = spreadChoices.find((item) => item.id === id);
+                    if (chosen?.categoryId === "my-spreads" && id !== spreadId) {
+                      setPreviewSpread(id);
+                      return;
+                    }
+                    chooseSpread(id);
+                  }}
                 >
                   {spreadChoices.map((spread) => (
                     <option key={spread.id} value={spread.id}>
@@ -2581,6 +2591,25 @@ export function ReadingTable() {
         <Separator className="my-10" />
       </div>
 
+      <Dialog open={previewSpread != null} onOpenChange={(open) => { if (!open) setPreviewSpread(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Preview {spreadChoices.find((item) => item.id === previewSpread)?.name ?? "spread"}</DialogTitle>
+          </DialogHeader>
+          {(() => {
+            const chosen = spreadChoices.find((item) => item.id === previewSpread);
+            return chosen ? <SpreadPreviewBody spread={chosen} /> : null;
+          })()}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" autoFocus onClick={() => setPreviewSpread(null)}>Close</Button>
+            <Button type="button" onClick={() => {
+              const id = previewSpread;
+              setPreviewSpread(null);
+              if (id) chooseSpread(id);
+            }}>Use this spread</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={pendingSpread != null} onOpenChange={(open) => !open && setPendingSpread(null)}>
         <DialogContent>
           <DialogHeader>
