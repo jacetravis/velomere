@@ -13,6 +13,7 @@ import type { CatalogDeck } from "./library-plan";
 import { normalizeSuit, defaultSort, type Card, type CardInput } from "./types";
 import { cleanLearnUrl } from "@/lib/links";
 import { isDeveloperEmail } from "@/lib/auth/developer";
+import { commitImportedDeck, type ImportedCardRow } from "./deck-import-commit";
 
 type CardRow = {
   id: number;
@@ -1163,6 +1164,26 @@ export const importCards = createServerFn({ method: "POST" })
       }
     }
     return { created, updated };
+  });
+
+export const importNewDeck = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = (input ?? {}) as { decision?: unknown; name?: unknown; cards?: unknown };
+    const decision = raw.decision === "keep-both" ? "keep-both" : raw.decision === "import" ? "import" : null;
+    if (!decision) throw new Error("Nothing was imported.");
+    const name = String(raw.name ?? "").trim();
+    if (!name || name.length > 60) throw new Error("A deck needs a name.");
+    if (name.toLowerCase() === "velomere") throw new Error("Velomere is your personal deck. It is already on the Decks page.");
+    if (!Array.isArray(raw.cards) || raw.cards.length === 0 || raw.cards.length > 200) throw new Error("Nothing to import.");
+    return { decision, name, cards: raw.cards.map(parseCardInput) satisfies ImportedCardRow[] };
+  })
+  .handler(async ({ data, context }) => {
+    try {
+      return await withTransaction((sql) => commitImportedDeck(sql, context.userId, data));
+    } catch {
+      return { wrote: false as const, partial: false as const, reason: "failed" as const, deckId: null, replay: false as const };
+    }
   });
 
 export const readVelomereEncounter = createServerFn({ method: "POST" })

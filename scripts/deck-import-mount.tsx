@@ -12,6 +12,7 @@ function Page() {
           autoFocus={false}
           verdict={{ kind: "exact", deckId: 4, deckName: "Lantern", locked: false, keepBoth: "available" }}
           onSkip={() => setLog((items) => [...items, "skip"])}
+          onRetry={() => setLog((items) => [...items, "retry"])}
           onKeepBoth={() => setLog((items) => [...items, "keep"])}
         />
       </section>
@@ -23,7 +24,7 @@ function Page() {
         />
       </section>
       <section data-case="ambiguous">
-        <DeckImportChoice autoFocus={false} verdict={{ kind: "ambiguous" }} onSkip={() => setLog((items) => [...items, "ambiguous-skip"])} />
+        <DeckImportChoice autoFocus={false} verdict={{ kind: "ambiguous", cause: "unreadable" }} onSkip={() => setLog((items) => [...items, "ambiguous-skip"])} />
       </section>
     </main>
   );

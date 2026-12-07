@@ -2,9 +2,14 @@ import { defaultSort, normalizeSuit } from "./types.ts";
 
 /**
  * Preflight for a deck zip import.
- * A matching name is not a match. A missing card list is not a match.
+ * A matching name is not a match. Unknown pictures are not a match.
  * This module does not merge, delete an existing deck, or replace one.
  */
+
+export type ArtEvidence =
+  | { state: "none" }
+  | { state: "bytes"; mark: string }
+  | { state: "unknown" };
 
 export type DeckContentCard = {
   name: string;
@@ -20,8 +25,7 @@ export type DeckContentCard = {
   imageY?: number | null;
   imageRadius?: number | null;
   learnUrl?: string | null;
-  /** A mark of the picture bytes, or a stored picture address. Not a deck id. */
-  imageMark?: string | null;
+  art?: ArtEvidence | null;
 };
 
 export type ExistingDeck = {
@@ -39,7 +43,7 @@ export type IncomingDeck = {
 
 export type DeckImportVerdict =
   | { kind: "fresh" }
-  | { kind: "ambiguous" }
+  | { kind: "ambiguous"; cause: "unreadable" | "art" | "name" }
   | { kind: "same-name-different"; deckId: number; deckName: string; locked: boolean }
   | { kind: "exact"; deckId: number; deckName: string; locked: boolean; keepBoth: "available" | "unavailable" };
 
@@ -52,10 +56,11 @@ export type CommitResult = {
 };
 
 export type DeckImportWriter = {
-  list(): Promise<readonly ExistingDeck[]>;
-  create(name: string): Promise<{ id: number }>;
-  write(deckId: number, cards: readonly DeckContentCard[]): Promise<void>;
-  remove(deckId: number): Promise<void>;
+  /**
+   * Publish a new deck and its complete card list together, or leave the library unchanged.
+   * Must not update or delete an existing deck.
+   */
+  commitAtomic(input: { decision: "import" | "keep-both"; incoming: IncomingDeck }): Promise<CommitResult>;
 };
 
 function foldName(name: string) {
@@ -72,26 +77,32 @@ function markBytes(bytes: Uint8Array) {
     hash ^= bytes[index];
     hash = Math.imul(hash, 16777619);
   }
-  return `${bytes.length}:${(hash >>> 0).toString(16)}`;
+  return `${bytes.length.toString(10)}:${(hash >>> 0).toString(16)}`;
 }
 
-export function imageMark(bytes: Uint8Array | null | undefined) {
-  if (!bytes || bytes.length === 0) return "";
-  return markBytes(bytes);
+export function artFromBytes(bytes: Uint8Array | null | undefined): ArtEvidence {
+  if (!bytes || bytes.length === 0) return { state: "none" };
+  return { state: "bytes", mark: markBytes(bytes) };
 }
 
-export function imageMarkFromUrl(url: string | null | undefined) {
-  if (!url) return "";
-  if (!url.startsWith("data:")) return url;
+/** A site path or an unreadable picture is unknown. It is not byte-identical to anything. */
+export function artFromUrl(url: string | null | undefined): ArtEvidence {
+  if (!url) return { state: "none" };
+  if (!url.startsWith("data:")) return { state: "unknown" };
   const comma = url.indexOf(",");
-  if (comma < 0) return "data";
+  if (comma < 0) return { state: "unknown" };
+  const meta = url.slice(0, comma);
+  const data = url.slice(comma + 1);
   try {
-    const binary = atob(url.slice(comma + 1));
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-    return markBytes(bytes);
+    if (/;base64/i.test(meta)) {
+      const binary = atob(data);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index) & 255;
+      return artFromBytes(bytes);
+    }
+    return artFromBytes(new TextEncoder().encode(decodeURIComponent(data)));
   } catch {
-    return "data";
+    return { state: "unknown" };
   }
 }
 
@@ -99,8 +110,9 @@ function cell(value: string | number | null | undefined) {
   return value == null ? "" : String(value).trim();
 }
 
-export function contentCard(card: DeckContentCard): DeckContentCard {
+export function contentCard(card: DeckContentCard): DeckContentCard & { art: ArtEvidence } {
   const suit = normalizeSuit(card.suit || "custom");
+  const art = card.art ?? { state: "unknown" as const };
   return {
     name: cell(card.name),
     suit,
@@ -115,58 +127,106 @@ export function contentCard(card: DeckContentCard): DeckContentCard {
     imageY: typeof card.imageY === "number" && Number.isFinite(card.imageY) ? card.imageY : 0,
     imageRadius: typeof card.imageRadius === "number" && Number.isFinite(card.imageRadius) ? card.imageRadius : 2,
     learnUrl: cell(card.learnUrl),
-    imageMark: cell(card.imageMark),
+    art: art.state === "bytes" ? { state: "bytes", mark: art.mark } : art.state === "none" ? { state: "none" } : { state: "unknown" },
   };
 }
 
-/** Null when the file has no usable card list. A deck title is not content. */
+function record(card: DeckContentCard, includeArt: boolean) {
+  const next = contentCard(card);
+  if (!next.name) return null;
+  const fields = {
+    name: next.name,
+    suit: next.suit,
+    rank: next.rank,
+    keywords: next.keywords,
+    upright: next.upright,
+    reversed: next.reversed,
+    sortOrder: next.sortOrder,
+    imageScale: next.imageScale,
+    imageScaleX: next.imageScaleX,
+    imageX: next.imageX,
+    imageY: next.imageY,
+    imageRadius: next.imageRadius,
+    learnUrl: next.learnUrl,
+  };
+  if (!includeArt) return fields;
+  if (next.art.state === "unknown") return null;
+  return { ...fields, art: next.art };
+}
+
+/** Ordered structured identity. Null when a name is missing or any picture is not known. */
 export function deckContentKey(cards: readonly DeckContentCard[] | null | undefined): string | null {
   if (!cards || cards.length === 0) return null;
-  const lines: string[] = [];
+  const rows = [];
   for (const card of cards) {
-    const next = contentCard(card);
-    if (!next.name) return null;
-    lines.push(
-      [
-        next.name,
-        next.suit,
-        next.rank,
-        next.keywords,
-        next.upright,
-        next.reversed,
-        next.sortOrder,
-        next.imageScale,
-        next.imageScaleX ?? "",
-        next.imageX,
-        next.imageY,
-        next.imageRadius,
-        next.learnUrl,
-        next.imageMark,
-      ].join("\u001f"),
-    );
+    const next = record(card, true);
+    if (!next) return null;
+    rows.push(next);
   }
-  lines.sort();
-  return lines.join("\u001e");
+  return JSON.stringify(rows);
+}
+
+function textKey(cards: readonly DeckContentCard[] | null | undefined): string | null {
+  if (!cards || cards.length === 0) return null;
+  const rows = [];
+  for (const card of cards) {
+    const next = record(card, false);
+    if (!next) return null;
+    rows.push(next);
+  }
+  return JSON.stringify(rows);
 }
 
 export function classifyDeckImport(existing: readonly ExistingDeck[], incoming: IncomingDeck): DeckImportVerdict {
-  if (existing.some((deck) => deck.cards == null)) return { kind: "ambiguous" };
+  if (existing.some((deck) => deck.cards == null)) return { kind: "ambiguous", cause: "unreadable" };
+  const incomingText = textKey(incoming.cards);
+  if (!incomingText) return { kind: "ambiguous", cause: "unreadable" };
   const incomingKey = deckContentKey(incoming.cards);
-  if (!incomingKey) return { kind: "ambiguous" };
   const name = foldName(incoming.name);
   const named = existing.find((deck) => foldName(deck.name) === name);
-  const exact = existing.find((deck) => deckContentKey(deck.cards) === incomingKey);
-  if (exact) {
-    const keepBoth = !name || reservedName(incoming.name) || named ? "unavailable" : "available";
-    return { kind: "exact", deckId: exact.id, deckName: exact.name, locked: exact.locked, keepBoth };
+  if (incomingKey) {
+    const exact = existing.find((deck) => deckContentKey(deck.cards) === incomingKey);
+    if (exact) {
+      const keepBoth = !name || reservedName(incoming.name) || named ? "unavailable" : "available";
+      return { kind: "exact", deckId: exact.id, deckName: exact.name, locked: exact.locked, keepBoth };
+    }
+  } else if (existing.some((deck) => textKey(deck.cards) === incomingText)) {
+    return { kind: "ambiguous", cause: "art" };
   }
   if (named) return { kind: "same-name-different", deckId: named.id, deckName: named.name, locked: named.locked };
-  if (!name || reservedName(incoming.name)) return { kind: "ambiguous" };
+  if (!name || reservedName(incoming.name)) return { kind: "ambiguous", cause: "name" };
   return { kind: "fresh" };
 }
 
-function stopped(reason: CommitResult["reason"], partial = false): CommitResult {
-  return { wrote: false, partial, reason, deckId: null, replay: false };
+export function stopped(reason: CommitResult["reason"]): CommitResult {
+  return { wrote: false, partial: false, reason, deckId: null, replay: false };
+}
+
+/**
+ * Decide inside the caller's transaction. `insert` must stage on that transaction.
+ * A thrown insert is not caught here, so the caller can roll the whole stage back.
+ */
+export async function applyDeckImport(input: {
+  decision: "import" | "keep-both";
+  incoming: IncomingDeck;
+  read(): Promise<readonly ExistingDeck[]>;
+  insert(name: string, cards: readonly DeckContentCard[]): Promise<number>;
+}): Promise<CommitResult> {
+  if (input.decision !== "import" && input.decision !== "keep-both") return stopped("failed");
+  const existing = await input.read();
+  const verdict = classifyDeckImport(existing, input.incoming);
+  if (input.decision === "import" && verdict.kind !== "fresh") return stopped(verdict.kind);
+  if (input.decision === "keep-both") {
+    if (verdict.kind !== "exact") return stopped(verdict.kind === "fresh" ? "failed" : verdict.kind);
+    if (verdict.keepBoth !== "available") return stopped(verdict.locked ? "protected" : "name-taken");
+  }
+  if (reservedName(input.incoming.name) || !input.incoming.cards) return stopped("protected");
+  const known = new Set(existing.map((deck) => deck.id));
+  const id = await input.insert(input.incoming.name, input.incoming.cards);
+  if (!Number.isInteger(id) || id <= 0 || known.has(id)) {
+    throw new Error("The new deck was not committed.");
+  }
+  return { wrote: true, partial: false, reason: "created", deckId: id, replay: false };
 }
 
 export function createDeckImportGate() {
@@ -175,41 +235,17 @@ export function createDeckImportGate() {
   let tail: Promise<void> = Promise.resolve();
 
   async function run(input: {
-    attemptId: string;
     decision: "skip" | "import" | "keep-both";
     incoming: IncomingDeck;
     writer: DeckImportWriter;
   }): Promise<CommitResult> {
     if (input.decision === "skip") return stopped("skipped");
-    let existing: readonly ExistingDeck[];
     try {
-      existing = await input.writer.list();
+      const result = await input.writer.commitAtomic({ decision: input.decision, incoming: input.incoming });
+      if (!result || result.partial || (result.wrote && (result.deckId == null || result.deckId <= 0))) return stopped("failed");
+      return { ...result, partial: false, replay: false };
     } catch {
-      return stopped("ambiguous");
-    }
-    const verdict = classifyDeckImport(existing, input.incoming);
-    const known = new Set(existing.map((deck) => deck.id));
-    if (input.decision === "import" && verdict.kind !== "fresh") return stopped(verdict.kind);
-    if (input.decision === "keep-both") {
-      if (verdict.kind !== "exact") return stopped(verdict.kind === "fresh" ? "failed" : verdict.kind);
-      if (verdict.keepBoth !== "available") return stopped(verdict.locked ? "protected" : "name-taken");
-    }
-    if (reservedName(input.incoming.name) || !input.incoming.cards) return stopped("protected");
-    let created: number | null = null;
-    try {
-      const deck = await input.writer.create(input.incoming.name);
-      if (!deck || !Number.isInteger(deck.id) || deck.id <= 0 || known.has(deck.id)) return stopped("failed");
-      created = deck.id;
-      await input.writer.write(created, input.incoming.cards);
-      return { wrote: true, partial: false, reason: "created", deckId: created, replay: false };
-    } catch {
-      if (created == null || known.has(created)) return stopped("failed");
-      try {
-        await input.writer.remove(created);
-        return stopped("failed");
-      } catch {
-        return stopped("failed", true);
-      }
+      return stopped("failed");
     }
   }
 
@@ -225,7 +261,7 @@ export function createDeckImportGate() {
       const running = inflight.get(input.attemptId);
       if (running) return running;
       const tracked = tail.then(() => run(input)).then((result) => {
-        finished.set(input.attemptId, result);
+        if (result.reason !== "failed") finished.set(input.attemptId, result);
         return result;
       });
       tail = tracked.then(

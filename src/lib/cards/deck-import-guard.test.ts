@@ -7,6 +7,7 @@ import test from "node:test";
 import { createServer, type ViteDevServer } from "vite";
 import { chromium, type Browser, type Page } from "playwright";
 import {
+  applyDeckImport,
   classifyDeckImport,
   createDeckImportGate,
   type DeckContentCard,
@@ -21,14 +22,53 @@ const lantern: DeckContentCard = {
   keywords: "light",
   upright: "A kept flame.",
   reversed: "A dropped flame.",
+  art: { state: "none" },
 };
 
 function owned(id: number, name: string, cards: DeckContentCard[] | null, locked = false): ExistingDeck {
-  return { id, name, locked, cards: cards ? cards.map((card) => ({ ...card })) : null };
+  return { id, name, locked, cards: cards ? cards.map((card) => ({ ...card, art: card.art ?? { state: "none" } })) : null };
 }
 
-test("exact repeats use card content, not the deck name", () => {
-  const same = classifyDeckImport([owned(4, "Other name", [lantern])], { name: "Lantern.zip copy", cards: [lantern] });
+function transactionalLibrary(initial: ExistingDeck[], faults: { deny?: boolean; boom?: boolean } = {}) {
+  let committed = structuredClone(initial);
+  let nextId = 50;
+  let tail: Promise<void> = Promise.resolve();
+  const writer: DeckImportWriter = {
+    commitAtomic(input) {
+      const job = tail.then(async () => {
+        const draft = structuredClone(committed);
+        try {
+          const result = await applyDeckImport({
+            decision: input.decision,
+            incoming: input.incoming,
+            read: async () => draft,
+            insert: async (name, cards) => {
+              if (faults.deny) throw new Error("denied");
+              const id = nextId;
+              nextId += 1;
+              draft.push({ id, name, locked: false, cards: cards.map((card) => ({ ...card })) });
+              if (faults.boom) throw new Error("partial");
+              return id;
+            },
+          });
+          if (result.wrote) committed = draft;
+          return result;
+        } catch {
+          return { wrote: false, partial: false, reason: "failed" as const, deckId: null, replay: false };
+        }
+      });
+      tail = job.then(
+        () => undefined,
+        () => undefined,
+      );
+      return job;
+    },
+  };
+  return { writer, snapshot: () => committed };
+}
+
+test("exact repeats use ordered card content and known art, not the deck name", () => {
+  const same = classifyDeckImport([owned(4, "Other name", [lantern])], { name: "Lantern copy", cards: [lantern] });
   assert.equal(same.kind, "exact");
   if (same.kind === "exact") assert.equal(same.keepBoth, "available");
   const titled = classifyDeckImport([owned(4, "Lantern", [lantern])], { name: "Lantern", cards: [{ ...lantern, upright: "Different flame." }] });
@@ -37,135 +77,79 @@ test("exact repeats use card content, not the deck name", () => {
   assert.equal(classifyDeckImport([owned(4, "Lantern", null)], { name: "Fresh", cards: [lantern] }).kind, "ambiguous");
   assert.equal(classifyDeckImport([owned(9, "Velomere", [lantern], true)], { name: "Velomere", cards: [lantern] }).kind, "exact");
   assert.equal(classifyDeckImport([], { name: "Velomere", cards: [lantern] }).kind, "ambiguous");
-  assert.equal(classifyDeckImport([owned(4, "Lantern", [lantern])], { name: "Fresh", cards: [{ ...lantern, imageMark: "4:1" }] }).kind, "fresh");
-  assert.equal(classifyDeckImport([owned(4, "Lantern", [{ ...lantern, imageMark: "4:1" }])], { name: "Other", cards: [{ ...lantern, imageMark: "4:1" }] }).kind, "exact");
+  const bytes = { state: "bytes" as const, mark: "4:ab" };
+  const path = { state: "unknown" as const };
+  assert.equal(classifyDeckImport([owned(4, "Lantern", [{ ...lantern, art: path }])], { name: "Other", cards: [{ ...lantern, art: path }] }).kind, "ambiguous");
+  assert.equal(classifyDeckImport([owned(4, "Lantern", [{ ...lantern, art: bytes }])], { name: "Fresh", cards: [{ ...lantern, art: { state: "bytes", mark: "4:cd" } }] }).kind, "fresh");
+  assert.equal(classifyDeckImport([owned(4, "Lantern", [{ ...lantern, art: bytes }])], { name: "Other", cards: [{ ...lantern, art: bytes }] }).kind, "exact");
+  assert.equal(classifyDeckImport([owned(4, "Lantern", [lantern, { ...lantern, name: "The Gate" }])], { name: "Other", cards: [{ ...lantern, name: "The Gate" }, lantern] }).kind, "fresh");
+  const odd = classifyDeckImport([owned(4, "A\u001fB", [lantern])], { name: "Other", cards: [{ ...lantern, name: "A", suit: "B" }] });
+  assert.notEqual(odd.kind, "exact");
 });
 
-test("commit skips an exact retry, keeps both only on a fresh id, and rolls a failed write back", async () => {
+test("a denied or partial write leaves the original deck untouched", async () => {
   const readings = [{ id: "reading-1", text: "kept" }];
   const original = owned(4, "Lantern", [lantern], true);
-  let decks = [original];
-  let nextId = 20;
-  const calls: string[] = [];
-  const writer = (): DeckImportWriter => ({
-    list: async () => decks,
-    create: async (name) => {
-      calls.push(`create:${name}`);
-      const id = nextId;
-      nextId += 1;
-      decks = [...decks, owned(id, name, [lantern])];
-      return { id };
-    },
-    write: async (deckId, cards) => {
-      calls.push(`write:${deckId}:${cards.length}`);
-      if (deckId === 4) throw new Error("official deck");
-    },
-    remove: async (deckId) => {
-      calls.push(`remove:${deckId}`);
-      if (deckId === 4) throw new Error("official deck");
-      decks = decks.filter((deck) => deck.id !== deckId);
-    },
-  });
+  const store = transactionalLibrary([original]);
   const gate = createDeckImportGate();
-  const incoming = { name: "Lantern copy", cards: [lantern] };
+  const fresh = { name: "Brand", cards: [{ ...lantern, upright: "New." }] };
   const [first, second] = await Promise.all([
-    gate.commit({ attemptId: "same-click", decision: "import", incoming: { name: "Brand", cards: [{ ...lantern, upright: "New." }] }, writer: writer() }),
-    gate.commit({ attemptId: "same-click", decision: "import", incoming: { name: "Brand", cards: [{ ...lantern, upright: "New." }] }, writer: writer() }),
+    gate.commit({ attemptId: "same-click", decision: "import", incoming: fresh, writer: store.writer }),
+    gate.commit({ attemptId: "same-click", decision: "import", incoming: fresh, writer: store.writer }),
   ]);
   assert.equal(first.wrote, true);
-  assert.equal(second.wrote, true);
-  assert.equal(second.replay || second.deckId === first.deckId, true);
-  assert.equal(calls.filter((call) => call.startsWith("create:")).length, 1);
-  const again = await gate.commit({ attemptId: "same-click", decision: "import", incoming: { name: "Brand", cards: [{ ...lantern, upright: "New." }] }, writer: writer() });
-  assert.equal(again.replay, true);
-  assert.equal(calls.filter((call) => call.startsWith("create:")).length, 1);
+  assert.equal(second.deckId, first.deckId);
+  assert.equal(store.snapshot().filter((deck) => deck.name === "Brand").length, 1);
+  const replay = await gate.commit({ attemptId: "same-click", decision: "import", incoming: fresh, writer: store.writer });
+  assert.equal(replay.replay, true);
+  assert.equal(store.snapshot().filter((deck) => deck.name === "Brand").length, 1);
 
-  const gate2 = createDeckImportGate();
+  const queued = transactionalLibrary([owned(4, "Lantern", [lantern])]);
   const queuedCard = { ...lantern, upright: "Queued." };
-  let queued = [owned(4, "Lantern", [lantern])];
-  let queuedId = 30;
-  const queuedCreates: number[] = [];
-  const queuedWriter: DeckImportWriter = {
-    list: async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      return queued;
-    },
-    create: async (name) => {
-      const id = queuedId;
-      queuedId += 1;
-      queuedCreates.push(id);
-      queued = [...queued, owned(id, name, [queuedCard])];
-      return { id };
-    },
-    write: async () => undefined,
-    remove: async () => undefined,
-  };
-  const queuedIncoming = { name: "Queued", cards: [queuedCard] };
+  const left = createDeckImportGate();
+  const right = createDeckImportGate();
+  const incoming = { name: "Queued", cards: [queuedCard] };
   const pair = await Promise.all([
-    gate2.commit({ attemptId: "a", decision: "import", incoming: queuedIncoming, writer: queuedWriter }),
-    gate2.commit({ attemptId: "b", decision: "import", incoming: queuedIncoming, writer: queuedWriter }),
+    left.commit({ attemptId: "a", decision: "import", incoming, writer: queued.writer }),
+    right.commit({ attemptId: "b", decision: "import", incoming, writer: queued.writer }),
   ]);
-  assert.equal(queuedCreates.length, 1);
   assert.equal(pair.filter((item) => item.wrote).length, 1);
-  assert.equal(pair.some((item) => item.reason === "exact"), true);
+  assert.equal(pair.some((item) => !item.wrote), true);
+  assert.equal(queued.snapshot().filter((deck) => deck.id === 4).length, 1);
 
-  const kept = await gate2.commit({ attemptId: "keep", decision: "keep-both", incoming, writer: queuedWriter });
+  const kept = await left.commit({ attemptId: "keep", decision: "keep-both", incoming: { name: "Lantern copy", cards: [lantern] }, writer: queued.writer });
   assert.equal(kept.wrote, true);
   assert.notEqual(kept.deckId, 4);
-  assert.equal(queued.find((deck) => deck.id === 4)?.name, "Lantern");
-  const blocked = await gate2.commit({ attemptId: "same-name", decision: "keep-both", incoming: { name: "Lantern", cards: [lantern] }, writer: queuedWriter });
+  assert.equal(queued.snapshot().find((deck) => deck.id === 4)?.name, "Lantern");
+  assert.equal(queued.snapshot().find((deck) => deck.id === 4)?.cards?.[0]?.upright, "A kept flame.");
+  const blocked = await left.commit({ attemptId: "same-name", decision: "keep-both", incoming: { name: "Lantern", cards: [lantern] }, writer: queued.writer });
   assert.equal(blocked.wrote, false);
   assert.equal(blocked.reason === "name-taken" || blocked.reason === "protected", true);
-  const cancelled = await gate2.commit({ attemptId: "cancel", decision: "skip", incoming, writer: queuedWriter });
+  const cancelled = await left.commit({ attemptId: "cancel", decision: "skip", incoming: { name: "Lantern copy", cards: [lantern] }, writer: queued.writer });
   assert.equal(cancelled.wrote, false);
   assert.equal(cancelled.reason, "skipped");
 
-  const failing = createDeckImportGate();
-  const removed: number[] = [];
-  let library = [original];
-  const failed = await failing.commit({
+  const failing = transactionalLibrary([original], { deny: true });
+  const failed = await createDeckImportGate().commit({
     attemptId: "fail",
     decision: "import",
     incoming: { name: "Other", cards: [{ ...lantern, upright: "Other." }] },
-    writer: {
-      list: async () => library,
-      create: async (name) => {
-        library = [...library, owned(8, name, [])];
-        return { id: 8 };
-      },
-      write: async () => {
-        throw new Error("stopped");
-      },
-      remove: async (deckId) => {
-        removed.push(deckId);
-        library = library.filter((deck) => deck.id !== deckId);
-      },
-    },
+    writer: failing.writer,
   });
   assert.equal(failed.wrote, false);
   assert.equal(failed.partial, false);
-  assert.deepEqual(removed, [8]);
-  assert.deepEqual(library.map((deck) => deck.id), [4]);
-  const stuck = await failing.commit({
-    attemptId: "stuck",
+  assert.deepEqual(failing.snapshot().map((deck) => ({ id: deck.id, name: deck.name, upright: deck.cards?.[0]?.upright })), [
+    { id: 4, name: "Lantern", upright: "A kept flame." },
+  ]);
+  const retry = await createDeckImportGate().commit({
+    attemptId: "fail-retry",
     decision: "import",
     incoming: { name: "Other", cards: [{ ...lantern, upright: "Other." }] },
-    writer: {
-      list: async () => [original],
-      create: async () => ({ id: 8 }),
-      write: async () => {
-        throw new Error("stopped");
-      },
-      remove: async (deckId) => {
-        if (deckId === 4) throw new Error("no");
-        throw new Error("disk");
-      },
-    },
+    writer: transactionalLibrary([original], { boom: true }).writer,
   });
-  assert.equal(stuck.partial, true);
-  assert.equal(stuck.wrote, false);
+  assert.equal(retry.wrote, false);
+  assert.equal(retry.partial, false);
   assert.equal(readings[0]?.text, "kept");
-  assert.equal(calls.some((call) => call.includes(":4")), false);
 });
 
 test("the import guard does not replace, merge, or touch readings", () => {
@@ -178,7 +162,9 @@ test("the import guard does not replace, merge, or touch readings", () => {
   assert.equal(page.includes("Overwrite current content"), true);
   assert.equal(page.includes("Leave\n                this off to add the rows alongside the cards you have."), true);
   const upload = index.slice(index.indexOf("const uploadZip"), index.indexOf("const remove ="));
-  assert.ok(upload.indexOf("importDeckFile") < upload.indexOf("createDeck"));
+  assert.ok(upload.indexOf("importDeckFile") < upload.indexOf("importNewDeck"));
+  assert.equal(upload.includes("createDeck"), false);
+  assert.equal(upload.includes("deleteDeck"), false);
   assert.equal(upload.includes("classifyDeckImport"), true);
   assert.equal(upload.includes("importReadings"), false);
   assert.equal(existsSync(new URL("../../../public/deck-import.html", import.meta.url)), false);
@@ -219,6 +205,8 @@ test("keyboard skip and keep both are explicit, and replace is absent", { timeou
     await exact.getByRole("button", { name: "Skip" }).focus();
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Cancel");
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Retry");
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Keep both");
     await page.keyboard.press("Enter");
