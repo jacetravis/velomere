@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Info, ChevronLeft, ChevronRight } from "lucide-react";
@@ -179,11 +179,13 @@ function alignSpread() {
 function HoldArt({
   onHold,
   cancelHold,
+  cover = false,
   children,
 }: {
   onHold: () => void;
   cancelHold?: { current: () => void };
-  children: ReactNode;
+  cover?: boolean;
+  children?: ReactNode;
 }) {
   const press = useRef<{ x: number; y: number; moved: boolean; timer: number } | null>(null);
   const clear = () => {
@@ -202,7 +204,7 @@ function HoldArt({
   }, [cancelHold]);
   return (
     <div
-      className="touch-none select-none"
+      className={cover ? "absolute inset-0 z-10 touch-none select-none" : "touch-none select-none"}
       data-spread-detail-art=""
       onPointerDown={(event) => {
         if (event.button !== 0) return;
@@ -230,11 +232,207 @@ function HoldArt({
   );
 }
 
+const SIDE_SCALE = 0.26;
+
+function stripMetrics(width: number, height: number) {
+  const byHeight = height > 0 ? (height - 4) / 1.5 : Number.POSITIVE_INFINITY;
+  const hero = Math.max(120, Math.min(320, width * 0.58, byHeight));
+  const thumb = hero * SIDE_SCALE;
+  const edgePitch = width / 2 - 8 - thumb / 2;
+  const hugPitch = hero / 2 + thumb / 2 + 16;
+  const pitch = Math.max(hero / 2 + 8, Math.min(edgePitch, hugPitch));
+  return { hero, pitch, lane: 16, block: hero * 1.5 + 4 };
+}
+
+function slotVisual(slot: number) {
+  const dist = Math.abs(slot);
+  const near = Math.min(dist, 1);
+  const scale = 1 - near * (1 - SIDE_SCALE);
+  const opacity = dist <= 1 ? 1 : Math.max(0, 1 - (dist - 1) / 0.7);
+  return { scale, opacity, z: Math.round(40 - dist * 8) };
+}
+
+function DetailArt({ card, labeled }: { card: Assignment; labeled: boolean }) {
+  const turned = card.physicalAngle === 180;
+  const face = {
+    name: card.cardName,
+    suit: card.suit,
+    rank: card.rank,
+    keywords: card.keywords,
+    imageUrl: card.imageUrl,
+    imageScale: 100,
+    imageX: 0,
+    imageY: 0,
+    imageRadius: 2,
+  };
+  return (
+    <div className="relative w-full" style={{ aspectRatio: "2 / 3", transform: turned ? "rotate(180deg)" : undefined }}>
+      {card.imageUrl ? (
+        <>
+          <img
+            src={cardImageSrc(card.imageUrl)}
+            alt={labeled ? card.cardName : ""}
+            draggable={false}
+            className="h-full w-full rounded-md object-contain"
+          />
+          <VelomereBorder src={card.imageUrl} suit={card.suit} className="rounded-md" />
+        </>
+      ) : (
+        <div className="h-full overflow-hidden rounded-md bg-[#f7f3ea]">
+          <TarotCardFace card={face} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DetailFilmstrip({
+  cards,
+  place,
+  prevName,
+  nextName,
+  canPrev,
+  canNext,
+  pitchRef,
+  liveRef,
+  applyRef,
+  cancelHold,
+  onHold,
+  onStep,
+}: {
+  cards: { offset: number; card: Assignment; positionName: string }[];
+  place: string;
+  prevName: string;
+  nextName: string;
+  canPrev: boolean;
+  canNext: boolean;
+  pitchRef: { current: number };
+  liveRef: { current: number };
+  applyRef: { current: (value: number) => void };
+  cancelHold?: { current: () => void };
+  onHold: () => void;
+  onStep: (delta: -1 | 1) => void;
+}) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const nodes = useRef(new Map<number, HTMLDivElement>());
+  const [size, setSize] = useState({ w: 320, h: 0 });
+  useEffect(() => {
+    const node = stageRef.current;
+    if (!node) return;
+    const read = () => {
+      const next = { w: node.clientWidth, h: node.clientHeight };
+      setSize((prev) => (prev.w === next.w && prev.h === next.h ? prev : next));
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const metrics = stripMetrics(size.w, size.h);
+  pitchRef.current = metrics.pitch || 140;
+  const paint = (value: number) => {
+    for (const item of cards) {
+      const node = nodes.current.get(item.card.positionOrder);
+      if (!node) continue;
+      const slot = item.offset + value;
+      const look = slotVisual(slot);
+      node.style.transform = `translate(-50%, -50%) translateX(${slot * metrics.pitch}px) scale(${look.scale})`;
+      node.style.opacity = String(look.opacity);
+      node.style.zIndex = String(look.z);
+    }
+  };
+  useLayoutEffect(() => {
+    applyRef.current = paint;
+    paint(liveRef.current);
+  });
+  const shown = [...cards].sort((a, b) => Math.abs(b.offset) - Math.abs(a.offset));
+  return (
+    <div className="flex flex-col items-center">
+      <div
+        ref={stageRef}
+        className="relative -mx-6 w-[calc(100%+3rem)] overflow-hidden max-h-[min(58dvh,34rem)]"
+        style={{ height: metrics.block }}
+        data-spread-detail-nav=""
+      >
+        {shown.map((item) => {
+          const slot = item.offset + liveRef.current;
+          const look = slotVisual(slot);
+          const style: CSSProperties = {
+            width: metrics.hero,
+            transform: `translate(-50%, -50%) translateX(${slot * metrics.pitch}px) scale(${look.scale})`,
+            opacity: look.opacity,
+            zIndex: look.z,
+          };
+          const side = item.offset < 0 ? "prev" : "next";
+          const toward = item.offset < 0 ? -1 : 1;
+          const neighbor = Math.abs(item.offset) === 1;
+          return (
+            <div
+              key={item.card.positionOrder}
+              ref={(node) => {
+                if (node) nodes.current.set(item.card.positionOrder, node);
+                else nodes.current.delete(item.card.positionOrder);
+              }}
+              className="absolute top-1/2 left-1/2 will-change-transform"
+              style={style}
+              data-spread-detail-current={item.offset === 0 ? "" : undefined}
+              data-spread-detail-thumb={neighbor ? side : undefined}
+            >
+              <div className="relative">
+                <DetailArt card={item.card} labeled={item.offset === 0} />
+                {item.offset === 0 ? (
+                  <HoldArt cover onHold={onHold} cancelHold={cancelHold} />
+                ) : neighbor ? (
+                  <button
+                    type="button"
+                    className="absolute inset-0 z-10"
+                    aria-label={toward < 0 ? `Previous position, ${item.positionName}` : `Next position, ${item.positionName}`}
+                    onClick={() => onStep(toward)}
+                  />
+                ) : null}
+              </div>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          className="absolute top-1/2 z-50 flex size-8 items-center justify-center rounded-full bg-bg/55 text-fg shadow-sm disabled:opacity-25"
+          style={{ left: `calc(50% - ${metrics.hero / 2 + metrics.lane / 2}px)`, transform: "translate(-50%, -50%)" }}
+          aria-label="Previous card"
+          disabled={!canPrev}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => onStep(-1)}
+        >
+          <ChevronLeft className="size-4" />
+        </button>
+        <button
+          type="button"
+          className="absolute top-1/2 z-50 flex size-8 items-center justify-center rounded-full bg-bg/55 text-fg shadow-sm disabled:opacity-25"
+          style={{ left: `calc(50% + ${metrics.hero / 2 + metrics.lane / 2}px)`, transform: "translate(-50%, -50%)" }}
+          aria-label="Next card"
+          disabled={!canNext}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => onStep(1)}
+        >
+          <ChevronRight className="size-4" />
+        </button>
+      </div>
+      <p className="mt-2 text-center text-xs text-subtle">Hold the card to enlarge.</p>
+      <div className="mt-2 grid w-full grid-cols-3 items-start gap-2">
+        <p data-spread-detail-side="prev" className="line-clamp-3 text-center text-[10px] leading-snug text-subtle">{prevName}</p>
+        <p className="text-center text-xs tabular-nums tracking-wide text-subtle" data-spread-detail-place="">{place}</p>
+        <p data-spread-detail-side="next" className="line-clamp-3 text-center text-[10px] leading-snug text-subtle">{nextName}</p>
+      </div>
+    </div>
+  );
+}
+
 function SpreadCardRead({
   card,
   position,
   groupLine = "",
   nav = null,
+  strip = null,
   cancelHold,
   onZoom,
 }: {
@@ -242,6 +440,18 @@ function SpreadCardRead({
   position: SpreadPosition | null;
   groupLine?: string;
   nav?: ReactNode;
+  strip?: {
+    cards: { offset: number; card: Assignment; positionName: string }[];
+    place: string;
+    prevName: string;
+    nextName: string;
+    canPrev: boolean;
+    canNext: boolean;
+    pitchRef: { current: number };
+    liveRef: { current: number };
+    applyRef: { current: (value: number) => void };
+    onStep: (delta: -1 | 1) => void;
+  } | null;
   cancelHold?: { current: () => void };
   onZoom?: (open: boolean) => void;
 }) {
@@ -268,6 +478,22 @@ function SpreadCardRead({
   };
   return (
     <>
+      {strip ? (
+        <DetailFilmstrip
+          cards={strip.cards}
+          place={strip.place}
+          prevName={strip.prevName}
+          nextName={strip.nextName}
+          canPrev={strip.canPrev}
+          canNext={strip.canNext}
+          pitchRef={strip.pitchRef}
+          liveRef={strip.liveRef}
+          applyRef={strip.applyRef}
+          cancelHold={cancelHold}
+          onHold={() => setZoom(true)}
+          onStep={strip.onStep}
+        />
+      ) : (
       <div className="flex flex-col items-center">
         <HoldArt onHold={() => setZoom(true)} cancelHold={cancelHold}>
           {card.imageUrl ? (
@@ -295,6 +521,7 @@ function SpreadCardRead({
         <p className="mt-2 text-center text-xs text-subtle">Hold the card to enlarge.</p>
         {nav}
       </div>
+      )}
       <div>
         <p className="font-display text-2xl font-medium tracking-tight">{position?.name ?? "Position"}</p>
         <p className="mt-1 text-xs tracking-[0.16em] text-subtle uppercase" data-spread-detail-angle={angle}>{angle}°</p>
@@ -344,6 +571,7 @@ function CardPullNote({
   value,
   groupLine = "",
   nav = null,
+  strip = null,
   cancelHold,
   onZoom,
 }: {
@@ -352,14 +580,31 @@ function CardPullNote({
   value: string;
   groupLine?: string;
   nav?: ReactNode;
+  strip?: {
+    cards: { offset: number; card: Assignment; positionName: string }[];
+    place: string;
+    prevName: string;
+    nextName: string;
+    canPrev: boolean;
+    canNext: boolean;
+    pitchRef: { current: number };
+    liveRef: { current: number };
+    applyRef: { current: (value: number) => void };
+    onStep: (delta: -1 | 1) => void;
+  } | null;
   cancelHold?: { current: () => void };
   onZoom?: (open: boolean) => void;
 }) {
   const noteCard = useSpreads((s) => s.noteCard);
   const [text, setText] = useState(value);
+  const [notedOrder, setNotedOrder] = useState(card.positionOrder);
+  if (card.positionOrder !== notedOrder) {
+    setNotedOrder(card.positionOrder);
+    setText(value);
+  }
   return (
     <div className="grid gap-4 text-sm">
-      <SpreadCardRead card={card} position={position} groupLine={groupLine} nav={nav} cancelHold={cancelHold} onZoom={onZoom} />
+      <SpreadCardRead card={card} position={position} groupLine={groupLine} nav={nav} strip={strip} cancelHold={cancelHold} onZoom={onZoom} />
       <UserNoteField
         id={`spread-card-note-${card.positionOrder}`}
         value={text}
@@ -409,7 +654,9 @@ export function SpreadDetailDialog({
     id: number;
     x: number;
     y: number;
+    lastX: number;
     lastY: number;
+    origin: number;
     axis: DetailAxis;
     ignore: boolean;
     pointerType: string;
@@ -421,28 +668,114 @@ export function SpreadDetailDialog({
   const pendingDir = useRef(0);
   const [seenOrder, setSeenOrder] = useState<number | null>(order);
   const [motion, setMotion] = useState(0);
+  const note = card ? session?.cardNotes?.[String(card.positionOrder)] ?? "" : "";
+  const prev = card ? stepRevealedOrder(orders, card.positionOrder, -1) : null;
+  const next = card ? stepRevealedOrder(orders, card.positionOrder, 1) : null;
+  const named = (item: Assignment | null) => {
+    if (!session || !item) return "";
+    return session.spread.positions.find((entry) => entry.id === item.positionId)?.name ?? "";
+  };
+  const trailIndex = card ? orders.indexOf(card.positionOrder) : -1;
+  const stripCards = [-2, -1, 0, 1, 2].flatMap((offset) => {
+    const item = trailIndex < 0 ? undefined : trail[trailIndex + offset];
+    if (!item) return [];
+    return [{ offset, card: item, positionName: named(item) }];
+  });
+  const shiftRef = useRef(0);
+  const applyRef = useRef<(value: number) => void>(() => {});
+  const pitchRef = useRef(140);
+  const glideToken = useRef(0);
+  const pendingLand = useRef<(() => void) | null>(null);
+  const orderRef = useRef(order);
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
+  const edgeRef = useRef({ prev: false, next: false });
+  edgeRef.current = { prev: prev != null, next: next != null };
+  const animRef = useRef(0);
   if (order !== seenOrder) {
     setSeenOrder(order);
     setMotion(pendingDir.current);
     pendingDir.current = 0;
+    if (order !== orderRef.current) {
+      pendingLand.current = null;
+      glideToken.current += 1;
+      cancelAnimationFrame(animRef.current);
+      shiftRef.current = 0;
+      orderRef.current = order;
+    }
   }
-  const note = card ? session?.cardNotes?.[String(card.positionOrder)] ?? "" : "";
-  const prev = card ? stepRevealedOrder(orders, card.positionOrder, -1) : null;
-  const next = card ? stepRevealedOrder(orders, card.positionOrder, 1) : null;
-  const step = (delta: -1 | 1) => {
-    if (zoomRef.current || !card) return false;
-    const destination = stepRevealedOrder(orders, card.positionOrder, delta);
-    if (destination == null) return false;
-    pendingDir.current = delta;
-    onOrder(destination);
+  const writeShift = (value: number) => {
+    shiftRef.current = value;
+    applyRef.current(value);
+  };
+  const commitPending = () => {
+    const land = pendingLand.current;
+    if (!land) return false;
+    pendingLand.current = null;
+    glideToken.current += 1;
+    cancelAnimationFrame(animRef.current);
+    land();
     return true;
   };
-  const stepRef = useRef(step);
-  stepRef.current = step;
+  const glide = (from: number, to: number, done?: () => void) => {
+    pendingLand.current = null;
+    const token = ++glideToken.current;
+    cancelAnimationFrame(animRef.current);
+    if (reducedRef.current || from === to) {
+      writeShift(to);
+      done?.();
+      return;
+    }
+    pendingLand.current = done ?? null;
+    const start = performance.now();
+    const tick = (now: number) => {
+      if (token !== glideToken.current) return;
+      const elapsed = Math.min(1, (now - start) / 520);
+      const eased = 1 - (1 - elapsed) ** 3;
+      writeShift(from + (to - from) * eased);
+      if (elapsed < 1) {
+        animRef.current = requestAnimationFrame(tick);
+        return;
+      }
+      pendingLand.current = null;
+      done?.();
+    };
+    animRef.current = requestAnimationFrame(tick);
+  };
+  const settle = (delta: -1 | 1) => {
+    commitPending();
+    const current = orderRef.current;
+    if (zoomRef.current || current == null) return false;
+    const destination = stepRevealedOrder(orders, current, delta);
+    if (destination == null) {
+      glide(shiftRef.current, 0);
+      return false;
+    }
+    const land = () => {
+      pendingDir.current = delta;
+      shiftRef.current = 0;
+      orderRef.current = destination;
+      onOrder(destination);
+    };
+    if (reducedRef.current) {
+      land();
+      return true;
+    }
+    glide(shiftRef.current, delta === 1 ? -1 : 1, land);
+    return true;
+  };
+  const stepRef = useRef(settle);
+  stepRef.current = settle;
+  useEffect(() => () => cancelAnimationFrame(animRef.current), []);
   useEffect(() => {
     const node = scrollRef.current;
     if (!node || order == null) return;
     node.scrollTop = 0;
+    const block = (event: TouchEvent) => {
+      if (press.current?.axis === "horizontal" && event.cancelable) event.preventDefault();
+    };
+    node.addEventListener("touchmove", block, { passive: false });
+    return () => node.removeEventListener("touchmove", block);
   }, [order]);
   useEffect(() => {
     if (order == null) return;
@@ -459,39 +792,28 @@ export function SpreadDetailDialog({
   const onZoom = (open: boolean) => {
     zoomRef.current = open;
   };
-  const nav = (
-    <div className="mt-3 flex items-center justify-center gap-3" data-spread-detail-nav="">
-      <button
-        type="button"
-        className="flex size-9 items-center justify-center rounded-full text-subtle disabled:opacity-25"
-        aria-label="Previous card"
-        disabled={prev == null}
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={() => step(-1)}
-      >
-        <ChevronLeft className="size-4" />
-      </button>
-      <p className="min-w-14 text-center text-xs tabular-nums tracking-wide text-subtle" data-spread-detail-place="">
-        {place.place} of {place.total}
-      </p>
-      <button
-        type="button"
-        className="flex size-9 items-center justify-center rounded-full text-subtle disabled:opacity-25"
-        aria-label="Next card"
-        disabled={next == null}
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={() => step(1)}
-      >
-        <ChevronRight className="size-4" />
-      </button>
-    </div>
-  );
+  const strip = {
+    cards: stripCards,
+    place: `${place.place} of ${place.total}`,
+    prevName: named(trailIndex > 0 ? trail[trailIndex - 1] ?? null : null),
+    nextName: named(trail[trailIndex + 1] ?? null),
+    canPrev: prev != null,
+    canNext: next != null,
+    pitchRef,
+    liveRef: shiftRef,
+    applyRef,
+    onStep: settle,
+  };
   return (
     <Dialog
       open={card != null}
       onOpenChange={(open) => {
         if (open) return;
+        pendingLand.current = null;
+        glideToken.current += 1;
+        cancelAnimationFrame(animRef.current);
         pendingDir.current = 0;
+        writeShift(0);
         onOrder(null);
       }}
     >
@@ -503,11 +825,23 @@ export function SpreadDetailDialog({
         onPointerDown={(event) => {
           suppressClick.current = false;
           if (event.button !== 0) return;
+          const editable = detailTargetIgnored(event.target);
+          const control = event.target instanceof Element && !!event.target.closest("button, a");
+          if (!editable && !control && event.pointerType !== "touch") {
+            event.preventDefault();
+            window.getSelection()?.removeAllRanges();
+          }
+          if (!commitPending()) {
+            glideToken.current += 1;
+            cancelAnimationFrame(animRef.current);
+          }
           press.current = {
             id: event.pointerId,
             x: event.clientX,
             y: event.clientY,
+            lastX: event.clientX,
             lastY: event.clientY,
+            origin: shiftRef.current,
             axis: "undecided",
             ignore: zoomRef.current || detailTargetIgnored(event.target),
             pointerType: event.pointerType,
@@ -519,19 +853,29 @@ export function SpreadDetailDialog({
           if (!active || active.id !== event.pointerId || active.ignore) return;
           const dx = event.clientX - active.x;
           const dy = event.clientY - active.y;
+          const previousY = active.lastY;
+          active.lastX = event.clientX;
+          active.lastY = event.clientY;
           const nextMove = classifyDetailMove(dx, dy, active.axis);
           if (nextMove.axis === "horizontal" && active.axis !== "horizontal") cancelHold.current();
           active.axis = nextMove.axis;
           if (nextMove.axis === "horizontal") {
             if (event.cancelable) event.preventDefault();
             if (!event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId);
+            const pitch = pitchRef.current || 140;
+            let travel = dx / pitch;
+            if (!edgeRef.current.prev && travel > 0) travel *= 0.22;
+            if (!edgeRef.current.next && travel < 0) travel *= 0.22;
+            writeShift(Math.max(-1.08, Math.min(1.08, active.origin + travel)));
             return;
           }
           if (nextMove.axis === "vertical" && (active.pointerType !== "touch" || active.onArt)) {
             if (!event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId);
             const scroller = scrollRef.current;
-            if (scroller) scroller.scrollTop -= event.clientY - active.lastY;
-            active.lastY = event.clientY;
+            if (scroller) {
+              const delta = event.clientY - previousY;
+              scroller.scrollTop += active.pointerType === "touch" ? -delta : delta;
+            }
           }
         }}
         onPointerUp={(event) => {
@@ -542,10 +886,19 @@ export function SpreadDetailDialog({
           const dy = event.clientY - active.y;
           const delta = detailSwipeStep(dx, dy, active.axis, zoomRef.current);
           if (active.axis === "horizontal") suppressClick.current = true;
-          if (delta !== 0) step(delta);
+          if (delta !== 0) settle(delta);
+          else if (shiftRef.current !== 0) glide(shiftRef.current, 0);
         }}
         onPointerCancel={() => {
+          const active = press.current;
           press.current = null;
+          if (!active || active.ignore) return;
+          const dx = active.lastX - active.x;
+          const dy = active.lastY - active.y;
+          const delta = detailSwipeStep(dx, dy, active.axis, zoomRef.current);
+          if (active.axis === "horizontal") suppressClick.current = true;
+          if (delta !== 0) settle(delta);
+          else if (shiftRef.current !== 0) glide(shiftRef.current, 0);
         }}
         onClickCapture={(event) => {
           if (!suppressClick.current) return;
@@ -559,17 +912,15 @@ export function SpreadDetailDialog({
         </DialogHeader>
         {card ? (
           <div
-            key={card.positionOrder}
             data-spread-detail-card={card.positionOrder}
             data-spread-detail-motion={reduced ? "reduce" : motion > 0 ? "next" : motion < 0 ? "prev" : "open"}
-            className={!reduced && motion > 0 ? "card-step-next" : !reduced && motion < 0 ? "card-step-prev" : undefined}
           >
             <CardPullNote
               card={card}
               position={position}
               value={note}
               groupLine={groupLine}
-              nav={nav}
+              strip={strip}
               cancelHold={cancelHold}
               onZoom={onZoom}
             />

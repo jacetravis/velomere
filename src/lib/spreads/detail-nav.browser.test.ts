@@ -143,7 +143,7 @@ async function checkPortrait(context: BrowserContext, errors: string[]) {
     assert.equal(await page.locator("[data-spread-detail-place]").innerText(), `${order} of 7`);
     assert.equal(await page.locator("[data-spread-detail-card-name]").innerText(), `Oak Face ${order}`);
     assert.equal(await page.locator("[data-spread-detail-card]").getAttribute("data-spread-detail-motion"), "open");
-    assert.equal(await page.locator("[data-spread-detail-card] img").getAttribute("alt"), `Oak Face ${order}`);
+    assert.equal(await page.locator("[data-spread-detail-current] img").getAttribute("alt"), `Oak Face ${order}`);
   }
   const before = await reading(page);
   await openDetail(page, 7, 1);
@@ -163,6 +163,17 @@ async function checkPortrait(context: BrowserContext, errors: string[]) {
   await openDetail(page, 7, 2);
   assert.equal(await page.locator("[data-spread-detail-angle]").innerText(), "180°");
   assert.equal(await page.locator("[data-spread-detail-group]").innerText(), "The present");
+  assert.equal(await page.locator("[data-spread-detail-side='prev']").innerText(), "1 · The present, with 2");
+  assert.equal(await page.locator("[data-spread-detail-side='next']").innerText(), "3 · The past, with 4");
+  const artBox = await page.locator("[data-spread-detail-current]").boundingBox();
+  const prevArrow = await page.getByRole("button", { name: "Previous card" }).boundingBox();
+  const nextArrow = await page.getByRole("button", { name: "Next card" }).boundingBox();
+  assert.ok(artBox && prevArrow && nextArrow);
+  assert.ok(prevArrow.x + prevArrow.width / 2 < artBox.x + 4);
+  assert.ok(nextArrow.x + nextArrow.width / 2 > artBox.x + artBox.width - 4);
+  assert.ok(prevArrow.y < artBox.y + artBox.height && prevArrow.y + prevArrow.height > artBox.y);
+  assert.equal(await page.locator("[data-spread-detail-thumb='prev'] img").count(), 1);
+  assert.equal(await page.locator("[data-spread-detail-thumb='next'] img").count(), 1);
   await swipe(page, -160, 0);
   await page.waitForFunction(() => document.querySelector("[data-spread-detail-angle]")?.textContent === "0°");
   assert.equal(await page.locator("[data-spread-detail-group]").innerText(), "The past");

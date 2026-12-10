@@ -109,13 +109,17 @@ test("Under the Oak navigation follows revealed pull order", () => {
 });
 
 test("the detail pop-up navigates without touching the reading", () => {
+  const film = spreadSource.slice(spreadSource.indexOf("function DetailFilmstrip"), spreadSource.indexOf("function SpreadCardRead"));
   const view = spreadSource.slice(spreadSource.indexOf("function SpreadDetailDialog"), spreadSource.indexOf("function CardOverview"));
+  assert.ok(film.length > 200);
   assert.ok(view.length > 200);
-  assert.match(view, /Previous card/);
-  assert.match(view, /Next card/);
+  assert.match(film, /Previous card/);
+  assert.match(film, /Next card/);
+  assert.match(film, /data-spread-detail-side="prev"/);
+  assert.match(film, /data-spread-detail-side="next"/);
+  assert.match(film, /data-spread-detail-thumb/);
   assert.match(view, /touch-pan-y/);
-  assert.match(view, /card-step-next/);
-  assert.match(view, /card-step-prev/);
+  assert.match(view, /glide\(/);
   assert.match(view, /reduced \? "reduce"/);
   assert.match(spreadSource, /prefers-reduced-motion: reduce/);
   assert.match(view, /cancelHold/);
