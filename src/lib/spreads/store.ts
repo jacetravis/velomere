@@ -27,6 +27,9 @@ type SeedFile = {
     description: string;
     openingQuestion: string;
     tileAsset: string;
+    waitingStack?: { x: number; y: number };
+    source?: SpreadDefinition["source"];
+    groups?: SpreadDefinition["groups"];
     positions: Array<Omit<SpreadPosition, "angleNotes"> & { angleNotes: Record<string, string> }>;
   }>;
 };
@@ -43,6 +46,9 @@ export function factorySpreads(): SpreadDefinition[] {
     factoryTemplateId: spread.id,
     categoryId: "standard",
     tile: `/spreads/${spread.tileAsset.split("/").pop()}`,
+    ...(spread.waitingStack ? { waitingStack: { x: spread.waitingStack.x, y: spread.waitingStack.y } } : {}),
+    ...(spread.source ? { source: spread.source } : {}),
+    ...(spread.groups?.length ? { groups: spread.groups } : {}),
     positions: spread.positions.map((position) => ({
       ...position,
       rotationDeg: position.rotationDeg as QuarterTurn,
@@ -120,6 +126,7 @@ type SpreadState = {
   setActive: (id: string) => void;
   saveSpread: (spread: SpreadDefinition) => void;
   saveCustom: (spread: SpreadDefinition) => { status: "saved"; spread: SpreadDefinition } | { status: "failed"; error: unknown };
+  importCustom: (spreads: SpreadDefinition[]) => { status: "saved"; ids: string[] } | { status: "failed"; error: unknown };
   duplicate: (id: string) => string;
   resetStandard: (id: string) => void;
   removeCustom: (id: string) => string | false;
@@ -217,6 +224,48 @@ export const useSpreads = create<SpreadState>()(
           return { status: "failed", error: confirmed.error };
         }
         return { status: "saved", spread: next.spread };
+      },
+      importCustom: (spreads) => {
+        if (!spreads.length) return { status: "saved", ids: [] };
+        const current = get();
+        const before = { custom: current.custom, customOrder: current.customOrder };
+        let shelf = { custom: current.custom, customOrder: current.customOrder };
+        const saved: SpreadDefinition[] = [];
+        for (const spread of spreads) {
+          const next = nextCustomSpread(shelf, { ...spread, categoryId: "my-spreads" });
+          shelf = { custom: next.custom, customOrder: next.customOrder };
+          saved.push(next.spread);
+        }
+        const rollback = () => {
+          holdSpreadWrites = true;
+          try {
+            set(before);
+          } finally {
+            holdSpreadWrites = false;
+          }
+        };
+        beginSpreadWrite();
+        set(shelf);
+        const writeError = takeSpreadWriteError();
+        if (writeError) {
+          rollback();
+          return { status: "failed", error: writeError };
+        }
+        const read = readDeviceSpreadRaw(SPREAD_STORAGE_KEY);
+        if (!read.ok) {
+          rollback();
+          rememberWriteError(read.error, "unknown");
+          return { status: "failed", error: read.error };
+        }
+        for (const spread of saved) {
+          const confirmed = confirmSavedSpread(read.raw, spread);
+          if (!confirmed.ok) {
+            rollback();
+            rememberWriteError(confirmed.error, "unknown");
+            return { status: "failed", error: confirmed.error };
+          }
+        }
+        return { status: "saved", ids: saved.map((spread) => spread.id) };
       },
       duplicate: (id) => {
         const source = get().effective(id);
@@ -394,6 +443,24 @@ export const useSpreads = create<SpreadState>()(
     },
   ),
 );
+
+export async function reloadDeviceSpreads(): Promise<void> {
+  const read = readDeviceSpreadRaw();
+  if (!read.ok) return;
+  if (!read.raw) {
+    useSpreads.setState({
+      overlays: {},
+      custom: [],
+      activeSpreadId: file.defaultActiveSpreadId || "std-one-card",
+      standardOrder: factorySpreads().map((spread) => spread.id),
+      customOrder: [],
+      sectionOrder: ["standard", "my-spreads"],
+      session: null,
+    });
+    return;
+  }
+  await useSpreads.persist.rehydrate();
+}
 
 export function newCustomSpread(): SpreadDefinition {
   return {

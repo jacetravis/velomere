@@ -298,6 +298,19 @@ function liftedShare(
   });
 }
 
+/** The ordinary deck's place. A laid spread keeps this padding, and the slot lets touches through to the stack. */
+export function DeckRest({ laid, children }: { laid: boolean; children?: ReactNode }) {
+  return (
+    <div
+      className={cn("relative z-20 flex items-center justify-center py-14", laid && "pointer-events-none")}
+      inert={laid || undefined}
+      data-deck-rest={laid ? "quiet" : "live"}
+    >
+      {laid ? null : children}
+    </div>
+  );
+}
+
 export function ReadingTable() {
   const navigate = useNavigate();
   const ai = useAiEnabled();
@@ -478,6 +491,11 @@ export function ReadingTable() {
     if (typeof window === "undefined") return true;
     return window.localStorage.getItem("solace-spread-overlay") !== "off";
   });
+  useEffect(() => {
+    const sync = () => setSpreadGuides(window.localStorage.getItem("solace-spread-overlay") !== "off");
+    window.addEventListener("solace-device-owner", sync);
+    return () => window.removeEventListener("solace-device-owner", sync);
+  }, []);
   useEffect(() => {
     window.localStorage.setItem("solace-spread-overlay", spreadGuides ? "on" : "off");
   }, [spreadGuides]);
@@ -938,6 +956,7 @@ export function ReadingTable() {
         ratio,
         turn,
         thickness,
+        reversals: includeReversals,
         readerChoices,
         cutSequence: cutPlan?.sequence,
         cutSequenceIndex: cutPlan?.index,
@@ -1386,10 +1405,9 @@ export function ReadingTable() {
     const spreadDraw = collectNative(card);
     if (spreadDraw !== "skip") return spreadDraw === "taken";
     if (handlingBlocked()) return false;
-    const side: 0 | 180 = includeReversals && Math.random() < 0.5 ? 180 : 0;
     try {
-      if (physicalState()?.slippedCard === card.id) applyAcceptSlip("single", side);
-      else if (physicalState()?.drawPile[0] === card.id && physicalState()?.slippedCard == null) applyDrawSingle(side);
+      if (physicalState()?.slippedCard === card.id) applyAcceptSlip("single");
+      else if (physicalState()?.drawPile[0] === card.id && physicalState()?.slippedCard == null) applyDrawSingle();
       else throw new Error("That is not the top card.");
     } catch (err) {
       notePhysical(err);
@@ -1774,7 +1792,7 @@ export function ReadingTable() {
           style={{
             ...(phase === "cutting" || phase === "shuffling" || cutPreview != null || phase === "drawn" ? { overflow: "visible" } : null),
             ...(spreadLaid || handoff
-              ? { minHeight: "72vh", height: "auto" }
+              ? { minHeight: "max(72vh, min(86vh, 800px))", height: "auto" }
               : tableBandHeight
                 ? { height: tableBandHeight }
                 : null),
@@ -1810,7 +1828,7 @@ export function ReadingTable() {
               guides={spreadGuides}
             />
           ) : null}
-          <div className="relative z-20 flex items-center justify-center py-14">
+          <DeckRest laid={spreadLaid}>
           {spreadLaid ? null : isError ? (
             <div className="text-center">
               <p className="text-sm text-muted">The deck could not be opened.</p>
@@ -1925,7 +1943,7 @@ export function ReadingTable() {
               : null}
             </>
           )}
-          </div>
+          </DeckRest>
           {spreadSize > 1 && !spreadLaid ? (
             <button
               type="button"

@@ -252,6 +252,20 @@ export const useSolace = create<SolaceState>()(
   ),
 );
 
+export async function reloadSolaceIdentity(): Promise<void> {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem("solace-chat");
+  } catch {
+    return;
+  }
+  if (!raw) {
+    useSolace.setState({ name: "Solace", personality: "" });
+    return;
+  }
+  await useSolace.persist.rehydrate();
+}
+
 function seatKey(id: string) {
   return `solace-seat:${id}`;
 }

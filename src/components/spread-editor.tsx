@@ -8,12 +8,15 @@ import { Button, SaveButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { renumber, useSpreads } from "@/lib/spreads/store";
+import { renumber, factorySpreads, useSpreads } from "@/lib/spreads/store";
 import { readWriteFailure } from "@/lib/storage-notice";
-import { fittedCardWidth } from "@/lib/spreads/fit";
+import { expandedPositions, fittedCardWidth } from "@/lib/spreads/fit";
 import type { QuarterTurn, SpreadDefinition, SpreadPosition } from "@/lib/spreads/engine";
+import { downloadSpreads } from "@/components/spread-portability";
+import { clampStack, factoryStack, gestureKind, positionRole, rawStackFromVisual, visualStack, waitingStackOf, WAITING_STACK_DEFAULT } from "@/lib/spreads/stack";
 
 const TURNS: QuarterTurn[] = [0, 90, 180, 270];
+const STACK = "waiting-stack";
 
 export function SpreadEditor({ spreadId }: { spreadId: string }) {
   const source = useSpreads((s) => s.effective(spreadId));
@@ -36,6 +39,9 @@ export function SpreadEditor({ spreadId }: { spreadId: string }) {
     disabled: !dirty,
   });
   const canvasRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ pointer: number; id: string; originX: number; originY: number; moved: boolean } | null>(null);
+  const liveRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const [live, setLive] = useState<{ id: string; x: number; y: number } | null>(null);
   const [canvasBox, setCanvasBox] = useState({ w: 0, h: 0 });
   useEffect(() => {
     const node = canvasRef.current;
@@ -59,42 +65,100 @@ export function SpreadEditor({ spreadId }: { spreadId: string }) {
     setDraft(next);
     setDirty(true);
   };
+  const placed = expandedPositions(draft.positions);
+  const stackRaw = waitingStackOf(draft);
+  const stackVisual = visualStack(draft.positions, stackRaw);
+  const seed = factorySpreads().find((item) => item.id === (draft.factoryTemplateId || draft.id));
+  const recommended = factoryStack(draft, seed ?? { waitingStack: { ...WAITING_STACK_DEFAULT } });
   const marker = canvasBox.w
     ? fittedCardWidth({
         width: canvasBox.w,
         height: canvasBox.h,
         aspect: 0.62,
-        positions: draft.positions,
+        positions: placed,
       })
     : 48;
-  const selectedPosition = draft.positions.find((item) => item.id === selected) ?? draft.positions[0];
+  const stackSelected = selected === STACK;
+  const selectedPosition = stackSelected ? undefined : draft.positions.find((item) => item.id === selected);
   const patchPosition = (id: string, patch: Partial<SpreadPosition>) => {
     change({ ...draft, positions: draft.positions.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
   };
+  const commitVisual = (id: string, x: number, y: number) => {
+    const raw = rawStackFromVisual(draft.positions, { x, y });
+    if (id === STACK) {
+      change({ ...draft, waitingStack: raw });
+      return;
+    }
+    patchPosition(id, { x: raw.x, y: raw.y });
+  };
+  const visualAt = (clientX: number, clientY: number, rect: DOMRect) => ({
+    x: Math.min(0.94, Math.max(0.06, (clientX - rect.left) / Math.max(1, rect.width))),
+    y: Math.min(0.94, Math.max(0.06, (clientY - rect.top) / Math.max(1, rect.height))),
+  });
+  const beginDrag = (id: string, event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setSelected(id);
+    dragRef.current = { pointer: event.pointerId, id, originX: event.clientX, originY: event.clientY, moved: false };
+  };
+  const moveDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!drag || drag.pointer !== event.pointerId || !rect) return;
+    if (gestureKind(event.clientX - drag.originX, event.clientY - drag.originY) !== "drag") return;
+    drag.moved = true;
+    const next = { id: drag.id, ...visualAt(event.clientX, event.clientY, rect) };
+    liveRef.current = next;
+    setLive(next);
+  };
+  const endDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointer !== event.pointerId) return;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    const point = liveRef.current;
+    liveRef.current = null;
+    setLive(null);
+    if (!drag.moved || !point) return;
+    commitVisual(drag.id, point.x, point.y);
+  };
+  const cancelDrag = () => {
+    dragRef.current = null;
+    liveRef.current = null;
+    setLive(null);
+  };
   const onCanvas = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!selectedPosition) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = Math.min(0.92, Math.max(0.08, (event.clientX - rect.left) / rect.width));
-    const y = Math.min(0.92, Math.max(0.08, (event.clientY - rect.top) / rect.height));
-    patchPosition(selectedPosition.id, { x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 });
+    if (event.target !== event.currentTarget || event.button !== 0) return;
+    const id = stackSelected ? STACK : selectedPosition?.id;
+    if (!id) return;
+    const point = visualAt(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+    commitVisual(id, point.x, point.y);
   };
   return (
     <AppShell>
       <div className="flex items-center justify-between gap-3">
         <Button asChild variant="ghost"><Link to="/deck/spreads/$spreadId" params={{ spreadId }}>Cancel</Link></Button>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="secondary" disabled={!past.current.length} onClick={() => {
             const prev = past.current.pop();
             if (!prev) return;
             future.current.push(draft);
+            dragRef.current = null;
+            liveRef.current = null;
+            setLive(null);
             setDraft(prev);
           }}>Undo</Button>
           <Button type="button" variant="secondary" disabled={!future.current.length} onClick={() => {
             const next = future.current.pop();
             if (!next) return;
             past.current.push(draft);
+            dragRef.current = null;
+            liveRef.current = null;
+            setLive(null);
             setDraft(next);
           }}>Redo</Button>
+          <Button type="button" variant="secondary" onClick={() => downloadSpreads([draft], draft.name)}>Export draft</Button>
           <SaveButton dirty={dirty} onClick={() => {
             if (saveLock.current) return;
             saveLock.current = true;
@@ -145,23 +209,48 @@ export function SpreadEditor({ spreadId }: { spreadId: string }) {
         className="relative mt-6 aspect-[3/4] w-full overflow-hidden rounded-2xl border border-border bg-bg"
         onPointerDown={onCanvas}
       >
-        {draft.positions.map((position) => (
+        <button
+          type="button"
+          aria-label="Waiting stack"
+          aria-pressed={stackSelected}
+          className={`absolute z-20 flex -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center border border-dashed text-[10px] ${stackSelected ? "border-fg bg-fg text-bg" : "border-fg/50 bg-fg/10 text-fg"}`}
+          style={{
+            left: `${(live?.id === STACK ? live.x : stackVisual.x) * 100}%`,
+            top: `${(live?.id === STACK ? live.y : stackVisual.y) * 100}%`,
+            width: Math.max(28, Math.round(marker * 0.72)),
+            aspectRatio: "0.62",
+            borderRadius: 4,
+            zIndex: 40,
+          }}
+          onPointerDown={(event) => beginDrag(STACK, event)}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={cancelDrag}
+        >
+          Stack
+        </button>
+        {placed.map((position) => {
+          const shown = live?.id === position.id ? { ...position, x: live.x, y: live.y } : position;
+          return (
           <button
             key={position.id}
             type="button"
-            className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center border text-[10px] ${position.id === selected ? "border-fg bg-fg text-bg" : "border-accent/70 bg-surface text-fg"}`}
-            style={{ left: `${position.x * 100}%`, top: `${position.y * 100}%`, width: marker, aspectRatio: "0.62", borderRadius: 4, rotate: `${position.rotationDeg}deg`, zIndex: position.zIndex }}
-            onPointerDown={(event) => {
-              event.stopPropagation();
-              setSelected(position.id);
-            }}
-            onClick={(event) => event.stopPropagation()}
+            className={`absolute flex -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center border text-[10px] ${position.id === selected ? "border-fg bg-fg text-bg" : "border-accent/70 bg-surface text-fg"}`}
+            style={{ left: `${shown.x * 100}%`, top: `${shown.y * 100}%`, width: marker, aspectRatio: "0.62", borderRadius: 4, rotate: `${shown.rotationDeg}deg`, zIndex: shown.zIndex }}
+            onPointerDown={(event) => beginDrag(position.id, event)}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={cancelDrag}
           >
             {position.order}
+            <span className="pointer-events-none absolute top-full left-1/2 mt-0.5 w-max max-w-24 -translate-x-1/2 text-center text-[9px] leading-tight text-subtle" style={{ rotate: `${-shown.rotationDeg}deg` }}>
+              {positionRole(position.name, draft.groups?.find((group) => group.cards.includes(position.order))?.meaning)}
+            </span>
           </button>
-        ))}
+          );
+        })}
       </div>
-      <p className="mt-2 text-xs text-subtle">Tap a card, then tap the table to place it. On the reading table the layout opens to the edges, and every card keeps one scale. The face-down stack can be dragged.</p>
+      <p className="mt-2 text-xs text-subtle">Tap the stack or a card, then tap the table to place it. Drag to move it. This picture matches the reading table. The numbers below are the saved layout.</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button type="button" variant="secondary" onClick={() => {
           const position = {
@@ -175,12 +264,38 @@ export function SpreadEditor({ spreadId }: { spreadId: string }) {
           change({ ...draft, positions: renumber([...draft.positions, position]) });
           setSelected(position.id);
         }}>Add position</Button>
-        <Button type="button" variant="secondary" disabled={draft.positions.length < 2} onClick={() => {
-          const positions = renumber(draft.positions.filter((item) => item.id !== selectedPosition?.id));
+        <Button type="button" variant="secondary" disabled={!selectedPosition || draft.positions.length < 2} onClick={() => {
+          if (!selectedPosition) return;
+          const positions = renumber(draft.positions.filter((item) => item.id !== selectedPosition.id));
           change({ ...draft, positions });
-          setSelected(positions[0]?.id ?? "");
+          setSelected(positions[0]?.id ?? STACK);
         }}>Remove position</Button>
       </div>
+      {stackSelected ? (
+        <div className="mt-4 grid gap-3 rounded-xl bg-surface p-4">
+          <p className="text-sm">Waiting stack</p>
+          <p className="text-xs text-subtle">This is not a card. A new reading starts the face-down stack here. Moving it during a reading does not change this until you save it there.</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="stack-x">X</Label>
+              <Input id="stack-x" type="number" min={0} max={1} step={0.01} value={stackRaw.x} onChange={(event) => {
+                const value = Number(event.target.value);
+                if (!Number.isFinite(value)) return;
+                change({ ...draft, waitingStack: clampStack(value, stackRaw.y) });
+              }} />
+            </div>
+            <div>
+              <Label htmlFor="stack-y">Y</Label>
+              <Input id="stack-y" type="number" min={0} max={1} step={0.01} value={stackRaw.y} onChange={(event) => {
+                const value = Number(event.target.value);
+                if (!Number.isFinite(value)) return;
+                change({ ...draft, waitingStack: clampStack(stackRaw.x, value) });
+              }} />
+            </div>
+          </div>
+          <Button type="button" variant="secondary" onClick={() => change({ ...draft, waitingStack: recommended })}>Reset to recommended</Button>
+        </div>
+      ) : null}
       {selectedPosition ? (
         <div className="mt-4 grid gap-3 rounded-xl bg-surface p-4">
           <p className="text-sm">Position {selectedPosition.order}</p>

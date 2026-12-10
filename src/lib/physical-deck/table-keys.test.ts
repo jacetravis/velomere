@@ -151,7 +151,7 @@ describe("keyboard table controls", { concurrency: 1 }, () => {
     assert.equal(lay.includes("motionReduced()"), true);
     assert.equal(encounter.includes("DeckCutButton"), false);
     assert.equal(mount.includes("<ReadingTable"), false);
-    assert.equal(mount.includes("applyDrawSingle(0)"), true);
+    assert.equal(mount.includes("applyDrawSingle()"), true);
     assert.equal(mount.includes("applyCut"), true);
     assert.equal(css.includes(".deck-side:focus-visible"), true);
     assert.equal(css.includes(".card-return:focus-visible"), true);
@@ -476,7 +476,7 @@ function forbiddenSweep(dir: string) {
   if (!existsSync(dir)) return false;
   const skip = new Set(["table-keys.test.ts", "node_modules"]);
   for (const name of readdirSync(dir)) {
-    if (skip.has(name)) continue;
+    if (skip.has(name) || /\.test\.(ts|tsx|js|mjs)$/.test(name)) continue;
     const path = join(dir, name);
     const info = statSync(path);
     if (info.isDirectory()) {

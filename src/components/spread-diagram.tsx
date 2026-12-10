@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { SpreadDefinition } from "@/lib/spreads/engine";
-import { fittedCardWidth } from "@/lib/spreads/fit";
+import { expandedPositions, fittedCardWidth } from "@/lib/spreads/fit";
+import { visualStack, waitingStackOf } from "@/lib/spreads/stack";
 import { spreadPreview } from "@/lib/spreads/spread-preview";
 import { cn } from "@/lib/utils";
 
@@ -8,11 +9,12 @@ export function SpreadTile({
   spread,
   className,
 }: {
-  spread: Pick<SpreadDefinition, "positions">;
+  spread: Pick<SpreadDefinition, "positions" | "waitingStack">;
   className?: string;
 }) {
   const gradientId = useId().replace(/:/g, "");
-  const positions = [...spread.positions].sort((a, b) => a.zIndex - b.zIndex || a.order - b.order);
+  const positions = [...expandedPositions(spread.positions)].sort((a, b) => a.zIndex - b.zIndex || a.order - b.order);
+  const stack = visualStack(spread.positions, waitingStackOf(spread));
   const cardWidth = positions.length > 7 ? 34 : positions.length > 4 ? 44 : positions.length > 1 ? 56 : 78;
   const cardHeight = cardWidth / 0.64;
   return (
@@ -25,6 +27,9 @@ export function SpreadTile({
       </defs>
       <rect width="840" height="525" rx="28" fill={`url(#${gradientId})`} />
       <rect x="10" y="10" width="820" height="505" rx="24" fill="none" stroke="var(--color-accent)" strokeOpacity="0.35" strokeWidth="2" />
+      <g transform={`translate(${stack.x * 840} ${stack.y * 525})`}>
+        <rect x={-cardWidth * 0.32} y={-cardHeight * 0.32} width={cardWidth * 0.64} height={cardHeight * 0.64} rx="5" fill="none" stroke="var(--color-fg)" strokeOpacity="0.45" strokeDasharray="4 3" />
+      </g>
       {positions.map((position) => {
         const turned = position.rotationDeg === 90 || position.rotationDeg === 270;
         return (
@@ -67,16 +72,23 @@ export function SpreadDiagram({
   className?: string;
   highlightOrder?: number;
 }) {
+  const placed = expandedPositions(spread.positions);
+  const stack = visualStack(spread.positions, waitingStackOf(spread));
   const width = fittedCardWidth({
     width: 300,
     height: 400,
     aspect: 0.62,
-    positions: spread.positions,
+    positions: placed,
     margin: 8,
   });
   return (
     <div className={cn("relative aspect-[3/4] w-full overflow-hidden rounded-2xl bg-bg", className)}>
-      {spread.positions.map((position) => (
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 border border-dashed border-fg/40 bg-fg/10"
+        style={{ left: `${stack.x * 100}%`, top: `${stack.y * 100}%`, width: `${(width / 300) * 72}%`, aspectRatio: "0.62", borderRadius: 3 }}
+      />
+      {placed.map((position) => (
         <span
           key={position.id}
           className={cn(

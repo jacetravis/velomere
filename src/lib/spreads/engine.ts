@@ -3,6 +3,22 @@ export type Location = "staged_draw" | "waiting_stack" | "table";
 export type Face = "down" | "up";
 export type Status = "collecting" | "collected" | "staged" | "revealing" | "complete";
 
+export type WaitingStack = { x: number; y: number };
+
+export type SpreadSource = {
+  title?: string;
+  art?: string;
+  text?: string;
+  publisher?: string;
+  creator?: string;
+  printedPage?: number;
+};
+
+export type SpreadGroup = {
+  cards: number[];
+  meaning: string;
+};
+
 export type SpreadPosition = {
   id: string;
   order: number;
@@ -27,6 +43,9 @@ export type SpreadDefinition = {
   categoryId: "standard" | "my-spreads";
   positions: SpreadPosition[];
   tile: string;
+  waitingStack?: WaitingStack;
+  source?: SpreadSource;
+  groups?: SpreadGroup[];
 };
 
 export type DrawnCard = {

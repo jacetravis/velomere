@@ -8,6 +8,8 @@ import { advancedTutorials, pageTutorials, tutorialById } from "@/lib/tutorials/
 import { tutorialForReader } from "@/lib/tutorials/filter";
 import { tutorialForLocation } from "@/lib/tutorials/match";
 import { useAiEnabled } from "@/lib/ai/client";
+import { isGuestEmail } from "@/lib/auth/guest";
+import { useCurrentUser } from "@/lib/auth/use-current-user";
 import {
   dismissHint,
   isTutorialCurrent,
@@ -41,6 +43,7 @@ export function TutorialChrome() {
   const request = useRequest();
   const pageId = tutorialForLocation(pathname, search);
   const ai = useAiEnabled();
+  const guest = isGuestEmail(useCurrentUser()?.primaryEmail);
   const page = tutorialForReader(pageId ? tutorialById(pageId) : null, ai);
   const [openId, setOpenId] = useState<string | null>(null);
   const [welcome, setWelcome] = useState(false);
@@ -53,6 +56,7 @@ export function TutorialChrome() {
 
   const hint = Boolean(
     page &&
+      !guest &&
       progress.suggestions &&
       progress.welcome !== "pending" &&
       !progress.hints[page.id] &&

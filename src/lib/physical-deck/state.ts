@@ -200,6 +200,7 @@ export function motionShuffle(
     requireThat(trace.style.length > 0, "The shuffle has no style.");
     const after = replayPhysicalShuffle(next.drawPile, trace, next.inventory.length);
     next.drawPile = after;
+    applyRecordedFlips(next, trace.flipped);
   }, {
     style: trace.style,
     attribution: "user",
@@ -220,14 +221,15 @@ export function ejectSlip(state: PhysicalState, op: string, index: number): Phys
   }, { index });
 }
 
-export function acceptSlip(state: PhysicalState, op: string, destination: "single" | "waiting", side: Side = 0): PhysicalState {
+export function acceptSlip(state: PhysicalState, op: string, destination: "single" | "waiting", side?: Side): PhysicalState {
+  const recorded = side === 0 || side === 180 ? side : undefined;
   return change(state, op, "slip_tapped", (next) => {
     const id = next.slippedCard;
     requireThat(id != null, "No slipped card");
     if (destination === "single") {
       requireThat(next.mode === "ready", "Single card not ready");
       next.table.single = { cardId: id, drawIndex: 1, face: "up" };
-      next.orientations[String(id)] = side;
+      if (recorded != null) next.orientations[String(id)] = recorded;
       next.mode = "single";
     } else {
       requireThat(next.mode === "ready" || next.mode === "collecting", "Cannot collect");
@@ -236,7 +238,7 @@ export function acceptSlip(state: PhysicalState, op: string, destination: "singl
       next.mode = "collecting";
     }
     next.slippedCard = null;
-  }, { destination, side });
+  }, recorded != null ? { destination, side: recorded } : { destination });
 }
 
 export function returnUntappedSlip(state: PhysicalState, op: string): PhysicalState {
@@ -247,15 +249,17 @@ export function returnUntappedSlip(state: PhysicalState, op: string): PhysicalSt
   });
 }
 
-export function drawSingle(state: PhysicalState, op: string, side: Side = 0): PhysicalState {
+/** A supplied side is a historical recorded assignment. A new draw omits it and keeps the card's orientation. */
+export function drawSingle(state: PhysicalState, op: string, side?: Side): PhysicalState {
+  const recorded = side === 0 || side === 180 ? side : undefined;
   return change(state, op, "single_draw", (next) => {
     requireThat(next.mode === "ready" && next.slippedCard == null, "Single card not ready");
     const cardId = next.drawPile.shift();
     requireThat(cardId !== undefined, "Empty deck");
     next.table.single = { cardId, drawIndex: 1, face: "up" };
-    next.orientations[String(cardId)] = side;
+    if (recorded != null) next.orientations[String(cardId)] = recorded;
     next.mode = "single";
-  }, { side });
+  }, recorded != null ? { side: recorded } : {});
 }
 
 export function putBackSingle(state: PhysicalState, op: string): PhysicalState {
@@ -448,6 +452,22 @@ export function restoreCatalogOrder(state: PhysicalState, op: string, orderedIds
   }, { attribution: "catalog", realizedOrder: ordered });
 }
 
+function recordedSide(side: Side | undefined): Side | undefined {
+  return side === 0 || side === 180 ? side : undefined;
+}
+
+function applyRecordedFlips(state: PhysicalState, flipped: readonly number[] | undefined) {
+  if (!flipped?.length) return;
+  const pile = new Set(state.drawPile);
+  const seen = new Set<number>();
+  for (const id of flipped) {
+    requireThat(Number.isInteger(id) && pile.has(id) && !seen.has(id), "A turned card is not in this shuffle");
+    seen.add(id);
+    const key = String(id);
+    state.orientations[key] = state.orientations[key] === 180 ? 0 : 180;
+  }
+}
+
 /** Replay one recorded operation. A legacy shuffle applies its realized order and attribution; it is not re-dealt card by card. */
 export function replayOperation(state: PhysicalState, operation: Operation): PhysicalState {
   const id = operation.id;
@@ -475,11 +495,11 @@ export function replayOperation(state: PhysicalState, operation: Operation): Phy
       if (operation.meta.destination !== "single" && operation.meta.destination !== "waiting") {
         throw new Error("The slipped card has no destination.");
       }
-      return acceptSlip(state, id, operation.meta.destination, operation.meta.side === 180 ? 180 : 0);
+      return acceptSlip(state, id, operation.meta.destination, recordedSide(operation.meta.side));
     case "slip_return_top":
       return returnUntappedSlip(state, id);
     case "single_draw":
-      return drawSingle(state, id, operation.meta.side === 180 ? 180 : 0);
+      return drawSingle(state, id, recordedSide(operation.meta.side));
     case "single_return_top":
       return putBackSingle(state, id);
     case "draw_to_waiting_bottom":

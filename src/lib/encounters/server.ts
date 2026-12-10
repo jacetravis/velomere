@@ -497,6 +497,8 @@ export const previewEncounterStyle = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     await requireAiEnabled(context.userId);
+    const { chargeGuestAiUse } = await import("@/lib/auth/guest-quota.server");
+    await chargeGuestAiUse(context.userId, context.email);
     const { withProviderGate } = await import("./companion-art.mjs");
     const sql = await getSql();
     return withProviderGate(() => requireAiEnabled(context.userId), () => withTransaction((tx) => previewStyle(tx, context.userId, data)));

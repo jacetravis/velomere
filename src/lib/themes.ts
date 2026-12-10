@@ -92,6 +92,13 @@ export function setThemeId(id: ThemeId) {
   listeners.forEach((listener) => listener());
 }
 
+export function announceTheme(): void {
+  if (typeof document !== "undefined") {
+    document.documentElement.dataset.theme = themeId();
+  }
+  listeners.forEach((listener) => listener());
+}
+
 export function subscribeTheme(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);

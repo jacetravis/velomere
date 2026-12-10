@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="525" viewBox="0 0 840 525" role="img" aria-label="Method of the Seven Cards 7 cards layout">
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#101725"/><stop offset="1" stop-color="#070b14"/></linearGradient><linearGradient id="shine" x2="0" y2="1"><stop stop-color="#2c3b56"/><stop offset="1" stop-color="#172338"/></linearGradient></defs>
+<rect width="840" height="525" rx="34" fill="url(#bg)"/>
+<rect x="11" y="11" width="818" height="503" rx="29" fill="none" stroke="#263248" stroke-width="2"/>
+<text x="44" y="482" fill="#e6ecf7" font-size="29" font-family="Georgia,serif">Method of the Seven Cards</text>
+<text x="796" y="480" text-anchor="end" fill="#91a4c0" font-size="23" font-family="Arial,sans-serif">7 cards</text>
+<g transform="translate(301.0,102.9)">
+<rect x="-20.00" y="-32.84" width="40.00" height="65.68" rx="9" fill="#0b111d" stroke="#c7b183" stroke-width="3"/>
+<rect x="-12.00" y="-24.84" width="24.00" height="49.68" rx="5" fill="url(#shine)" stroke="#8c9fba" stroke-opacity=".55"/>
+<path d="M -9.1 0 L 0 -9.1 L 9.1 0 L 0 9.1 Z" fill="none" stroke="#b5a477" stroke-width="1.8" opacity=".6"/>
+</g>
+<circle cx="301.0" cy="102.9" r="15" fill="#e7edf7" stroke="#1a273c" stroke-width="2"/>
+<text x="301.0" y="108.9" text-anchor="middle" font-size="16" font-family="Arial,sans-serif" font-weight="bold" fill="#0c1625">1</text>
+<g transform="translate(539.0,102.9)">
+<rect x="-20.00" y="-32.84" width="40.00" height="65.68" rx="9" fill="#0b111d" stroke="#c7b183" stroke-width="3"/>
+<rect x="-12.00" y="-24.84" width="24.00" height="49.68" rx="5" fill="url(#shine)" stroke="#8c9fba" stroke-opacity=".55"/>
+<path d="M -9.1 0 L 0 -9.1 L 9.1 0 L 0 9.1 Z" fill="none" stroke="#b5a477" stroke-width="1.8" opacity=".6"/>
+</g>
+<circle cx="539.0" cy="102.9" r="15" fill="#e7edf7" stroke="#1a273c" stroke-width="2"/>
+<text x="539.0" y="108.9" text-anchor="middle" font-size="16" font-family="Arial,sans-serif" font-weight="bold" fill="#0c1625">2</text>
+<g transform="translate(301.0,184.3)">
+<rect x="-20.00" y="-32.84" width="40.00" height="65.68" rx="9" fill="#0b111d" stroke="#c7b183" stroke-width="3"/>
+<rect x="-12.00" y="-24.84" width="24.00" height="49.68" rx="5" fill="url(#shine)" stroke="#8c9fba" stroke-opacity=".55"/>
+<path d="M -9.1 0 L 0 -9.1 L 9.1 0 L 0 9.1 Z" fill="none" stroke="#b5a477" stroke-width="1.8" opacity=".6"/>
+</g>
+<circle cx="301.0" cy="184.3" r="15" fill="#e7edf7" stroke="#1a273c" stroke-width="2"/>
+<text x="301.0" y="190.3" text-anchor="middle" font-size="16" font-family="Arial,sans-serif" font-weight="bold" fill="#0c1625">3</text>
+<g transform="translate(539.0,184.3)">
+<rect x="-20.00" y="-32.84" width="40.00" height="65.68" rx="9" fill="#0b111d" stroke="#c7b183" stroke-width="3"/>
+<rect x="-12.00" y="-24.84" width="24.00" height="49.68" rx="5" fill="url(#shine)" stroke="#8c9fba" stroke-opacity=".55"/>
+<path d="M -9.1 0 L 0 -9.1 L 9.1 0 L 0 9.1 Z" fill="none" stroke="#b5a477" stroke-width="1.8" opacity=".6"/>
+</g>
+<circle cx="539.0" cy="184.3" r="15" fill="#e7edf7" stroke="#1a273c" stroke-width="2"/>
+<text x="539.0" y="190.3" text-anchor="middle" font-size="16" font-family="Arial,sans-serif" font-weight="bold" fill="#0c1625">4</text>
+<g transform="translate(301.0,265.7)">
+<rect x="-20.00" y="-32.84" width="40.00" height="65.68" rx="9" fill="#0b111d" stroke="#c7b183" stroke-width="3"/>
+<rect x="-12.00" y="-24.84" width="24.00" height="49.68" rx="5" fill="url(#shine)" stroke="#8c9fba" stroke-opacity=".55"/>
+<path d="M -9.1 0 L 0 -9.1 L 9.1 0 L 0 9.1 Z" fill="none" stroke="#b5a477" stroke-width="1.8" opacity=".6"/>
+</g>
+<circle cx="301.0" cy="265.7" r="15" fill="#e7edf7" stroke="#1a273c" stroke-width="2"/>
+<text x="301.0" y="271.7" text-anchor="middle" font-size="16" font-family="Arial,sans-serif" font-weight="bold" fill="#0c1625">5</text>
+<g transform="translate(539.0,265.7)">
+<rect x="-20.00" y="-32.84" width="40.00" height="65.68" rx="9" fill="#0b111d" stroke="#c7b183" stroke-width="3"/>
+<rect x="-12.00" y="-24.84" width="24.00" height="49.68" rx="5" fill="url(#shine)" stroke="#8c9fba" stroke-opacity=".55"/>
+<path d="M -9.1 0 L 0 -9.1 L 9.1 0 L 0 9.1 Z" fill="none" stroke="#b5a477" stroke-width="1.8" opacity=".6"/>
+</g>
+<circle cx="539.0" cy="265.7" r="15" fill="#e7edf7" stroke="#1a273c" stroke-width="2"/>
+<text x="539.0" y="271.7" text-anchor="middle" font-size="16" font-family="Arial,sans-serif" font-weight="bold" fill="#0c1625">6</text>
+<g transform="translate(420.0,347.1)">
+<rect x="-20.00" y="-32.84" width="40.00" height="65.68" rx="9" fill="#0b111d" stroke="#c7b183" stroke-width="3"/>
+<rect x="-12.00" y="-24.84" width="24.00" height="49.68" rx="5" fill="url(#shine)" stroke="#8c9fba" stroke-opacity=".55"/>
+<path d="M -9.1 0 L 0 -9.1 L 9.1 0 L 0 9.1 Z" fill="none" stroke="#b5a477" stroke-width="1.8" opacity=".6"/>
+</g>
+<circle cx="420.0" cy="347.1" r="15" fill="#e7edf7" stroke="#1a273c" stroke-width="2"/>
+<text x="420.0" y="353.1" text-anchor="middle" font-size="16" font-family="Arial,sans-serif" font-weight="bold" fill="#0c1625">7</text>
+</svg>

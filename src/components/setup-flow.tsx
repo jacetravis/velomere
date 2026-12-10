@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { SettingsRestorePanel, SettingsSavePanel } from "@/components/settings-portability";
 import { AI_CAPABILITIES, PROVENANCE_NOTE, REVOCATION_LIMIT, UNAFFECTED_WHEN_AI_OFF } from "@/lib/ai/inventory";
 import { aiSnapshot, commitAiChoice, deferSetup, retryConsentSave, useAiConsent, useSetupRequired } from "@/lib/ai/client";
+import { isGuestEmail } from "@/lib/auth/guest";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { requestTutorial, setAutoWelcomeBlocked, updateTutorialProgress, dismissWelcome } from "@/lib/tutorials/progress";
 
 function Learn() {
@@ -37,13 +39,15 @@ type Step = "welcome" | "returning" | "ai" | "backup" | "done";
 export function SetupFlow() {
   const needed = useSetupRequired();
   const consent = useAiConsent();
+  const { user } = useCurrentUserState();
+  const guest = isGuestEmail(user?.primaryEmail);
   const [path, setPath] = useState<Step>("welcome");
   const [from, setFrom] = useState<Step>("welcome");
   const [learn, setLearn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const step: Step = celebrating ? "done" : consent.record && !consent.record.setupComplete && path !== "ai" && path !== "welcome" && path !== "returning" ? "backup" : path;
+  const step: Step = guest ? "ai" : celebrating ? "done" : consent.record && !consent.record.setupComplete && path !== "ai" && path !== "welcome" && path !== "returning" ? "backup" : path;
 
   useEffect(() => {
     heading.current?.focus();
@@ -55,11 +59,22 @@ export function SetupFlow() {
 
   useEffect(() => () => setAutoWelcomeBlocked(false), []);
 
-  if (!needed && !celebrating) return null;
+  if (guest) {
+    if (!needed) return null;
+  } else if (!needed && !celebrating) return null;
 
   const choose = async (state: "enabled" | "disabled") => {
     setBusy(true);
     try {
+      if (guest) {
+        await commitAiChoice({
+          state,
+          expectedRevision: consent.record?.revision ?? 0,
+          backupChoice: "skipped",
+          setupComplete: true,
+        });
+        return;
+      }
       await commitAiChoice({ state, expectedRevision: consent.record?.revision ?? 0, backupChoice: "pending", setupComplete: false });
       setPath("backup");
     } catch (error) {
@@ -117,11 +132,12 @@ export function SetupFlow() {
           <>
             <h1 ref={heading} tabIndex={-1} className="font-display text-4xl outline-none">Make the Threshold yours.</h1>
             <p className="text-sm leading-relaxed text-subtle">AI-assisted features are optional. The cards, the table, the journals, and the guide work without them. Nothing is sent to a model until you choose.</p>
+            {guest ? <p className="text-sm leading-relaxed text-subtle">This guest reading stays on this device. It is not saved to an account. Clearing this browser’s data removes it.</p> : null}
             <Button type="button" variant="secondary" disabled={busy} onClick={() => void choose("disabled")}>Keep AI off</Button>
             <Button type="button" variant="secondary" disabled={busy} onClick={() => void choose("enabled")}>Use AI features</Button>
             <Button type="button" variant="ghost" onClick={() => setLearn(true)}>Learn about AI features</Button>
             {consent.error ? <p className="text-sm text-subtle">{consent.error}</p> : null}
-            <Button type="button" variant="ghost" onClick={() => setPath(from === "returning" ? "returning" : "welcome")}>Back</Button>
+            {guest ? null : <Button type="button" variant="ghost" onClick={() => setPath(from === "returning" ? "returning" : "welcome")}>Back</Button>}
           </>
         ) : null}
         {step === "backup" ? (

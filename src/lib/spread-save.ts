@@ -46,6 +46,19 @@ export function confirmSavedSpread(raw: string | null, expected: SpreadDefinitio
         return { ok: false, error: readbackError() };
       }
     }
+    const wantedStack = expected.waitingStack;
+    const actualStack = found.waitingStack;
+    if (wantedStack || actualStack) {
+      if (!wantedStack || !actualStack || wantedStack.x !== actualStack.x || wantedStack.y !== actualStack.y) {
+        return { ok: false, error: readbackError() };
+      }
+    }
+    if (expected.groups?.length && JSON.stringify(found.groups ?? null) !== JSON.stringify(expected.groups)) {
+      return { ok: false, error: readbackError() };
+    }
+    if (expected.source && JSON.stringify(found.source ?? null) !== JSON.stringify(expected.source)) {
+      return { ok: false, error: readbackError() };
+    }
     return { ok: true };
   } catch (error) {
     return { ok: false, error };

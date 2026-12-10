@@ -221,7 +221,7 @@ function TableKeys() {
                     const pile = physicalState()?.drawPile ?? [];
                     applyCut(pile, ratio);
                   })}
-                  onTap={() => run(() => applyDrawSingle(0))}
+                  onTap={() => run(() => applyDrawSingle())}
                   successor={() => document.querySelector<HTMLElement>("[data-return-card]")}
                 />
                 <DeckCutButton

@@ -14,7 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { authEnabled, signOut } from "@/lib/auth/client";
+import { authEnabled, GROK_PROVIDERS, signIn, signOut } from "@/lib/auth/client";
+import { isGuestEmail } from "@/lib/auth/guest";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
 import { SignInGate } from "@/lib/auth/gates";
 import { useCurrentUser, useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -23,7 +24,7 @@ import { FlipSaveHost } from "@/components/flip-save";
 import { NoteConflictHost } from "@/components/note-conflict";
 import { TutorialChrome } from "@/components/tutorials/tutorial-layer";
 import { SetupFlow } from "@/components/setup-flow";
-import { useAiEnabled } from "@/lib/ai/client";
+import { useAiConsent, useAiEnabled } from "@/lib/ai/client";
 import { buildArchive } from "@/lib/archive";
 import { TABLE_BACKUP_EXPORT_COPY } from "@/lib/export-labels";
 import { useLibraryAttempt, useLibraryPhase, useLibraryReady } from "@/lib/journal/sync";
@@ -35,7 +36,7 @@ const NAV = [
   { to: "/", label: "Table" },
   { to: "/encounters", label: "Velomere" },
   { to: "/journal", label: "Journals" },
-  { to: "/deck", label: "Decks" },
+  { to: "/deck", label: "Reliquary" },
   { to: "/solace", label: "Solace" },
 ] as const;
 
@@ -65,6 +66,7 @@ function PrivateShell({ children }: { children: ReactNode }) {
     retryLibrarySync();
   };
   const ai = useAiEnabled();
+  const consent = useAiConsent();
   const nav = ai ? NAV : NAV.filter((item) => item.to !== "/solace");
   if (phase === "failed") {
     return (
@@ -87,6 +89,7 @@ function PrivateShell({ children }: { children: ReactNode }) {
     );
   }
   if (!ready) return <StartupEmblem />;
+  if (isGuestEmail(user?.primaryEmail) && consent.status === "waiting") return <StartupEmblem />;
   return (
     <div className="min-h-dvh bg-bg text-fg">
       <UploadConsentHost />
@@ -155,8 +158,9 @@ function AccountMark() {
     };
   }, [open]);
   if (!user || user.isDevFallback) return null;
-  const email = (user.primaryEmail || user.displayName || "Signed in").trim();
-  const initial = email.charAt(0).toUpperCase() || "·";
+  const guest = isGuestEmail(user.primaryEmail);
+  const email = guest ? "Guest on this device" : (user.primaryEmail || user.displayName || "Signed in").trim();
+  const initial = guest ? "G" : email.charAt(0).toUpperCase() || "·";
   return (
     <div ref={root} className="relative z-40">
       <button
@@ -202,11 +206,34 @@ export function AccountSignOut() {
   const canSignOut = useCanSignOut();
   const [open, setOpen] = useState(false);
   if (!canSignOut) return null;
+  const guest = isGuestEmail(user?.primaryEmail);
   const email = (user?.primaryEmail || user?.displayName || "").trim();
+  const continueWith = (providerId: string) => {
+    void (async () => {
+      const { flushAccountLibrary } = await import("@/lib/journal/sync");
+      await flushAccountLibrary();
+      await signIn(providerId, { callbackURL: "/" });
+    })().catch((err: unknown) => {
+      toast(err instanceof Error ? err.message : "Sign-in did not finish.");
+    });
+  };
   return (
     <section className="rounded-2xl border border-border p-4">
       <h2 className="font-display text-xl">Account</h2>
-      {email ? <p className="mt-1 break-all text-sm text-subtle">{email}</p> : null}
+      {guest ? (
+        <>
+          <p className="mt-1 text-sm leading-relaxed text-subtle">
+            Guest on this device. Decks, journals, readings, and the room stay in this browser. They are not kept on a Google or Grok account, and they are not copied there when you sign in. Clearing this browser’s data removes what is only stored here.
+          </p>
+          <div className="mt-3 flex flex-col items-start gap-1">
+            {GROK_PROVIDERS.map((provider) => (
+              <Button key={provider.providerId} type="button" variant="ghost" className="h-auto px-0" onClick={() => continueWith(provider.providerId)}>
+                {`Sign in with ${provider.label}`}
+              </Button>
+            ))}
+          </div>
+        </>
+      ) : email ? <p className="mt-1 break-all text-sm text-subtle">{email}</p> : null}
       <Button type="button" className="mt-3" variant="secondary" onClick={() => setOpen(true)}>
         Sign out
       </Button>
@@ -216,6 +243,8 @@ export function AccountSignOut() {
 }
 
 function SignOutConfirm({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const user = useCurrentUser();
+  const guest = isGuestEmail(user?.primaryEmail);
   const [signingOut, setSigningOut] = useState(false);
   const [exporting, setExporting] = useState(false);
   const download = async () => {
@@ -243,6 +272,7 @@ function SignOutConfirm({ open, onOpenChange }: { open: boolean; onOpenChange: (
         <DialogHeader>
           <DialogTitle>Sign out?</DialogTitle>
           <DialogDescription>
+            {guest ? "Signing out leaves this guest reading on this device. It is not copied into an account. Clearing this browser’s data removes what was not exported. " : ""}
             {TABLE_BACKUP_EXPORT_COPY}
           </DialogDescription>
         </DialogHeader>

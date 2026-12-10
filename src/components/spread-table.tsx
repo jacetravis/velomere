@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Info } from "lucide-react";
+import { Info, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,8 +16,10 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { listCards, listDecks } from "@/lib/cards/server";
 import { suitLabel } from "@/lib/cards/types";
 import { project, SpreadCommandError, type Assignment, type Session, type SpreadPosition } from "@/lib/spreads/engine";
-import { fittedCardWidth, expandedPositions } from "@/lib/spreads/fit";
+import { classifyDetailMove, detailPlace, detailSwipeStep, positionGroupLine, revealedPullOrder, stepRevealedOrder, type DetailAxis } from "@/lib/spreads/detail-nav";
+import { expandedPositions, fittedSpread, projectFrame, unprojectFrame } from "@/lib/spreads/fit";
 import { facingLabel } from "@/lib/spreads/facing-label";
+import { clampStack, clearReadingStack, displayPositionLabel, gestureKind, positionRole, rawStackFromVisual, readReadingStack, visualStack, waitingStackOf, writeReadingStack } from "@/lib/spreads/stack";
 import { PhysicalCard } from "@/components/tarot-card";
 import { ZoneCue } from "@/components/zone-cue";
 import { zoneCue } from "@/lib/physical-deck/zone-cues";
@@ -174,16 +176,34 @@ function alignSpread() {
   if (plan.action === "pause") pausePhysical(plan.reason);
 }
 
-function HoldArt({ onHold, children }: { onHold: () => void; children: ReactNode }) {
+function HoldArt({
+  onHold,
+  cancelHold,
+  children,
+}: {
+  onHold: () => void;
+  cancelHold?: { current: () => void };
+  children: ReactNode;
+}) {
   const press = useRef<{ x: number; y: number; moved: boolean; timer: number } | null>(null);
   const clear = () => {
     const active = press.current;
     if (active) window.clearTimeout(active.timer);
     press.current = null;
   };
+  const clearRef = useRef(clear);
+  clearRef.current = clear;
+  useEffect(() => {
+    if (!cancelHold) return;
+    cancelHold.current = () => clearRef.current();
+    return () => {
+      cancelHold.current = () => {};
+    };
+  }, [cancelHold]);
   return (
     <div
       className="touch-none select-none"
+      data-spread-detail-art=""
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         const active = { x: event.clientX, y: event.clientY, moved: false, timer: 0 };
@@ -210,9 +230,28 @@ function HoldArt({ onHold, children }: { onHold: () => void; children: ReactNode
   );
 }
 
-function SpreadCardRead({ card, position }: { card: Assignment; position: SpreadPosition | null }) {
+function SpreadCardRead({
+  card,
+  position,
+  groupLine = "",
+  nav = null,
+  cancelHold,
+  onZoom,
+}: {
+  card: Assignment;
+  position: SpreadPosition | null;
+  groupLine?: string;
+  nav?: ReactNode;
+  cancelHold?: { current: () => void };
+  onZoom?: (open: boolean) => void;
+}) {
   const { user } = useCurrentUserState();
   const [zoom, setZoom] = useState(false);
+  const onZoomRef = useRef(onZoom);
+  onZoomRef.current = onZoom;
+  useEffect(() => {
+    onZoomRef.current?.(zoom);
+  }, [zoom]);
   const angle = card.physicalAngle;
   const turned = angle === 180;
   const angleNote = position?.angleNotes[String(angle) as "0" | "90" | "180" | "270"];
@@ -230,7 +269,7 @@ function SpreadCardRead({ card, position }: { card: Assignment; position: Spread
   return (
     <>
       <div className="flex flex-col items-center">
-        <HoldArt onHold={() => setZoom(true)}>
+        <HoldArt onHold={() => setZoom(true)} cancelHold={cancelHold}>
           {card.imageUrl ? (
             <div
               className="relative mx-auto w-fit transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -254,18 +293,20 @@ function SpreadCardRead({ card, position }: { card: Assignment; position: Spread
           )}
         </HoldArt>
         <p className="mt-2 text-center text-xs text-subtle">Hold the card to enlarge.</p>
+        {nav}
       </div>
       <div>
         <p className="font-display text-2xl font-medium tracking-tight">{position?.name ?? "Position"}</p>
-        <p className="mt-1 text-xs tracking-[0.16em] text-subtle uppercase">{angle}°</p>
+        <p className="mt-1 text-xs tracking-[0.16em] text-subtle uppercase" data-spread-detail-angle={angle}>{angle}°</p>
         {position?.question ? <p className="mt-3 text-sm leading-relaxed text-fg">{position.question}</p> : null}
         {position?.meaningApplication ? (
           <MeaningText className="mt-2 text-sm leading-relaxed text-muted" text={position.meaningApplication} />
         ) : null}
+        {groupLine ? <p className="mt-2 text-sm leading-relaxed text-subtle" data-spread-detail-group="">{groupLine}</p> : null}
         {angleNote ? <p className="mt-2 text-sm leading-relaxed text-subtle">{angleNote}</p> : null}
       </div>
       <div className="flex flex-col gap-4 border-t border-border pt-4">
-        <p className="font-display text-3xl font-medium tracking-tight">{card.cardName}</p>
+        <p className="font-display text-3xl font-medium tracking-tight" data-spread-detail-card-name="">{card.cardName}</p>
         {card.keywords ? <p className="text-sm leading-relaxed text-muted">{card.keywords}</p> : null}
         <div>
           <p className="text-xs tracking-[0.16em] text-subtle uppercase">Upright</p>
@@ -301,16 +342,24 @@ function CardPullNote({
   card,
   position,
   value,
+  groupLine = "",
+  nav = null,
+  cancelHold,
+  onZoom,
 }: {
   card: Assignment;
   position: SpreadPosition | null;
   value: string;
+  groupLine?: string;
+  nav?: ReactNode;
+  cancelHold?: { current: () => void };
+  onZoom?: (open: boolean) => void;
 }) {
   const noteCard = useSpreads((s) => s.noteCard);
   const [text, setText] = useState(value);
   return (
     <div className="grid gap-4 text-sm">
-      <SpreadCardRead card={card} position={position} />
+      <SpreadCardRead card={card} position={position} groupLine={groupLine} nav={nav} cancelHold={cancelHold} onZoom={onZoom} />
       <UserNoteField
         id={`spread-card-note-${card.positionOrder}`}
         value={text}
@@ -320,6 +369,214 @@ function CardPullNote({
         }}
       />
     </div>
+  );
+}
+
+function detailTargetIgnored(target: EventTarget | null) {
+  return target instanceof Element && !!target.closest("textarea, input, select, [contenteditable='true']");
+}
+
+function useReducedMotion() {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+}
+
+export function SpreadDetailDialog({
+  session,
+  order,
+  onOrder,
+}: {
+  session: Session | null;
+  order: number | null;
+  onOrder: (order: number | null) => void;
+}) {
+  const trail = useMemo(() => revealedPullOrder(session?.assignments ?? []), [session?.assignments]);
+  const orders = useMemo(() => trail.map((item) => item.positionOrder), [trail]);
+  const card = trail.find((item) => item.positionOrder === order) ?? null;
+  const position = card ? session?.spread.positions.find((item) => item.id === card.positionId) ?? null : null;
+  const place = card ? detailPlace(orders, card.positionOrder) : { place: 0, total: 0 };
+  const groupLine = positionGroupLine(position, session?.spread.groups);
+  const reduced = useReducedMotion();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const press = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    lastY: number;
+    axis: DetailAxis;
+    ignore: boolean;
+    pointerType: string;
+    onArt: boolean;
+  } | null>(null);
+  const cancelHold = useRef<() => void>(() => {});
+  const zoomRef = useRef(false);
+  const suppressClick = useRef(false);
+  const pendingDir = useRef(0);
+  const [seenOrder, setSeenOrder] = useState<number | null>(order);
+  const [motion, setMotion] = useState(0);
+  if (order !== seenOrder) {
+    setSeenOrder(order);
+    setMotion(pendingDir.current);
+    pendingDir.current = 0;
+  }
+  const note = card ? session?.cardNotes?.[String(card.positionOrder)] ?? "" : "";
+  const prev = card ? stepRevealedOrder(orders, card.positionOrder, -1) : null;
+  const next = card ? stepRevealedOrder(orders, card.positionOrder, 1) : null;
+  const step = (delta: -1 | 1) => {
+    if (zoomRef.current || !card) return false;
+    const destination = stepRevealedOrder(orders, card.positionOrder, delta);
+    if (destination == null) return false;
+    pendingDir.current = delta;
+    onOrder(destination);
+    return true;
+  };
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node || order == null) return;
+    node.scrollTop = 0;
+  }, [order]);
+  useEffect(() => {
+    if (order == null) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.metaKey || event.ctrlKey || zoomRef.current) return;
+      if (detailTargetIgnored(event.target)) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      stepRef.current(event.key === "ArrowRight" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [order]);
+  const onZoom = (open: boolean) => {
+    zoomRef.current = open;
+  };
+  const nav = (
+    <div className="mt-3 flex items-center justify-center gap-3" data-spread-detail-nav="">
+      <button
+        type="button"
+        className="flex size-9 items-center justify-center rounded-full text-subtle disabled:opacity-25"
+        aria-label="Previous card"
+        disabled={prev == null}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => step(-1)}
+      >
+        <ChevronLeft className="size-4" />
+      </button>
+      <p className="min-w-14 text-center text-xs tabular-nums tracking-wide text-subtle" data-spread-detail-place="">
+        {place.place} of {place.total}
+      </p>
+      <button
+        type="button"
+        className="flex size-9 items-center justify-center rounded-full text-subtle disabled:opacity-25"
+        aria-label="Next card"
+        disabled={next == null}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => step(1)}
+      >
+        <ChevronRight className="size-4" />
+      </button>
+    </div>
+  );
+  return (
+    <Dialog
+      open={card != null}
+      onOpenChange={(open) => {
+        if (open) return;
+        pendingDir.current = 0;
+        onOrder(null);
+      }}
+    >
+      <DialogContent
+        ref={scrollRef}
+        data-spread-detail-scroll=""
+        className="max-h-[85vh] overflow-y-auto overscroll-contain touch-pan-y"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onPointerDown={(event) => {
+          suppressClick.current = false;
+          if (event.button !== 0) return;
+          press.current = {
+            id: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            lastY: event.clientY,
+            axis: "undecided",
+            ignore: zoomRef.current || detailTargetIgnored(event.target),
+            pointerType: event.pointerType,
+            onArt: event.target instanceof Element && !!event.target.closest("[data-spread-detail-art]"),
+          };
+        }}
+        onPointerMove={(event) => {
+          const active = press.current;
+          if (!active || active.id !== event.pointerId || active.ignore) return;
+          const dx = event.clientX - active.x;
+          const dy = event.clientY - active.y;
+          const nextMove = classifyDetailMove(dx, dy, active.axis);
+          if (nextMove.axis === "horizontal" && active.axis !== "horizontal") cancelHold.current();
+          active.axis = nextMove.axis;
+          if (nextMove.axis === "horizontal") {
+            if (event.cancelable) event.preventDefault();
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId);
+            return;
+          }
+          if (nextMove.axis === "vertical" && (active.pointerType !== "touch" || active.onArt)) {
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId);
+            const scroller = scrollRef.current;
+            if (scroller) scroller.scrollTop -= event.clientY - active.lastY;
+            active.lastY = event.clientY;
+          }
+        }}
+        onPointerUp={(event) => {
+          const active = press.current;
+          press.current = null;
+          if (!active || active.id !== event.pointerId || active.ignore) return;
+          const dx = event.clientX - active.x;
+          const dy = event.clientY - active.y;
+          const delta = detailSwipeStep(dx, dy, active.axis, zoomRef.current);
+          if (active.axis === "horizontal") suppressClick.current = true;
+          if (delta !== 0) step(delta);
+        }}
+        onPointerCancel={() => {
+          press.current = null;
+        }}
+        onClickCapture={(event) => {
+          if (!suppressClick.current) return;
+          suppressClick.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+      >
+        <DialogHeader className="sr-only">
+          <DialogTitle>{card ? `${card.cardName}, ${place.place} of ${place.total}` : "Card"}</DialogTitle>
+        </DialogHeader>
+        {card ? (
+          <div
+            key={card.positionOrder}
+            data-spread-detail-card={card.positionOrder}
+            data-spread-detail-motion={reduced ? "reduce" : motion > 0 ? "next" : motion < 0 ? "prev" : "open"}
+            className={!reduced && motion > 0 ? "card-step-next" : !reduced && motion < 0 ? "card-step-prev" : undefined}
+          >
+            <CardPullNote
+              card={card}
+              position={position}
+              value={note}
+              groupLine={groupLine}
+              nav={nav}
+              cancelHold={cancelHold}
+              onZoom={onZoom}
+            />
+          </div>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -496,7 +753,6 @@ export function SpreadTable() {
   };
 
   const info = live?.spread.positions.find((item) => item.order === infoOrder) ?? spread?.positions.find((item) => item.order === infoOrder);
-  const revealed = live?.assignments.find((item) => item.positionOrder === detailOrder && item.face === "up" && item.location === "table");
 
   return (
     <div className="mt-4">
@@ -550,8 +806,16 @@ export function SpreadTable() {
             <button
               type="button"
               className={`mt-4 flex items-center gap-3 rounded-2xl bg-surface p-3 ${view.nextAction === "reveal_next_from_stack" ? "ring-2 ring-fg" : "opacity-70"}`}
-              disabled={busy || view.nextAction !== "reveal_next_from_stack"}
-              onClick={() => run(() => { applyDeliver(); deliver(crypto.randomUUID()); })}
+              disabled={view.nextAction !== "reveal_next_from_stack"}
+              onClick={() => {
+                try {
+                  applyDeliver();
+                  deliver(crypto.randomUUID());
+                } catch (err) {
+                  alignSpread();
+                  toast(err instanceof Error ? err.message : "That step did not finish.");
+                }
+              }}
             >
               <img src="/card-back.jpg" alt="" className="h-16 w-11 rounded-md object-cover" />
               <span className="text-left text-sm">
@@ -603,21 +867,7 @@ export function SpreadTable() {
           ) : null}
         </DialogContent>
       </Dialog>
-      <Dialog open={revealed != null} onOpenChange={(open) => !open && setDetailOrder(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto" onOpenAutoFocus={(event) => event.preventDefault()}>
-          <DialogHeader className="sr-only">
-            <DialogTitle>{revealed?.cardName ?? "Card"}</DialogTitle>
-          </DialogHeader>
-          {revealed && live ? (
-            <CardPullNote
-              key={revealed.positionOrder}
-              card={revealed}
-              position={live.spread.positions.find((item) => item.id === revealed.positionId) ?? null}
-              value={live.cardNotes?.[String(revealed.positionOrder)] ?? ""}
-            />
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <SpreadDetailDialog session={live ?? null} order={detailOrder} onOrder={setDetailOrder} />
     </div>
   );
 }
@@ -659,25 +909,38 @@ export function SpreadLay({
   const canvasRef = useRef<HTMLDivElement>(null);
   const dealt = useRef(session.status !== "staged");
   const [canvasBox, setCanvasBox] = useState({ w: 0, h: 0 });
-  const [pile, setPile] = useState(() => {
-    if (typeof window === "undefined") return { x: 0.86, y: 0.86 };
-    try {
-      const saved = JSON.parse(localStorage.getItem("solace-spread-stack") || "");
-      if (typeof saved?.x === "number" && typeof saved?.y === "number") return { x: saved.x, y: saved.y };
-    } catch {
-      /* keep the default corner */
-    }
-    return { x: 0.86, y: 0.86 };
+  const [pile, setPile] = useState<{ x: number; y: number; moved: boolean }>(() => {
+    const remembered = readReadingStack(session.id);
+    if (remembered) return { ...remembered, moved: true };
+    return { ...visualStack(session.spread.positions, waitingStackOf(session.spread)), moved: false };
   });
   const pileRef = useRef(pile);
-  const dragRef = useRef<{ pointer: number; ox: number; oy: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{ pointer: number; ox: number; oy: number; originX: number; originY: number; moved: boolean } | null>(null);
   const deliverGate = useRef(false);
-  const placed = useMemo(() => expandedPositions(session.spread.positions), [session.spread]);
+  const placedPreview = useMemo(() => expandedPositions(session.spread.positions), [session.spread]);
+  const layout = canvasBox.w > 0 && canvasBox.h > 0
+    ? fittedSpread({
+        width: canvasBox.w,
+        height: canvasBox.h,
+        aspect: shape.aspect,
+        positions: session.spread.positions,
+      })
+    : null;
+  const placed = layout?.positions ?? placedPreview;
+  const fitted = layout?.cardWidth ?? 0;
+  const frame = layout?.frame ?? null;
+  const templateStack = useMemo(() => {
+    const raw = waitingStackOf(session.spread);
+    if (!frame) return visualStack(session.spread.positions, raw);
+    const point = projectFrame(raw.x, raw.y, frame);
+    return clampStack(point.x, point.y);
+  }, [session.spread, frame]);
   const flip = useSpreads((s) => s.flip);
   const deliver = useSpreads((s) => s.deliver);
   const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const info = session.spread.positions.find((item) => item.order === infoOrder);
-  const revealed = session.assignments.find((item) => item.positionOrder === detailOrder && item.face === "up");
+  const infoGroup = info ? session.spread.groups?.find((group) => group.cards.includes(info.order)) : undefined;
+  const infoGroupLine = info && infoGroup && !info.meaningApplication.includes(infoGroup.meaning) ? infoGroup.meaning : "";
   useEffect(() => {
     const node = canvasRef.current;
     if (!node) return;
@@ -687,14 +950,6 @@ export function SpreadLay({
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  const fitted = canvasBox.w > 0 && canvasBox.h > 0
-    ? fittedCardWidth({
-        width: canvasBox.w,
-        height: canvasBox.h,
-        aspect: shape.aspect,
-        positions: placed,
-      })
-    : 0;
   const cardStyle: CSSProperties = {
     width: fitted ? `${fitted}px` : "30%",
     aspectRatio: String(shape.aspect),
@@ -703,16 +958,41 @@ export function SpreadLay({
     ["--radius-lg" as string]: `${shape.radius}px`,
     borderRadius: shape.radius,
   };
+  const pilePx = fitted > 0 ? fitted * 0.72 : 72;
   const pileStyle: CSSProperties = {
-    width: `calc(${shape.width} * 0.28)`,
+    width: pilePx,
     aspectRatio: String(shape.aspect),
     borderRadius: `${Math.max(1, shape.radius * 0.28)}px`,
   };
+  const containPile = (x: number, y: number) => {
+    const ix = canvasBox.w > 40 ? Math.min(0.46, (pilePx / 2 + 8) / canvasBox.w) : 0.1;
+    const iy = canvasBox.h > 40 ? Math.min(0.46, (pilePx / Math.max(0.35, shape.aspect) / 2 + 8) / canvasBox.h) : 0.1;
+    return {
+      x: Math.min(1 - ix, Math.max(ix, x)),
+      y: Math.min(1 - iy, Math.max(iy, y)),
+    };
+  };
+  useEffect(() => {
+    const remembered = readReadingStack(session.id);
+    if (!remembered && pileRef.current.moved) return;
+    const source = remembered ?? templateStack;
+    const held = containPile(source.x, source.y);
+    const next = { ...held, moved: Boolean(remembered) };
+    pileRef.current = next;
+    setPile(next);
+  }, [session.id, session.spread, templateStack.x, templateStack.y, canvasBox.w, canvasBox.h, pilePx]);
   useEffect(() => {
     if (!travel) return;
     const frame = window.requestAnimationFrame(() => setShowFace(true));
-    return () => window.cancelAnimationFrame(frame);
-  }, [travel]);
+    const stop = window.setTimeout(() => {
+      setTravel(null);
+      setBusy(false);
+    }, reduce ? 0 : 900);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(stop);
+    };
+  }, [travel, reduce]);
   useEffect(() => {
     if (dealt.current || session.status !== "staged") return;
     dealt.current = true;
@@ -771,7 +1051,7 @@ export function SpreadLay({
   };
   const placeNext = (node?: HTMLElement | null) => {
     if (deliverGate.current) return;
-    if (busy || view.nextAction !== "reveal_next_from_stack" || travel != null) return;
+    if (view.nextAction !== "reveal_next_from_stack") return;
     const next = view.nextPosition;
     if (!next) return;
     const position = placed.find((item) => item.order === next.order);
@@ -779,16 +1059,20 @@ export function SpreadLay({
     const focused = node != null && document.activeElement === node;
     const order = next.order;
     deliverGate.current = true;
-    requestAnimationFrame(() => {
+    window.setTimeout(() => {
       deliverGate.current = false;
-    });
+    }, 280);
     try {
       applyDeliver();
-      deliver(crypto.randomUUID());
+      try {
+        deliver(crypto.randomUUID());
+      } catch (err) {
+        alignSpread();
+        throw err;
+      }
       if (!reduce) {
         setShowFace(false);
         setTravel({ order: next.order, x: position.x, y: position.y, rotation: position.rotationDeg });
-        setBusy(true);
       }
     } catch (err) {
       deliverGate.current = false;
@@ -801,6 +1085,39 @@ export function SpreadLay({
       if (node.isConnected || !spreadFocusLost()) return;
       document.querySelector<HTMLElement>(`[data-spread-order="${order}"]`)?.focus();
     });
+  };
+  const keepReadingStack = (next: { x: number; y: number }) => {
+    pileRef.current = { ...next, moved: true };
+    setPile(pileRef.current);
+    writeReadingStack(session.id, next);
+  };
+  const resetReadingStack = () => {
+    clearReadingStack(session.id);
+    const next = { ...templateStack, moved: false };
+    pileRef.current = next;
+    setPile(next);
+  };
+  const saveStackDefault = () => {
+    const seen = frame
+      ? unprojectFrame(pileRef.current.x, pileRef.current.y, frame)
+      : rawStackFromVisual(session.spread.positions, pileRef.current);
+    const raw = clampStack(seen.x, seen.y);
+    const store = useSpreads.getState();
+    const current = store.effective(session.spread.id) ?? session.spread;
+    const next = { ...current, waitingStack: raw };
+    if (next.categoryId === "my-spreads") {
+      const result = store.saveCustom(next);
+      if (result.status !== "saved") {
+        toast("The stack place was not saved.");
+        return;
+      }
+    } else {
+      store.saveSpread(next);
+    }
+    clearReadingStack(session.id);
+    const live = useSpreads.getState().session;
+    if (live?.id === session.id) store.adopt({ ...live, spread: { ...live.spread, waitingStack: raw } });
+    toast("This spread will start the stack here.");
   };
   return (
     <div className="absolute inset-0 z-20">
@@ -816,6 +1133,12 @@ export function SpreadLay({
         const liftIndex = lifted?.indexOf(slot.position.order) ?? -1;
         const shift = liftIndex < 0 ? "" : ` translate(${(liftIndex - ((lifted?.length ?? 1) - 1) / 2) * 42}px, -52px) scale(1.08)`;
         const facing = slot.visual === "revealed_face_up" ? facingLabel(slot.revealed?.physicalAngle) : null;
+        const role = positionRole(slot.position.name, session.spread.groups?.find((group) => group.cards.includes(slot.position.order))?.meaning);
+        const chip = displayPositionLabel(slot.position.order, role, fitted || 96, facing);
+        const turned = spot.rotationDeg === 90 || spot.rotationDeg === 270;
+        const span = fitted || 72;
+        const labelTop = turned ? `calc(50% + ${span / 2}px)` : "100%";
+        const turnTop = turned ? `calc(50% - ${span / 2}px)` : "6%";
         return (
         <div key={slot.position.id} className="absolute" style={{ left: `${spot.x * 100}%`, top: `${spot.y * 100}%`, zIndex: liftIndex >= 0 ? 70 + liftIndex : slot.position.zIndex, pointerEvents: slot.visual === "ghost" ? "none" : "auto", transform: `translate(-50%, -50%)${shift}`, transition: "transform 280ms var(--ease-smooth-out)", visibility: travel?.order === slot.position.order || (arriving && slot.position.order === 1) ? "hidden" : "visible" }}>
           <div className="relative" style={{ ...cardStyle, rotate: `${spot.rotationDeg}deg` }}>
@@ -881,22 +1204,23 @@ export function SpreadLay({
             <div
               className={`relative z-10 flex h-full w-full items-center justify-center border border-dashed border-fg/30 bg-fg/5 ${view.nextPosition?.order === slot.position.order && view.nextAction === "reveal_next_from_stack" ? "ring-1 ring-fg/40" : ""}`}
               style={{ aspectRatio: String(shape.aspect), borderRadius: shape.radius }}
-            >
-              <span className="text-xs text-muted">{slot.position.order}</span>
-            </div>
+            />
           ) : (
             <div className="h-full w-full" style={{ aspectRatio: String(shape.aspect) }} />
           )}
           </div>
+          {guides && chip.turn ? (
+            <span className="spread-face-turn" style={{ top: turnTop, transform: "translate(-50%, 4px)" }}>{chip.turn}</span>
+          ) : null}
           {guides ? (
           <button
             type="button"
             aria-label={facing ? `About ${slot.position.name}, ${facing}` : `About ${slot.position.name}`}
-            className={`spread-face-label pointer-events-auto ${slot.visual === "revealed_face_up" ? "is-shown" : "is-open"}`}
+            className="spread-face-label"
+            style={{ top: labelTop, transform: "translate(-50%, calc(-100% - 6px))", fontSize: chip.font }}
             onClick={() => setInfoOrder(slot.position.order)}
           >
-            <span className="block">{slot.position.name}</span>
-            {facing ? <span className="block">{facing}</span> : null}
+            <span>{chip.text}</span>
           </button>
           ) : null}
         </div>
@@ -906,16 +1230,20 @@ export function SpreadLay({
         <button
           type="button"
           data-spread-stack=""
+          data-remaining={view.waitingStackRemaining}
           aria-label={view.nextPosition ? `${zoneCue("waiting-stack", view.waitingStackRemaining).name} Reveal next card, position ${view.nextPosition.order}, ${view.nextPosition.name}. ${view.waitingStackRemaining} left. Drag to move the stack.` : `${zoneCue("waiting-stack", view.waitingStackRemaining).name} ${view.waitingStackRemaining} cards left. Drag to move the stack.`}
           className={`spread-key absolute z-40 -translate-x-1/2 -translate-y-1/2 touch-none ${view.nextAction === "reveal_next_from_stack" ? "" : "opacity-80"}`}
           style={{ left: `${pile.x * 100}%`, top: `${pile.y * 100}%`, borderRadius: Math.max(1, shape.radius * 0.34) }}
           onPointerDown={(event) => {
+            if (event.button !== 0) return;
             const rect = canvasRef.current?.getBoundingClientRect();
             if (!rect) return;
             dragRef.current = {
               pointer: event.pointerId,
               ox: event.clientX - (pileRef.current.x * rect.width + rect.left),
               oy: event.clientY - (pileRef.current.y * rect.height + rect.top),
+              originX: event.clientX,
+              originY: event.clientY,
               moved: false,
             };
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -923,23 +1251,45 @@ export function SpreadLay({
           onPointerMove={(event) => {
             const drag = dragRef.current;
             const rect = canvasRef.current?.getBoundingClientRect();
-            if (!drag || drag.pointer !== event.pointerId || !rect) return;
-            const x = Math.min(0.94, Math.max(0.06, (event.clientX - drag.ox - rect.left) / rect.width));
-            const y = Math.min(0.94, Math.max(0.06, (event.clientY - drag.oy - rect.top) / rect.height));
-            if (Math.hypot(x - pileRef.current.x, y - pileRef.current.y) > 0.012) drag.moved = true;
-            if (!drag.moved) return;
-            const next = { x, y };
+            if (!drag || drag.pointer !== event.pointerId || !rect || rect.width < 1 || rect.height < 1) return;
+            const kind = gestureKind(event.clientX - drag.originX, event.clientY - drag.originY);
+            if (kind !== "drag") return;
+            drag.moved = true;
+            const pilePx = fitted > 0 ? fitted * 0.72 : 72;
+            const insetX = (pilePx / 2 + 8) / rect.width;
+            const insetY = (pilePx / 2 + 8) / rect.height;
+            const x = Math.min(1 - insetX, Math.max(insetX, (event.clientX - drag.ox - rect.left) / rect.width));
+            const y = Math.min(1 - insetY, Math.max(insetY, (event.clientY - drag.oy - rect.top) / rect.height));
+            const next = { x, y, moved: true };
             pileRef.current = next;
             setPile(next);
           }}
           onPointerUp={(event) => {
             const drag = dragRef.current;
+            if (!drag || drag.pointer !== event.pointerId) return;
             dragRef.current = null;
             if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-            if (drag?.moved) {
-              localStorage.setItem("solace-spread-stack", JSON.stringify(pileRef.current));
+            if (drag.moved || gestureKind(event.clientX - drag.originX, event.clientY - drag.originY) === "drag") {
+              keepReadingStack(pileRef.current);
               return;
             }
+            placeNext(event.currentTarget);
+          }}
+          onPointerCancel={(event) => {
+            const drag = dragRef.current;
+            if (!drag || drag.pointer !== event.pointerId) return;
+            dragRef.current = null;
+            if (drag.moved) keepReadingStack(pileRef.current);
+          }}
+          onLostPointerCapture={(event) => {
+            const drag = dragRef.current;
+            if (!drag || drag.pointer !== event.pointerId) return;
+            dragRef.current = null;
+            if (drag.moved) keepReadingStack(pileRef.current);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
             placeNext(event.currentTarget);
           }}
           onClick={(event) => {
@@ -956,7 +1306,7 @@ export function SpreadLay({
             });
           }}
         >
-          <span className={`relative block shadow-card ${stackGlow ? "card-beckon" : ""}`} style={pileStyle}>
+          <span className={`relative block shadow-card ${stackGlow ? "card-beckon" : ""}`} style={pileStyle} data-stack-face="">
             <img src={backSrc} alt="" className="absolute inset-0 h-full w-full object-cover" style={backStyle} />
             <span className="absolute right-0.5 bottom-0.5 rounded-full bg-black/70 px-1.5 text-[10px] leading-4 text-white">{view.waitingStackRemaining}</span>
           </span>
@@ -964,6 +1314,12 @@ export function SpreadLay({
             <ZoneCue kind="waiting-stack" count={view.waitingStackRemaining} />
           </span>
         </button>
+      ) : null}
+      {view.waitingStackRemaining > 0 ? (
+        <div className="pointer-events-none absolute top-2 right-2 z-30 flex flex-col items-end gap-1">
+          <button type="button" className="pointer-events-auto rounded-full border border-border bg-bg/90 px-2 py-1 text-[11px] text-fg" onClick={resetReadingStack}>Reset stack</button>
+          <button type="button" className="pointer-events-auto rounded-full border border-border bg-bg/90 px-2 py-1 text-[11px] text-fg" onClick={saveStackDefault}>Save stack here</button>
+        </div>
       ) : null}
       </div>
       {arriving ? (
@@ -998,22 +1354,10 @@ export function SpreadLay({
       <Dialog open={info != null} onOpenChange={(open) => !open && setInfoOrder(null)}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{info ? `${info.order}. ${info.name}` : "Position"}</DialogTitle></DialogHeader>
-          {info ? <div className="grid gap-2 text-sm"><p>{session.spread.description}</p><p>{info.question}</p><p className="text-subtle">{info.meaningApplication}</p><p className="text-subtle">{info.rotationDeg}°. {info.angleNotes[String(info.rotationDeg) as "0" | "90" | "180" | "270"]}</p></div> : null}
+          {info ? <div className="grid gap-2 text-sm"><p>{session.spread.description}</p><p>{info.question}</p>{infoGroupLine ? <p>{infoGroupLine}</p> : null}<p className="text-subtle">{info.meaningApplication}</p><p className="text-subtle">{info.rotationDeg}°. {info.angleNotes[String(info.rotationDeg) as "0" | "90" | "180" | "270"]}</p></div> : null}
         </DialogContent>
       </Dialog>
-      <Dialog open={revealed != null} onOpenChange={(open) => !open && setDetailOrder(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto" onOpenAutoFocus={(event) => event.preventDefault()}>
-          <DialogHeader className="sr-only"><DialogTitle>{revealed?.cardName ?? "Card"}</DialogTitle></DialogHeader>
-          {revealed ? (
-            <CardPullNote
-              key={revealed.positionOrder}
-              card={revealed}
-              position={session.spread.positions.find((item) => item.id === revealed.positionId) ?? null}
-              value={session.cardNotes?.[String(revealed.positionOrder)] ?? ""}
-            />
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <SpreadDetailDialog session={session} order={detailOrder} onOrder={setDetailOrder} />
       {overview ? (
         <CardOverview
           card={overview}

@@ -65,6 +65,50 @@ function cleanPosition(value: unknown, index: number): SpreadPosition | null {
   };
 }
 
+function cleanStack(value: unknown) {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as { x?: unknown; y?: unknown };
+  const x = typeof raw.x === "number" ? raw.x : Number(raw.x);
+  const y = typeof raw.y === "number" ? raw.y : Number(raw.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+  return { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) };
+}
+
+function cleanSource(value: unknown): SpreadDefinition["source"] | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Record<string, unknown>;
+  const source: NonNullable<SpreadDefinition["source"]> = {};
+  const title = text(raw.title, 120);
+  const art = text(raw.art, 120);
+  const writer = text(raw.text, 120);
+  const publisher = text(raw.publisher, 120);
+  const creator = text(raw.creator, 120);
+  const page = Number(raw.printedPage);
+  if (title) source.title = title;
+  if (art) source.art = art;
+  if (writer) source.text = writer;
+  if (publisher) source.publisher = publisher;
+  if (creator) source.creator = creator;
+  if (Number.isInteger(page) && page > 0 && page < 10000) source.printedPage = page;
+  return Object.keys(source).length ? source : undefined;
+}
+
+function cleanGroups(value: unknown): SpreadDefinition["groups"] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const groups: NonNullable<SpreadDefinition["groups"]> = [];
+  for (const item of value.slice(0, 24)) {
+    if (!item || typeof item !== "object") continue;
+    const raw = item as { cards?: unknown; meaning?: unknown };
+    const meaning = text(raw.meaning, 400);
+    const cards = Array.isArray(raw.cards)
+      ? raw.cards.filter((card): card is number => Number.isInteger(card) && (card as number) > 0 && (card as number) < 100).slice(0, 24)
+      : [];
+    if (!meaning || !cards.length) continue;
+    groups.push({ cards, meaning });
+  }
+  return groups.length ? groups : undefined;
+}
+
 function cleanSpread(value: unknown, category: "standard" | "my-spreads"): SpreadDefinition | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Partial<SpreadDefinition>;
@@ -75,6 +119,9 @@ function cleanSpread(value: unknown, category: "standard" | "my-spreads"): Sprea
   const positions = raw.positions.map(cleanPosition).filter((item): item is SpreadPosition => item != null);
   if (positions.length !== raw.positions.length) return null;
   const tile = text(raw.tile, 160);
+  const waitingStack = cleanStack(raw.waitingStack);
+  const source = cleanSource(raw.source);
+  const groups = cleanGroups(raw.groups);
   return {
     id,
     name,
@@ -84,6 +131,9 @@ function cleanSpread(value: unknown, category: "standard" | "my-spreads"): Sprea
     categoryId: category,
     ...(category === "standard" ? { factoryTemplateId: id } : {}),
     tile: tile.startsWith("/spreads/") ? tile : "/spreads/one-card.svg",
+    ...(waitingStack ? { waitingStack } : {}),
+    ...(source ? { source } : {}),
+    ...(groups ? { groups } : {}),
     positions,
   };
 }

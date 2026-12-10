@@ -42,6 +42,7 @@ export function ArtZoom({
   if (typeof document === "undefined") return null;
   return createPortal(
     <DismissableLayerBranch
+      data-art-zoom=""
       className="pointer-events-auto fixed inset-0 z-[80] flex flex-col bg-[#120f0c]"
       onPointerDown={(event) => {
         event.stopPropagation();

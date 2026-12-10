@@ -7,8 +7,10 @@ import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SpreadDiagram, SpreadPreviewBody } from "@/components/spread-diagram";
+import { downloadSpreads } from "@/components/spread-portability";
 import { askReset, confirmReset, dismissReset, finishReset, idleResetGate, resetScope, type ResetKind } from "@/lib/clear-reading";
 import { bindSpreadUndoToast } from "@/lib/spread-undo";
+import { sourceLabel } from "@/lib/spreads/portable";
 import { useSpreads } from "@/lib/spreads/store";
 
 export function SpreadDetail({ spreadId }: { spreadId: string }) {
@@ -29,7 +31,7 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
   };
   const runConfirm = () => {
     const kind = confirmReset(gate.current);
-    if (kind == null) return;
+    if (kind == null || !spread) return;
     try {
       if (kind === "custom-spread") {
         const token = removeCustom(spread.id);
@@ -73,6 +75,14 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
       <h1 className="font-display text-4xl">{spread.name}</h1>
       <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted">{spread.description}</p>
       <p className="mt-2 text-sm text-fg">Opening question: {spread.openingQuestion}</p>
+      {spread.source ? <p className="mt-2 text-xs text-subtle">{sourceLabel(spread.source)}</p> : null}
+      {spread.groups?.length ? (
+        <ul className="mt-3 grid gap-1 text-sm text-muted">
+          {spread.groups.map((group) => (
+            <li key={group.cards.join("-")}>Cards {group.cards.join(", ")}: {group.meaning}</li>
+          ))}
+        </ul>
+      ) : null}
       <p className="mt-1 text-xs text-subtle">{activeId === spread.id ? "This is the active spread." : "Not the active spread."}</p>
       <SpreadDiagram spread={spread} className="mt-6" />
       <ol className="mt-6 grid gap-3">
@@ -88,6 +98,7 @@ export function SpreadDetail({ spreadId }: { spreadId: string }) {
         {custom ? <Button type="button" variant="secondary" onClick={() => setPreviewing(true)}>Preview</Button> : null}
         <Button type="button" onClick={() => setActive(spread.id)} disabled={activeId === spread.id}>Make active</Button>
         <Button type="button" variant="secondary" onClick={() => void navigate({ to: "/deck/spreads/$spreadId/edit", params: { spreadId: spread.id } })}>Edit</Button>
+        <Button type="button" variant="secondary" onClick={() => downloadSpreads([spread], spread.name)}>Export</Button>
         <Button type="button" variant="secondary" onClick={() => {
           const id = duplicate(spread.id);
           if (id) void navigate({ to: "/deck/spreads/$spreadId", params: { spreadId: id } });

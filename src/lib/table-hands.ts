@@ -15,6 +15,10 @@ function write(key: string, hand: TableHand) {
   listeners.forEach((listener) => listener());
 }
 
+export function announceHands() {
+  listeners.forEach((listener) => listener());
+}
+
 export function subscribeHands(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);

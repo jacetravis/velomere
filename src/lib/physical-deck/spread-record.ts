@@ -8,6 +8,9 @@ export type SpreadSnapshot = {
   openingQuestion: string;
   revision: number;
   positions: Array<Omit<SpreadPosition, "intentionalOverlapWith"> & { intentionalOverlapWith?: string[] }>;
+  waitingStack?: { x: number; y: number };
+  source?: SpreadDefinition["source"];
+  groups?: SpreadDefinition["groups"];
 };
 
 const EMPTY_NOTES = { "0": "", "90": "", "180": "", "270": "" };
@@ -19,6 +22,9 @@ export function captureSpread(spread: SpreadDefinition): SpreadSnapshot {
     description: spread.description,
     openingQuestion: spread.openingQuestion,
     revision: spread.revision,
+    ...(spread.waitingStack ? { waitingStack: { x: spread.waitingStack.x, y: spread.waitingStack.y } } : {}),
+    ...(spread.source ? { source: { ...spread.source } } : {}),
+    ...(spread.groups?.length ? { groups: spread.groups.map((group) => ({ cards: [...group.cards], meaning: group.meaning })) } : {}),
     positions: spread.positions.map((position) => ({
       id: position.id,
       order: position.order,
@@ -44,6 +50,9 @@ export function definitionFromSnapshot(snapshot: SpreadSnapshot): SpreadDefiniti
     revision: snapshot.revision,
     categoryId: "my-spreads",
     tile: "",
+    ...(snapshot.waitingStack ? { waitingStack: { x: snapshot.waitingStack.x, y: snapshot.waitingStack.y } } : {}),
+    ...(snapshot.source ? { source: { ...snapshot.source } } : {}),
+    ...(snapshot.groups?.length ? { groups: snapshot.groups.map((group) => ({ cards: [...group.cards], meaning: group.meaning })) } : {}),
     positions: snapshot.positions.map((position) => ({
       ...position,
       angleNotes: { ...EMPTY_NOTES, ...position.angleNotes },

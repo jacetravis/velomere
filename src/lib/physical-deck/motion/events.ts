@@ -88,6 +88,11 @@ export type PhysicalShuffleTrace = {
   orderChanged?: boolean;
   /** Diagnostic only. A commit is valid only when replay reproduces this order. */
   afterOrder: number[];
+  /**
+   * Card ids a table wash turned over. Absent on older shuffles and on grips that do not turn cards.
+   * Replay toggles these identities. It does not invent turns that were not recorded.
+   */
+  flipped?: number[];
 };
 
 export function isShuffleStyle(value: string): value is ShuffleStyle {

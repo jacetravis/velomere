@@ -33,6 +33,8 @@ export type ShufflePlan = {
   /** Ratios chosen once for this shuffle-count run. This pass must use `cutSequence[cutSequenceIndex]`. */
   cutSequence?: readonly number[] | null;
   cutSequenceIndex?: number;
+  /** True when this pass may turn cards over. Only a table wash records those turns. */
+  reversals?: boolean;
   originalDeckCount?: number;
   /** Explicit packet, cut, pickup, or ratio values chosen by the reader rather than this planner. */
   readerChoices?: {
@@ -489,5 +491,15 @@ type Draft = Omit<TransferEvent, "seq" | "t"> | Omit<SlideEvent, "seq" | "t"> | 
   };
   const replayed = replayPhysicalShuffle(before, trace, originalDeckCount);
   if (!same(replayed, after)) fail("Planner and independent replay disagree");
+  if (plan.reversals === true && plan.style === "table_wash" && before.length >= 2) {
+    const flipped = washFlips(before, seed);
+    if (flipped.length) trace.flipped = flipped;
+  }
   return trace;
+}
+
+/** Which cards a wash turns over. Independent of the order generator, so an old seed still builds the same pile. */
+export function washFlips(ids: readonly number[], seed: number): number[] {
+  const salt = seed >>> 0;
+  return ids.filter((id) => ((Math.imul((id + 1) ^ salt, 0x45d9f3b) >>> 0) & 1) === 1);
 }

@@ -1779,39 +1779,45 @@ html[data-theme="numen"] .marble-slab {
 
 .spread-face-label {
   position: absolute;
-  top: calc(100% + 2px);
+  z-index: 12;
   left: 50%;
-  z-index: 5;
-  width: max-content;
-  max-width: min(9.5rem, 46vw);
-  transform: translateX(-50%);
-  padding: 1px 4px 2px;
-  border-bottom-right-radius: 3px;
-  border-bottom-left-radius: 3px;
-  color: inherit;
-  font-size: 0.6875rem;
-  line-height: 1.25;
+  top: auto;
+  bottom: auto;
+  max-width: 96%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f7f1e8;
+  font-size: 0.625rem;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
   text-align: center;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  transition: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-shadow:
+    0 0 2px #1c1610,
+    0 1px 1px #1c1610,
+    0 0 5px rgb(28 22 16 / 0.9);
+  pointer-events: auto;
+  cursor: pointer;
 }
 
-.spread-face-label.is-shown {
-  background: rgb(244 239 230 / 0.88);
-  color: #1c1610;
-}
-
-.spread-face-label.is-open {
-  background: rgb(28 22 16 / 0.45);
-  color: #f4efe6;
-}
-
-@media (max-width: 390px) {
-  .spread-face-label {
-    max-width: min(8.5rem, 44vw);
-    font-size: 0.6875rem;
-  }
+.spread-face-turn {
+  position: absolute;
+  z-index: 13;
+  top: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #f7f1e8;
+  font-size: 0.5625rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: lowercase;
+  text-shadow:
+    0 0 2px #1c1610,
+    0 1px 1px #1c1610;
+  pointer-events: none;
+  opacity: 0.88;
 }
 
 .deck-pile.is-aiming:not([data-cut]) .deck-sheet,

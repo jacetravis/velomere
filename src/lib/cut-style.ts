@@ -115,6 +115,10 @@ export function setCutStyle(id: CutStyleId) {
   listeners.forEach((listener) => listener());
 }
 
+export function announceCutStyle() {
+  listeners.forEach((listener) => listener());
+}
+
 export function subscribeCutStyle(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);

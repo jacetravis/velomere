@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.1.0",
-  "seedVersion": "2026-11-22.3",
+  "seedVersion": "2026-12-09.1",
   "defaultActiveSpreadId": "std-one-card",
   "categories": [
     {
@@ -1099,6 +1099,483 @@
         "biddy",
         "arcanebra",
         "reflecta"
+      ]
+    },
+    {
+      "id": "under-the-oak-four",
+      "categoryId": "standard",
+      "name": "Method of the Four Cards",
+      "shortLabel": "4 cards",
+      "description": "Under the Oak Tarot. Explore the present circumstances surrounding a question. Cards 1 and 3 are the current situation. Cards 2 and 4 are external influences and/or conflicts. Pull order is 1, 2, 3, 4, which places 2 at the lower right and 4 at the lower left. Artwork by Ofride. Text by StregaDelleMele. Publisher: Lo Scarabeo. Guidebook printed page 7.",
+      "openingQuestion": "Supplemental prompt, not a guidebook quotation: What is happening in this situation?",
+      "editable": true,
+      "sourceKind": "under-the-oak-guidebook",
+      "layout": {
+        "coordinateSystem": "normalized-center",
+        "canvasAspectRatio": 0.75,
+        "allowIntentionalOverlap": false,
+        "cardAspectRatio": 0.609,
+        "fitPolicy": "contain-all-with-safe-margins"
+      },
+      "positions": [
+        {
+          "id": "under-the-oak-four-1",
+          "order": 1,
+          "name": "1 · The current situation, with 3",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to the current situation, read together with card 3?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 7. Cards 1 and 3 together: the current situation. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.33,
+          "y": 0.32,
+          "rotationDeg": 0,
+          "zIndex": 1,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-four-2",
+          "order": 2,
+          "name": "2 · External influences and/or conflicts, with 4",
+          "question": "Supplemental reflection, not a guidebook instruction. What external influence or conflict is here, read together with card 4?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 7. Cards 2 and 4 together: external influences and/or conflicts. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.67,
+          "y": 0.68,
+          "rotationDeg": 0,
+          "zIndex": 2,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-four-3",
+          "order": 3,
+          "name": "3 · The current situation, with 1",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to the current situation, read together with card 1?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 7. Cards 1 and 3 together: the current situation. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.67,
+          "y": 0.32,
+          "rotationDeg": 0,
+          "zIndex": 3,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-four-4",
+          "order": 4,
+          "name": "4 · External influences and/or conflicts, with 2",
+          "question": "Supplemental reflection, not a guidebook instruction. What external influence or conflict is here, read together with card 2?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 7. Cards 2 and 4 together: external influences and/or conflicts. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.33,
+          "y": 0.68,
+          "rotationDeg": 0,
+          "zIndex": 4,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        }
+      ],
+      "tileAsset": "visuals/tiles/method-of-the-four-cards.svg",
+      "sourceTags": [
+        "under-the-oak"
+      ],
+      "waitingStack": {
+        "x": 0.5,
+        "y": 0.92
+      },
+      "source": {
+        "title": "Under the Oak Tarot",
+        "art": "Ofride",
+        "text": "StregaDelleMele",
+        "publisher": "Lo Scarabeo",
+        "printedPage": 7
+      },
+      "groups": [
+        {
+          "cards": [
+            1,
+            3
+          ],
+          "meaning": "The current situation"
+        },
+        {
+          "cards": [
+            2,
+            4
+          ],
+          "meaning": "External influences and/or conflicts"
+        }
+      ]
+    },
+    {
+      "id": "under-the-oak-seven",
+      "categoryId": "standard",
+      "name": "Method of the Seven Cards",
+      "shortLabel": "7 cards",
+      "description": "Under the Oak Tarot. Explore the relationship between past, present, future, and a potential outcome. Cards 1 and 2 are the present and are drawn before the past. Cards 3 and 4 are the past. Cards 5 and 6 are the future. Card 7 is the final outcome. Artwork by Ofride. Text by StregaDelleMele. Publisher: Lo Scarabeo. Guidebook printed page 8.",
+      "openingQuestion": "Supplemental prompt, not a guidebook quotation: What can I learn about this situation across time?",
+      "editable": true,
+      "sourceKind": "under-the-oak-guidebook",
+      "layout": {
+        "coordinateSystem": "normalized-center",
+        "canvasAspectRatio": 0.75,
+        "allowIntentionalOverlap": false,
+        "cardAspectRatio": 0.609,
+        "fitPolicy": "contain-all-with-safe-margins"
+      },
+      "positions": [
+        {
+          "id": "under-the-oak-seven-1",
+          "order": 1,
+          "name": "1 · The present, with 2",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to the present, read together with card 2?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 8. Cards 1 and 2 together: the present. They are drawn before the past. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.33,
+          "y": 0.17,
+          "rotationDeg": 0,
+          "zIndex": 1,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-seven-2",
+          "order": 2,
+          "name": "2 · The present, with 1",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to the present, read together with card 1?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 8. Cards 1 and 2 together: the present. They are drawn before the past. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.67,
+          "y": 0.17,
+          "rotationDeg": 0,
+          "zIndex": 2,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-seven-3",
+          "order": 3,
+          "name": "3 · The past, with 4",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to the past, read together with card 4?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 8. Cards 3 and 4 together: the past. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.33,
+          "y": 0.39,
+          "rotationDeg": 0,
+          "zIndex": 3,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-seven-4",
+          "order": 4,
+          "name": "4 · The past, with 3",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to the past, read together with card 3?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 8. Cards 3 and 4 together: the past. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.67,
+          "y": 0.39,
+          "rotationDeg": 0,
+          "zIndex": 4,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-seven-5",
+          "order": 5,
+          "name": "5 · The future, with 6",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to the future, read together with card 6?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 8. Cards 5 and 6 together: the future. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.33,
+          "y": 0.61,
+          "rotationDeg": 0,
+          "zIndex": 5,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-seven-6",
+          "order": 6,
+          "name": "6 · The future, with 5",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to the future, read together with card 5?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 8. Cards 5 and 6 together: the future. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.67,
+          "y": 0.61,
+          "rotationDeg": 0,
+          "zIndex": 6,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-seven-7",
+          "order": 7,
+          "name": "7 · Final outcome",
+          "question": "Supplemental reflection, not a guidebook instruction. What is the final outcome of this situation?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 8. Card 7: final outcome. This is the group's meaning for this card.",
+          "x": 0.5,
+          "y": 0.83,
+          "rotationDeg": 0,
+          "zIndex": 7,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        }
+      ],
+      "tileAsset": "visuals/tiles/method-of-the-seven-cards.svg",
+      "sourceTags": [
+        "under-the-oak"
+      ],
+      "waitingStack": {
+        "x": 0.9,
+        "y": 0.5
+      },
+      "source": {
+        "title": "Under the Oak Tarot",
+        "art": "Ofride",
+        "text": "StregaDelleMele",
+        "publisher": "Lo Scarabeo",
+        "printedPage": 8
+      },
+      "groups": [
+        {
+          "cards": [
+            1,
+            2
+          ],
+          "meaning": "The present"
+        },
+        {
+          "cards": [
+            3,
+            4
+          ],
+          "meaning": "The past"
+        },
+        {
+          "cards": [
+            5,
+            6
+          ],
+          "meaning": "The future"
+        },
+        {
+          "cards": [
+            7
+          ],
+          "meaning": "Final outcome"
+        }
+      ]
+    },
+    {
+      "id": "under-the-oak-method",
+      "categoryId": "standard",
+      "name": "Under the Oak Method",
+      "shortLabel": "7 cards",
+      "description": "Under the Oak Tarot. Reconnect with one's direction when it has become obscured by everyday life. Cards 1, 2, and 3 are the querent, their hidden dreams, and their desires. Cards 4 and 5 are obstacles in achieving their goals. Cards 6 and 7 are how to overcome the situation. The outer cards slope upward toward card 1. Artwork by Ofride. Text by StregaDelleMele. Publisher: Lo Scarabeo. Guidebook printed page 9.",
+      "openingQuestion": "Supplemental prompt, not a guidebook quotation: What helps me reconnect with my path?",
+      "editable": true,
+      "sourceKind": "under-the-oak-guidebook",
+      "layout": {
+        "coordinateSystem": "normalized-center",
+        "canvasAspectRatio": 0.75,
+        "allowIntentionalOverlap": false,
+        "cardAspectRatio": 0.609,
+        "fitPolicy": "contain-all-with-safe-margins"
+      },
+      "positions": [
+        {
+          "id": "under-the-oak-method-1",
+          "order": 1,
+          "name": "1 · Querent, hidden dreams, desires (2, 3)",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to this group (the querent, their hidden dreams, their desires), read together with cards 2 and 3?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 9. Cards 1, 2, and 3 together: the querent, their hidden dreams, their desires. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.5,
+          "y": 0.22,
+          "rotationDeg": 0,
+          "zIndex": 1,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-method-2",
+          "order": 2,
+          "name": "2 · Querent, hidden dreams, desires (1, 3)",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to this group (the querent, their hidden dreams, their desires), read together with cards 1 and 3?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 9. Cards 1, 2, and 3 together: the querent, their hidden dreams, their desires. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.5,
+          "y": 0.48,
+          "rotationDeg": 0,
+          "zIndex": 2,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-method-3",
+          "order": 3,
+          "name": "3 · Querent, hidden dreams, desires (1, 2)",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to this group (the querent, their hidden dreams, their desires), read together with cards 1 and 2?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 9. Cards 1, 2, and 3 together: the querent, their hidden dreams, their desires. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.5,
+          "y": 0.74,
+          "rotationDeg": 0,
+          "zIndex": 3,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-method-4",
+          "order": 4,
+          "name": "4 · Obstacles in achieving their goals (5)",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to this group (obstacles in achieving their goals), read together with card 5?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 9. Cards 4 and 5 together: obstacles in achieving their goals. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.31,
+          "y": 0.32,
+          "rotationDeg": 0,
+          "zIndex": 4,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-method-5",
+          "order": 5,
+          "name": "5 · Obstacles in achieving their goals (4)",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to this group (obstacles in achieving their goals), read together with card 4?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 9. Cards 4 and 5 together: obstacles in achieving their goals. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.69,
+          "y": 0.32,
+          "rotationDeg": 0,
+          "zIndex": 5,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-method-6",
+          "order": 6,
+          "name": "6 · How to overcome the situation (7)",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to this group (how to overcome the situation), read together with card 7?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 9. Cards 6 and 7 together: how to overcome the situation. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.14,
+          "y": 0.44,
+          "rotationDeg": 0,
+          "zIndex": 6,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "under-the-oak-method-7",
+          "order": 7,
+          "name": "7 · How to overcome the situation (6)",
+          "question": "Supplemental reflection, not a guidebook instruction. What belongs to this group (how to overcome the situation), read together with card 6?",
+          "meaningApplication": "Under the Oak Tarot guidebook, printed page 9. Cards 6 and 7 together: how to overcome the situation. This is the group's meaning, not a separate meaning for this card alone.",
+          "x": 0.86,
+          "y": 0.44,
+          "rotationDeg": 0,
+          "zIndex": 7,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        }
+      ],
+      "tileAsset": "visuals/tiles/under-the-oak-method.svg",
+      "sourceTags": [
+        "under-the-oak"
+      ],
+      "waitingStack": {
+        "x": 0.5,
+        "y": 0.92
+      },
+      "source": {
+        "title": "Under the Oak Tarot",
+        "art": "Ofride",
+        "text": "StregaDelleMele",
+        "publisher": "Lo Scarabeo",
+        "printedPage": 9
+      },
+      "groups": [
+        {
+          "cards": [
+            1,
+            2,
+            3
+          ],
+          "meaning": "The querent, their hidden dreams, their desires"
+        },
+        {
+          "cards": [
+            4,
+            5
+          ],
+          "meaning": "Obstacles in achieving their goals"
+        },
+        {
+          "cards": [
+            6,
+            7
+          ],
+          "meaning": "How to overcome the situation"
+        }
       ]
     }
   ],

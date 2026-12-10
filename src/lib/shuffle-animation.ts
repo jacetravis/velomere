@@ -34,6 +34,10 @@ export function setShuffleAnimation(id: ShuffleAnimationId) {
   listeners.forEach((listener) => listener());
 }
 
+export function announceShuffleAnimation() {
+  listeners.forEach((listener) => listener());
+}
+
 export function subscribeShuffleAnimation(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);

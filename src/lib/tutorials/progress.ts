@@ -144,6 +144,13 @@ export function requestTutorial(id: string) {
   listeners.forEach((listener) => listener());
 }
 
+export function reloadTutorialProgress(): void {
+  const storage = browserStorage();
+  if (storage) snapshot = loadProgress(storage);
+  request = { id: null, nonce: request.nonce + 1 };
+  listeners.forEach((listener) => listener());
+}
+
 export function updateTutorialProgress(change: (progress: TutorialProgress) => TutorialProgress) {
   boot();
   commit(change(snapshot));

@@ -20,7 +20,10 @@ test("a live quarter-turn is named, and anything else stays unknown", () => {
   const rotateAt = page.lastIndexOf("rotate:", labelAt);
   assert.ok(rotateAt >= 0 && rotateAt < labelAt);
   assert.equal(css.includes(".spread-face-label"), true);
-  assert.equal(css.includes("max-width: min(9.5rem, 46vw)"), true);
-  assert.equal(css.includes("white-space: normal"), true);
-  assert.equal(css.includes("max-width: 390px"), true);
+  assert.equal(css.includes("background: transparent"), true);
+  assert.equal(css.includes("white-space: nowrap"), true);
+  assert.equal(css.includes(".spread-face-turn"), true);
+  assert.equal(css.includes("max-width: min(9.5rem, 46vw)"), false);
+  assert.equal(css.includes("rgb(244 239 230 / 0.88)"), false);
+  assert.equal(page.includes("displayPositionLabel"), true);
 });

@@ -1,6 +1,7 @@
 import { genericOAuthClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { runPreSignInSignOut, runSignOut } from "../../../scripts/sign-out-plan.mjs";
+import { clearGuestResumeHere } from "@/lib/auth/guest";
 import { GROK_PROVIDERS } from "./providers";
 
 /**
@@ -67,6 +68,31 @@ function setBearerToken(token: string | null): void {
   }
 }
 
+export function rememberSessionToken(token: string | null): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (token) window.sessionStorage.setItem(BEARER_KEY, token);
+    else window.sessionStorage.removeItem(BEARER_KEY);
+    return getBearerToken() === token;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `authClient.getSession()` returns the payload and does not write the store
+ * behind `useSession()`. After a bearer is stored, refetch that store so the
+ * sign-in gate sees the user without a reload.
+ */
+export async function refreshClientSession(): Promise<boolean> {
+  const atom = authClient.$store.atoms.session;
+  const refetch = atom?.get()?.refetch as undefined | (() => Promise<void>);
+  if (typeof refetch === "function") await refetch();
+  else await authClient.getSession();
+  const data = atom?.get()?.data as { user?: { id?: string } } | null | undefined;
+  return Boolean(data?.user?.id);
+}
+
 /**
  * The sandbox live preview runs this app inside an iframe on a `*.grok-sandbox.com`
  * host, where a full-page redirect to the broker can't work — so sign-in uses a
@@ -102,6 +128,7 @@ export async function signIn(
 ): Promise<void> {
   const callbackURL = opts.callbackURL ?? "/";
   const errorCallbackURL = opts.errorCallbackURL ?? "/";
+  clearGuestResumeHere();
 
   // Open the popup SYNCHRONOUSLY on the user gesture — before any await
   // (including signOut). Awaiting first drops user-gesture privilege in some
@@ -129,9 +156,9 @@ export async function signIn(
     // Avoid a full iframe reload when we're already on the destination — that
     // reload was the slow "still loading after the popup closed" feeling.
     try {
-      await authClient.getSession();
+      await refreshClientSession();
     } catch {
-      /* session store will recover on next useSession fetch */
+      /* session store will recover on the next useSession fetch */
     }
     if (typeof window !== "undefined") {
       const dest = new URL(callbackURL, window.location.origin);
@@ -219,6 +246,7 @@ function waitForPopupToken(popup: Window): Promise<string | null> {
  * preview the local clear is sufficient, so it always resolves.
  */
 export async function signOut(redirectTo = "/"): Promise<void> {
+  clearGuestResumeHere();
   await runSignOut({
     livePreview: inLivePreview(),
     hasBearer: Boolean(getBearerToken()),

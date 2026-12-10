@@ -299,6 +299,8 @@ export const askSolace = createServerFn({ method: "POST" })
       throw new Error("This conversation is no longer signed in to that account.");
     }
     await requireAiEnabled(context.userId);
+    const { chargeGuestAiUse } = await import("@/lib/auth/guest-quota.server");
+    await chargeGuestAiUse(context.userId, context.email);
     const apiKey = process.env.XAI_API_KEY;
     if (!apiKey) throw new Error("Solace can’t be reached from here yet.");
     let cardData = "";

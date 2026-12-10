@@ -949,6 +949,8 @@ export function applyPhysicalMotionShuffle(input: {
   pickupOrder?: ShufflePlan["pickupOrder"];
   cutSequence?: ShufflePlan["cutSequence"];
   cutSequenceIndex?: number;
+  /** When true, a table wash may turn individual cards. Other grips ignore this. */
+  reversals?: boolean;
   readerChoices?: ShufflePlan["readerChoices"];
 }) {
   return act((current) => {
@@ -967,6 +969,7 @@ export function applyPhysicalMotionShuffle(input: {
       pickupOrder: input.pickupOrder,
       cutSequence: input.cutSequence,
       cutSequenceIndex: input.cutSequenceIndex,
+      reversals: input.reversals,
       originalDeckCount: current.inventory.length,
       readerChoices: input.readerChoices,
     });
@@ -984,7 +987,7 @@ export function applyCut(before: readonly CardId[], ratio: number) {
   });
 }
 
-export function applyDrawSingle(side: Side) {
+export function applyDrawSingle(side?: Side) {
   return act((current) => drawSingle(current, nextOp(active!, "single"), side));
 }
 
@@ -1019,7 +1022,7 @@ export function applyEject(index: number) {
   return act((current) => ejectSlip(current, nextOp(active!, "slip"), index));
 }
 
-export function applyAcceptSlip(destination: "single" | "waiting", side: Side = 0) {
+export function applyAcceptSlip(destination: "single" | "waiting", side?: Side) {
   return act((current) => acceptSlip(current, nextOp(active!, "take-slip"), destination, side));
 }
 

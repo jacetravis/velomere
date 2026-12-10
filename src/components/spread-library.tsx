@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { SpreadTile } from "@/components/spread-diagram";
+import { downloadSpreads, SpreadImportButton } from "@/components/spread-portability";
 import { DeckTabs } from "@/components/deck-tabs";
 import { Button } from "@/components/ui/button";
 import { newCustomSpread, useSpreads } from "@/lib/spreads/store";
@@ -26,6 +27,7 @@ export function SpreadLibrary() {
   const [draftStandard, setDraftStandard] = useState<string[] | null>(null);
   const [draftMine, setDraftMine] = useState<string[] | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({ standard: true, "my-spreads": true });
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
   const sections = draftSections ?? sectionOrder;
   const standard = (draftStandard ?? list.standard.map((item) => item.id)).map((id) => list.standard.find((item) => item.id === id)).filter((item): item is SpreadDefinition => !!item);
   const mine = (draftMine ?? list.mine.map((item) => item.id)).map((id) => list.mine.find((item) => item.id === id)).filter((item): item is SpreadDefinition => !!item);
@@ -86,11 +88,15 @@ export function SpreadLibrary() {
                   <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 rounded-full bg-fg/85 px-2 py-0.5 text-[10px] text-bg">View</span>
                 </button>
                 <span className="mt-3 truncate text-sm">{spread.name}</span>
-                <div className="mt-1 flex items-center justify-between gap-2">
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] text-subtle">{spread.positions.length} {spread.positions.length === 1 ? "card" : "cards"}</span>
                   <label className="flex items-center gap-1.5 text-[11px] text-muted">
                     <input type="checkbox" className="size-3.5" checked={activeId === spread.id} onChange={() => setActive(spread.id)} aria-label={`Make ${spread.name} the active spread`} />
                     Active
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted">
+                    <input type="checkbox" className="size-3.5" checked={!!picked[spread.id]} onChange={() => setPicked((current) => ({ ...current, [spread.id]: !current[spread.id] }))} aria-label={`Include ${spread.name} in an export`} />
+                    Export
                   </label>
                 </div>
               </article>
@@ -122,6 +128,15 @@ export function SpreadLibrary() {
           <Plus className="size-4" />
           New Spread
         </button>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <SpreadImportButton />
+        <Button type="button" variant="secondary" disabled={!Object.values(picked).some(Boolean)} onClick={() => {
+          const chosen = [...list.standard, ...list.mine].filter((spread) => picked[spread.id]);
+          if (!chosen.length) return;
+          downloadSpreads(chosen, chosen.length === 1 ? chosen[0].name : "selected-spreads");
+        }}>Export selected</Button>
+        <Button type="button" variant="secondary" disabled={list.mine.length === 0} onClick={() => downloadSpreads(useSpreads.getState().list().mine, "my-spreads")}>Export my spreads</Button>
       </div>
       <div className="mt-3 grid gap-3">{sections.map((id) => block(id))}</div>
     </AppShell>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { adoptDeviceOwner } from "@/lib/auth/guest-vault";
 import { getLibrary, saveLibrary } from "@/lib/journal/server";
 import { shrinkDataUrl } from "@/lib/cards/image";
 import { consentFrom, keptConsents } from "@/lib/consent";
@@ -462,6 +463,37 @@ export function LibrarySync() {
     setLibraryPhase("loading");
     void (async () => {
       await waitForHydration();
+      if (cancel) return;
+      if (adoptDeviceOwner(window.localStorage, userId)) {
+        const [
+          { reloadTutorialProgress },
+          { announceTheme },
+          { reloadDeviceSpreads },
+          { reloadSolaceIdentity },
+          { announceShuffleAnimation },
+          { announceCutStyle },
+          { announceHands },
+        ] = await Promise.all([
+          import("@/lib/tutorials/progress"),
+          import("@/lib/themes"),
+          import("@/lib/spreads/store"),
+          import("@/lib/solace/store"),
+          import("@/lib/shuffle-animation"),
+          import("@/lib/cut-style"),
+          import("@/lib/table-hands"),
+        ]);
+        if (cancel) return;
+        reloadTutorialProgress();
+        announceTheme();
+        announceShuffleAnimation();
+        announceCutStyle();
+        announceHands();
+        window.dispatchEvent(new Event("solace-atmosphere"));
+        window.dispatchEvent(new Event("solace-device-owner"));
+        await reloadDeviceSpreads();
+        if (cancel) return;
+        await reloadSolaceIdentity();
+      }
       if (cancel) return;
       const saved = asLibrary(await getLibrary());
       if (cancel) return;

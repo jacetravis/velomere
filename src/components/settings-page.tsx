@@ -875,8 +875,8 @@ function PopoutShape() {
   return (
     <div className="grid gap-3 border-t border-border pt-4">
       <div>
-        <p className="text-sm text-fg">Pop-out window</p>
-        <p className="mt-1 text-xs text-subtle">These apply as you move them. They do not wait for Commit changes. The sliders change the background behind the chat history. The words stay solid. 0% is a solid background. The border stays 25% less transparent than whichever of these is in effect. When the field is not selected, the window is 20% shorter and 25% narrower, so the width stays at 75% of the full width. Height and width move by 5. The left side starts 14 px from the screen and the right side starts 19 px.</p>
+        <p className="text-sm text-fg">Chat window</p>
+        <p className="mt-1 text-xs text-subtle">Height is how tall the conversation is, including while the keyboard is open. It stays inside the space above the keyboard, so a taller setting fills that room and a shorter one leaves the page behind it. Width and height move by 5 px and apply as you move them. When the field is not selected, the window is 20% shorter and 25% narrower. The glass sliders only change the background behind the history. The words stay solid. 0% is a solid background. The border stays 25% less transparent than whichever glass is in effect. The left side starts 14 px from the screen and the right side starts 19 px.</p>
       </div>
       <label className="grid gap-1 text-sm" htmlFor="solace-history-transparency">
         While you are using it
@@ -905,8 +905,8 @@ function PopoutShape() {
         />
       </label>
       <label className="grid gap-1 text-sm" htmlFor="solace-popout-height">
-        Height
-        <span className="text-xs text-subtle">{shownHeight} px{height == null ? " · follows compact and taller" : ""}</span>
+        Chat window height
+        <span className="text-xs text-subtle">{shownHeight} px{height == null ? " · follows compact and taller" : ""}. This is the height while you are typing, up to the room above the keyboard.</span>
         <input
           id="solace-popout-height"
           type="range"
@@ -1592,7 +1592,7 @@ function SettingsBody() {
           </Section>
           <Section
             title="Solace"
-            summary="How a message is sent, how long she listens, the pop-out window, and which journals Solace may read."
+            summary="How a message is sent, how long she listens, how tall the chat window is, and which journals Solace may read."
           >
             {ai ? (
               <>
