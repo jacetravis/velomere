@@ -77,7 +77,10 @@ export async function runStudy(options: {
       }) as Analyze;
       if (answer.limitation) limitation = answer.limitation;
       if (answer.provider && answer.provider !== "none") provider = answer.provider;
-      if (answer.stopped) allowed = false;
+      if (answer.stopped) {
+        allowed = false;
+        throw new Error("provider-stopped");
+      }
       sourcesByCard.set(card.id, answer.sources ?? []);
       report("Preparing notes");
       return { raw: answer.raw, sources: answer.sources ?? [] };

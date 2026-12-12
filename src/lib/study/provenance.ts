@@ -129,14 +129,52 @@ export function reconcileStudyRecord(
   };
 }
 
+const fillers = new Set(["", "meaning not yet assigned", "meaning not yet assigned."]);
+
+/** A completion counts only while its saved result is still on the card. */
+export function completionHolds(
+  record: StoredRecord,
+  card: { artworkKey: string; values?: Partial<Record<Field, string>> },
+): boolean {
+  if (!record.checkpoint || !done.has(record.checkpoint)) return false;
+  if (record.artworkKey !== card.artworkKey) return false;
+  if (!card.values) return true;
+  for (const field of FIELDS) {
+    const entry = record.fields[field];
+    if (!entry) continue;
+    if ((card.values[field] ?? "").trim() !== entry.value.trim()) return false;
+  }
+  return true;
+}
+
+/** Put a saved analysis back onto a card that still has the unfinished text. */
+export function recoverableDraft(
+  record: StoredRecord,
+  values: Partial<Record<Field, string>>,
+): Partial<Record<Field, string>> {
+  const patch: Partial<Record<Field, string>> = {};
+  if (!record.checkpoint || record.checkpoint === "failed") return patch;
+  for (const field of FIELDS) {
+    const entry = record.fields[field];
+    if (!entry) continue;
+    const current = (values[field] ?? "").trim();
+    if (current === entry.value.trim()) continue;
+    const unfinished = fillers.has(current.toLowerCase()) || (field === "name" && /^card\s+\d{3,}$/i.test(current));
+    if (!unfinished) continue;
+    patch[field] = entry.value;
+  }
+  return patch;
+}
+
 export function completedCardIds(
   notes: readonly { cardId: number; record: string }[],
-  cards: readonly { id: number; artworkKey: string }[],
+  cards: readonly { id: number; artworkKey: string; values?: Partial<Record<Field, string>> }[],
 ): string[] {
-  const art = new Map(cards.map((card) => [card.id, card.artworkKey]));
+  const byId = new Map(cards.map((card) => [card.id, card]));
   const ids: string[] = [];
   for (const note of notes) {
-    if (art.get(note.cardId) == null) continue;
+    const card = byId.get(note.cardId);
+    if (!card) continue;
     let parsed: unknown;
     try {
       parsed = JSON.parse(note.record);
@@ -144,8 +182,7 @@ export function completedCardIds(
       continue;
     }
     const record = cleanStudyRecord(parsed);
-    if (!record?.checkpoint || !done.has(record.checkpoint)) continue;
-    if (record.artworkKey !== art.get(note.cardId)) continue;
+    if (!record || !completionHolds(record, card)) continue;
     ids.push(String(note.cardId));
   }
   return ids;

@@ -7,8 +7,9 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { getSql } from "@/lib/db";
 import { artworkKeyOf, studyCardFromRecord } from "./adapt.ts";
-import { collectionCoversCard, collectionFromJson, emptyCollection, forgetArtwork, formatCollection, mergeCollection, mergeEvidence, type CollectionContext } from "./collection.ts";
+import { collectionCoversCard, collectionFromJson, emptyCollection, evidenceForCard, forgetArtwork, formatCollection, mergeCollection, mergeEvidence, type CollectionContext } from "./collection.ts";
 import { RESEARCH_PROMPT, VISION_PROMPT } from "./prompts.ts";
+import { providerStop, providerStopMessage } from "./provider-stop.ts";
 import { cleanStudyRecord, mergeStudyRecords, reconcileStudyRecord, type StoredRecord } from "./provenance.ts";
 import { prepareAnalysisImages } from "./raster.ts";
 import { parseStudyJson, collectRetrievalSources, responseText } from "./retrieval.ts";
@@ -190,8 +191,16 @@ async function askProvider(
       status: response.status,
     };
   }
-  if (response.status === 429) {
-    return { text: "", sources: [] as Evidence[], provider: "none" as const, limitation: "Study is rate limited. The deck is saved. You can continue later.", status: 429 };
+  const failureText = await response.text().catch(() => "");
+  const stop = providerStop(response.status, failureText);
+  if (stop) {
+    return {
+      text: "",
+      sources: [] as Evidence[],
+      provider: "none" as const,
+      limitation: providerStopMessage(stop),
+      status: response.status,
+    };
   }
   const vision = await runConsented(
     () => requireAiEnabled(userId),
@@ -360,12 +369,12 @@ export const studyCard = createServerFn({ method: "POST" })
         `Upright: ${clip(card.upright, 500)}`,
         `Reversed: ${clip(card.reversed, 500)}`,
         raster.images.length > 1 ? "A second picture is a closer crop of the top of the same card so printed text is easier to read. It is not a different card." : "",
-        researching ? `Collection research already retrieved:\n${formatCollection(savedContext)}` : "",
+        researching ? `Collection research already retrieved:\n${formatCollection(savedContext, { artworkKey, name: card.name })}` : "",
         covered ? "This card is already covered by that research. Do not search the web." : "",
       ].filter(Boolean).join("\n");
       const prompt = `${researching ? RESEARCH_PROMPT : VISION_PROMPT}\n\n${known}`;
       const answer = await askProvider(apiKey, context.userId, data.mode, raster.images, prompt, researching && !covered);
-      if (answer.status === 429) return quiet(answer.limitation ?? "Study is rate limited. The deck is saved. You can continue later.", true, artworkKey);
+      if (providerStop(answer.status)) return quiet(answer.limitation, true, artworkKey);
       const parsed = parseStudyJson(answer.text);
       const face = studyCardFromRecord({
         id: data.cardId,
@@ -378,7 +387,7 @@ export const studyCard = createServerFn({ method: "POST" })
         learnUrl: card.learn_url,
         imageUrl: card.image_url,
       });
-      const evidence = researching ? mergeEvidence(savedContext.sources, answer.sources) : [];
+      const evidence = researching ? mergeEvidence(evidenceForCard(savedContext, { artworkKey, name: card.name }), answer.sources, 16) : [];
       let candidates = plainCandidates(parsed.candidates);
       let sources: Evidence[] = [];
       try {

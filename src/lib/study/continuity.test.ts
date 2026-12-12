@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import sharp from "sharp";
-import { collectionCoversCard, collectionFromJson, emptyCollection, mergeCollection } from "./collection.ts";
+import { collectionCoversCard, collectionFromJson, emptyCollection, evidenceForCard, formatCollection, mergeCollection, mergeEvidence } from "./collection.ts";
 import { prepareAnalysisImages } from "./raster.ts";
+import { providerStop } from "./provider-stop.ts";
 import { RESEARCH_PROMPT, VISION_PROMPT } from "./prompts.ts";
-import { cleanStudyRecord, completedCardIds, mergeStudyRecords, reconcileStudyRecord } from "./provenance.ts";
+import { cleanStudyRecord, completedCardIds, completionHolds, mergeStudyRecords, reconcileStudyRecord, recoverableDraft } from "./provenance.ts";
 import { matchingNotes, readStudyNote, studySidecarBytes } from "./sidecar.ts";
 import { studyCards, type Scope } from "./study-runner.ts";
-import type { Card } from "./study-core.ts";
+import type { Card, Evidence } from "./study-core.ts";
 
 const url = "https://guide.example/fool";
 const evidence = [{ url, title: "Guide", scope: "exact-deck" as const }];
@@ -134,4 +136,140 @@ test("an oversized picture is reduced for study and the original bytes are not r
   assert.ok(prepared.images[0].startsWith("data:image/jpeg"));
   assert.ok(prepared.images[0].length <= 400_000);
   assert.notEqual(prepared.images[0], `data:image/jpeg;base64,${large.toString("base64")}`);
+});
+
+function source(id: string): Evidence {
+  return { url: `https://archive.example/${id}`, title: id, scope: "general" };
+}
+
+test("provider exhaustion pauses the study and does not request a fallback", () => {
+  assert.equal(providerStop(402, ""), "credits");
+  assert.equal(providerStop(400, "personal-team-blocked:spending-limit"), "credits");
+  assert.equal(providerStop(500, "You have run out of credits"), "credits");
+  assert.equal(providerStop(402, "payment required"), "credits");
+  assert.equal(providerStop(429, ""), "rate-limit");
+  assert.equal(providerStop(500, "too many requests"), "rate-limit");
+  assert.equal(providerStop(401, ""), "restricted");
+  assert.equal(providerStop(403, "account-level restriction"), "restricted");
+  assert.equal(providerStop(200, "out of credits"), null);
+  assert.equal(providerStop(502, "spending-limit"), null);
+  assert.equal(providerStop(503, "rate limit"), null);
+  assert.equal(providerStop(404, ""), null);
+  const server = readFileSync(new URL("./server.ts", import.meta.url), "utf8");
+  const provider = server.slice(server.indexOf("async function askProvider"), server.indexOf("export const beginStudy"));
+  const stopAt = provider.indexOf("providerStop(");
+  const chatAt = provider.indexOf("chat/completions");
+  assert.ok(stopAt >= 0 && chatAt > stopAt);
+  assert.match(provider.slice(stopAt, chatAt), /return \{/);
+  assert.ok(provider.indexOf("const wantWeb") < provider.indexOf("web_search"));
+  const run = readFileSync(new URL("./run.ts", import.meta.url), "utf8");
+  const pause = run.indexOf("if (answer.stopped)");
+  assert.ok(pause >= 0);
+  assert.ok(run.indexOf("allowed = false", pause) < run.indexOf("provider-stopped", pause));
+});
+
+test("collection research keeps a full deck of sources and a card sees only its own", () => {
+  const cited = source("cited");
+  const uncited = Array.from({ length: 130 }, (_, index) => source(`old-${index}`));
+  const saved = mergeCollection(emptyCollection(), {
+    identity: { value: "Sample Deck", sourceUrl: cited.url },
+  }, [cited, ...uncited]);
+  assert.equal(saved.sources.length, 120);
+  assert.equal(saved.identity?.value, "Sample Deck");
+  assert.ok(saved.sources.some((item) => item.url === cited.url));
+  const fresh = source("new-guide");
+  const grown = mergeCollection(saved, {}, [fresh]);
+  assert.equal(grown.sources.length, 120);
+  assert.ok(grown.sources.some((item) => item.url === fresh.url));
+  assert.ok(grown.sources.some((item) => item.url === cited.url));
+  assert.equal(grown.identity?.sourceUrl, cited.url);
+  const dozen = Array.from({ length: 12 }, (_, index) => source(`kept-${index}`));
+  const thirteenth = mergeEvidence(dozen, [source("kept-12")]);
+  assert.equal(thirteenth.length, 13);
+  const withCards = mergeCollection(grown, {
+    cardRefs: [0, 1, 2, 3, 4, 5].map((index) => ({
+      name: `Face ${index}`,
+      url: grown.sources[index]?.url,
+      note: "A short retrieved note.",
+    })),
+  }, grown.sources, { artworkKey: "art-0", names: ["Face 0"] });
+  const focused = evidenceForCard(withCards, { artworkKey: "art-0", name: "Face 0" });
+  assert.ok(focused.length > 0);
+  assert.ok(focused.length <= 12);
+  assert.ok(focused.length < withCards.sources.length);
+  const prompt = formatCollection(withCards, { artworkKey: "art-0", name: "Face 0" });
+  assert.match(prompt, /Face 0/);
+  assert.match(prompt, /other saved card sources were left out/);
+  assert.doesNotMatch(prompt, /Face 5/);
+  assert.doesNotMatch(prompt, /old-80/);
+});
+
+test("a checkpoint does not outlive a discarded draft, and a restart can restore it", () => {
+  const named = cleanStudyRecord({
+    artworkKey: "art",
+    checkpoint: "examined",
+    fields: {
+      name: { value: "The Lantern", origin: "observed" },
+      upright: { value: "A kept note.", origin: "observed" },
+    },
+    sources: [],
+  });
+  assert.ok(named);
+  const filler = {
+    name: "Card 001",
+    suit: "custom",
+    rank: "",
+    keywords: "",
+    upright: "Meaning not yet assigned.",
+    reversed: "My own reading.",
+    learnUrl: "",
+  };
+  assert.equal(completionHolds(named!, { artworkKey: "art", values: filler }), false);
+  assert.equal(completionHolds(named!, { artworkKey: "art", values: { ...filler, name: "The Lantern", upright: "A kept note." } }), true);
+  const failed = cleanStudyRecord({ artworkKey: "art", checkpoint: "failed", fields: {}, sources: [] });
+  assert.equal(completionHolds(failed!, { artworkKey: "art" }), false);
+  const empty = cleanStudyRecord({ artworkKey: "art", checkpoint: "unresolved", fields: {}, sources: [] });
+  assert.equal(completionHolds(empty!, { artworkKey: "art" }), true);
+  assert.equal(completionHolds(empty!, { artworkKey: "other" }), false);
+  const restored = recoverableDraft(named!, filler);
+  assert.equal(restored.name, "The Lantern");
+  assert.equal(restored.upright, "A kept note.");
+  assert.equal(restored.reversed, undefined);
+  const notes = [{ cardId: 1, record: JSON.stringify(named) }];
+  assert.deepEqual(completedCardIds(notes, [{ id: 1, artworkKey: "art", values: filler }]), []);
+  assert.deepEqual(completedCardIds([], [{ id: 1, artworkKey: "art", values: filler }]), []);
+  const patched = { ...filler, ...recoverableDraft(named!, filler) };
+  assert.deepEqual(completedCardIds(notes, [{ id: 1, artworkKey: "art", values: patched }]), ["1"]);
+});
+
+test("provider exhaustion keeps finished cards and leaves the unfinished card retryable", async () => {
+  const faces: Card[] = ["1", "2", "3"].map((id) => ({
+    id,
+    artworkKey: `art-${id}`,
+    hasArtwork: true,
+    values: { name: "Card 001", suit: "custom", rank: "", keywords: "", upright: "Meaning not yet assigned.", reversed: "", learnUrl: "" },
+  }));
+  let allowed = true;
+  const studied: string[] = [];
+  const checkpointed: string[] = [];
+  const scope: Scope = { accountId: "a", deckId: "d", jobId: "j", consentRevision: 1 };
+  const result = await studyCards(faces, scope, {
+    authorized: async () => allowed,
+    current: (id) => faces.find((card) => card.id === id) ?? null,
+    analyze: async (card) => {
+      studied.push(card.id);
+      if (card.id === "2") {
+        allowed = false;
+        throw new Error("provider-stopped");
+      }
+      return { raw: { cardId: card.id, artworkKey: card.artworkKey, candidates: [] }, sources: [] };
+    },
+    apply: () => true,
+    checkpoint: (outcome) => checkpointed.push(outcome.cardId),
+  }, new AbortController().signal);
+  assert.deepEqual(studied, ["1", "2"]);
+  assert.deepEqual(checkpointed, ["1"]);
+  assert.equal(result.interrupted, true);
+  assert.equal(result.results.some((item) => item.cardId === "2"), false);
+  assert.equal(result.results.some((item) => item.cardId === "3"), false);
 });

@@ -14,10 +14,10 @@ import {
 import { useAiEnabled } from "@/lib/ai/client";
 import { isGuestEmail } from "@/lib/auth/guest";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { artworkKeyOf, studyCardFromRecord, templatePlaceholderFields, type StudySourceCard } from "@/lib/study/adapt";
+import { studyCardFromRecord, templatePlaceholderFields, type StudySourceCard } from "@/lib/study/adapt";
 import { runStudy, studySummary, type StudyMode, type StudyProgress } from "@/lib/study/run";
 import { beginStudy, loadStudy, markStudy, saveCardStudy } from "@/lib/study/server";
-import { completedCardIds, recordFromStudy, type Checkpoint } from "@/lib/study/provenance";
+import { cleanStudyRecord, completedCardIds, recordFromStudy, recoverableDraft, type Checkpoint } from "@/lib/study/provenance";
 import { applyUnfinished, missingFields, undoChanges, type Card as StudyCard, type Change, type Evidence, type Field } from "@/lib/study/study-core";
 import { importStudyOffer } from "@/lib/study/import-study";
 import { touchField, touchedFields } from "@/lib/study/touch";
@@ -34,12 +34,11 @@ function sourceTitle(url: string) {
   }
 }
 
-function checkpointFor(status: string, propose: boolean): Checkpoint | null {
+function checkpointFor(status: string): Checkpoint | null {
   if (status === "applied") return "examined";
   if (status === "partial") return "partial";
   if (status === "unresolved") return "unresolved";
   if (status === "failed") return "failed";
-  if (status === "stale" && propose) return "examined";
   return null;
 }
 
@@ -59,7 +58,7 @@ function rememberStudy(
       cardId,
       record: recordFromStudy({ artworkKey, changes, sources, manual, placeholderFields, checkpoint }),
     },
-  }).catch(() => undefined);
+  }).then(() => true).catch(() => false);
 }
 
 function countLabel(count: number) {
@@ -157,11 +156,59 @@ export function StudyDeckControl({
   const jobRef = useRef<{ jobId: string; mode: StudyMode } | null>(null);
   const autoRef = useRef(false);
   const notesRef = useRef<{ cardId: number; record: string }[]>([]);
+  const savesRef = useRef<Promise<void>>(Promise.resolve());
+  const saveFailedRef = useRef(false);
+  const noteMessage = "A study note could not be saved. That card can be studied again.";
+
+  const faces = () => cardsRef.current.filter((card) => card.id > 0 && card.id !== editingRef.current);
+
+  const queueStudy = (
+    cardId: number,
+    artworkKey: string,
+    changes: readonly Change[],
+    sources: readonly Evidence[],
+    manual: readonly Field[],
+    placeholderFields: readonly Field[],
+    checkpoint: Checkpoint,
+  ) => {
+    const pending = savesRef.current.then(async () => {
+      const ok = await rememberStudy(deckId, cardId, artworkKey, changes, sources, manual, placeholderFields, checkpoint);
+      if (!ok) saveFailedRef.current = true;
+    });
+    savesRef.current = pending;
+    return pending;
+  };
+
+  const recoverNotes = (notes: readonly { cardId: number; record: string }[]) => {
+    const prepared: { id: number; artworkKey: string; values: StudyCard["values"] }[] = [];
+    for (const card of cardsRef.current) {
+      if (card.id <= 0) continue;
+      const study = asStudy(card, placeholders.current.get(String(card.id)), deckId);
+      const note = notes.find((item) => item.cardId === card.id);
+      let values = study.values;
+      if (note) {
+        try {
+          const record = cleanStudyRecord(JSON.parse(note.record));
+          if (record && record.artworkKey === study.artworkKey) {
+            const patch = recoverableDraft(record, study.values);
+            if (Object.keys(patch).length) {
+              values = { ...study.values, ...patch };
+              onPatch(card.id, values);
+            }
+          }
+        } catch {
+          /* An unreadable note is ignored. */
+        }
+      }
+      prepared.push({ id: card.id, artworkKey: study.artworkKey, values });
+    }
+    return prepared;
+  };
 
   useEffect(() => {
     let cancel = false;
     void loadStudy({ data: { deckId } }).then((loaded) => {
-      if (cancel || !loaded || !aiOn) return;
+      if (cancel || !loaded) return;
       for (const note of loaded.notes ?? []) {
         try {
           const parsed = JSON.parse(note.record) as { placeholderFields?: Field[] };
@@ -170,8 +217,10 @@ export function StudyDeckControl({
           /* An unreadable note is ignored. */
         }
       }
-      const job = loaded.job;
       notesRef.current = loaded.notes ?? [];
+      recoverNotes(notesRef.current);
+      if (!aiOn) return;
+      const job = loaded.job;
       if (!job || job.mode !== "vision" && job.mode !== "vision-and-web") {
         return;
       }
@@ -198,8 +247,6 @@ export function StudyDeckControl({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckId, user?.id, aiOn]);
 
-  const faces = () => cardsRef.current.filter((card) => card.id > 0 && card.id !== editingRef.current);
-
   const chosenCards = (name: ScopeName, one?: number) => {
     const list = faces().map((card) => asStudy(card, placeholders.current.get(String(card.id)), deckId));
     if (name === "card" && one) return list.filter((card) => card.id === String(one));
@@ -219,18 +266,29 @@ export function StudyDeckControl({
       toast("There isn’t an unfinished pictured card in that choice.");
       return;
     }
+    await savesRef.current;
+    saveFailedRef.current = false;
     let notes = notesRef.current;
     try {
       const loaded = await loadStudy({ data: { deckId } });
       if (loaded?.notes) {
         notesRef.current = loaded.notes;
         notes = loaded.notes;
+        for (const note of loaded.notes) {
+          try {
+            const parsed = JSON.parse(note.record) as { placeholderFields?: Field[] };
+            if (Array.isArray(parsed.placeholderFields)) placeholders.current.set(String(note.cardId), parsed.placeholderFields);
+          } catch {
+            /* An unreadable note is ignored. */
+          }
+        }
       }
     } catch {
       /* The last saved notes still say which cards not to repeat. */
     }
+    const prepared = recoverNotes(notes);
     const completed = nextScope === "unfinished"
-      ? new Set(completedCardIds(notes, faces().map((card) => ({ id: card.id, artworkKey: artworkKeyOf(card.imageUrl, card.imageMark) }))))
+      ? new Set(completedCardIds(notes, prepared))
       : new Set<string>();
     if (targets.every((card) => completed.has(card.id))) {
       toast("Those cards were already studied. Open a card if you want another look.");
@@ -282,14 +340,13 @@ export function StudyDeckControl({
         onProgress: setProgress,
         onOutcome: (outcome, sources) => {
           const live = faces().find((item) => String(item.id) === outcome.cardId);
-          const checkpoint = checkpointFor(outcome.status, propose);
+          const checkpoint = checkpointFor(outcome.status);
           if (live && checkpoint) {
             const study = asStudy(live, placeholders.current.get(outcome.cardId), deckId);
-            void rememberStudy(
-              deckId,
+            queueStudy(
               live.id,
               study.artworkKey,
-              outcome.status === "stale" ? [] : outcome.changes,
+              outcome.changes,
               sources,
               touchedFields(deckId, outcome.cardId),
               study.placeholderFields ?? [],
@@ -311,8 +368,10 @@ export function StudyDeckControl({
         },
       });
       if (proposals.length) setReview((current) => [...proposals, ...current]);
+      await savesRef.current;
       const summary = studySummary({ interrupted: result.interrupted, tally: result.tally, limitation: result.limitation });
-      setLine(summary);
+      const saved = saveFailedRef.current ? ` ${noteMessage}` : "";
+      setLine(`${summary}${saved}`);
       setPaused(result.interrupted ? nextMode : null);
       await markStudy({
         data: {
@@ -322,10 +381,12 @@ export function StudyDeckControl({
           summary: JSON.stringify({ filled: result.tally.filled, failed: result.tally.failed, provider: result.provider, simulated: false }).slice(0, 4000),
         },
       }).catch(() => undefined);
-      if (!result.interrupted && !propose) toast(summary);
+      if (!result.interrupted && !propose) toast(`${summary}${saved}`);
     } catch {
-      setLine("Study stopped. The deck is still here.");
-      toast("Study stopped. The deck is still here.");
+      await savesRef.current;
+      const saved = saveFailedRef.current ? ` ${noteMessage}` : "";
+      setLine(`Study stopped. The deck is still here.${saved}`);
+      toast(`Study stopped. The deck is still here.${saved}`);
     } finally {
       setRunning(false);
       abortRef.current = null;
@@ -342,7 +403,9 @@ export function StudyDeckControl({
     const source = change.sourceUrl
       ? [{ url: change.sourceUrl, title: sourceTitle(change.sourceUrl), scope: "general" as const }]
       : [];
-    void rememberStudy(deckId, live.id, study.artworkKey, [change], source, [], study.placeholderFields ?? [], "partial");
+    void rememberStudy(deckId, live.id, study.artworkKey, [change], source, [], study.placeholderFields ?? [], "partial").then((ok) => {
+      if (!ok) toast(noteMessage);
+    });
     setReview((current) => current.map((row) => row === item ? { ...row, changes: row.changes.filter((entry) => entry !== change) } : row).filter((row) => row.changes.length));
   };
 
@@ -363,7 +426,9 @@ export function StudyDeckControl({
       if (!changed) continue;
       onPatch(live.id, next.values);
       const dropped = (Object.keys(next.values) as Field[]).filter((field) => next.values[field] !== study.values[field]);
-      void rememberStudy(deckId, live.id, study.artworkKey, [], [], dropped, study.placeholderFields ?? [], "examined");
+      void rememberStudy(deckId, live.id, study.artworkKey, [], [], dropped, study.placeholderFields ?? [], "examined").then((ok) => {
+        if (!ok) toast(noteMessage);
+      });
       restored += 1;
     }
     appliedRef.current = [];
@@ -514,6 +579,7 @@ export function StudyCardButton({
     setCanUndo(false);
     appliedRef.current = [];
     const controller = new AbortController();
+    let noteSaved = Promise.resolve(true);
     try {
       const begun = await beginStudy({ data: { deckId, mode: web ? "vision-and-web" : "vision", expectedAccount: user?.id ?? "" } });
       const face = asStudy(faceNow, undefined, deckId);
@@ -542,10 +608,10 @@ export function StudyCardButton({
         onOutcome: (outcome, sources) => {
           const latest = live.current;
           if (!latest || latest.id <= 0) return;
-          const checkpoint = checkpointFor(outcome.status, false);
+          const checkpoint = checkpointFor(outcome.status);
           if (!checkpoint) return;
           const study = asStudy(latest, undefined, deckId);
-          void rememberStudy(
+          noteSaved = rememberStudy(
             deckId,
             latest.id,
             study.artworkKey,
@@ -557,7 +623,9 @@ export function StudyCardButton({
           );
         },
       });
-      toast(studySummary({ interrupted: result.interrupted, tally: result.tally, limitation: result.limitation }));
+      const ok = await noteSaved;
+      const summary = studySummary({ interrupted: result.interrupted, tally: result.tally, limitation: result.limitation });
+      toast(ok ? summary : `${summary} A study note could not be saved. That card can be studied again.`);
     } catch {
       toast("Study stopped. This card was not lost.");
     } finally {
@@ -584,6 +652,18 @@ export function StudyCardButton({
       return;
     }
     onApply(patch);
+    void rememberStudy(
+      deckId,
+      face.id,
+      studyCard.artworkKey,
+      [],
+      [],
+      Object.keys(patch) as Field[],
+      studyCard.placeholderFields ?? [],
+      "examined",
+    ).then((ok) => {
+      if (!ok) toast("A study note could not be saved. That card can be studied again.");
+    });
     toast("Undid study fills that you had not edited.");
   };
   return (
