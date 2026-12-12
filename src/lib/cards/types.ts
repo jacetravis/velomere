@@ -28,6 +28,8 @@ export type Card = {
   imageRadius: number;
   learnUrl: string | null;
   createdAt: string;
+  /** Byte identity for duplicate checks. Set when the picture itself is not sent. */
+  imageMark?: string | null;
 };
 
 export type CardInput = {

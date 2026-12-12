@@ -25,7 +25,7 @@ import { createDeck, deleteDeck, importNewDeck, listCards, listDecks, type DeckR
 import { fileToDataUrl } from "@/lib/cards/image";
 import { importDeckFile, shownImportError } from "@/lib/cards/zip";
 import { DeckImportChoice } from "@/components/deck-import-choice";
-import { artFromUrl, classifyDeckImport, contentCard, createDeckImportGate, type DeckContentCard, type DeckImportVerdict, type ExistingDeck } from "@/lib/cards/deck-import-guard";
+import { artFromUrl, classifyDeckImport, contentCard, createDeckImportGate, importFailureMessage, type DeckContentCard, type DeckImportVerdict, type ExistingDeck } from "@/lib/cards/deck-import-guard";
 import { isSuit } from "@/lib/cards/types";
 import { LIBRARY, LIBRARY_LOOK_STAMP, libraryByName, libraryBySlug } from "@/lib/cards/library";
 import type { UploadConsent } from "@/lib/consent";
@@ -206,12 +206,17 @@ export function DeckIndex() {
     const found: ExistingDeck[] = [];
     for (const deck of rows) {
       try {
-        const listed = await listCards({ data: { deckId: deck.id } });
+        const listed = await listCards({ data: { deckId: deck.id, compare: true } });
         found.push({
           id: deck.id,
           name: deck.name,
           locked: deck.locked,
-          cards: listed.map((card) => contentCard({ ...card, art: artFromUrl(card.imageUrl) })),
+          cards: listed.map((card) =>
+            contentCard({
+              ...card,
+              art: card.imageMark ? { state: "bytes", mark: card.imageMark } : artFromUrl(card.imageUrl),
+            }),
+          ),
         });
       } catch {
         found.push({ id: deck.id, name: deck.name, locked: deck.locked, cards: null });
@@ -298,7 +303,8 @@ export function DeckIndex() {
     if (decision !== "skip") {
       const consent = await requestUploadConsent();
       if (!consent) return;
-      const outcome = await importGate.current.commit({
+      const known = new Set((await listDecks().catch(() => [])).map((deck) => deck.id));
+      let outcome = await importGate.current.commit({
         attemptId,
         decision,
         incoming: { name: deckName, cards },
@@ -308,19 +314,30 @@ export function DeckIndex() {
         },
       });
       if (!outcome.wrote || outcome.deckId == null) {
-        toast("That deck was not imported. Nothing was changed.");
-        if (decision === "import" || decision === "keep-both") {
+        const saved = (await listDecks().catch(() => [])).find(
+          (deck) => !known.has(deck.id) && deck.name.trim().toLowerCase().replace(/\s+/g, " ") === deckName.trim().toLowerCase().replace(/\s+/g, " "),
+        );
+        if (saved) {
+          outcome = { wrote: true, partial: false, reason: "created", deckId: saved.id, replay: false };
+        } else if (outcome.verdict && outcome.verdict.kind !== "fresh") {
+          setPendingImport({ attemptId, name: deckName, cards, rows, archive, verdict: outcome.verdict, chosen: decision });
+          return;
+        } else if (outcome.reason === "name-taken" || outcome.reason === "protected") {
+          toast("A deck already has that name. Nothing was replaced.");
+          return;
+        } else {
+          toast(importFailureMessage(outcome.failure));
           setPendingImport({
             attemptId,
             name: deckName,
             cards,
             rows,
             archive,
-            verdict: classifyDeckImport(await comparableDecks().catch(() => []), { name: deckName, cards }),
+            verdict: { kind: "fresh" },
             chosen: decision,
           });
+          return;
         }
-        return;
       }
       let localNote = "";
       try {

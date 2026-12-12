@@ -137,7 +137,7 @@ async function readLibrary(sql: Sql, userId: string): Promise<ExistingDeck[]> {
     `select deck_id, name, suit, rank, keywords, upright, reversed, image_url, sort_order, image_scale, image_scale_x, image_x, image_y, image_radius, learn_url
        from cards
       where deck_id in (select id from decks where user_id = $1)
-      order by deck_id asc, id asc`,
+      order by deck_id asc, sort_order asc, id asc`,
     [userId],
   );
   return decks.map((deck) => ({
@@ -154,12 +154,12 @@ async function readLibrary(sql: Sql, userId: string): Promise<ExistingDeck[]> {
           keywords: card.keywords,
           upright: card.upright,
           reversed: card.reversed,
-          sortOrder: card.sort_order,
-          imageScale: card.image_scale,
-          imageScaleX: card.image_scale_x,
-          imageX: card.image_x,
-          imageY: card.image_y,
-          imageRadius: card.image_radius,
+          sortOrder: Number(card.sort_order),
+          imageScale: Number(card.image_scale),
+          imageScaleX: card.image_scale_x == null ? null : Number(card.image_scale_x),
+          imageX: Number(card.image_x),
+          imageY: Number(card.image_y),
+          imageRadius: Number(card.image_radius),
           learnUrl: card.learn_url,
           art: artFromUrl(card.image_url),
         }),

@@ -1,5 +1,22 @@
 const DATA_URL_LIMIT = 180_000;
 
+function dataUrlFromBytes(type: string, bytes: Uint8Array) {
+  let binary = "";
+  const step = 0x8000;
+  for (let index = 0; index < bytes.length; index += step) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + step));
+  }
+  return `data:${type};base64,${btoa(binary)}`;
+}
+
+/** Keep the original file when it already fits. Re-encoding a JPEG changes the bytes and breaks an exact reimport. */
+export function reusablePictureUrl(bytes: Uint8Array, type: string, width: number, height: number, max = 640): string | null {
+  if (!type.startsWith("image/") || type.includes("svg") || bytes.byteLength === 0) return null;
+  if (Math.max(width, height) > max) return null;
+  const url = dataUrlFromBytes(type, bytes);
+  return url.length <= DATA_URL_LIMIT ? url : null;
+}
+
 function draw(bitmap: ImageBitmap, width: number, height: number) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -11,12 +28,18 @@ function draw(bitmap: ImageBitmap, width: number, height: number) {
 }
 
 export async function fileToDataUrl(file: File, max = 640): Promise<string> {
-  if (file.type.includes("svg") || file.name.toLowerCase().endsWith(".svg")) {
+  const svg = file.type.includes("svg") || file.name.toLowerCase().endsWith(".svg");
+  if (svg) {
     const text = await file.text();
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+    if (url.length <= DATA_URL_LIMIT) return url;
   }
   const bitmap = await createImageBitmap(file);
   try {
+    if (!svg) {
+      const kept = reusablePictureUrl(new Uint8Array(await file.arrayBuffer()), file.type.startsWith("image/") ? file.type : "image/png", bitmap.width, bitmap.height, max);
+      if (kept) return kept;
+    }
     const fitted = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
     let width = Math.max(1, Math.round(bitmap.width * fitted));
     let height = Math.max(1, Math.round(bitmap.height * fitted));

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { commitImportedDeck, type ImportedCardRow } from "./deck-import-commit.ts";
@@ -21,6 +21,7 @@ test("the database commit is atomic and does not change an existing deck", async
   const body = source.replace(/for update/gi, "");
   assert.equal(/\bupdate\b/i.test(body), false);
   assert.equal(/\bdelete\b/i.test(body), false);
+  assert.match(source, /order by deck_id asc, sort_order asc, id asc/);
   const db = new PGlite();
   await db.exec(`
     create table decks (
@@ -105,4 +106,64 @@ test("the database commit is atomic and does not change an existing deck", async
   assert.equal(decks.rows.some((deck) => deck.name === "Broken" || deck.name === "BOOM"), false);
   const parallel = decks.rows.filter((deck) => deck.name === "Parallel");
   assert.equal(parallel.length, 1);
+});
+
+test("migrated schema compares cards in sort order and rolls a failed import back", async () => {
+  const db = new PGlite();
+  const root = new URL("../../../migrations/", import.meta.url);
+  for (const name of readdirSync(root).filter((file) => file.endsWith(".sql")).sort()) {
+    await db.exec(readFileSync(new URL(name, root), "utf8"));
+  }
+  const sql = (tx: { query: (text: string, params?: unknown[]) => Promise<{ rows: unknown[] }> }) => ({
+    query: async <T>(text: string, params?: unknown[]) => (await tx.query(text, params)).rows as T[],
+  });
+  await db.query(
+    `insert into decks (id, name, locked, active, user_id) values (4, 'Shelf', false, false, $1)`,
+    [USER],
+  );
+  await db.query(
+    `insert into cards (id, name, suit, rank, keywords, upright, reversed, image_url, sort_order, deck_id)
+     values (1, 'Second', 'custom', '2', '', 'Later.', '', null, 2, 4),
+            (2, 'First', 'custom', '1', '', 'Sooner.', '', null, 1, 4)`,
+  );
+  await db.exec(`select setval('decks_id_seq', 4); select setval('cards_id_seq', 2);`);
+  const face = (name: string, rank: string, upright: string, sortOrder: number): ImportedCardRow => ({
+    name,
+    suit: "custom",
+    rank,
+    keywords: "",
+    upright,
+    reversed: "",
+    imageUrl: null,
+    sortOrder,
+  });
+  const ordered = await db.transaction(async (tx) =>
+    commitImportedDeck(sql(tx), USER, {
+      decision: "import",
+      name: "Shelf copy",
+      cards: [face("First", "1", "Sooner.", 1), face("Second", "2", "Later.", 2)],
+    }),
+  );
+  assert.equal(ordered.wrote, false);
+  assert.equal(ordered.reason, "exact");
+  assert.equal(ordered.verdict?.kind, "exact");
+
+  const fresh = await db.transaction(async (tx) =>
+    commitImportedDeck(sql(tx), USER, { decision: "import", name: "Brand", cards: [face("First", "1", "Different.", 1)] }),
+  );
+  assert.equal(fresh.wrote, true);
+  assert.notEqual(fresh.deckId, 4);
+
+  await db.exec(`alter table cards add constraint cards_import_name_check check (name <> 'BOOM')`);
+  await assert.rejects(
+    db.transaction(async (tx) =>
+      commitImportedDeck(sql(tx), USER, { decision: "import", name: "Broken", cards: [face("First", "1", "Starts.", 1), face("BOOM", "2", "Stops.", 2)] }),
+    ),
+  );
+  const names = await db.query<{ name: string }>(`select name from decks where user_id = $1 order by id`, [USER]);
+  assert.deepEqual(names.rows.map((row) => row.name), ["Shelf", "Brand"]);
+  const original = await db.query<{ name: string; sort_order: number }>(
+    `select name, sort_order from cards where deck_id = 4 order by sort_order asc, id asc`,
+  );
+  assert.deepEqual(original.rows.map((row) => row.name), ["First", "Second"]);
 });

@@ -8,12 +8,17 @@ import { createServer, type ViteDevServer } from "vite";
 import { chromium, type Browser, type Page } from "playwright";
 import {
   applyDeckImport,
+  artFromBytes,
+  artFromUrl,
   classifyDeckImport,
   createDeckImportGate,
+  importFailureMessage,
+  importFailureOf,
   type DeckContentCard,
   type DeckImportWriter,
   type ExistingDeck,
 } from "./deck-import-guard.ts";
+import { reusablePictureUrl } from "./image.ts";
 
 const lantern: DeckContentCard = {
   name: "The Lantern",
@@ -74,7 +79,16 @@ test("exact repeats use ordered card content and known art, not the deck name", 
   const titled = classifyDeckImport([owned(4, "Lantern", [lantern])], { name: "Lantern", cards: [{ ...lantern, upright: "Different flame." }] });
   assert.equal(titled.kind, "same-name-different");
   assert.equal(classifyDeckImport([owned(4, "Lantern", [lantern])], { name: "Lantern", cards: [{ ...lantern, name: "  " }] }).kind, "ambiguous");
-  assert.equal(classifyDeckImport([owned(4, "Lantern", null)], { name: "Fresh", cards: [lantern] }).kind, "ambiguous");
+  assert.equal(classifyDeckImport([owned(4, "Lantern", null)], { name: "Fresh", cards: [lantern] }).kind, "fresh");
+  assert.equal(classifyDeckImport([owned(4, "Lantern", null)], { name: "Lantern", cards: [lantern] }).kind, "ambiguous");
+  assert.equal(classifyDeckImport([owned(4, "Lantern", null), owned(5, "Kept", [lantern])], { name: "Brand", cards: [{ ...lantern, upright: "New." }] }).kind, "fresh");
+  const long = "x".repeat(5000);
+  assert.equal(classifyDeckImport([owned(4, "Other", [{ ...lantern, upright: "x".repeat(4000) }])], { name: "Copy", cards: [{ ...lantern, upright: long }] }).kind, "exact");
+  assert.equal(importFailureOf(Object.assign(new Error("select secret from cards"), { code: "23505" })), "constraint");
+  assert.equal(importFailureOf(new Error("That picture is too large.")), "request-size");
+  assert.equal(importFailureOf(new Error("Unauthorized")), "auth");
+  assert.equal(importFailureMessage("request-size").includes("select"), false);
+  assert.equal(importFailureMessage("sync").includes("Nothing was changed"), false);
   assert.equal(classifyDeckImport([owned(9, "Velomere", [lantern], true)], { name: "Velomere", cards: [lantern] }).kind, "exact");
   assert.equal(classifyDeckImport([], { name: "Velomere", cards: [lantern] }).kind, "ambiguous");
   const bytes = { state: "bytes" as const, mark: "4:ab" };
@@ -168,6 +182,24 @@ test("the import guard does not replace, merge, or touch readings", () => {
   assert.equal(upload.includes("classifyDeckImport"), true);
   assert.equal(upload.includes("importReadings"), false);
   assert.equal(existsSync(new URL("../../../public/deck-import.html", import.meta.url)), false);
+  const server = readFileSync(new URL("./server.ts", import.meta.url), "utf8");
+  assert.match(server, /console\.error\("\[deck-import\]", failure\)/);
+  assert.equal(server.includes("[deck-import]\", message"), false);
+  assert.match(index, /compare: true/);
+  assert.match(index, /The deck was saved/);
+});
+
+test("a picture that already fits is kept byte for byte", () => {
+  const png = Uint8Array.from(Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  ));
+  const url = reusablePictureUrl(png, "image/png", 1, 1, 640);
+  assert.ok(url);
+  assert.equal(artFromUrl(url)?.state, "bytes");
+  if (artFromUrl(url)?.state === "bytes") assert.equal(artFromUrl(url)?.mark, artFromBytes(png).state === "bytes" ? artFromBytes(png).mark : "");
+  assert.equal(reusablePictureUrl(png, "image/png", 900, 900, 640), null);
+  assert.equal(reusablePictureUrl(png, "image/svg+xml", 1, 1, 640), null);
 });
 
 test("keyboard skip and keep both are explicit, and replace is absent", { timeout: 120000 }, async () => {

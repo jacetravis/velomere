@@ -14,6 +14,7 @@ import { normalizeSuit, defaultSort, type Card, type CardInput } from "./types";
 import { cleanLearnUrl } from "@/lib/links";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { commitImportedDeck, type ImportedCardRow } from "./deck-import-commit";
+import { artFromUrl, importFailureOf } from "./deck-import-guard";
 
 type CardRow = {
   id: number;
@@ -144,7 +145,7 @@ function frameNumber(value: unknown, fallback: number, min: number, max: number)
 
 function parseCardInput(input: unknown): CardInput {
   const data = (input ?? {}) as Record<string, unknown>;
-  const name = String(data.name ?? "").trim();
+  const name = String(data.name ?? "").replaceAll("\u0000", "").trim();
   if (!name) throw new Error("A card needs a name.");
   if (name.length > 120) throw new Error("That card name is too long.");
   const suit = normalizeSuit(String(data.suit ?? "custom"));
@@ -152,9 +153,9 @@ function parseCardInput(input: unknown): CardInput {
   const imageUrl =
     typeof imageRaw === "string" && imageRaw.trim() ? imageRaw.trim() : null;
   if (imageUrl && imageUrl.length > 1_500_000) {
-    throw new Error(`The picture for ${name} is too large.`);
+    throw new Error("That picture is too large.");
   }
-  const learnRaw = String(data.learnUrl ?? "").trim();
+  const learnRaw = String(data.learnUrl ?? "").replaceAll("\u0000", "").trim();
   const learnUrl = learnRaw ? cleanLearnUrl(learnRaw) : null;
   if (learnRaw && !learnUrl) throw new Error("Use a full website or YouTube link.");
   const sortOrder =
@@ -164,10 +165,10 @@ function parseCardInput(input: unknown): CardInput {
   return {
     name,
     suit,
-    rank: String(data.rank ?? "").trim().slice(0, 40),
-    keywords: String(data.keywords ?? "").trim().slice(0, 240),
-    upright: String(data.upright ?? "").trim().slice(0, 4000),
-    reversed: String(data.reversed ?? "").trim().slice(0, 4000),
+    rank: String(data.rank ?? "").replaceAll("\u0000", "").trim().slice(0, 40),
+    keywords: String(data.keywords ?? "").replaceAll("\u0000", "").trim().slice(0, 240),
+    upright: String(data.upright ?? "").replaceAll("\u0000", "").trim().slice(0, 4000),
+    reversed: String(data.reversed ?? "").replaceAll("\u0000", "").trim().slice(0, 4000),
     imageUrl,
     sortOrder,
     imageScale: frameNumber(data.imageScale, 100, 40, 220),
@@ -912,29 +913,40 @@ export const setActiveDeck = createServerFn({ method: "POST" })
 export const listCards = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
-    const id = Number((input as { deckId?: unknown } | null)?.deckId);
-    return { deckId: Number.isFinite(id) && id > 0 ? id : null };
+    const raw = (input ?? {}) as { deckId?: unknown; compare?: unknown };
+    const id = Number(raw.deckId);
+    return { deckId: Number.isFinite(id) && id > 0 ? id : null, compare: raw.compare === true };
   })
   .handler(async ({ data, context }) => {
     await ensureUserDecks(context.userId);
     const sql = await getSql();
+    let rows: CardRow[];
     if (data.deckId) {
       await assertOwned(data.deckId, context.userId, false);
-      const rows = await sql.query<CardRow>(
+      rows = await sql.query<CardRow>(
         `select ${SELECT} from cards where deck_id = $1 order by sort_order asc, id asc`,
         [data.deckId],
       );
-      return rows.map(toCard);
+    } else {
+      rows = await sql.query<CardRow>(
+        `select ${SELECT} from cards
+          where deck_id = (
+            select id from decks where user_id = $1 and active is true order by id asc limit 1
+          )
+          order by sort_order asc, id asc`,
+        [context.userId],
+      );
     }
-    const rows = await sql.query<CardRow>(
-      `select ${SELECT} from cards
-        where deck_id = (
-          select id from decks where user_id = $1 and active is true order by id asc limit 1
-        )
-        order by sort_order asc, id asc`,
-      [context.userId],
-    );
-    return rows.map(toCard);
+    const cards = rows.map(toCard);
+    if (!data.compare) return cards;
+    return cards.map((card) => {
+      const art = artFromUrl(card.imageUrl);
+      const imageMark = art.state === "bytes" ? art.mark : null;
+      if (card.imageUrl && card.imageUrl.startsWith("data:") && card.imageUrl.length > 512) {
+        return { ...card, imageUrl: null, imageMark };
+      }
+      return { ...card, imageMark };
+    });
   });
 
 export const createCard = createServerFn({ method: "POST" })
@@ -1181,8 +1193,10 @@ export const importNewDeck = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     try {
       return await withTransaction((sql) => commitImportedDeck(sql, context.userId, data));
-    } catch {
-      return { wrote: false as const, partial: false as const, reason: "failed" as const, deckId: null, replay: false as const };
+    } catch (error) {
+      const failure = importFailureOf(error);
+      console.error("[deck-import]", failure);
+      return { wrote: false as const, partial: false as const, reason: "failed" as const, deckId: null, replay: false as const, failure };
     }
   });
 
