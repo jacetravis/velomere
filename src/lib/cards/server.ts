@@ -14,7 +14,7 @@ import { normalizeSuit, defaultSort, type Card, type CardInput } from "./types";
 import { cleanLearnUrl } from "@/lib/links";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { commitImportedDeck, type ImportedCardRow } from "./deck-import-commit";
-import { artFromUrl, importFailureOf } from "./deck-import-guard";
+import { artFromUrl, IMPORT_REQUEST_BUDGET, importFailureOf } from "./deck-import-guard";
 
 type CardRow = {
   id: number;
@@ -1178,24 +1178,93 @@ export const importCards = createServerFn({ method: "POST" })
     return { created, updated };
   });
 
+export const stageDeckImport = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = (input ?? {}) as { attemptId?: unknown; seq?: unknown; cards?: unknown };
+    const attemptId = typeof raw.attemptId === "string" ? raw.attemptId : "";
+    if (!/^[0-9a-f-]{16,80}$/i.test(attemptId)) throw new Error("Nothing to import.");
+    const seq = Number(raw.seq);
+    if (!Number.isInteger(seq) || seq < 0 || seq > 79) throw new Error("Nothing to import.");
+    if (!Array.isArray(raw.cards) || raw.cards.length === 0 || raw.cards.length > 200) throw new Error("Nothing to import.");
+    const cards = raw.cards.map(parseCardInput);
+    if (JSON.stringify(cards).length > IMPORT_REQUEST_BUDGET) throw new Error("That picture is too large.");
+    return { attemptId, seq, cards };
+  })
+  .handler(async ({ data, context }) => {
+    const sql = await getSql();
+    if (data.seq === 0) {
+      await sql.query(`delete from deck_import_stage where user_id = $1`, [context.userId]);
+    }
+    await sql.query(
+      `insert into deck_import_stage (user_id, attempt_id, seq, payload) values ($1, $2, $3, $4)`,
+      [context.userId, data.attemptId, data.seq, JSON.stringify(data.cards)],
+    );
+    return { ok: true as const };
+  });
+
+async function cardsFromStage(
+  sql: Awaited<ReturnType<typeof getSql>>,
+  userId: string,
+  attemptId: string,
+  parts: number,
+): Promise<ImportedCardRow[]> {
+  const rows = await sql.query<{ seq: number; payload: string }>(
+    `select seq, payload from deck_import_stage where user_id = $1 and attempt_id = $2 order by seq asc`,
+    [userId, attemptId],
+  );
+  if (rows.length !== parts) throw new Error("The card list changed before it could be saved.");
+  const cards: ImportedCardRow[] = [];
+  rows.forEach((row, index) => {
+    if (Number(row.seq) !== index) throw new Error("The card list changed before it could be saved.");
+    const parsed = JSON.parse(row.payload) as unknown;
+    if (!Array.isArray(parsed)) throw new Error("The card list changed before it could be saved.");
+    for (const item of parsed) cards.push(parseCardInput(item));
+  });
+  if (cards.length === 0 || cards.length > 200) throw new Error("Nothing to import.");
+  return cards;
+}
+
 export const importNewDeck = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
-    const raw = (input ?? {}) as { decision?: unknown; name?: unknown; cards?: unknown };
+    const raw = (input ?? {}) as { decision?: unknown; name?: unknown; cards?: unknown; attemptId?: unknown; parts?: unknown };
     const decision = raw.decision === "keep-both" ? "keep-both" : raw.decision === "import" ? "import" : null;
     if (!decision) throw new Error("Nothing was imported.");
-    const name = String(raw.name ?? "").trim();
+    const name = String(raw.name ?? "").replaceAll("\u0000", "").trim();
     if (!name || name.length > 60) throw new Error("A deck needs a name.");
     if (name.toLowerCase() === "velomere") throw new Error("Velomere is your personal deck. It is already on the Decks page.");
+    const attemptId = typeof raw.attemptId === "string" && /^[0-9a-f-]{16,80}$/i.test(raw.attemptId) ? raw.attemptId : null;
+    const parts = Number(raw.parts);
+    if (attemptId) {
+      if (!Number.isInteger(parts) || parts < 1 || parts > 80) throw new Error("Nothing to import.");
+      return { decision, name, cards: null as ImportedCardRow[] | null, attemptId, parts };
+    }
     if (!Array.isArray(raw.cards) || raw.cards.length === 0 || raw.cards.length > 200) throw new Error("Nothing to import.");
-    return { decision, name, cards: raw.cards.map(parseCardInput) satisfies ImportedCardRow[] };
+    return { decision, name, cards: raw.cards.map(parseCardInput) satisfies ImportedCardRow[], attemptId: null as string | null, parts: null as number | null };
   })
   .handler(async ({ data, context }) => {
     try {
-      return await withTransaction((sql) => commitImportedDeck(sql, context.userId, data));
+      return await withTransaction(async (sql) => {
+        const cards = data.attemptId ? await cardsFromStage(sql, context.userId, data.attemptId, data.parts ?? 0) : data.cards;
+        if (!cards || cards.length === 0) throw new Error("Nothing to import.");
+        const result = await commitImportedDeck(sql, context.userId, { decision: data.decision, name: data.name, cards });
+        if (data.attemptId) {
+          await sql.query(`delete from deck_import_stage where user_id = $1 and attempt_id = $2`, [context.userId, data.attemptId]);
+        }
+        return result;
+      });
     } catch (error) {
       const failure = importFailureOf(error);
       console.error("[deck-import]", failure);
+      if (data.attemptId) {
+        try {
+          const sql = await getSql();
+          await sql.query(`delete from deck_import_stage where user_id = $1 and attempt_id = $2`, [context.userId, data.attemptId]);
+        } catch {
+          /* the deck was not written */
+        }
+      }
       return { wrote: false as const, partial: false as const, reason: "failed" as const, deckId: null, replay: false as const, failure };
     }
   });

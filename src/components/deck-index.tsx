@@ -21,11 +21,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createDeck, deleteDeck, importNewDeck, listCards, listDecks, type DeckRecord } from "@/lib/cards/server";
+import { createDeck, deleteDeck, importNewDeck, listCards, listDecks, stageDeckImport, type DeckRecord } from "@/lib/cards/server";
 import { fileToDataUrl } from "@/lib/cards/image";
 import { importDeckFile, shownImportError } from "@/lib/cards/zip";
 import { DeckImportChoice } from "@/components/deck-import-choice";
-import { artFromUrl, classifyDeckImport, contentCard, createDeckImportGate, importFailureMessage, type DeckContentCard, type DeckImportVerdict, type ExistingDeck } from "@/lib/cards/deck-import-guard";
+import { artFromUrl, classifyDeckImport, contentCard, createDeckImportGate, IMPORT_REQUEST_BUDGET, importFailureMessage, splitImportCards, type DeckContentCard, type DeckImportVerdict, type ExistingDeck } from "@/lib/cards/deck-import-guard";
 import { isSuit } from "@/lib/cards/types";
 import { LIBRARY, LIBRARY_LOOK_STAMP, libraryByName, libraryBySlug } from "@/lib/cards/library";
 import type { UploadConsent } from "@/lib/consent";
@@ -309,8 +309,17 @@ export function DeckIndex() {
         decision,
         incoming: { name: deckName, cards },
         writer: {
-          commitAtomic: async ({ decision: chosen, incoming }) =>
-            importNewDeck({ data: { decision: chosen, name: incoming.name, cards: rows } }),
+          commitAtomic: async ({ decision: chosen, incoming }) => {
+            const batches = splitImportCards(rows);
+            const single = batches.length === 1 && JSON.stringify(batches[0]).length <= IMPORT_REQUEST_BUDGET;
+            if (single) {
+              return importNewDeck({ data: { decision: chosen, name: incoming.name, cards: rows } });
+            }
+            for (let seq = 0; seq < batches.length; seq += 1) {
+              await stageDeckImport({ data: { attemptId, seq, cards: batches[seq] } });
+            }
+            return importNewDeck({ data: { decision: chosen, name: incoming.name, attemptId, parts: batches.length } });
+          },
         },
       });
       if (!outcome.wrote || outcome.deckId == null) {

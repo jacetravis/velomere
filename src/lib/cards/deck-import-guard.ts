@@ -251,6 +251,30 @@ export function importFailureMessage(failure: ImportFailure | null | undefined):
   return "That deck was not imported. Nothing was changed.";
 }
 
+/**
+ * The preview in front of the app drops a request body at 1.25 MiB.
+ * Each piece of a deck stays under this so a 78-card illustrated deck can still be saved in one commit.
+ */
+export const IMPORT_REQUEST_BUDGET = 800_000;
+
+export function splitImportCards<T>(cards: readonly T[], budget = IMPORT_REQUEST_BUDGET): T[][] {
+  const batches: T[][] = [];
+  let current: T[] = [];
+  let size = 2;
+  for (const card of cards) {
+    const next = JSON.stringify(card).length + 1;
+    if (current.length > 0 && size + next > budget) {
+      batches.push(current);
+      current = [];
+      size = 2;
+    }
+    current.push(card);
+    size += next;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
+}
+
 function refused(verdict: Exclude<DeckImportVerdict, { kind: "fresh" }>): CommitResult {
   return { ...stopped(verdict.kind), verdict };
 }

@@ -14,6 +14,8 @@ import {
   createDeckImportGate,
   importFailureMessage,
   importFailureOf,
+  IMPORT_REQUEST_BUDGET,
+  splitImportCards,
   type DeckContentCard,
   type DeckImportWriter,
   type ExistingDeck,
@@ -187,6 +189,22 @@ test("the import guard does not replace, merge, or touch readings", () => {
   assert.equal(server.includes("[deck-import]\", message"), false);
   assert.match(index, /compare: true/);
   assert.match(index, /The deck was saved/);
+  assert.match(index, /stageDeckImport/);
+  assert.match(index, /splitImportCards/);
+});
+
+test("a large deck is split under the request budget", () => {
+  const cards = Array.from({ length: 78 }, (_, index) => ({
+    name: `Card ${index}`,
+    imageUrl: "a".repeat(180_000),
+  }));
+  const batches = splitImportCards(cards);
+  assert.ok(batches.length > 1);
+  assert.equal(batches.flat().length, 78);
+  assert.equal(batches[0]?.[0]?.name, "Card 0");
+  assert.equal(batches.at(-1)?.at(-1)?.name, "Card 77");
+  for (const batch of batches) assert.ok(JSON.stringify(batch).length <= IMPORT_REQUEST_BUDGET);
+  assert.equal(IMPORT_REQUEST_BUDGET <= 1_000_000, true);
 });
 
 test("a picture that already fits is kept byte for byte", () => {

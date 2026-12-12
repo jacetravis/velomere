@@ -166,4 +166,28 @@ test("migrated schema compares cards in sort order and rolls a failed import bac
     `select name, sort_order from cards where deck_id = 4 order by sort_order asc, id asc`,
   );
   assert.deepEqual(original.rows.map((row) => row.name), ["First", "Second"]);
+
+  const wide = "data:image/jpeg;base64," + "a".repeat(200_000);
+  await db.query(
+    `insert into deck_import_stage (user_id, attempt_id, seq, payload) values ($1, 'attempt-1', 0, $2), ($1, 'attempt-1', 1, $3)`,
+    [USER, JSON.stringify([{ ...face("Left", "1", "A.", 1), imageUrl: wide }]), JSON.stringify([face("Right", "2", "B.", 2)])],
+  );
+  const staged = await db.query<{ seq: number; payload: string }>(
+    `select seq, payload from deck_import_stage where user_id = $1 and attempt_id = 'attempt-1' order by seq asc`,
+    [USER],
+  );
+  assert.deepEqual(staged.rows.map((row) => Number(row.seq)), [0, 1]);
+  const stagedCards = staged.rows.flatMap((row) => JSON.parse(row.payload) as ImportedCardRow[]);
+  const saved = await db.transaction(async (tx) => {
+    const result = await commitImportedDeck(sql(tx), USER, { decision: "import", name: "Staged", cards: stagedCards });
+    await tx.query(`delete from deck_import_stage where user_id = $1 and attempt_id = 'attempt-1'`, [USER]);
+    return result;
+  });
+  assert.equal(saved.wrote, true);
+  const leftover = await db.query<{ n: string }>(`select count(*)::text as n from deck_import_stage where attempt_id = 'attempt-1'`);
+  assert.equal(leftover.rows[0]?.n, "0");
+  const namesAfter = await db.query<{ name: string }>(
+    `select c.name from cards c join decks d on d.id = c.deck_id where d.name = 'Staged' order by c.sort_order asc, c.id asc`,
+  );
+  assert.deepEqual(namesAfter.rows.map((row) => row.name), ["Left", "Right"]);
 });
