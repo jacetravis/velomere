@@ -37,13 +37,13 @@ export async function runStudy(options: {
   apply: (scope: Scope, expected: Card, next: Card, changes: Outcome["changes"]) => boolean;
   completed?: ReadonlySet<string>;
   onProgress: (progress: StudyProgress) => void;
-  onOutcome: (outcome: Outcome) => void;
+  onOutcome: (outcome: Outcome, sources: Evidence[]) => void;
 }) {
   let allowed = true;
-  let deckNote = "";
   let limitation: string | null = null;
   let provider = "none";
   const tally = { examined: 0, filled: 0, unresolved: 0, failed: 0 };
+  const sourcesByCard = new Map<string, Evidence[]>();
   const total = options.cards.filter((card) => card.hasArtwork && !options.completed?.has(card.id)).length;
   const report = (stage: string) => {
     options.onProgress({
@@ -73,13 +73,12 @@ export async function runStudy(options: {
           mode: options.mode,
           expectedAccount: options.expectedAccount,
           artworkKey: card.artworkKey,
-          deckNote,
         },
       }) as Analyze;
-      if (answer.deckNote && !deckNote) deckNote = answer.deckNote;
       if (answer.limitation) limitation = answer.limitation;
       if (answer.provider && answer.provider !== "none") provider = answer.provider;
       if (answer.stopped) allowed = false;
+      sourcesByCard.set(card.id, answer.sources ?? []);
       report("Preparing notes");
       return { raw: answer.raw, sources: answer.sources ?? [] };
     },
@@ -92,11 +91,11 @@ export async function runStudy(options: {
       if (outcome.status === "failed") tally.failed += 1;
       else if (outcome.changes.length) tally.filled += 1;
       else tally.unresolved += 1;
-      options.onOutcome(outcome);
+      options.onOutcome(outcome, sourcesByCard.get(outcome.cardId) ?? []);
       report(options.mode === "vision-and-web" ? "Finding sources" : "Examining artwork");
     },
   }, options.signal, { completed: options.completed, timeoutMs: 45_000 });
-  return { ...result, deckNote, limitation, provider, simulated: false as const, tally };
+  return { ...result, limitation, provider, simulated: false as const, tally, sourcesByCard };
 }
 
 export function studySummary(input: { interrupted: boolean; tally: { filled: number; unresolved: number; failed: number }; limitation: string | null }) {

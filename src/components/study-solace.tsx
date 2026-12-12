@@ -14,16 +14,53 @@ import {
 import { useAiEnabled } from "@/lib/ai/client";
 import { isGuestEmail } from "@/lib/auth/guest";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { studyCardFromRecord, templatePlaceholderFields, type StudySourceCard } from "@/lib/study/adapt";
+import { artworkKeyOf, studyCardFromRecord, templatePlaceholderFields, type StudySourceCard } from "@/lib/study/adapt";
 import { runStudy, studySummary, type StudyMode, type StudyProgress } from "@/lib/study/run";
 import { beginStudy, loadStudy, markStudy, saveCardStudy } from "@/lib/study/server";
-import { applyUnfinished, missingFields, undoChanges, type Card as StudyCard, type Change, type Field } from "@/lib/study/study-core";
+import { completedCardIds, recordFromStudy, type Checkpoint } from "@/lib/study/provenance";
+import { applyUnfinished, missingFields, undoChanges, type Card as StudyCard, type Change, type Evidence, type Field } from "@/lib/study/study-core";
 import { importStudyOffer } from "@/lib/study/import-study";
 import { touchField, touchedFields } from "@/lib/study/touch";
 
 type ScopeName = "card" | "unfinished" | "selected" | "deck";
 
 type Face = StudySourceCard & { id: number };
+
+function sourceTitle(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "Source";
+  }
+}
+
+function checkpointFor(status: string, propose: boolean): Checkpoint | null {
+  if (status === "applied") return "examined";
+  if (status === "partial") return "partial";
+  if (status === "unresolved") return "unresolved";
+  if (status === "failed") return "failed";
+  if (status === "stale" && propose) return "examined";
+  return null;
+}
+
+function rememberStudy(
+  deckId: number,
+  cardId: number,
+  artworkKey: string,
+  changes: readonly Change[],
+  sources: readonly Evidence[],
+  manual: readonly Field[],
+  placeholderFields: readonly Field[],
+  checkpoint: Checkpoint,
+) {
+  return saveCardStudy({
+    data: {
+      deckId,
+      cardId,
+      record: recordFromStudy({ artworkKey, changes, sources, manual, placeholderFields, checkpoint }),
+    },
+  }).catch(() => undefined);
+}
 
 function countLabel(count: number) {
   return `${count} unfinished ${count === 1 ? "card" : "cards"}`;
@@ -119,6 +156,7 @@ export function StudyDeckControl({
   const abortRef = useRef<AbortController | null>(null);
   const jobRef = useRef<{ jobId: string; mode: StudyMode } | null>(null);
   const autoRef = useRef(false);
+  const notesRef = useRef<{ cardId: number; record: string }[]>([]);
 
   useEffect(() => {
     let cancel = false;
@@ -133,6 +171,7 @@ export function StudyDeckControl({
         }
       }
       const job = loaded.job;
+      notesRef.current = loaded.notes ?? [];
       if (!job || job.mode !== "vision" && job.mode !== "vision-and-web") {
         return;
       }
@@ -180,6 +219,23 @@ export function StudyDeckControl({
       toast("There isn’t an unfinished pictured card in that choice.");
       return;
     }
+    let notes = notesRef.current;
+    try {
+      const loaded = await loadStudy({ data: { deckId } });
+      if (loaded?.notes) {
+        notesRef.current = loaded.notes;
+        notes = loaded.notes;
+      }
+    } catch {
+      /* The last saved notes still say which cards not to repeat. */
+    }
+    const completed = nextScope === "unfinished"
+      ? new Set(completedCardIds(notes, faces().map((card) => ({ id: card.id, artworkKey: artworkKeyOf(card.imageUrl, card.imageMark) }))))
+      : new Set<string>();
+    if (targets.every((card) => completed.has(card.id))) {
+      toast("Those cards were already studied. Open a card if you want another look.");
+      return;
+    }
     setOpen(false);
     setRunning(true);
     setReview([]);
@@ -205,7 +261,7 @@ export function StudyDeckControl({
         signal: controller.signal,
         deckId,
         expectedAccount: user?.id ?? "",
-        completed: new Set(),
+        completed,
         current: (id) => {
           const card = faces().find((item) => String(item.id) === id);
           return card ? asStudy(card, placeholders.current.get(id), deckId) : null;
@@ -221,27 +277,26 @@ export function StudyDeckControl({
           if (now.artworkKey !== expected.artworkKey) return false;
           onPatch(live.id, next.values);
           appliedRef.current = [...appliedRef.current, { cardId: expected.id, changes }];
-          const manual = touchedFields(deckId, expected.id);
-          const fields: Record<string, { value: string; origin: Change["origin"] }> = {};
-          for (const change of changes) fields[change.field] = { value: change.after, origin: change.origin };
-          void saveCardStudy({
-            data: {
-              deckId,
-              cardId: live.id,
-              record: {
-                artworkKey: expected.artworkKey,
-                placeholderFields: next.placeholderFields ?? [],
-                fields,
-                manual,
-              },
-            },
-          }).catch(() => undefined);
           return true;
         },
         onProgress: setProgress,
-        onOutcome: (outcome) => {
-          if (!outcome.review.length) return;
+        onOutcome: (outcome, sources) => {
           const live = faces().find((item) => String(item.id) === outcome.cardId);
+          const checkpoint = checkpointFor(outcome.status, propose);
+          if (live && checkpoint) {
+            const study = asStudy(live, placeholders.current.get(outcome.cardId), deckId);
+            void rememberStudy(
+              deckId,
+              live.id,
+              study.artworkKey,
+              outcome.status === "stale" ? [] : outcome.changes,
+              sources,
+              touchedFields(deckId, outcome.cardId),
+              study.placeholderFields ?? [],
+              checkpoint,
+            );
+          }
+          if (!outcome.review.length) return;
           const values = live ? asStudy(live, placeholders.current.get(outcome.cardId), deckId).values : null;
           setReview((current) => [...current, {
             cardId: outcome.cardId,
@@ -284,6 +339,10 @@ export function StudyDeckControl({
     if (touchedFields(deckId, item.cardId).includes(change.field)) return;
     if (study.values[change.field] !== change.before) return;
     onPatch(live.id, { ...study.values, [change.field]: change.after });
+    const source = change.sourceUrl
+      ? [{ url: change.sourceUrl, title: sourceTitle(change.sourceUrl), scope: "general" as const }]
+      : [];
+    void rememberStudy(deckId, live.id, study.artworkKey, [change], source, [], study.placeholderFields ?? [], "partial");
     setReview((current) => current.map((row) => row === item ? { ...row, changes: row.changes.filter((entry) => entry !== change) } : row).filter((row) => row.changes.length));
   };
 
@@ -303,6 +362,8 @@ export function StudyDeckControl({
       const changed = (Object.keys(next.values) as Field[]).some((field) => next.values[field] !== study.values[field]);
       if (!changed) continue;
       onPatch(live.id, next.values);
+      const dropped = (Object.keys(next.values) as Field[]).filter((field) => next.values[field] !== study.values[field]);
+      void rememberStudy(deckId, live.id, study.artworkKey, [], [], dropped, study.placeholderFields ?? [], "examined");
       restored += 1;
     }
     appliedRef.current = [];
@@ -478,7 +539,23 @@ export function StudyCardButton({
           return true;
         },
         onProgress: () => undefined,
-        onOutcome: () => undefined,
+        onOutcome: (outcome, sources) => {
+          const latest = live.current;
+          if (!latest || latest.id <= 0) return;
+          const checkpoint = checkpointFor(outcome.status, false);
+          if (!checkpoint) return;
+          const study = asStudy(latest, undefined, deckId);
+          void rememberStudy(
+            deckId,
+            latest.id,
+            study.artworkKey,
+            outcome.changes,
+            sources,
+            touchedFields(deckId, String(latest.id)),
+            study.placeholderFields ?? [],
+            checkpoint,
+          );
+        },
       });
       toast(studySummary({ interrupted: result.interrupted, tally: result.tally, limitation: result.limitation }));
     } catch {

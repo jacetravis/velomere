@@ -1,0 +1,179 @@
+import { safeSourceUrl, type Evidence } from "./study-core.ts";
+
+export type CollectionClaim = { value: string; sourceUrl: string };
+export type CardReference = { name: string; url: string; note: string; artworkKey?: string };
+
+export type CollectionContext = {
+  identity: CollectionClaim | null;
+  alternatives: CollectionClaim[];
+  artist: CollectionClaim | null;
+  publisher: CollectionClaim | null;
+  edition: CollectionClaim | null;
+  website: CollectionClaim | null;
+  guidebook: CollectionClaim | null;
+  sources: Evidence[];
+  cards: CardReference[];
+};
+
+const claimKeys = ["identity", "artist", "publisher", "edition", "website", "guidebook"] as const;
+
+export function emptyCollection(): CollectionContext {
+  return {
+    identity: null,
+    alternatives: [],
+    artist: null,
+    publisher: null,
+    edition: null,
+    website: null,
+    guidebook: null,
+    sources: [],
+    cards: [],
+  };
+}
+
+export function mergeEvidence(saved: readonly Evidence[], fresh: readonly Evidence[]): Evidence[] {
+  const seen = new Set<string>();
+  const sources: Evidence[] = [];
+  for (const source of [...saved, ...fresh]) {
+    const url = safeSourceUrl(source.url);
+    if (!url || seen.has(url) || typeof source.title !== "string" || !source.title.trim()) continue;
+    seen.add(url);
+    sources.push({
+      url,
+      title: source.title.trim().slice(0, 200),
+      scope: source.scope === "exact-deck" ? "exact-deck" : "general",
+    });
+    if (sources.length >= 12) break;
+  }
+  return sources;
+}
+
+function asClaim(raw: unknown, evidence: readonly Evidence[], website = false): CollectionClaim | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as { value?: unknown; sourceUrl?: unknown };
+  const value = typeof row.value === "string" ? row.value.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+  const sourceUrl = safeSourceUrl(row.sourceUrl);
+  if (!value || !sourceUrl || !evidence.some((source) => source.url === sourceUrl)) return null;
+  if (website && safeSourceUrl(value) !== sourceUrl) return null;
+  return { value: website ? sourceUrl : value, sourceUrl };
+}
+
+function readRefs(raw: unknown, evidence: readonly Evidence[]): CardReference[] {
+  if (!raw || typeof raw !== "object") return [];
+  const list = (raw as { cardRefs?: unknown }).cardRefs;
+  if (!Array.isArray(list)) return [];
+  const refs: CardReference[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as { name?: unknown; url?: unknown; note?: unknown };
+    const name = typeof row.name === "string" ? row.name.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+    const url = safeSourceUrl(row.url);
+    const note = typeof row.note === "string" ? row.note.replace(/\s+/g, " ").trim().slice(0, 400) : "";
+    const artworkKey = typeof (row as { artworkKey?: unknown }).artworkKey === "string"
+      ? (row as { artworkKey: string }).artworkKey.trim().slice(0, 80)
+      : "";
+    if (!name || !url || !evidence.some((source) => source.url === url)) continue;
+    refs.push({ name, url, note, ...(artworkKey ? { artworkKey } : {}) });
+  }
+  return refs;
+}
+
+function sameClaim(left: CollectionClaim | null, right: CollectionClaim) {
+  return left?.value.trim().toLowerCase() === right.value.trim().toLowerCase() && left.sourceUrl === right.sourceUrl;
+}
+
+/** Keep the first sourced claim. A later unsourced or conflicting guess does not replace it. */
+export function mergeCollection(
+  previous: CollectionContext,
+  raw: unknown,
+  evidence: readonly Evidence[],
+  card?: { artworkKey: string; names: readonly string[] },
+): CollectionContext {
+  const next = emptyCollection();
+  next.identity = previous.identity;
+  next.artist = previous.artist;
+  next.publisher = previous.publisher;
+  next.edition = previous.edition;
+  next.website = previous.website;
+  next.guidebook = previous.guidebook;
+  next.alternatives = [...previous.alternatives];
+  next.sources = mergeEvidence(previous.sources, evidence);
+  next.cards = [...previous.cards];
+  const bag = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  for (const key of claimKeys) {
+    const claim = asClaim(bag[key], next.sources, key === "website");
+    if (!claim) continue;
+    if (!next[key]) {
+      next[key] = claim;
+      continue;
+    }
+    if (sameClaim(next[key], claim)) continue;
+    if (key === "identity" && next.alternatives.length < 4 && !next.alternatives.some((item) => sameClaim(item, claim))) {
+      next.alternatives.push(claim);
+    }
+  }
+  if (Array.isArray(bag.alternatives)) {
+    for (const item of bag.alternatives) {
+      const claim = asClaim(item, next.sources);
+      if (!claim || next.alternatives.length >= 4) continue;
+      if (sameClaim(next.identity, claim) || next.alternatives.some((entry) => sameClaim(entry, claim))) continue;
+      next.alternatives.push(claim);
+    }
+  }
+  const names = (card?.names ?? []).map((name) => name.trim().toLowerCase()).filter(Boolean);
+  for (const ref of readRefs(bag, next.sources)) {
+    const known = names.includes(ref.name.trim().toLowerCase());
+    const stamped = known && card ? { ...ref, artworkKey: card.artworkKey } : ref;
+    const duplicate = next.cards.some((item) => item.url === stamped.url && item.name.trim().toLowerCase() === stamped.name.trim().toLowerCase());
+    if (duplicate || next.cards.length >= 80) continue;
+    next.cards.push(stamped);
+  }
+  return next;
+}
+
+export function collectionCoversCard(context: CollectionContext, card: { artworkKey: string; name: string }): boolean {
+  if ((!context.identity && !context.artist) || context.sources.length === 0) return false;
+  const name = card.name.trim().toLowerCase();
+  const placeholder = /^card\s+\d{3,}$/i.test(card.name.trim());
+  return context.cards.some((ref) => {
+    if (ref.artworkKey && ref.artworkKey === card.artworkKey) return true;
+    return !placeholder && name.length > 0 && ref.name.trim().toLowerCase() === name;
+  });
+}
+
+export function forgetArtwork(context: CollectionContext, artworkKey: string): CollectionContext {
+  if (!artworkKey) return context;
+  return { ...context, cards: context.cards.filter((ref) => ref.artworkKey !== artworkKey) };
+}
+
+export function formatCollection(context: CollectionContext): string {
+  const lines: string[] = [];
+  const line = (label: string, claim: CollectionClaim | null) => {
+    if (claim) lines.push(`${label}: ${claim.value} (${claim.sourceUrl})`);
+  };
+  line("Likely deck", context.identity);
+  if (context.alternatives.length) lines.push(`Other possible decks: ${context.alternatives.map((item) => item.value).join("; ")}`);
+  line("Artist", context.artist);
+  line("Publisher", context.publisher);
+  line("Edition", context.edition);
+  line("Official website", context.website);
+  line("Guidebook", context.guidebook);
+  if (context.cards.length) {
+    lines.push("Card references already retrieved:");
+    for (const ref of context.cards.slice(0, 12)) lines.push(`- ${ref.name}: ${ref.url}${ref.note ? ` — ${ref.note}` : ""}`);
+  }
+  if (!lines.length) return "No collection research is saved yet. Unknown stays unknown.";
+  return `${lines.join("\n")}\nUnknown fields were not guessed. Cite these addresses only; do not invent others.`;
+}
+
+export function collectionFromJson(raw: string | null | undefined): CollectionContext {
+  if (!raw) return emptyCollection();
+  try {
+    const parsed = JSON.parse(raw) as { sources?: Evidence[]; cards?: unknown; cardRefs?: unknown };
+    const sources = mergeEvidence([], Array.isArray(parsed?.sources) ? parsed.sources : []);
+    const cardRefs = Array.isArray(parsed.cardRefs) ? parsed.cardRefs : parsed.cards;
+    return mergeCollection(emptyCollection(), { ...parsed, cardRefs }, sources);
+  } catch {
+    return emptyCollection();
+  }
+}

@@ -39,10 +39,11 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { colorName, colorTrack, edgeLook, edgeTrack } from "@/lib/cards/edge";
 import { artMargins, cropPlace, paddedAspect } from "@/lib/cards/fit";
 import { fileToDataUrl, shrinkDataUrl, svgToPng } from "@/lib/cards/image";
+import { artworkKeyOf } from "@/lib/study/adapt";
 import { loadStudy } from "@/lib/study/server";
 import { studySidecarBytes } from "@/lib/study/sidecar";
 import { touchField } from "@/lib/study/touch";
-import type { Field } from "@/lib/study/study-core";
+import { FIELDS, type Field } from "@/lib/study/study-core";
 import {
   createCard,
   deleteCard,
@@ -831,8 +832,17 @@ export function DeckPage({ deckId, focusCardId }: any) {
         const noted = [];
         for (const note of loaded?.notes ?? []) {
           const parsed = JSON.parse(note.record) as { artworkKey?: string; fields?: Record<string, { value: string; origin: "observed" | "source-supported" | "interpreted" | "uncertain"; sourceUrl?: string }>; sources?: { url: string; title: string; scope: "exact-deck" | "general" }[] };
-          if (!parsed?.artworkKey || !parsed.fields || !Object.keys(parsed.fields).length) continue;
-          noted.push({ artworkKey: parsed.artworkKey, fields: parsed.fields, sources: parsed.sources ?? [] });
+          const card = deckCards.find((item: { id?: number }) => item.id === note.cardId);
+          if (!card || !parsed?.artworkKey || parsed.artworkKey !== artworkKeyOf(card.imageUrl) || !parsed.fields) continue;
+          const fields: typeof parsed.fields = {};
+          for (const field of FIELDS) {
+            const entry = parsed.fields[field];
+            if (!entry?.value) continue;
+            if (String(card[field] ?? "").trim() !== entry.value.trim()) continue;
+            fields[field] = entry;
+          }
+          if (!Object.keys(fields).length) continue;
+          noted.push({ artworkKey: parsed.artworkKey, fields, sources: parsed.sources ?? [] });
         }
         if (noted.length) extras["study.json"] = studySidecarBytes({ cards: noted });
       } catch {

@@ -83,17 +83,18 @@ export function responseText(body: unknown): string {
   return parts.join("\n");
 }
 
-export function parseStudyJson(text: string): { candidates: unknown[]; deckNote: string } {
+export function parseStudyJson(text: string): { candidates: unknown[]; deckNote: string; collection: unknown } {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return { candidates: [], deckNote: "" };
+  if (start < 0 || end <= start) return { candidates: [], deckNote: "", collection: null };
   try {
-    const parsed = JSON.parse(text.slice(start, end + 1)) as { candidates?: unknown; deckNote?: unknown };
+    const parsed = JSON.parse(text.slice(start, end + 1)) as { candidates?: unknown; deckNote?: unknown; collection?: unknown };
     return {
       candidates: Array.isArray(parsed.candidates) ? parsed.candidates.slice(0, 30) : [],
       deckNote: typeof parsed.deckNote === "string" ? parsed.deckNote.replace(/\s+/g, " ").trim().slice(0, 240) : "",
+      collection: parsed.collection && typeof parsed.collection === "object" ? parsed.collection : null,
     };
   } catch {
-    return { candidates: [], deckNote: "" };
+    return { candidates: [], deckNote: "", collection: null };
   }
 }

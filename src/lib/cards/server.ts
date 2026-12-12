@@ -15,6 +15,7 @@ import { cleanLearnUrl } from "@/lib/links";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { commitImportedDeck, type ImportedCardRow } from "./deck-import-commit";
 import { artFromUrl, IMPORT_REQUEST_BUDGET, importFailureOf } from "./deck-import-guard";
+import { forgetCardStudy, reconcileOwnedStudy } from "@/lib/study/server";
 
 type CardRow = {
   id: number;
@@ -885,6 +886,11 @@ export const updateCardMeaning = createServerFn({ method: "POST" })
     );
     const row = rows[0];
     if (!row) throw new Error("That card is no longer in the deck.");
+    try {
+      await reconcileOwnedStudy(context.userId, deckId, row);
+    } catch {
+      /* The card is saved even if a study note cannot be updated. */
+    }
     return forClient(toCard(row));
   });
 
@@ -1042,6 +1048,11 @@ export const updateCard = createServerFn({ method: "POST" })
     );
     const row = rows[0];
     if (!row) throw new Error("That card is no longer in the deck.");
+    try {
+      await reconcileOwnedStudy(context.userId, deckId, row);
+    } catch {
+      /* The card is saved even if a study note cannot be updated. */
+    }
     return forClient(toCard(row));
   });
 
@@ -1062,6 +1073,11 @@ export const deleteCard = createServerFn({ method: "POST" })
     if (!deckId) throw new Error("That card is no longer in the deck.");
     await assertOwned(deckId, context.userId, true, context.email);
     await sql.query(`delete from cards where id = $1 and deck_id = $2`, [data.id, deckId]);
+    try {
+      await forgetCardStudy(context.userId, data.id);
+    } catch {
+      /* The card is already gone. */
+    }
     return { ok: true as const };
   });
 
