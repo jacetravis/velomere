@@ -1,5 +1,5 @@
 /** Live model calls in this application. Deterministic work is listed separately and is not gated. */
-export const AI_ENDPOINTS = ["askSolace", "previewEncounterStyle"] as const;
+export const AI_ENDPOINTS = ["askSolace", "previewEncounterStyle", "studyCard"] as const;
 
 export type AiCapability = {
   id: string;
@@ -20,6 +20,12 @@ export const AI_CAPABILITIES: AiCapability[] = [
     name: "Saving an Encounter card with Solace",
     uses: "The same chat completion, with that card’s stored text in the request.",
     data: "The card packet and what you write. It does not rewrite the canonical Velomere wording.",
+  },
+  {
+    id: "study-catalog",
+    name: "Study with Solace",
+    uses: "A vision response for one card at a time, and web search only when you ask for research.",
+    data: "That card’s picture and its stored name, suit, and meanings. Research queries may include the deck or card title. It does not read journals, other decks, or hidden cards.",
   },
   {
     id: "companion-art",

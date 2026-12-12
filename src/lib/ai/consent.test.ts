@@ -160,7 +160,13 @@ test("the live AI handlers consult the account gate before provider work", () =>
   const style = encounters.slice(encounters.indexOf("export const previewEncounterStyle"));
   assert.ok(style.indexOf("requireAiEnabled") < style.indexOf("previewStyle"));
   assert.ok(style.includes("withProviderGate"));
-  assert.deepEqual(AI_ENDPOINTS, ["askSolace", "previewEncounterStyle"]);
+  const study = readFileSync(new URL("../study/server.ts", import.meta.url), "utf8");
+  const studyCard = study.slice(study.indexOf("export const studyCard"));
+  const provider = study.slice(study.indexOf("async function askProvider"));
+  assert.ok(studyCard.indexOf("requireAiEnabled") < studyCard.indexOf("askProvider"));
+  assert.ok(provider.indexOf("runConsented") < provider.indexOf("api.x.ai/v1/responses"));
+  assert.ok(provider.indexOf("const wantWeb") < provider.indexOf("web_search"));
+  assert.deepEqual(AI_ENDPOINTS, ["askSolace", "previewEncounterStyle", "studyCard"]);
 });
 
 test("dispatch boundaries make no model call unless the account is enabled", async () => {

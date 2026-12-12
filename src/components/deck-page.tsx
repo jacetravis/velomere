@@ -34,10 +34,15 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { requestUploadConsent } from "@/components/upload-consent";
+import { StudyCardButton, StudyDeckControl } from "@/components/study-solace";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { colorName, colorTrack, edgeLook, edgeTrack } from "@/lib/cards/edge";
 import { artMargins, cropPlace, paddedAspect } from "@/lib/cards/fit";
 import { fileToDataUrl, shrinkDataUrl, svgToPng } from "@/lib/cards/image";
+import { loadStudy } from "@/lib/study/server";
+import { studySidecarBytes } from "@/lib/study/sidecar";
+import { touchField } from "@/lib/study/touch";
+import type { Field } from "@/lib/study/study-core";
 import {
   createCard,
   deleteCard,
@@ -820,7 +825,19 @@ export function DeckPage({ deckId, focusCardId }: any) {
       for (const card of deckCards) {
         if (card.suit && !isSuit(card.suit)) suits.add(String(card.suit));
       }
-      const extras = await ownedSigilExtras(deckCards.map((card: { imageUrl?: string | null }) => card.imageUrl));
+      const extras = { ...(await ownedSigilExtras(deckCards.map((card: { imageUrl?: string | null }) => card.imageUrl)) ?? {}) };
+      try {
+        const loaded = await loadStudy({ data: { deckId } });
+        const noted = [];
+        for (const note of loaded?.notes ?? []) {
+          const parsed = JSON.parse(note.record) as { artworkKey?: string; fields?: Record<string, { value: string; origin: "observed" | "source-supported" | "interpreted" | "uncertain"; sourceUrl?: string }>; sources?: { url: string; title: string; scope: "exact-deck" | "general" }[] };
+          if (!parsed?.artworkKey || !parsed.fields || !Object.keys(parsed.fields).length) continue;
+          noted.push({ artworkKey: parsed.artworkKey, fields: parsed.fields, sources: parsed.sources ?? [] });
+        }
+        if (noted.length) extras["study.json"] = studySidecarBytes({ cards: noted });
+      } catch {
+        /* A missing study note does not block the deck export. */
+      }
       const zipped = writeDeckZip(packed, {
         edge: look.edge,
         edgeColor: look.edgeColor,
@@ -1245,6 +1262,27 @@ export function DeckPage({ deckId, focusCardId }: any) {
                   <Button type="button" variant="secondary" disabled={fitting || locked} onClick={() => void fitCardArt()}>
                     {fitting ? "Fitting…" : "Fit card art"}
                   </Button>
+                </div>
+              ) : null}
+              {!locked && session?.cards ? (
+                <div className="mt-3">
+                  <StudyDeckControl
+                    deckId={deckId}
+                    deckName={deck?.name ?? ""}
+                    locked={locked}
+                    cards={session.cards}
+                    editingId={editing && editing !== "new" ? editing.id : null}
+                    onPatch={(id, values) => {
+                      const current = sessionRef.current;
+                      if (!current || current.id !== deckId) return;
+                      const next = {
+                        ...current,
+                        cards: current.cards.map((item: { id: number }) => (item.id === id ? { ...item, ...values } : item)),
+                      };
+                      sessionRef.current = next;
+                      setSession(next);
+                    }}
+                  />
                 </div>
               ) : null}
               <DeckSuits
@@ -3077,6 +3115,10 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
   const [form, setForm] = useState<any>(EMPTY);
   const [otherSuit, setOtherSuit] = useState("");
   const uploadConsent = useRef<any>(null);
+  const note = (field: Field, value: string) => {
+    if (card?.id > 0) touchField(deckId, String(card.id), field);
+    setForm((prev: any) => ({ ...prev, [field]: value }));
+  };
   useEffect(() => {
     if (!open) return;
     setOtherSuit("");
@@ -3135,12 +3177,7 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
               id="card-name"
               required
               value={form.name}
-              onChange={(e: any) =>
-                setForm({
-                  ...form,
-                  name: e.target.value,
-                })
-              }
+              onChange={(e: any) => note("name", e.target.value)}
               placeholder="The Lantern"
             />
           </Field>
@@ -3148,12 +3185,7 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
             <Field label="Suit" htmlFor="card-suit">
               <Select
                 value={form.suit === "__other" ? "__other" : form.suit}
-                onValueChange={(value: any) =>
-                  setForm({
-                    ...form,
-                    suit: value,
-                  })
-                }
+                onValueChange={(value: any) => note("suit", value)}
               >
                 <SelectTrigger id="card-suit">
                   <SelectValue />
@@ -3198,12 +3230,7 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
               <Input
                 id="card-rank"
                 value={form.rank}
-                onChange={(e: any) =>
-                  setForm({
-                    ...form,
-                    rank: e.target.value,
-                  })
-                }
+                onChange={(e: any) => note("rank", e.target.value)}
                 placeholder="XIV"
               />
             </Field>
@@ -3212,12 +3239,7 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
             <Input
               id="card-keywords"
               value={form.keywords}
-              onChange={(e: any) =>
-                setForm({
-                  ...form,
-                  keywords: e.target.value,
-                })
-              }
+              onChange={(e: any) => note("keywords", e.target.value)}
               placeholder="threshold, night, asking"
             />
           </Field>
@@ -3226,12 +3248,7 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
               id="card-upright"
               className="min-h-24"
               value={form.upright}
-              onChange={(e: any) =>
-                setForm({
-                  ...form,
-                  upright: e.target.value,
-                })
-              }
+              onChange={(e: any) => note("upright", e.target.value)}
             />
             <p className="text-xs text-subtle">A new line is a break. Start a line with - for a bullet.</p>
           </Field>
@@ -3240,12 +3257,7 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
               id="card-reversed"
               className="min-h-24"
               value={form.reversed}
-              onChange={(e: any) =>
-                setForm({
-                  ...form,
-                  reversed: e.target.value,
-                })
-              }
+              onChange={(e: any) => note("reversed", e.target.value)}
             />
             <p className="text-xs text-subtle">A new line is a break. Start a line with - for a bullet.</p>
           </Field>
@@ -3253,16 +3265,18 @@ function CardEditor({ open, card, pending, suits, frame, deckId, onOpenChange, o
             <Input
               id="card-learn"
               value={form.learnUrl ?? ""}
-              onChange={(e: any) =>
-                setForm({
-                  ...form,
-                  learnUrl: e.target.value,
-                })
-              }
+              onChange={(e: any) => note("learnUrl", e.target.value)}
               placeholder="https://… or a YouTube link"
             />
             <p className="text-xs text-subtle">A website or a YouTube video. Leave it blank if there isn’t one.</p>
           </Field>
+          {card?.id > 0 ? (
+            <StudyCardButton
+              deckId={deckId}
+              card={{ ...card, ...form, id: card.id }}
+              onApply={(values) => setForm((prev: any) => ({ ...prev, ...values }))}
+            />
+          ) : null}
           <Field label="Card image" htmlFor="card-image">
             <FilePicker
               id="card-image"

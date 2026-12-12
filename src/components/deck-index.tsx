@@ -10,6 +10,12 @@ import { DeckSections } from "@/components/deck-sections";
 import { DeckTabs } from "@/components/deck-tabs";
 import { ConsentChecks, requestUploadConsent } from "@/components/upload-consent";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { isGuestEmail } from "@/lib/auth/guest";
+import { useAiEnabled } from "@/lib/ai/client";
+import { StudyInvite, studyOfferFor } from "@/components/study-solace";
+import { studyCardFromRecord, templatePlaceholderFields } from "@/lib/study/adapt";
+import { attachStudyNotes, beginStudy, rememberPlaceholders } from "@/lib/study/server";
+import type { ImportChoice } from "@/lib/study/import-study";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -55,6 +61,7 @@ export function DeckIndex() {
   const saveDeckLook = useJournal((s) => s.saveDeckLook);
   const setActiveDeckId = useJournal((s) => s.setActiveDeckId);
   const { user } = useCurrentUserState();
+  const aiOn = useAiEnabled();
   const { data: decks, isLoading, isError, refetch } = useQuery({
     queryKey: ["decks"],
     queryFn: () => listDecks(),
@@ -98,6 +105,7 @@ export function DeckIndex() {
     archive: Awaited<ReturnType<typeof importDeckFile>>;
     verdict: DeckImportVerdict;
     chosen: "import" | "keep-both" | null;
+    awaitingStudy?: boolean;
   }>(null);
   const importGate = useRef(createDeckImportGate());
   const importingRef = useRef(false);
@@ -273,16 +281,21 @@ export function DeckIndex() {
       try {
         existing = await comparableDecks();
       } catch {
-        setPendingImport({ attemptId: crypto.randomUUID(), name: deckName, cards, rows, archive, verdict: { kind: "ambiguous", cause: "unreadable" }, chosen: null });
+        setPendingImport({ attemptId: crypto.randomUUID(), name: deckName, cards, rows, archive, verdict: { kind: "ambiguous", cause: "unreadable" }, chosen: null, awaitingStudy: false });
         return;
       }
       const verdict = classifyDeckImport(existing, { name: deckName, cards });
       const attemptId = crypto.randomUUID();
+      const offer = studyOfferFor(rows, aiOn, true);
       if (verdict.kind !== "fresh") {
-        setPendingImport({ attemptId, name: deckName, cards, rows, archive, verdict, chosen: null });
+        setPendingImport({ attemptId, name: deckName, cards, rows, archive, verdict, chosen: null, awaitingStudy: false });
         return;
       }
-      await commitZip(attemptId, "import", deckName, cards, rows, archive);
+      if (offer.show) {
+        setPendingImport({ attemptId, name: deckName, cards, rows, archive, verdict, chosen: "import", awaitingStudy: true });
+        return;
+      }
+      await commitZip(attemptId, "import", deckName, cards, rows, archive, "manual");
     } catch (err) {
       toast(shownImportError(err, "That deck was not imported. Nothing was changed. Try again."));
     } finally {
@@ -299,6 +312,7 @@ export function DeckIndex() {
     cards: DeckContentCard[],
     rows: NonNullable<typeof pendingImport>["rows"],
     archive: Awaited<ReturnType<typeof importDeckFile>>,
+    studyChoice: ImportChoice,
   ) => {
     if (decision !== "skip") {
       const consent = await requestUploadConsent();
@@ -329,7 +343,7 @@ export function DeckIndex() {
         if (saved) {
           outcome = { wrote: true, partial: false, reason: "created", deckId: saved.id, replay: false };
         } else if (outcome.verdict && outcome.verdict.kind !== "fresh") {
-          setPendingImport({ attemptId, name: deckName, cards, rows, archive, verdict: outcome.verdict, chosen: decision });
+          setPendingImport({ attemptId, name: deckName, cards, rows, archive, verdict: outcome.verdict, chosen: decision, awaitingStudy: false });
           return;
         } else if (outcome.reason === "name-taken" || outcome.reason === "protected") {
           toast("A deck already has that name. Nothing was replaced.");
@@ -344,18 +358,21 @@ export function DeckIndex() {
             archive,
             verdict: { kind: "fresh" },
             chosen: decision,
+            awaitingStudy: false,
           });
           return;
         }
       }
       let localNote = "";
+      const importedId = outcome.deckId;
+      if (importedId == null) return;
       try {
       const journal = useJournal.getState();
-      journal.setDeckConsent(outcome.deckId, consent);
+      journal.setDeckConsent(importedId, consent);
       for (const suit of archive.settings?.customSuits ?? []) journal.rememberSuit(suit);
       for (const draft of archive.cards) {
         if (draft.suit && !isSuit(draft.suit)) journal.rememberSuit(draft.suit);
-        journal.setCardConsent(outcome.deckId, draft.name, consent);
+        journal.setCardConsent(importedId, draft.name, consent);
       }
       const settings = archive.settings;
       let cardBack: string | null = null;
@@ -384,7 +401,7 @@ export function DeckIndex() {
         }
       }
       journal.commitDeckLook(
-        outcome.deckId,
+        importedId,
         completeLook({
           ...(settings
             ? {
@@ -419,12 +436,31 @@ export function DeckIndex() {
           tableImage,
         }),
       );
-      if (settings?.tablePrefs) journal.saveTableDefaults({ deckId: outcome.deckId, deck: settings.tablePrefs });
+      if (settings?.tablePrefs) journal.saveTableDefaults({ deckId: importedId, deck: settings.tablePrefs });
       const current = journal.deckOrder ?? [];
-      journal.setDeckOrder([...current.filter((id) => id !== outcome.deckId), outcome.deckId]);
-      if (home !== "yours") journal.setDeckSection(outcome.deckId, home);
+      journal.setDeckOrder([...current.filter((id) => id !== importedId), importedId]);
+      if (home !== "yours") journal.setDeckSection(importedId, home);
       } catch {
         localNote = " The deck was saved. Its local table settings were not kept.";
+      }
+      try {
+        const placeholders = rows.flatMap((row) => {
+          const card = studyCardFromRecord({ ...row, id: "row", imageUrl: row.imageUrl });
+          const fields = templatePlaceholderFields(card);
+          return fields.length && card.artworkKey !== "none" ? [{ artworkKey: card.artworkKey, placeholderFields: fields }] : [];
+        });
+        if (placeholders.length) await rememberPlaceholders({ data: { deckId: importedId, cards: placeholders } });
+        if (archive.studyText) await attachStudyNotes({ data: { deckId: importedId, note: archive.studyText } });
+      } catch {
+        localNote += " Study notes from the file were not kept.";
+      }
+      if (studyChoice !== "manual") {
+        try {
+          await beginStudy({ data: { deckId: importedId, mode: studyChoice, expectedAccount: user?.id ?? "" } });
+          sessionStorage.setItem("solace-study-autostart", JSON.stringify({ deckId: importedId, accountId: user?.id ?? "" }));
+        } catch {
+          localNote += " Study did not start. The deck is still here.";
+        }
       }
       void queryClient.invalidateQueries({ queryKey: ["decks"] });
       setNaming(false);
@@ -433,7 +469,7 @@ export function DeckIndex() {
       const note = archive.warnings[0];
       const more = archive.warnings.length > 1 ? ` ${archive.warnings.length - 1} more notes were not shown here.` : "";
       toast(note ? `${deckName} imported. ${note}${more}${localNote}` : `${deckName} imported.${localNote}`);
-      void navigate({ to: "/deck/$deckId", params: { deckId: String(outcome.deckId) } });
+      void navigate({ to: "/deck/$deckId", params: { deckId: String(importedId) } });
       return;
     }
     await importGate.current.commit({
@@ -792,12 +828,27 @@ export function DeckIndex() {
           <Button type="button" variant="secondary" disabled={importingZip || pendingImport !== null} onClick={() => zipInput.current?.click()}>
             {importingZip ? "Importing…" : "Upload a deck zip"}
           </Button>
-          {pendingImport ? (
+          {pendingImport?.awaitingStudy ? (
+            <StudyInvite
+              count={studyOfferFor(pendingImport.rows, true, true).eligible}
+              busy={importingZip}
+              guest={isGuestEmail(user?.primaryEmail)}
+              onChoose={(choice) => {
+                const decision = pendingImport.chosen === "keep-both" ? "keep-both" : "import";
+                setImportingZip(true);
+                void commitZip(pendingImport.attemptId, decision, pendingImport.name, pendingImport.cards, pendingImport.rows, pendingImport.archive, choice)
+                  .catch(() => {
+                    toast("That deck was not imported. Nothing was changed.");
+                  })
+                  .finally(() => setImportingZip(false));
+              }}
+            />
+          ) : pendingImport ? (
             <DeckImportChoice
               verdict={pendingImport.verdict}
               busy={importingZip}
               onSkip={() => {
-                void commitZip(pendingImport.attemptId, "skip", pendingImport.name, pendingImport.cards, pendingImport.rows, pendingImport.archive).catch(() => {
+                void commitZip(pendingImport.attemptId, "skip", pendingImport.name, pendingImport.cards, pendingImport.rows, pendingImport.archive, "manual").catch(() => {
                   toast("That deck was not imported. Nothing was changed.");
                 });
               }}
@@ -809,10 +860,15 @@ export function DeckIndex() {
                   const attemptId = crypto.randomUUID();
                   const keepAgain = pendingImport.chosen === "keep-both" && verdict.kind === "exact" && verdict.keepBoth === "available";
                   if (verdict.kind === "fresh" || keepAgain) {
-                    await commitZip(attemptId, verdict.kind === "fresh" ? "import" : "keep-both", pendingImport.name, pendingImport.cards, pendingImport.rows, pendingImport.archive);
+                    const decision = verdict.kind === "fresh" ? "import" : "keep-both";
+                    if (studyOfferFor(pendingImport.rows, aiOn, true).show) {
+                      setPendingImport({ ...pendingImport, attemptId, verdict, chosen: decision, awaitingStudy: true });
+                      return;
+                    }
+                    await commitZip(attemptId, decision, pendingImport.name, pendingImport.cards, pendingImport.rows, pendingImport.archive, "manual");
                     return;
                   }
-                  setPendingImport({ ...pendingImport, attemptId, verdict });
+                  setPendingImport({ ...pendingImport, attemptId, verdict, awaitingStudy: false });
                 })()
                   .catch(() => {
                     toast("That deck was not imported. Nothing was changed.");
@@ -820,8 +876,12 @@ export function DeckIndex() {
                   .finally(() => setImportingZip(false));
               }}
               onKeepBoth={() => {
+                if (studyOfferFor(pendingImport.rows, aiOn, true).show) {
+                  setPendingImport({ ...pendingImport, chosen: "keep-both", awaitingStudy: true });
+                  return;
+                }
                 setImportingZip(true);
-                void commitZip(pendingImport.attemptId, "keep-both", pendingImport.name, pendingImport.cards, pendingImport.rows, pendingImport.archive)
+                void commitZip(pendingImport.attemptId, "keep-both", pendingImport.name, pendingImport.cards, pendingImport.rows, pendingImport.archive, "manual")
                   .catch(() => {
                     toast("That deck was not imported. Nothing was changed.");
                   })

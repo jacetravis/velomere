@@ -366,6 +366,7 @@ type OpenedZip = {
   drafts: ZipDraft[];
   images: Map<string, ZipImage>;
   deckText: string | null;
+  studyText: string | null;
   warnings: string[];
   /** Set for the import screen only. A full restore still reads whatever cards are here. */
   block: string | null;
@@ -433,6 +434,7 @@ function packZip(
   drafts: ZipDraft[],
   images: Map<string, ZipImage>,
   deckText: string | null,
+  studyText: string | null,
   warnings: string[],
   problem: string | null,
   foreign: string | null,
@@ -441,7 +443,7 @@ function packZip(
   const notes = block ? [] : [...warnings];
   const settings = block ? null : settingsWarning(deckText);
   if (settings) notes.push(settings);
-  return { drafts, images, deckText, warnings: notes, block };
+  return { drafts, images, deckText, studyText: block ? null : studyText, warnings: notes, block };
 }
 
 async function openZip(data: Uint8Array): Promise<OpenedZip> {
@@ -457,6 +459,7 @@ async function openZip(data: Uint8Array): Promise<OpenedZip> {
   let csvText: string | null = null;
   let jsonText: string | null = null;
   let deckText: string | null = null;
+  let studyText: string | null = null;
 
   for (const [rawPath, bytes] of Object.entries(files)) {
     unpacked += bytes.byteLength;
@@ -480,6 +483,7 @@ async function openZip(data: Uint8Array): Promise<OpenedZip> {
     if (lower === "cards.csv") csvText = text;
     else if (lower === "cards.json" && csvText === null) jsonText = text;
     else if (lower === "deck.json") deckText = text;
+    else if (lower === "study.json") studyText = text.slice(0, 200_000);
   }
 
   const foreign = foreignArchiveMessage(files);
@@ -489,7 +493,7 @@ async function openZip(data: Uint8Array): Promise<OpenedZip> {
     const skipped: number[] = [];
     const drafts = draftsFromRows(records.map(toRow), images, skipped);
     if (drafts.length > MAX_CARDS) throw new DeckImportError(TOO_MANY);
-    return packZip(drafts, images, deckText, unnamedWarnings(skipped), sheetProblem(header, records.length, drafts.length, "cards.csv"), foreign);
+    return packZip(drafts, images, deckText, studyText, unnamedWarnings(skipped), sheetProblem(header, records.length, drafts.length, "cards.csv"), foreign);
   }
 
   if (jsonText !== null) {
@@ -525,7 +529,7 @@ async function openZip(data: Uint8Array): Promise<OpenedZip> {
       : drafts.length === 0
         ? "cards.json has no named cards. Each entry needs a name, then try again."
         : null;
-    return packZip(drafts, images, deckText, unnamedWarnings(skipped), problem, foreign);
+    return packZip(drafts, images, deckText, studyText, unnamedWarnings(skipped), problem, foreign);
   }
 
   const drafts: ZipDraft[] = [];
@@ -553,7 +557,7 @@ async function openZip(data: Uint8Array): Promise<OpenedZip> {
     });
   }
   if (drafts.length > MAX_CARDS) throw new DeckImportError(TOO_MANY);
-  return packZip(drafts, images, deckText, [], null, foreign);
+  return packZip(drafts, images, deckText, studyText, [], null, foreign);
 }
 
 export async function readCardZip(data: Uint8Array): Promise<ZipDraft[]> {
@@ -696,13 +700,14 @@ export async function readDeckArchive(
 /** Import screen only. A rejected file throws before the caller may write. Full restore keeps using readDeckArchive. */
 export async function importDeckFile(
   data: Uint8Array,
-): Promise<{ cards: ZipDraft[]; settings: ZipDeckSettings | null; warnings: string[] }> {
+): Promise<{ cards: ZipDraft[]; settings: ZipDeckSettings | null; warnings: string[]; studyText: string | null }> {
   const opened = await openZip(data);
   if (opened.block) throw new DeckImportError(opened.block);
   return {
     cards: opened.drafts,
     settings: opened.deckText ? settingsFrom(opened.deckText, opened.images) : null,
     warnings: opened.warnings,
+    studyText: opened.studyText,
   };
 }
 
