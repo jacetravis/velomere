@@ -1397,24 +1397,28 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transition: none;
 }
 
+/* The lamp is above the table, a little to the left. It does not follow the finger.
+   The card in the air takes the light. Only the cast shadow lands on the cloth. */
 .card-hold-shadow {
   position: absolute;
-  left: 6%;
-  right: 6%;
-  top: 14%;
-  bottom: 2%;
+  inset: 0;
   z-index: 0;
-  border-radius: 50%;
-  background: rgb(16 12 8 / 0.78);
+  border-radius: var(--slab-radius, 12px);
+  background: rgb(28 16 10 / 0.66);
   pointer-events: none;
-  opacity: 0.42;
-  opacity: calc(0.38 + var(--hold-tilt) * 0.28);
-  filter: blur(12px);
-  filter: blur(calc(9px + var(--hold-tilt) * 8px));
-  transform: translate(
-    calc(var(--hold-yaw) / 48 * 34px),
-    calc(var(--hold-pitch) / 34 * -42px)
-  );
+  transform-origin: center center;
+  opacity: calc(0.92 - var(--hold-tilt) * 0.28);
+  filter: blur(calc(10px + var(--hold-tilt) * 8px));
+  transform:
+    translate(
+      calc(6% - var(--hold-yaw) * 0.16px),
+      calc(16% + var(--hold-tilt) * 5% + var(--hold-pitch) * 0.14px)
+    )
+    skewX(calc(var(--hold-yaw) * -0.16deg))
+    scale(
+      calc(0.18 + 0.82 * abs(cos((var(--hold-spin) + var(--hold-yaw)) * 1deg))),
+      calc(0.7 + 0.3 * abs(cos(var(--hold-pitch) * 1deg)))
+    );
 }
 
 .card-slab {
@@ -1432,7 +1436,7 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   position: absolute;
   inset: 0;
   border-radius: var(--slab-radius, 12px);
-  background: #f4efe6;
+  background: linear-gradient(180deg, #fbf7f0 0%, #e4d5c2 52%, #a89278 100%);
 }
 
 .card-slab-face {
@@ -1443,21 +1447,25 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   -webkit-backface-visibility: hidden;
 }
 
-/* Shade points at the far edge: atan2(yaw, pitch) is up when the top recedes. */
+/* Key light stays on the upper face. Tilt only slides it; it never pools under the finger. */
 .card-slab-light {
   position: absolute;
   inset: 0;
   z-index: 2;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(
-    atan2(var(--hold-yaw), var(--hold-pitch)),
-    rgb(255 252 246 / calc(var(--hold-tilt) * 0.32)),
-    rgb(255 252 246 / calc(var(--hold-tilt) * 0.05)) 22%,
-    rgb(255 252 246 / 0) 42%,
-    rgb(24 18 12 / calc(var(--hold-tilt) * 0.4)) 68%,
-    rgb(10 8 6 / calc(var(--hold-tilt) * 0.8))
-  );
+  background:
+    radial-gradient(
+      ellipse 88% 62% at calc(46% - var(--hold-yaw) * 0.32%) calc(14% + var(--hold-pitch) * 0.22%),
+      rgb(255 252 246 / 0.26),
+      rgb(255 252 246 / 0.05) 34%,
+      transparent 58%
+    ),
+    linear-gradient(
+      180deg,
+      transparent 46%,
+      rgb(48 32 20 / calc(0.05 + var(--hold-tilt) * 0.08))
+    );
 }
 
 .card-slab-back {
