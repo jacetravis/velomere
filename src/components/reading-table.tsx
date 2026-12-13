@@ -2125,6 +2125,26 @@ export function ReadingTable() {
               <HeldCard
                 lifted={lifted}
                 spin={inspection.spin}
+                behind={panel !== null}
+                caption={
+                  <>
+                    <p className="text-[0.65rem] tracking-[0.18em] uppercase">
+                      {drawn.orientation === "reversed" ? "Reversed" : "Upright"} · {suitLabel(drawn.card.suit)}
+                    </p>
+                    <p className="mt-1 font-display text-2xl leading-tight break-words">{drawn.card.name}</p>
+                    {drawn.card.keywords ? <p className="mt-1 text-sm leading-snug">{drawn.card.keywords}</p> : null}
+                    <button
+                      type="button"
+                      className="mt-2 text-sm underline decoration-[#241c16]/35 underline-offset-4"
+                      onClick={() => {
+                        setDescOpen(true);
+                        setPanel("meaning");
+                      }}
+                    >
+                      View current description
+                    </button>
+                  </>
+                }
                 onLanded={() => {
                   if (!returning.current) return;
                   if (performance.now() - returnAt.current < 680) return;
@@ -2165,7 +2185,7 @@ export function ReadingTable() {
                       />
                     </CardInspection>
                   </DrawnFace>
-              </HeldCard>
+                </HeldCard>
             ) : null}
             {slip && typeof document !== "undefined"
               ? createPortal(
@@ -2509,23 +2529,6 @@ export function ReadingTable() {
           </Button>
         </div>
 
-        {drawn && !(spreadLaid && spreadLive) ? (
-          <div className="mt-4 w-full text-center">
-            <p className="text-xs tracking-[0.18em] text-muted uppercase">
-              {drawn.orientation === "reversed" ? "Reversed" : "Upright"} · {suitLabel(drawn.card.suit)}
-            </p>
-            <p className="mt-1 font-display text-2xl break-words text-fg">{drawn.card.name}</p>
-            {drawn.card.keywords ? <p className="mt-2 text-sm text-muted">{drawn.card.keywords}</p> : null}
-            <button
-              type="button"
-              className="mt-3 text-sm text-subtle underline decoration-border underline-offset-4"
-              onClick={() => setPanel("meaning")}
-            >
-              View current description
-            </button>
-          </div>
-        ) : null}
-
         <StudyActivity deckId={(active?.id ?? activeDeckId) ?? null} />
       </div>
 
@@ -2647,41 +2650,7 @@ export function ReadingTable() {
             <p className="mt-3 text-xs text-subtle tabular-nums">
               Drawn {format(new Date(drawn.pulledAt), "MMM d, yyyy · h:mm a")}
             </p>
-            <label htmlFor="draw-question" className="sr-only">Reading notes</label>
-            <textarea
-              id="draw-question"
-              ref={reasonField}
-              rows={2}
-              value={question}
-              maxLength={2000}
-              placeholder="Reading notes"
-              className="mt-4 min-h-16 w-full resize-none rounded-xl border border-border bg-transparent px-3 py-2 text-sm leading-6 text-fg placeholder:text-fg/30 focus:outline-none"
-              onChange={(event) => setQuestion(event.target.value)}
-            />
-            {labels.length > 0 ? (
-              <div className="mt-3 flex w-full flex-col gap-2 text-left">
-                {labels.map((label) => {
-                  const on = pullLabels.includes(label.id);
-                  return (
-                    <label key={label.id} className="flex items-center gap-2 text-sm text-fg">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-fg"
-                        checked={on}
-                        onChange={() =>
-                          setPullLabels((current) =>
-                            on ? current.filter((id) => id !== label.id) : [...current, label.id],
-                          )
-                        }
-                      />
-                      <span className="size-2.5 rounded-full" style={{ backgroundColor: label.color }} />
-                      {label.name}
-                    </label>
-                  );
-                })}
-              </div>
-            ) : null}
-            <div className="mt-6 w-full rounded-xl bg-surface text-left shadow-border">
+            <div className="mt-4 w-full rounded-xl bg-surface text-left shadow-border">
               <button
                 type="button"
                 className="flex w-full items-center justify-between gap-3 px-4 py-3"
@@ -2836,6 +2805,40 @@ export function ReadingTable() {
               >
                 Hold, then draw the card it meets
               </Button>
+            ) : null}
+            <label htmlFor="draw-question" className="sr-only">Reading notes</label>
+            <textarea
+              id="draw-question"
+              ref={reasonField}
+              rows={2}
+              value={question}
+              maxLength={2000}
+              placeholder="Reading notes"
+              className="mt-4 min-h-16 w-full resize-none rounded-xl border border-border bg-transparent px-3 py-2 text-sm leading-6 text-fg placeholder:text-fg/30 focus:outline-none"
+              onChange={(event) => setQuestion(event.target.value)}
+            />
+            {labels.length > 0 ? (
+              <div className="mt-3 flex w-full flex-col gap-2 text-left">
+                {labels.map((label) => {
+                  const on = pullLabels.includes(label.id);
+                  return (
+                    <label key={label.id} className="flex items-center gap-2 text-sm text-fg">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-fg"
+                        checked={on}
+                        onChange={() =>
+                          setPullLabels((current) =>
+                            on ? current.filter((id) => id !== label.id) : [...current, label.id],
+                          )
+                        }
+                      />
+                      <span className="size-2.5 rounded-full" style={{ backgroundColor: label.color }} />
+                      {label.name}
+                    </label>
+                  );
+                })}
+              </div>
             ) : null}
           </div>
           ) : null}
@@ -3311,7 +3314,7 @@ export function DeckStack({
   );
 }
 
-function HeldCard({ children, lifted, spin, onLanded }: { children: ReactNode; lifted: boolean; spin: number; onLanded?: () => void }) {
+function HeldCard({ children, caption, lifted, spin, behind, onLanded }: { children: ReactNode; caption?: ReactNode; lifted: boolean; spin: number; behind?: boolean; onLanded?: () => void }) {
   const anchor = useRef<HTMLDivElement>(null);
   const lift = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
@@ -3383,7 +3386,7 @@ function HeldCard({ children, lifted, spin, onLanded }: { children: ReactNode; l
       {box
         ? createPortal(
             <div
-              className="card-held-stage pointer-events-none fixed z-[70] flex items-center justify-center"
+              className={cn("card-held-stage pointer-events-none fixed flex items-center justify-center", behind ? "z-40" : "z-[70]")}
               style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
             >
               <div
@@ -3405,6 +3408,11 @@ function HeldCard({ children, lifted, spin, onLanded }: { children: ReactNode; l
               >
                 {children}
               </div>
+              {caption ? (
+                <div className={cn("card-held-caption", risen && "is-shown")}>
+                  {caption}
+                </div>
+              ) : null}
             </div>,
             document.body,
           )
