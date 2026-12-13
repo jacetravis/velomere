@@ -17,6 +17,7 @@ import { SourceProvenanceNote } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
 import { PhysicalCard, savedArtFrame } from "@/components/tarot-card";
 import { CardInspection, useCardInspection } from "@/components/card-inspection";
+import { laySpinForBack } from "@/lib/cards/inspection";
 import { StudyActivity } from "@/components/study-activity";
 import { deckHistoryKey } from "@/components/reading-table-settings";
 import { Button } from "@/components/ui/button";
@@ -426,6 +427,7 @@ export function ReadingTable() {
   const riseOnDraw = useRef(false);
   const returnTimer = useRef<number | null>(null);
   const returning = useRef(false);
+  const returnAt = useRef(0);
   const [meetWith, setMeetWith] = useState<{ number: number; name: string } | null>(null);
   const hand = useSyncExternalStore(subscribeHands, readingHand, () => "right" as const);
   const [shufflingTimes, setShufflingTimes] = useState(1);
@@ -1471,12 +1473,13 @@ export function ReadingTable() {
       return;
     }
     returning.current = true;
+    returnAt.current = performance.now();
     setLifted(false);
     returnTimer.current = window.setTimeout(() => {
       returnTimer.current = null;
       if (!returning.current) return;
       commitPutBack();
-    }, 900);
+    }, 1400);
   };
 
   const returnWaiting = () => {
@@ -2121,9 +2124,16 @@ export function ReadingTable() {
             {drawn ? (
               <HeldCard
                 lifted={lifted}
+                spin={inspection.spin}
                 onLanded={() => {
                   if (!returning.current) return;
-                  commitPutBack();
+                  if (performance.now() - returnAt.current < 680) return;
+                  if (returnTimer.current != null) window.clearTimeout(returnTimer.current);
+                  returnTimer.current = window.setTimeout(() => {
+                    returnTimer.current = null;
+                    if (!returning.current) return;
+                    commitPutBack();
+                  }, 240);
                 }}
               >
                   <DrawnFace
@@ -3315,11 +3325,12 @@ export function DeckStack({
   );
 }
 
-function HeldCard({ children, lifted, onLanded }: { children: ReactNode; lifted: boolean; onLanded?: () => void }) {
+function HeldCard({ children, lifted, spin, onLanded }: { children: ReactNode; lifted: boolean; spin: number; onLanded?: () => void }) {
   const anchor = useRef<HTMLDivElement>(null);
   const lift = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [seat, setSeat] = useState<{ x: number; y: number; scale: number; yaw: number; roll: number; heldY: number } | null>(null);
+  const [risen, setRisen] = useState(false);
   useLayoutEffect(() => {
     const node = anchor.current;
     if (!node) return;
@@ -3368,6 +3379,18 @@ function HeldCard({ children, lifted, onLanded }: { children: ReactNode; lifted:
     node.style.transform = previous;
     setSeat({ x, y, scale, yaw, roll, heldY: -0.63 * plain.height });
   }, [box, seat]);
+  useLayoutEffect(() => {
+    if (!lifted || !seat) {
+      setRisen(false);
+      return;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setRisen(true);
+      return;
+    }
+    const id = requestAnimationFrame(() => setRisen(true));
+    return () => cancelAnimationFrame(id);
+  }, [lifted, seat]);
   return (
     <>
       <div ref={anchor} className="pointer-events-none absolute inset-0" aria-hidden />
@@ -3379,7 +3402,7 @@ function HeldCard({ children, lifted, onLanded }: { children: ReactNode; lifted:
             >
               <div
                 ref={lift}
-                className={cn("card-held-lift", seat && "is-seated", lifted && seat && "is-up")}
+                className={cn("card-held-lift", seat && "is-seated", risen && "is-up")}
                 onTransitionEnd={(event) => {
                   if (event.propertyName !== "transform" || event.target !== event.currentTarget) return;
                   onLanded?.();
@@ -3391,6 +3414,7 @@ function HeldCard({ children, lifted, onLanded }: { children: ReactNode; lifted:
                   ["--seat-yaw" as string]: `${seat?.yaw ?? -7}deg`,
                   ["--seat-roll" as string]: `${seat?.roll ?? 7}deg`,
                   ["--held-y" as string]: `${seat?.heldY ?? 0}px`,
+                  ["--lay-spin" as string]: risen ? 0 : laySpinForBack(spin),
                 }}
               >
                 {children}

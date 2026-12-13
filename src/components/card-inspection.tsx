@@ -107,23 +107,25 @@ export function CardInspection({
       onPointerCancel={inspection.pointerUp}
     >
       <div aria-hidden className="card-hold-shadow" />
-      <div className="card-slab">
-        <div aria-hidden className="card-slab-core" />
-        <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2}px)` }}>
-          {children}
-          <div aria-hidden className="card-slab-dof">
-            {focusCopy(children)}
+      <div className="card-turn">
+        <div className="card-slab">
+          <div aria-hidden className="card-slab-core" />
+          <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2}px)` }}>
+            {children}
+            <div aria-hidden className="card-slab-dof">
+              {focusCopy(children)}
+            </div>
+            <div aria-hidden className="card-slab-light" />
           </div>
-          <div aria-hidden className="card-slab-light" />
-        </div>
-        <div className="card-slab-face card-slab-back" style={{ transform: `rotateY(180deg) translateZ(${DEPTH / 2}px)` }}>
-          {backSrc ? (
-            <img src={backSrc} alt="" draggable={false} className="h-full w-full object-cover" style={backStyle} />
-          ) : null}
-          {backSrc ? (
-            <img src={backSrc} alt="" draggable={false} aria-hidden className="card-slab-dof h-full w-full object-cover" style={backStyle} />
-          ) : null}
-          <div aria-hidden className="card-slab-light" />
+          <div className="card-slab-face card-slab-back" style={{ transform: `rotateY(180deg) translateZ(${DEPTH / 2}px)` }}>
+            {backSrc ? (
+              <img src={backSrc} alt="" draggable={false} className="h-full w-full object-cover" style={backStyle} />
+            ) : null}
+            {backSrc ? (
+              <img src={backSrc} alt="" draggable={false} aria-hidden className="card-slab-dof h-full w-full object-cover" style={backStyle} />
+            ) : null}
+            <div aria-hidden className="card-slab-light" />
+          </div>
         </div>
       </div>
     </div>

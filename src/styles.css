@@ -1378,6 +1378,12 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   initial-value: 0;
 }
 
+@property --lay-spin {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 .card-inspect {
   --hold-tilt: min(1, hypot(
     clamp(-1, calc(var(--hold-yaw) / 48), 1),
@@ -1436,11 +1442,27 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   position: relative;
   z-index: 1;
   transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
   will-change: transform;
   transform:
     translateZ(calc(var(--hold-tilt) * 12px))
     rotateX(calc(var(--hold-pitch) * 1deg))
     rotateY(calc((var(--hold-spin) + var(--hold-yaw)) * 1deg));
+}
+
+/* The draw and the return. A real half-turn, not a swap:
+   180 while the card is on the deck, 0 once it is in the hand.
+   The transition waits until the card is seated, so the first pose
+   does not spin in from the face. */
+.card-turn {
+  position: relative;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transform: rotateY(calc(var(--lay-spin, 0) * 1deg));
+}
+
+.card-held-lift.is-seated .card-turn {
+  transition: transform 840ms var(--ease-smooth-out);
 }
 
 .card-slab-core {
@@ -1564,7 +1586,9 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card-inspect {
+  .card-inspect,
+  .card-turn,
+  .card-held-lift.is-seated .card-turn {
     transition: none;
   }
 
@@ -1922,7 +1946,8 @@ html[data-theme="numen"] .marble-slab {
 }
 
 /* The drawn card leaves the top of the deck and rises toward the reader.
-   Focus on the table and deck racks over the same 840ms. */
+   It turns from the back onto its face on the way up, and back onto the
+   deck face down on the way home. Focus racks over the same 840ms. */
 .card-held-stage {
   perspective: 1200px;
   perspective-origin: 50% 50%;

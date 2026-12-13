@@ -38,6 +38,16 @@ export function nearerSide(yaw: number, pitch: number) {
   return { x: x || 0, y: y || 0 };
 }
 
+/** Extra yaw that lands a held card on its back, the short way around. */
+export function laySpinForBack(holdSpin: number): number {
+  if (!Number.isFinite(holdSpin)) return 180;
+  const norm = ((holdSpin % 360) + 360) % 360;
+  let delta = 180 - norm;
+  if (delta > 180) delta -= 360;
+  if (delta <= -180) delta += 360;
+  return delta;
+}
+
 /** The half-turn the card is resting on. Even is the face, odd is the deck back. */
 export function facingFromSpin(spin: number): InspectionFace {
   if (!Number.isFinite(spin)) return "front";
