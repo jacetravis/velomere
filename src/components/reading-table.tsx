@@ -1600,6 +1600,26 @@ export function ReadingTable() {
     });
     return () => cancelAnimationFrame(id);
   }, [drawn?.card.id, drawn?.pulledAt, spreadLaid]);
+  useEffect(() => {
+    if (!drawn || spreadLaid || panel !== null) return;
+    const html = document.documentElement;
+    const body = document.body;
+    const previous = { html: html.style.overflow, body: body.style.overflow };
+    const x = window.scrollX;
+    const y = window.scrollY;
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    const pin = () => {
+      if (window.scrollX !== x || window.scrollY !== y) window.scrollTo(x, y);
+    };
+    pin();
+    window.addEventListener("scroll", pin);
+    return () => {
+      window.removeEventListener("scroll", pin);
+      html.style.overflow = previous.html;
+      body.style.overflow = previous.body;
+    };
+  }, [drawn, spreadLaid, panel]);
   useEffect(() => () => {
     if (returnTimer.current != null) window.clearTimeout(returnTimer.current);
   }, []);
@@ -2135,7 +2155,7 @@ export function ReadingTable() {
                     {drawn.card.keywords ? <p className="mt-1 text-sm leading-snug">{drawn.card.keywords}</p> : null}
                     <button
                       type="button"
-                      className="mt-2 text-sm underline decoration-[#241c16]/35 underline-offset-4"
+                      className="mt-2 text-sm underline decoration-white/40 underline-offset-4"
                       onClick={() => {
                         setDescOpen(true);
                         setPanel("meaning");
@@ -3026,7 +3046,7 @@ function focusIsLost() {
 function handoffFocus(node: HTMLElement, pick: () => HTMLElement | null) {
   queueMicrotask(() => {
     if (node.isConnected || !focusIsLost()) return;
-    pick()?.focus();
+    pick()?.focus({ preventScroll: true });
   });
 }
 
@@ -3282,7 +3302,7 @@ export function DeckStack({
             if (!focused || !successor) return;
             requestAnimationFrame(() => {
               if (node.isConnected || !focusIsLost()) return;
-              successor()?.focus();
+              successor()?.focus({ preventScroll: true });
             });
           }}
           onPointerCancel={() => {
@@ -3300,7 +3320,7 @@ export function DeckStack({
             if (!focused || !successor) return;
             requestAnimationFrame(() => {
               if (node.isConnected || !focusIsLost()) return;
-              successor()?.focus();
+              successor()?.focus({ preventScroll: true });
             });
           }}
           onBlur={(event) => {
@@ -3453,7 +3473,7 @@ export function DrawnFace({
     if (!focused || !node) return;
     requestAnimationFrame(() => {
       if (node.isConnected || !focusIsLost()) return;
-      document.querySelector<HTMLElement>(".deck-side:not(:disabled)")?.focus();
+      document.querySelector<HTMLElement>(".deck-side:not(:disabled)")?.focus({ preventScroll: true });
     });
   };
   return (
