@@ -422,6 +422,10 @@ export function ReadingTable() {
     question: string;
     reading: Reading | null;
   } | null>(null);
+  const [lifted, setLifted] = useState(false);
+  const riseOnDraw = useRef(false);
+  const returnTimer = useRef<number | null>(null);
+  const returning = useRef(false);
   const [meetWith, setMeetWith] = useState<{ number: number; name: string } | null>(null);
   const hand = useSyncExternalStore(subscribeHands, readingHand, () => "right" as const);
   const [shufflingTimes, setShufflingTimes] = useState(1);
@@ -1415,6 +1419,7 @@ export function ReadingTable() {
     const asked = questionRef.current.trim();
     showPile();
     setZoomOpen(false);
+    riseOnDraw.current = true;
     setDrawn({
       card: real,
       orientation,
@@ -1434,21 +1439,44 @@ export function ReadingTable() {
     reveal(card);
   };
 
-  const putBack = () => {
+  const commitPutBack = () => {
+    returning.current = false;
+    if (returnTimer.current != null) {
+      window.clearTimeout(returnTimer.current);
+      returnTimer.current = null;
+    }
     if (physicalState()?.mode === "single") {
       try {
         applyPutBack();
         showPile();
       } catch (err) {
         notePhysical(err);
+        setLifted(true);
         return;
       }
     }
+    setLifted(false);
     setDrawn(null);
     setFlipped(false);
     setPanel(null);
     setZoomOpen(false);
     setPhase(orderRef.current.length ? "ready" : "still");
+  };
+
+  const putBack = () => {
+    if (returning.current) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || !lifted) {
+      commitPutBack();
+      return;
+    }
+    returning.current = true;
+    setLifted(false);
+    returnTimer.current = window.setTimeout(() => {
+      returnTimer.current = null;
+      if (!returning.current) return;
+      commitPutBack();
+    }, 900);
   };
 
   const returnWaiting = () => {
@@ -1550,6 +1578,28 @@ export function ReadingTable() {
   const spreadLive = displayed.session;
   const spreadSize = displayed.spread?.positions.length ?? 1;
   const spreadLaid = tableLaysReading(displayed);
+  useLayoutEffect(() => {
+    if (!drawn || spreadLaid) {
+      setLifted(false);
+      return;
+    }
+    if (returning.current) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!riseOnDraw.current || reduce) {
+      setLifted(true);
+      return;
+    }
+    setLifted(false);
+    const id = requestAnimationFrame(() => {
+      if (returning.current) return;
+      riseOnDraw.current = false;
+      setLifted(true);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [drawn?.card.id, drawn?.pulledAt, spreadLaid]);
+  useEffect(() => () => {
+    if (returnTimer.current != null) window.clearTimeout(returnTimer.current);
+  }, []);
   const [shareTable, setShareTable] = useState(false);
   useEffect(() => {
     const sync = () => setShareTable(readingContextEnabled(user?.id ?? null));
@@ -1890,11 +1940,10 @@ export function ReadingTable() {
             src={table.image || room.table}
             alt=""
             draggable={false}
-            className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
+            className="table-photo pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
             style={{
               transform: `translate(${table.x}%, ${table.y}%) rotate(${table.rotate}deg) scale(${table.scale / 100})`,
-              filter: `hue-rotate(${table.color}deg) saturate(${table.saturation}%) brightness(${table.luminous}%) contrast(${table.contrast}%) blur(${drawn && !spreadLaid ? "2.4px" : "0px"})`,
-              transition: "filter 520ms var(--ease-smooth-out)",
+              filter: `hue-rotate(${table.color}deg) saturate(${table.saturation}%) brightness(${table.luminous}%) contrast(${table.contrast}%) blur(${lifted && drawn && !spreadLaid ? "2.4px" : "0px"})`,
             }}
           />
           <div className="table-overhead pointer-events-none absolute inset-0 z-[1]" aria-hidden />
@@ -2054,6 +2103,7 @@ export function ReadingTable() {
               frame={frame}
               scale={deckScale}
               approach
+              soft={Boolean(drawn && lifted && !spreadLaid)}
               backSrc={backSrc}
               backStyle={backStyle}
               hand={hand}
@@ -2069,7 +2119,13 @@ export function ReadingTable() {
               departing={handoff}
             />
             {drawn ? (
-              <HeldCard>
+              <HeldCard
+                lifted={lifted}
+                onLanded={() => {
+                  if (!returning.current) return;
+                  commitPutBack();
+                }}
+              >
                   <DrawnFace
                     label="Return this card to the deck"
                     onReturn={putBack}
@@ -3041,6 +3097,7 @@ export function DeckStack({
   working = false,
   approach = false,
   departing = false,
+  soft = false,
 }: {
   phase: Phase;
   preview: number | null;
@@ -3070,6 +3127,7 @@ export function DeckStack({
   working?: boolean;
   approach?: boolean;
   departing?: boolean;
+  soft?: boolean;
 }) {
   const shuffling = phase === "shuffling";
   const cutting = phase === "cutting";
@@ -3105,7 +3163,7 @@ export function DeckStack({
     >
       <div className="deck-ground" style={{ aspectRatio: frame.aspect }} aria-hidden />
       <div
-        className={cn("deck-pile", drawn && "has-drawn", aiming && "is-aiming", approach && shuffling && "is-lifted", working && "is-working")}
+        className={cn("deck-pile", drawn && "has-drawn", soft && "is-soft", aiming && "is-aiming", approach && shuffling && "is-lifted", working && "is-working")}
         data-cut={beat ?? undefined}
         data-pace={motion ?? undefined}
         style={{ aspectRatio: frame.aspect } as CSSProperties}
@@ -3257,9 +3315,11 @@ export function DeckStack({
   );
 }
 
-function HeldCard({ children }: { children: ReactNode }) {
+function HeldCard({ children, lifted, onLanded }: { children: ReactNode; lifted: boolean; onLanded?: () => void }) {
   const anchor = useRef<HTMLDivElement>(null);
+  const lift = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [seat, setSeat] = useState<{ x: number; y: number; scale: number; yaw: number; roll: number; heldY: number } | null>(null);
   useLayoutEffect(() => {
     const node = anchor.current;
     if (!node) return;
@@ -3281,16 +3341,58 @@ function HeldCard({ children }: { children: ReactNode }) {
     place();
     return () => cancelAnimationFrame(frame);
   }, []);
+  useLayoutEffect(() => {
+    const node = lift.current;
+    if (!node || !box || seat) return;
+    const pile = document.querySelector<HTMLElement>(".marble-slab .deck-pile");
+    const previous = node.style.transform;
+    node.style.transform = "none";
+    const plain = node.getBoundingClientRect();
+    if (plain.width < 2 || plain.height < 2) {
+      node.style.transform = previous;
+      return;
+    }
+    const leftHand = pile?.closest("[data-hand]")?.getAttribute("data-hand") === "left";
+    const yaw = leftHand ? 7 : -7;
+    const roll = leftHand ? -7 : 7;
+    const deck = pile?.getBoundingClientRect();
+    const targetX = deck ? deck.left + deck.width / 2 : plain.left + plain.width / 2;
+    const targetY = deck ? deck.top + deck.height / 2 : plain.top + plain.height / 2;
+    const scale = pile && pile.offsetWidth > 0 ? (pile.offsetWidth * 0.84) / plain.width : 0.84;
+    let x = targetX - (plain.left + plain.width / 2);
+    let y = targetY - (plain.top + plain.height / 2);
+    node.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale}) rotateX(12deg) rotateY(${yaw}deg) rotateZ(${roll}deg)`;
+    const posed = node.getBoundingClientRect();
+    x += targetX - (posed.left + posed.width / 2);
+    y += targetY - (posed.top + posed.height / 2);
+    node.style.transform = previous;
+    setSeat({ x, y, scale, yaw, roll, heldY: -0.63 * plain.height });
+  }, [box, seat]);
   return (
     <>
       <div ref={anchor} className="pointer-events-none absolute inset-0" aria-hidden />
       {box
         ? createPortal(
             <div
-              className="pointer-events-none fixed z-[70] flex items-center justify-center"
+              className="card-held-stage pointer-events-none fixed z-[70] flex items-center justify-center"
               style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
             >
-              <div className="pointer-events-auto card-held-lift">
+              <div
+                ref={lift}
+                className={cn("card-held-lift", seat && "is-seated", lifted && seat && "is-up")}
+                onTransitionEnd={(event) => {
+                  if (event.propertyName !== "transform" || event.target !== event.currentTarget) return;
+                  onLanded?.();
+                }}
+                style={{
+                  ["--seat-x" as string]: `${seat?.x ?? 0}px`,
+                  ["--seat-y" as string]: `${seat?.y ?? 0}px`,
+                  ["--seat-scale" as string]: String(seat?.scale ?? 0.84),
+                  ["--seat-yaw" as string]: `${seat?.yaw ?? -7}deg`,
+                  ["--seat-roll" as string]: `${seat?.roll ?? 7}deg`,
+                  ["--held-y" as string]: `${seat?.heldY ?? 0}px`,
+                }}
+              >
                 {children}
               </div>
             </div>,
