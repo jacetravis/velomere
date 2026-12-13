@@ -4,6 +4,7 @@ import test from "node:test";
 import sharp from "sharp";
 import { collectionCoversCard, collectionFromJson, emptyCollection, evidenceForCard, formatCollection, mergeCollection, mergeEvidence } from "./collection.ts";
 import { prepareAnalysisImages } from "./raster.ts";
+import { parseStudyJson, studyAnswerKind } from "./retrieval.ts";
 import { providerStop } from "./provider-stop.ts";
 import { RESEARCH_PROMPT, VISION_PROMPT } from "./prompts.ts";
 import { cleanStudyRecord, completedCardIds, completionHolds, mergeStudyRecords, reconcileStudyRecord, recoverableDraft } from "./provenance.ts";
@@ -166,6 +167,12 @@ test("provider exhaustion pauses the study and does not request a fallback", () 
   const pause = run.indexOf("if (answer.stopped)");
   assert.ok(pause >= 0);
   assert.ok(run.indexOf("allowed = false", pause) < run.indexOf("provider-stopped", pause));
+  assert.equal(studyAnswerKind({ stopped: true, provider: "none", parsed: false }), "pause");
+  assert.equal(studyAnswerKind({ stopped: false, provider: "none", parsed: false }), "failed");
+  assert.equal(studyAnswerKind({ stopped: false, provider: "xai-responses", parsed: false }), "failed");
+  assert.equal(parseStudyJson("not json").parsed, false);
+  assert.equal(parseStudyJson('{"candidates":[]}').parsed, true);
+  assert.equal(studyAnswerKind({ stopped: false, provider: "xai-responses", parsed: true }), "ready");
 });
 
 test("collection research keeps a full deck of sources and a card sees only its own", () => {

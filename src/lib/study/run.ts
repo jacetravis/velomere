@@ -24,6 +24,7 @@ type Analyze = {
   simulated: false;
   deckNote: string;
   stopped: boolean;
+  failed?: boolean;
 };
 
 export async function runStudy(options: {
@@ -36,6 +37,7 @@ export async function runStudy(options: {
   current: (id: string) => Card | null;
   apply: (scope: Scope, expected: Card, next: Card, changes: Outcome["changes"]) => boolean;
   completed?: ReadonlySet<string>;
+  useReferences?: boolean;
   onProgress: (progress: StudyProgress) => void;
   onOutcome: (outcome: Outcome, sources: Evidence[]) => void;
 }) {
@@ -73,6 +75,7 @@ export async function runStudy(options: {
           mode: options.mode,
           expectedAccount: options.expectedAccount,
           artworkKey: card.artworkKey,
+          useReferences: options.useReferences === true,
         },
       }) as Analyze;
       if (answer.limitation) limitation = answer.limitation;
@@ -81,6 +84,7 @@ export async function runStudy(options: {
         allowed = false;
         throw new Error("provider-stopped");
       }
+      if (answer.failed) throw new Error("analysis-failed");
       sourcesByCard.set(card.id, answer.sources ?? []);
       report("Preparing notes");
       return { raw: answer.raw, sources: answer.sources ?? [] };

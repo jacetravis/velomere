@@ -12,7 +12,8 @@ import { RESEARCH_PROMPT, VISION_PROMPT } from "./prompts.ts";
 import { providerStop, providerStopMessage } from "./provider-stop.ts";
 import { cleanStudyRecord, mergeStudyRecords, reconcileStudyRecord, type StoredRecord } from "./provenance.ts";
 import { prepareAnalysisImages } from "./raster.ts";
-import { parseStudyJson, collectRetrievalSources, responseText } from "./retrieval.ts";
+import { parseStudyJson, collectRetrievalSources, responseText, studyAnswerKind } from "./retrieval.ts";
+import { loadReferenceText } from "@/lib/reference/server";
 import { matchingNotes, readStudyNote } from "./sidecar.ts";
 import { FIELDS, validateResult, type Evidence, type Field } from "./study-core.ts";
 
@@ -79,6 +80,7 @@ type StudyAnswer = {
   simulated: false;
   deckNote: string;
   stopped: boolean;
+  failed?: boolean;
 };
 
 function plainCandidates(value: unknown): StudyCandidate[] {
@@ -296,6 +298,7 @@ export const studyCard = createServerFn({ method: "POST" })
       expectedAccount?: unknown;
       artworkKey?: unknown;
       deckNote?: unknown;
+      useReferences?: unknown;
     };
     const mode = modeOf(raw.mode);
     if (mode === "declined") throw new Error("That study choice is not available.");
@@ -306,6 +309,7 @@ export const studyCard = createServerFn({ method: "POST" })
       mode,
       expectedAccount: typeof raw.expectedAccount === "string" ? raw.expectedAccount : "",
       artworkKey: String(raw.artworkKey ?? "").slice(0, 80),
+      useReferences: raw.useReferences === true,
     };
   })
   .handler(async ({ data, context }) => {
@@ -317,6 +321,7 @@ export const studyCard = createServerFn({ method: "POST" })
       simulated: false as const,
       deckNote: "",
       stopped,
+      failed: false,
     });
     try {
       if (data.expectedAccount && data.expectedAccount !== context.userId) return quiet("This study is no longer allowed.", true);
@@ -360,6 +365,7 @@ export const studyCard = createServerFn({ method: "POST" })
       const covered = researching && collectionCoversCard(savedContext, { artworkKey, name: card.name });
       const { chargeGuestAiUse } = await import("@/lib/auth/guest-quota.server");
       await chargeGuestAiUse(context.userId, context.email);
+      const supplied = data.useReferences ? await loadReferenceText(context.userId, data.deckId) : "";
       const known = [
         `Deck name: ${clip(deck.name, 80)}`,
         `Name: ${clip(card.name, 120)}`,
@@ -371,11 +377,26 @@ export const studyCard = createServerFn({ method: "POST" })
         raster.images.length > 1 ? "A second picture is a closer crop of the top of the same card so printed text is easier to read. It is not a different card." : "",
         researching ? `Collection research already retrieved:\n${formatCollection(savedContext, { artworkKey, name: card.name })}` : "",
         covered ? "This card is already covered by that research. Do not search the web." : "",
+        supplied,
       ].filter(Boolean).join("\n");
       const prompt = `${researching ? RESEARCH_PROMPT : VISION_PROMPT}\n\n${known}`;
       const answer = await askProvider(apiKey, context.userId, data.mode, raster.images, prompt, researching && !covered);
-      if (providerStop(answer.status)) return quiet(answer.limitation, true, artworkKey);
+      if (studyAnswerKind({ stopped: Boolean(providerStop(answer.status)), provider: answer.provider, parsed: true }) === "pause") {
+        return quiet(answer.limitation, true, artworkKey);
+      }
       const parsed = parseStudyJson(answer.text);
+      if (studyAnswerKind({ stopped: false, provider: answer.provider, parsed: parsed.parsed }) === "failed") {
+        return {
+          raw: emptyAnswer(String(data.cardId), artworkKey),
+          sources: [] as Evidence[],
+          limitation: answer.limitation ?? "The picture could not be studied. Nothing was invented in its place.",
+          provider: answer.provider,
+          simulated: false as const,
+          deckNote: "",
+          stopped: false,
+          failed: true,
+        };
+      }
       const face = studyCardFromRecord({
         id: data.cardId,
         name: card.name,
@@ -404,7 +425,16 @@ export const studyCard = createServerFn({ method: "POST" })
         }));
         sources = verified.sources;
       } catch {
-        candidates = [];
+        return {
+          raw: emptyAnswer(String(data.cardId), artworkKey),
+          sources: [] as Evidence[],
+          limitation: "That result did not match this card. Nothing was kept.",
+          provider: answer.provider,
+          simulated: false as const,
+          deckNote: "",
+          stopped: false,
+          failed: true,
+        };
       }
       if (researching && answer.provider !== "none") {
         const names = [
@@ -423,6 +453,7 @@ export const studyCard = createServerFn({ method: "POST" })
         simulated: false as const,
         deckNote: "",
         stopped: false,
+        failed: false,
       };
     } catch (error) {
       console.error("[study]", safeFailure(error));

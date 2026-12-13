@@ -83,18 +83,29 @@ export function responseText(body: unknown): string {
   return parts.join("\n");
 }
 
-export function parseStudyJson(text: string): { candidates: unknown[]; deckNote: string; collection: unknown } {
+export function parseStudyJson(text: string): { candidates: unknown[]; deckNote: string; collection: unknown; parsed: boolean } {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return { candidates: [], deckNote: "", collection: null };
+  if (start < 0 || end <= start) return { candidates: [], deckNote: "", collection: null, parsed: false };
   try {
     const parsed = JSON.parse(text.slice(start, end + 1)) as { candidates?: unknown; deckNote?: unknown; collection?: unknown };
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { candidates: [], deckNote: "", collection: null, parsed: false };
+    }
     return {
       candidates: Array.isArray(parsed.candidates) ? parsed.candidates.slice(0, 30) : [],
       deckNote: typeof parsed.deckNote === "string" ? parsed.deckNote.replace(/\s+/g, " ").trim().slice(0, 240) : "",
       collection: parsed.collection && typeof parsed.collection === "object" ? parsed.collection : null,
+      parsed: true,
     };
   } catch {
-    return { candidates: [], deckNote: "", collection: null };
+    return { candidates: [], deckNote: "", collection: null, parsed: false };
   }
+}
+
+/** A hard stop pauses the job. A transport or unreadable answer is a retryable failure, not an empty identification. */
+export function studyAnswerKind(input: { stopped: boolean; provider: string; parsed: boolean }): "pause" | "failed" | "ready" {
+  if (input.stopped) return "pause";
+  if (input.provider === "none" || !input.parsed) return "failed";
+  return "ready";
 }

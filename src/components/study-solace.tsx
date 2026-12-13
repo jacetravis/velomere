@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { notifyStudyReady } from "@/components/study-activity";
 import {
   Dialog,
   DialogContent,
@@ -16,6 +17,7 @@ import { isGuestEmail } from "@/lib/auth/guest";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { studyCardFromRecord, templatePlaceholderFields, type StudySourceCard } from "@/lib/study/adapt";
 import { runStudy, studySummary, type StudyMode, type StudyProgress } from "@/lib/study/run";
+import { nextActiveMs } from "@/lib/study/activity";
 import { beginStudy, loadStudy, markStudy, saveCardStudy } from "@/lib/study/server";
 import { cleanStudyRecord, completedCardIds, recordFromStudy, recoverableDraft, type Checkpoint } from "@/lib/study/provenance";
 import { applyUnfinished, missingFields, undoChanges, type Card as StudyCard, type Change, type Evidence, type Field } from "@/lib/study/study-core";
@@ -40,6 +42,26 @@ function checkpointFor(status: string): Checkpoint | null {
   if (status === "unresolved") return "unresolved";
   if (status === "failed") return "failed";
   return null;
+}
+
+function activitySummary(progress: {
+  examined: number;
+  total: number;
+  filled: number;
+  unresolved: number;
+  failed: number;
+  provider?: string;
+}, activeMs: number) {
+  return JSON.stringify({
+    examined: progress.examined,
+    total: progress.total,
+    filled: progress.filled,
+    unresolved: progress.unresolved,
+    failed: progress.failed,
+    activeMs,
+    provider: progress.provider ?? "none",
+    simulated: false,
+  }).slice(0, 4000);
 }
 
 function rememberStudy(
@@ -141,6 +163,7 @@ export function StudyDeckControl({
   const [mode, setMode] = useState<StudyMode>("vision");
   const [selected, setSelected] = useState<string[]>([]);
   const [propose, setPropose] = useState(false);
+  const [useReferences, setUseReferences] = useState(false);
   const [progress, setProgress] = useState<StudyProgress | null>(null);
   const [line, setLine] = useState("");
   const [review, setReview] = useState<{ cardId: string; changes: Change[] }[]>([]);
@@ -158,6 +181,10 @@ export function StudyDeckControl({
   const notesRef = useRef<{ cardId: number; record: string }[]>([]);
   const savesRef = useRef<Promise<void>>(Promise.resolve());
   const saveFailedRef = useRef(false);
+  const referencesRef = useRef(false);
+  const activeClock = useRef<number | null>(null);
+  const activityWrite = useRef(0);
+  referencesRef.current = useReferences;
   const noteMessage = "A study note could not be saved. That card can be studied again.";
 
   const faces = () => cardsRef.current.filter((card) => card.id > 0 && card.id !== editingRef.current);
@@ -299,6 +326,8 @@ export function StudyDeckControl({
     setReview([]);
     appliedRef.current = [];
     setLine("");
+    activeClock.current = Date.now();
+    activityWrite.current = 0;
     const controller = new AbortController();
     abortRef.current = controller;
     let jobId = existingJob ?? "";
@@ -310,7 +339,14 @@ export function StudyDeckControl({
         jobId = begun.jobId;
       }
       jobRef.current = { jobId, mode: nextMode };
-      await markStudy({ data: { deckId, jobId, status: "running", summary: "{}" } });
+      await markStudy({
+        data: {
+          deckId,
+          jobId,
+          status: "running",
+          summary: activitySummary({ examined: 0, total: targets.length, filled: 0, unresolved: 0, failed: 0 }, 0),
+        },
+      });
       const proposals: { cardId: string; changes: Change[] }[] = [];
       const result = await runStudy({
         cards: targets,
@@ -320,6 +356,7 @@ export function StudyDeckControl({
         deckId,
         expectedAccount: user?.id ?? "",
         completed,
+        useReferences: referencesRef.current,
         current: (id) => {
           const card = faces().find((item) => String(item.id) === id);
           return card ? asStudy(card, placeholders.current.get(id), deckId) : null;
@@ -337,7 +374,16 @@ export function StudyDeckControl({
           appliedRef.current = [...appliedRef.current, { cardId: expected.id, changes }];
           return true;
         },
-        onProgress: setProgress,
+        onProgress: (progress) => {
+          setProgress(progress);
+          const now = Date.now();
+          if (now - activityWrite.current < 3000) return;
+          activityWrite.current = now;
+          const activeMs = nextActiveMs(0, true, activeClock.current, now);
+          void markStudy({
+            data: { deckId, jobId, status: "running", summary: activitySummary(progress, activeMs) },
+          }).catch(() => undefined);
+        },
         onOutcome: (outcome, sources) => {
           const live = faces().find((item) => String(item.id) === outcome.cardId);
           const checkpoint = checkpointFor(outcome.status);
@@ -373,20 +419,33 @@ export function StudyDeckControl({
       const saved = saveFailedRef.current ? ` ${noteMessage}` : "";
       setLine(`${summary}${saved}`);
       setPaused(result.interrupted ? nextMode : null);
+      const activeMs = nextActiveMs(0, true, activeClock.current, Date.now());
+      activeClock.current = null;
+      const status = result.interrupted ? "interrupted" : "done";
       await markStudy({
         data: {
           deckId,
           jobId,
-          status: result.interrupted ? "interrupted" : "done",
-          summary: JSON.stringify({ filled: result.tally.filled, failed: result.tally.failed, provider: result.provider, simulated: false }).slice(0, 4000),
+          status,
+          summary: activitySummary({
+            examined: result.tally.examined,
+            total: targets.length,
+            filled: result.tally.filled,
+            unresolved: result.tally.unresolved,
+            failed: result.tally.failed,
+            provider: result.provider,
+          }, activeMs),
         },
       }).catch(() => undefined);
+      const quiet = !result.interrupted && result.tally.failed === 0 && result.tally.unresolved === 0;
+      notifyStudyReady(jobId, quiet ? "done" : status === "done" ? "review" : status);
       if (!result.interrupted && !propose) toast(`${summary}${saved}`);
     } catch {
       await savesRef.current;
       const saved = saveFailedRef.current ? ` ${noteMessage}` : "";
       setLine(`Study stopped. The deck is still here.${saved}`);
       toast(`Study stopped. The deck is still here.${saved}`);
+      if (jobRef.current?.jobId) notifyStudyReady(jobRef.current.jobId, "interrupted");
     } finally {
       setRunning(false);
       abortRef.current = null;
@@ -534,6 +593,13 @@ export function StudyDeckControl({
                 <input type="checkbox" checked={propose} onChange={(event) => setPropose(event.target.checked)} />
                 Suggest replacements for text I already wrote
               </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={useReferences} onChange={(event) => setUseReferences(event.target.checked)} />
+                Use my references
+              </label>
+              <p className="text-xs text-subtle">
+                References are excerpts you added for this collection. Checking this does not search the web. Artwork only stays artwork only unless you also choose online research.
+              </p>
               <p className="text-xs text-subtle">
                 Pictures and card text go to the configured AI provider. Research may search using the deck and card titles. {guest ? "Guest study is limited to 40 looks a day." : "Each card is one request. You can cancel."}
               </p>
@@ -563,6 +629,7 @@ export function StudyCardButton({
   const aiOn = useAiEnabled();
   const { user } = useCurrentUserState();
   const [busy, setBusy] = useState(false);
+  const [useReferences, setUseReferences] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const appliedRef = useRef<Change[]>([]);
   const live = useRef(card);
@@ -578,6 +645,7 @@ export function StudyCardButton({
     setBusy(true);
     setCanUndo(false);
     appliedRef.current = [];
+    const startedAt = Date.now();
     const controller = new AbortController();
     let noteSaved = Promise.resolve(true);
     try {
@@ -590,6 +658,7 @@ export function StudyCardButton({
         signal: controller.signal,
         deckId,
         expectedAccount: user?.id ?? "",
+        useReferences,
         current: () => {
           const latest = live.current;
           return latest && latest.id > 0 ? asStudy(latest, undefined, deckId) : null;
@@ -625,6 +694,24 @@ export function StudyCardButton({
       });
       const ok = await noteSaved;
       const summary = studySummary({ interrupted: result.interrupted, tally: result.tally, limitation: result.limitation });
+      const activeMs = nextActiveMs(0, true, startedAt, Date.now());
+      const status = result.interrupted ? "interrupted" : "done";
+      await markStudy({
+        data: {
+          deckId,
+          jobId: begun.jobId,
+          status,
+          summary: activitySummary({
+            examined: result.tally.examined,
+            total: 1,
+            filled: result.tally.filled,
+            unresolved: result.tally.unresolved,
+            failed: result.tally.failed,
+            provider: result.provider,
+          }, activeMs),
+        },
+      }).catch(() => undefined);
+      notifyStudyReady(begun.jobId, !result.interrupted && result.tally.failed === 0 ? "done" : "review");
       toast(ok ? summary : `${summary} A study note could not be saved. That card can be studied again.`);
     } catch {
       toast("Study stopped. This card was not lost.");
@@ -671,6 +758,10 @@ export function StudyCardButton({
       <Button type="button" variant="secondary" disabled={busy} aria-label="Study with Solace" onClick={() => void study(false)}>
         {busy ? "Studying…" : "Study with Solace"}
       </Button>
+      <label className="flex items-center gap-2 text-xs text-subtle">
+        <input type="checkbox" checked={useReferences} disabled={busy} onChange={(event) => setUseReferences(event.target.checked)} />
+        Use my references. This does not search the web.
+      </label>
       <button type="button" className="text-left text-xs text-subtle underline" disabled={busy} onClick={() => void study(true)}>
         Study artwork and look online
       </button>

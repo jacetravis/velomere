@@ -35,6 +35,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { requestUploadConsent } from "@/components/upload-consent";
 import { StudyCardButton, StudyDeckControl } from "@/components/study-solace";
+import { ReferenceLibrary } from "@/components/reference-library";
+import { ScriptoriumEntry } from "@/components/scriptorium-entry";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { colorName, colorTrack, edgeLook, edgeTrack } from "@/lib/cards/edge";
 import { artMargins, cropPlace, paddedAspect } from "@/lib/cards/fit";
@@ -1312,6 +1314,8 @@ export function DeckPage({ deckId, focusCardId }: any) {
           )}
         </>
       )}
+      <ReferenceLibrary deckId={deckId} locked={Boolean(locked)} />
+      <ScriptoriumEntry />
       {deckConsent ? (
         <div className="mt-8">
           <ConsentLine consent={deckConsent} />
