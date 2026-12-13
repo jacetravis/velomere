@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { facingFromSpin, flickIntent, otherFace, tiltFromDrag } from "./inspection.ts";
+import { facingFromSpin, flickIntent, nearerSide, otherFace, tiltFromDrag } from "./inspection.ts";
 
 test("a slow drag stays bounded and does not flip", () => {
   const tilt = tiltFromDrag(800, 40, 200);
@@ -14,6 +14,18 @@ test("a slow drag stays bounded and does not flip", () => {
   assert.equal(flickIntent(slow, 400), null);
 });
 
+test("dragging lifts the near edge toward the holder", () => {
+  const right = nearerSide(48, 0);
+  assert.ok(right.x < 0);
+  const left = nearerSide(-48, 0);
+  assert.ok(left.x > 0);
+  const down = nearerSide(0, 34);
+  assert.ok(down.y > 0);
+  const up = nearerSide(0, -34);
+  assert.ok(up.y < 0);
+  assert.equal(nearerSide(0, 0).x, 0);
+  assert.equal(nearerSide(0, 0).y, 0);
+});
 test("a quick horizontal flick flips, and a diagonal scroll does not", () => {
   const flick = [
     { t: 0, x: 0, y: 0 },

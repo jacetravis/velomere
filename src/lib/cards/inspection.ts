@@ -31,6 +31,13 @@ export function otherFace(face: InspectionFace): InspectionFace {
   return face === "front" ? "back" : "front";
 }
 
+/** Which edge is nearer the person holding the card. +x is the right edge, +y is the bottom. */
+export function nearerSide(yaw: number, pitch: number) {
+  const x = Number.isFinite(yaw) ? Math.max(-1, Math.min(1, -yaw / 48)) : 0;
+  const y = Number.isFinite(pitch) ? Math.max(-1, Math.min(1, pitch / 34)) : 0;
+  return { x: x || 0, y: y || 0 };
+}
+
 /** The half-turn the card is resting on. Even is the face, odd is the deck back. */
 export function facingFromSpin(spin: number): InspectionFace {
   if (!Number.isFinite(spin)) return "front";
