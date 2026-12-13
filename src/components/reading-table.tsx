@@ -2075,11 +2075,17 @@ export function ReadingTable() {
                     onReturn={putBack}
                     onHold={() => setZoomOpen(true)}
                   >
-                    <CardInspection enabled={flipped} inspection={inspection}>
+                    <CardInspection
+                      enabled={flipped}
+                      inspection={inspection}
+                      backSrc={backSrc}
+                      backStyle={backStyle}
+                      radius={cardRadius ?? 7}
+                    >
                       <PhysicalCard
                         art
                         className="table-lit"
-                        flipped={flipped && inspection.face === "front"}
+                        flipped={flipped}
                         card={drawn.card}
                         orientation={drawn.orientation}
                         style={drawnStyle}

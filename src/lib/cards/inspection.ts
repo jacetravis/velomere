@@ -1,14 +1,14 @@
 export type InspectionFace = "front" | "back";
 export type Sample = { t: number; x: number; y: number };
 
-const YAW_LIMIT = 28;
-const PITCH_LIMIT = 16;
+const YAW_LIMIT = 48;
+const PITCH_LIMIT = 34;
 
-/** Distance tilts. It never chooses a side. */
+/** Distance tilts the card in the hand. It never chooses a side. */
 export function tiltFromDrag(dx: number, dy: number, width: number) {
   const span = Math.max(width, 1);
-  const yaw = Math.max(-YAW_LIMIT, Math.min(YAW_LIMIT, (dx / span) * 64));
-  const pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, (-dy / span) * 48));
+  const yaw = Math.max(-YAW_LIMIT, Math.min(YAW_LIMIT, (dx / span) * 78));
+  const pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, (-dy / span) * 56));
   return { yaw, pitch };
 }
 
@@ -29,4 +29,11 @@ export function flickIntent(samples: readonly Sample[], now: number): "left" | "
 
 export function otherFace(face: InspectionFace): InspectionFace {
   return face === "front" ? "back" : "front";
+}
+
+/** The half-turn the card is resting on. Even is the face, odd is the deck back. */
+export function facingFromSpin(spin: number): InspectionFace {
+  if (!Number.isFinite(spin)) return "front";
+  const half = Math.round(spin / 180);
+  return ((half % 2) + 2) % 2 === 0 ? "front" : "back";
 }
