@@ -653,8 +653,7 @@ export function ReadingTable() {
           reading,
         });
         setPhase("drawn");
-        setFlipped(false);
-        window.setTimeout(() => setFlipped(true), 80);
+        setFlipped(true);
       }
     }
     if (bootKey.current === identity) return;
@@ -1424,7 +1423,7 @@ export function ReadingTable() {
       reading: null,
     });
     setPhase("drawn");
-    setFlipped(false);
+    setFlipped(true);
     return true;
   };
 
@@ -2036,41 +2035,6 @@ export function ReadingTable() {
                 </Button>
               ) : null}
             </div>
-          ) : drawn ? (
-            <>
-            <DrawnFace
-              label={flipped ? "Open this card" : "Reveal this card"}
-              onOpen={() => {
-                if (!flipped) {
-                  setFlipped(true);
-                  return;
-                }
-                setPanel("meaning");
-              }}
-              onReturn={putBack}
-              onHold={() => {
-                if (flipped) setZoomOpen(true);
-              }}
-            >
-              <CardInspection enabled={flipped} inspection={inspection}>
-              <PhysicalCard
-                art
-                className="table-lit"
-                flipped={flipped}
-                card={drawn.card}
-                orientation={drawn.orientation}
-                style={drawnStyle}
-                frame={{
-                  ...savedArtFrame(drawn.card),
-                  radius: cardRadius ?? 7,
-                }}
-                fitAspect={frame.aspect}
-                backSrc={backSrc}
-                backStyle={backStyle}
-              />
-              </CardInspection>
-            </DrawnFace>
-            </>
           ) : (
             <>
             <DeckStack
@@ -2103,6 +2067,35 @@ export function ReadingTable() {
                 ?? document.querySelector<HTMLElement>('[data-spread-order="1"]')}
               departing={handoff}
             />
+            {drawn ? (
+              <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+                <div className="pointer-events-auto" style={{ transform: "translateY(-58%)" }}>
+                  <DrawnFace
+                    label="Return this card to the deck"
+                    onReturn={putBack}
+                    onHold={() => setZoomOpen(true)}
+                  >
+                    <CardInspection enabled={flipped} inspection={inspection}>
+                      <PhysicalCard
+                        art
+                        className="table-lit"
+                        flipped={flipped}
+                        card={drawn.card}
+                        orientation={drawn.orientation}
+                        style={drawnStyle}
+                        frame={{
+                          ...savedArtFrame(drawn.card),
+                          radius: cardRadius ?? 7,
+                        }}
+                        fitAspect={frame.aspect}
+                        backSrc={backSrc}
+                        backStyle={backStyle}
+                      />
+                    </CardInspection>
+                  </DrawnFace>
+                </div>
+              </div>
+            ) : null}
             {slip && typeof document !== "undefined"
               ? createPortal(
                   <button
@@ -2455,6 +2448,23 @@ export function ReadingTable() {
             Save
           </Button>
         </div>
+
+        {drawn && !(spreadLaid && spreadLive) ? (
+          <div className="mt-4 w-full text-center">
+            <p className="text-xs tracking-[0.18em] text-muted uppercase">
+              {drawn.orientation === "reversed" ? "Reversed" : "Upright"} · {suitLabel(drawn.card.suit)}
+            </p>
+            <p className="mt-1 font-display text-2xl break-words text-fg">{drawn.card.name}</p>
+            {drawn.card.keywords ? <p className="mt-2 text-sm text-muted">{drawn.card.keywords}</p> : null}
+            <button
+              type="button"
+              className="mt-3 text-sm text-subtle underline decoration-border underline-offset-4"
+              onClick={() => setPanel("meaning")}
+            >
+              View current description
+            </button>
+          </div>
+        ) : null}
 
         <StudyActivity deckId={(active?.id ?? activeDeckId) ?? null} />
       </div>

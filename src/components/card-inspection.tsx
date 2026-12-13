@@ -39,8 +39,7 @@ export function useCardInspection(enabled: boolean) {
     const dx = event.clientX - origin.current.x;
     const dy = event.clientY - origin.current.y;
     if (!owned) {
-      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return;
-      if (Math.abs(dx) < 8) return;
+      if (Math.hypot(dx, dy) < 8) return;
       setOwned(true);
       try {
         event.currentTarget.setPointerCapture(event.pointerId);

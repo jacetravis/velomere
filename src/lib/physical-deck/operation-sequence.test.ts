@@ -18,8 +18,11 @@ test("one card explains draw-pile order without a waiting stack or a card name",
   assert.match(text, /Shuffle and cut change only the order of the draw pile/);
   assert.match(text, /does not change that order/);
   assert.match(text, /keeps the new order, and then the picture plays/);
-  assert.match(text, /places it face down on the table/);
-  assert.match(text, /tap turns that card face up/);
+  assert.match(text, /shows it face up/);
+  assert.match(text, /The deck stays/);
+  assert.match(text, /puts that card back/);
+  assert.equal(/places it face down on the table/.test(text), false);
+  assert.equal(/tap turns that card face up/.test(text), false);
   assert.match(text, /Gathering returns it/);
   assert.match(text, /stays face down/);
   assert.match(text, /does not name them/);

@@ -86,7 +86,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         title: "Draw",
         demo: "draw",
-        body: "A draw places the next card face down. Tap it to turn it over. Tap the face-up card to open it. Gathering sends cards back to the deck. Turning a card does not decide an outcome.",
+        body: "A draw shows the next card face up, and the deck stays. Tap the card to put it back. A still press opens the full card. Moving a finger turns it in your hand. Gathering sends cards back to the deck. Turning a card does not decide an outcome.",
       },
       {
         title: "Preferences",
