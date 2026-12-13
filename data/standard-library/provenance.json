@@ -1,11 +1,27 @@
 {
-  "identifier": "threshold-standard-library-v3-951",
-  "version": "threshold-standard-library-v3-951-0aa91b8eb89c",
-  "decks": 12,
-  "cards": 951,
-  "learningUrls": 951,
+  "identifier": "threshold-standard-library-v3-1029",
+  "version": "threshold-standard-library-v3-1029-d09701f6811f",
+  "decks": 13,
+  "cards": 1029,
+  "learningUrls": 1029,
   "redistribution": "Private testing only. Redistribution of individual artworks is unresolved.",
   "entries": [
+    {
+      "slug": "this-might-hurt",
+      "name": "This Might Hurt Tarot",
+      "archive": "This_Might_Hurt_Tarot_78.zip",
+      "cards": 78,
+      "edition": null,
+      "imageSource": null,
+      "back": "supplied-unverified",
+      "backNote": "No sources.json was supplied with this archive.",
+      "notes": null,
+      "licensing": "Unresolved. A historical date or a source URL is not proof that this scan may be redistributed.",
+      "redistribution": "review-required",
+      "imageFormats": [
+        "jpeg"
+      ]
+    },
     {
       "slug": "rider-waite-smith",
       "name": "Rider–Waite–Smith",

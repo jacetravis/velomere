@@ -8,6 +8,7 @@ import { SEED_CARDS } from "./seed";
 import { publicGenerateError, velomereScriptPath } from "./script-path.mjs";
 import libraryPacks from "./library-cards.json";
 import { CATALOG_VERSION } from "./catalog-version";
+import { DEFAULT_LIBRARY_SLUG, REPLACED_DEFAULT_SLUG } from "./library";
 import { upgradeStandardDeck } from "./provision";
 import type { CatalogDeck } from "./library-plan";
 import { normalizeSuit, defaultSort, type Card, type CardInput } from "./types";
@@ -251,6 +252,18 @@ async function ensureUserDecks(userId: string): Promise<void> {
   return run;
 }
 
+async function activateLibraryDeck(sql: Awaited<ReturnType<typeof getSql>>, userId: string, slug: string) {
+  await sql.query(`update decks set active = false where user_id = $1`, [userId]);
+  await sql.query(
+    `update decks set active = true where user_id = $1 and id = (
+       select id from decks
+        where user_id = $1 and locked is true and catalog_slug = $2
+        order by id asc limit 1
+     )`,
+    [userId, slug],
+  );
+}
+
 async function ensureUserDecksNow(userId: string): Promise<void> {
   const sql = await getSql();
   const mine = await sql.query<{ id: number }>(
@@ -275,6 +288,15 @@ async function ensureUserDecksNow(userId: string): Promise<void> {
     `delete from decks where user_id = $1 and locked is true and lower(name) = 'default'`,
     [userId],
   );
+  const installedDefault = await sql.query<{ id: number }>(
+    `select id from decks where user_id = $1 and catalog_slug = $2 limit 1`,
+    [userId, DEFAULT_LIBRARY_SLUG],
+  );
+  const activeBefore = await sql.query<{ id: number; catalog_slug: string | null; name: string }>(
+    `select id, catalog_slug, name from decks where user_id = $1 and active is true order by id asc`,
+    [userId],
+  );
+  const introducingDefault = !installedDefault[0];
   await ensureLibraryDecks(userId);
   await sql.query(
     `delete from cards where deck_id in (
@@ -296,24 +318,18 @@ async function ensureUserDecksNow(userId: string): Promise<void> {
         )`,
     [userId],
   );
-  const active = await sql.query<{ id: number }>(
-    `select id from decks where user_id = $1 and active is true order by id asc`,
-    [userId],
-  );
-  if (active.length === 0) {
-    await sql.query(
-      `update decks set active = true where user_id = $1 and id = (
-         select id from decks
-          where user_id = $1 and locked is true
-            and (catalog_slug = 'rider-waite-smith' or lower(name) in ('rider-waite-smith', 'rider–waite–smith'))
-          order by id asc limit 1
-       )`,
-      [userId],
-    );
-  } else if (active.length > 1) {
+  const previousDefault = (name: string, slug: string | null) => {
+    const key = name.trim().toLowerCase();
+    return slug === REPLACED_DEFAULT_SLUG || key === "rider-waite-smith" || key === "rider–waite–smith";
+  };
+  const onlyPreviousDefault =
+    activeBefore.length > 0 && activeBefore.every((row) => previousDefault(row.name, row.catalog_slug));
+  if (activeBefore.length === 0 || (introducingDefault && onlyPreviousDefault)) {
+    await activateLibraryDeck(sql, userId, DEFAULT_LIBRARY_SLUG);
+  } else if (activeBefore.length > 1) {
     await sql.query(`update decks set active = false where user_id = $1 and id <> $2`, [
       userId,
-      active[0].id,
+      activeBefore[0].id,
     ]);
   }
 }
@@ -813,15 +829,7 @@ export const deleteDeck = createServerFn({ method: "POST" })
     await removeOwnedArt(images.map((row) => row.image_url));
     if (deck.active === true) {
       await sql.query(`update decks set active = false where user_id = $1`, [context.userId]);
-      await sql.query(
-        `update decks set active = true where user_id = $1 and id = (
-           select id from decks
-            where user_id = $1 and locked is true
-              and (catalog_slug = 'rider-waite-smith' or lower(name) in ('rider-waite-smith', 'rider–waite–smith'))
-            order by id asc limit 1
-         )`,
-        [context.userId],
-      );
+      await activateLibraryDeck(sql, context.userId, DEFAULT_LIBRARY_SLUG);
     }
     return { ok: true as const };
   });

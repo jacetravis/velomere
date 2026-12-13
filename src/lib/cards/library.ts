@@ -1,5 +1,32 @@
 /** Built-in library decks. Faces live in public/cards/catalog. They stay locked. */
+export const DEFAULT_LIBRARY_SLUG = "this-might-hurt";
+/** The automatic table deck this one replaced. A reader who already left it is left alone. */
+export const REPLACED_DEFAULT_SLUG = "rider-waite-smith";
+
 export const LIBRARY = [
+  {
+    slug: "this-might-hurt",
+    name: "This Might Hurt Tarot",
+    aliases: ["This Might Hurt"],
+    back: "/cards/catalog/this-might-hurt/back.jpg",
+    suits: ["major", "wands", "cups", "swords", "pentacles"],
+    look: {
+      edge: 100,
+      edgeColor: 0,
+      edgeSat: 0,
+      edgeLight: 26,
+      cardThickness: 75,
+      cardRadius: 6,
+      cardWidth: 55,
+      cardLength: 55,
+      cardLocked: false,
+      cardTemplate: "tarot" as const,
+      backX: 0,
+      backY: 0,
+      backScale: 100,
+      backRotate: 0,
+    },
+  },
   {
     slug: "rider-waite-smith",
     name: "Rider–Waite–Smith",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the official twelve-deck standard catalog from the assembled library.
+"""Build the official thirteen-deck standard catalog from the assembled library.
 
 Images that already match a published catalog file keep that path so older
 journal snapshots still resolve. Changed artwork is written beside the old
@@ -26,6 +26,16 @@ PROVENANCE = ROOT / "data" / "standard-library" / "provenance.json"
 SOURCES = ROOT / "data" / "standard-library" / "sources"
 
 DECKS = [
+    {
+        "slug": "this-might-hurt",
+        "name": "This Might Hurt Tarot",
+        "aliases": ["This Might Hurt"],
+        "archive": "This_Might_Hurt_Tarot_78.zip",
+        "cards": 78,
+        "legacy_query": None,
+        "back_query": None,
+        "back_kind": "supplied-unverified",
+    },
     {
         "slug": "rider-waite-smith",
         "name": "Rider–Waite–Smith",
@@ -318,12 +328,12 @@ def main() -> None:
         )
         print(f"{spec['slug']}: {len(cards)} cards, back {back_url}, formats {dict(formats)}")
 
-    if len(decks) != 12 or sum(len(deck["cards"]) for deck in decks) != 951:
-        raise SystemExit("The catalog is not 12 decks and 951 cards")
+    if len(decks) != 13 or sum(len(deck["cards"]) for deck in decks) != 1029:
+        raise SystemExit("The catalog is not 13 decks and 1029 cards")
     payload = {"decks": decks}
     canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
-    version = f"threshold-standard-library-v3-951-{digest}"
+    version = f"threshold-standard-library-v3-1029-{digest}"
     payload["version"] = version
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     OUT_VERSION.write_text(
@@ -332,10 +342,10 @@ def main() -> None:
         encoding="utf-8",
     )
     record = {
-        "identifier": "threshold-standard-library-v3-951",
+        "identifier": "threshold-standard-library-v3-1029",
         "version": version,
-        "decks": 12,
-        "cards": 951,
+        "decks": 13,
+        "cards": 1029,
         "learningUrls": len(learn_urls),
         "redistribution": "Private testing only. Redistribution of individual artworks is unresolved.",
         "entries": provenance,
