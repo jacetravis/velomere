@@ -1380,15 +1380,15 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 
 .card-inspect {
   --hold-tilt: min(1, hypot(
-    clamp(-1, calc(var(--hold-yaw) / 22), 1),
-    clamp(-1, calc(var(--hold-pitch) / 14), 1)
+    clamp(-1, calc(var(--hold-yaw) / 48), 1),
+    clamp(-1, calc(var(--hold-pitch) / 34), 1)
   ));
-  --near-left: clamp(0, var(--hold-yaw) / 22, 1);
-  --near-right: clamp(0, calc(var(--hold-yaw) / -22), 1);
-  --near-top: clamp(0, calc(var(--hold-pitch) / -14), 1);
-  --near-bottom: clamp(0, var(--hold-pitch) / 14, 1);
+  --near-left: clamp(0, var(--hold-yaw) / 48, 1);
+  --near-right: clamp(0, calc(var(--hold-yaw) / -48), 1);
+  --near-top: clamp(0, calc(var(--hold-pitch) / -34), 1);
+  --near-bottom: clamp(0, var(--hold-pitch) / 34, 1);
   position: relative;
-  perspective: 2200px;
+  perspective: 2800px;
   perspective-origin: 50% 50%;
   touch-action: none;
   transition:
@@ -1434,7 +1434,11 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transform-style: preserve-3d;
   will-change: transform;
   transform:
-    translateZ(calc(var(--hold-tilt) * 6px))
+    translate3d(
+      calc(var(--hold-yaw) * 1.6px),
+      calc(var(--hold-pitch) * -1.6px),
+      calc(var(--hold-tilt) * 12px)
+    )
     rotateX(calc(var(--hold-pitch) * 1deg))
     rotateY(calc((var(--hold-spin) + var(--hold-yaw)) * 1deg));
 }

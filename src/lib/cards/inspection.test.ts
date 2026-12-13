@@ -4,9 +4,9 @@ import { facingFromSpin, flickIntent, nearerSide, otherFace, tiltFromDrag } from
 
 test("a slow drag stays bounded and does not flip", () => {
   const tilt = tiltFromDrag(800, 40, 200);
-  assert.ok(Math.abs(tilt.yaw) <= 22);
-  assert.ok(Math.abs(tilt.pitch) <= 14);
-  assert.ok(Math.abs(tilt.yaw) > 18);
+  assert.ok(Math.abs(tilt.yaw) <= 48);
+  assert.ok(Math.abs(tilt.pitch) <= 34);
+  assert.ok(Math.abs(tilt.yaw) > 28);
   const slow = [
     { t: 0, x: 0, y: 0 },
     { t: 400, x: 180, y: 4 },
@@ -15,13 +15,13 @@ test("a slow drag stays bounded and does not flip", () => {
 });
 
 test("dragging lifts the near edge toward the holder", () => {
-  const right = nearerSide(22, 0);
+  const right = nearerSide(48, 0);
   assert.ok(right.x < 0);
-  const left = nearerSide(-22, 0);
+  const left = nearerSide(-48, 0);
   assert.ok(left.x > 0);
-  const down = nearerSide(0, 14);
+  const down = nearerSide(0, 34);
   assert.ok(down.y > 0);
-  const up = nearerSide(0, -14);
+  const up = nearerSide(0, -34);
   assert.ok(up.y < 0);
   assert.equal(nearerSide(0, 0).x, 0);
   assert.equal(nearerSide(0, 0).y, 0);
