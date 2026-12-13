@@ -2068,8 +2068,7 @@ export function ReadingTable() {
               departing={handoff}
             />
             {drawn ? (
-              <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
-                <div className="pointer-events-auto" style={{ transform: "translateY(-58%)" }}>
+              <HeldCard>
                   <DrawnFace
                     label="Return this card to the deck"
                     onReturn={putBack}
@@ -2099,8 +2098,7 @@ export function ReadingTable() {
                       />
                     </CardInspection>
                   </DrawnFace>
-                </div>
-              </div>
+              </HeldCard>
             ) : null}
             {slip && typeof document !== "undefined"
               ? createPortal(
@@ -3255,6 +3253,50 @@ export function DeckStack({
         <ZoneCue kind="draw-pile" count={count} />
       </span>
     </div>
+  );
+}
+
+function HeldCard({ children }: { children: ReactNode }) {
+  const anchor = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const node = anchor.current;
+    if (!node) return;
+    let frame = 0;
+    const place = () => {
+      const rect = node.getBoundingClientRect();
+      setBox((current) => {
+        if (
+          current
+          && Math.abs(current.left - rect.left) < 0.5
+          && Math.abs(current.top - rect.top) < 0.5
+          && Math.abs(current.width - rect.width) < 0.5
+          && Math.abs(current.height - rect.height) < 0.5
+        ) return current;
+        return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      });
+      frame = requestAnimationFrame(place);
+    };
+    place();
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <>
+      <div ref={anchor} className="pointer-events-none absolute inset-0" aria-hidden />
+      {box
+        ? createPortal(
+            <div
+              className="pointer-events-none fixed z-[70] flex items-center justify-center"
+              style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+            >
+              <div className="pointer-events-auto" style={{ transform: "translateY(-58%)" }}>
+                {children}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }
 
