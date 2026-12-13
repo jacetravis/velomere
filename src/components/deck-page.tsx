@@ -248,6 +248,13 @@ export function DeckPage({ deckId, focusCardId }: any) {
     setSession((current: any) => {
       const isLocked = !developer && decks.some((item: any) => item.id === deckId && item.locked);
       if (current?.id === deckId) {
+        const storedNow = useJournal.getState().deckLooks[String(deckId)];
+        if (isLocked && storedNow && sameLook(current.look, current.baseLook)) {
+          const official = completeLook(storedNow);
+          if (!sameLook(current.look, official)) {
+            return { ...current, look: official, baseLook: official, baseCards: cards, cards };
+          }
+        }
         if (isLocked && !sameCards(current.cards, cards))
           return {
             ...current,

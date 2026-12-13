@@ -951,6 +951,15 @@ export function applyStarterDecks(decks: { id: number; name: string; locked?: bo
     const next = completeLook({ ...spec.look, cardBack: spec.back });
     // A saved look is the reader's choice. Only a deck with no look yet receives the official appearance.
     if (!current) touchLook(deck.id, next);
+    else if (
+      spec.slug === "this-might-hurt" &&
+      current.cardTemplate === next.cardTemplate &&
+      current.cardWidth === current.cardLength &&
+      current.cardWidth < next.cardWidth
+    ) {
+      // The first official size was the slider minimum. Raise it unless a side was set on its own.
+      touchLook(deck.id, { ...completeLook(current), cardWidth: next.cardWidth, cardLength: next.cardLength, cardLocked: true });
+    }
     if (!suitOrders[key]) touchOrder(deck.id, spec.suits);
   }
   if (changed) useJournal.setState({ deckLooks, suitOrders });
