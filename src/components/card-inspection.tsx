@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { facingFromSpin, flickIntent, tiltFromDrag, type Sample } from "@/lib/cards/inspection";
 
 const REST_YAW = 0;
@@ -66,6 +66,14 @@ export function useCardInspection(enabled: boolean) {
   return { face: facingFromSpin(spin), yaw, pitch, spin, owned, reset, pointerDown, pointerMove, pointerUp };
 }
 
+function focusCopy(node: ReactNode) {
+  if (!isValidElement<{ className?: string }>(node)) return null;
+  const current = node.props.className;
+  return cloneElement(node, {
+    className: current ? `${current} card-focus-copy` : "card-focus-copy",
+  });
+}
+
 export function CardInspection({
   enabled,
   inspection,
@@ -103,11 +111,17 @@ export function CardInspection({
         <div aria-hidden className="card-slab-core" />
         <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2}px)` }}>
           {children}
+          <div aria-hidden className="card-slab-dof">
+            {focusCopy(children)}
+          </div>
           <div aria-hidden className="card-slab-light" />
         </div>
         <div className="card-slab-face card-slab-back" style={{ transform: `rotateY(180deg) translateZ(${DEPTH / 2}px)` }}>
           {backSrc ? (
             <img src={backSrc} alt="" draggable={false} className="h-full w-full object-cover" style={backStyle} />
+          ) : null}
+          {backSrc ? (
+            <img src={backSrc} alt="" draggable={false} aria-hidden className="card-slab-dof h-full w-full object-cover" style={backStyle} />
           ) : null}
           <div aria-hidden className="card-slab-light" />
         </div>
