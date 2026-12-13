@@ -1320,7 +1320,6 @@ export function SpreadLay({
         height: canvasBox.h,
         aspect: shape.aspect,
         positions: session.spread.positions,
-        margin: 44,
       })
     : null;
   const placed = layout?.positions ?? placedPreview;
@@ -1534,7 +1533,7 @@ export function SpreadLay({
         <button type="button" className="absolute inset-0 z-[55] bg-black/45" aria-label="Close the card choice" onClick={() => setLifted(null)} />
       ) : null}
       {lifted ? (
-        <p className="sr-only">Choose a card</p>
+        <p className="pointer-events-none absolute top-3 left-1/2 z-[56] -translate-x-1/2 text-xs tracking-[0.14em] text-white/80 uppercase">Choose a card</p>
       ) : null}
       {view.positions.map((slot) => {
         const spot = placed.find((item) => item.id === slot.position.id) ?? slot.position;

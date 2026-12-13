@@ -1367,12 +1367,12 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 }
 
 .table-lit {
-  transform-origin: center center;
-  transition: box-shadow 700ms var(--ease-smooth-out);
+  transform-origin: 50% 60%;
+  transition: transform 700ms var(--ease-smooth-out);
 }
 
 .table-lit:has(.card-flip.is-flipped) {
-  transform: none;
+  transform: translateY(-10%) scale(1.22);
 }
 
 .card-face {

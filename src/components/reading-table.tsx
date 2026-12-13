@@ -21,10 +21,12 @@ import { StudyActivity } from "@/components/study-activity";
 import { deckHistoryKey } from "@/components/reading-table-settings";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Separator } from "@/components/ui/separator";
 import { classifyCardText } from "@/lib/cards/detail-provenance";
 import { cardFacePx, cardFrame } from "@/lib/cards/shape";
 import { listCards, listDecks, updateCardMeaning } from "@/lib/cards/server";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { useAiEnabled } from "@/lib/ai/client";
 import { readingContextEnabled } from "@/lib/solace/capabilities";
 import { CLEAR_READING } from "@/lib/clear-reading";
 import { clearFaceUpReading, publishFaceUpReading } from "@/lib/solace/reading-surface";
@@ -283,6 +285,7 @@ export function DeckRest({ laid, children }: { laid: boolean; children?: ReactNo
 
 export function ReadingTable() {
   const navigate = useNavigate();
+  const ai = useAiEnabled();
   const { user, isPending } = useCurrentUserState();
   const activeDeckId = useJournal((s) => s.activeDeckId);
   const ensureActiveLook = useJournal((s) => s.ensureActiveLook);
@@ -364,6 +367,7 @@ export function ReadingTable() {
   const addReading = useJournal((s) => s.addReading);
   const [question, setQuestion] = useState("");
   const [pullLabels, setPullLabels] = useState<string[]>([]);
+  const [reasonOpen, setReasonOpen] = useState(false);
   const [descOpen, setDescOpen] = useState(false);
   const [descEdit, setDescEdit] = useState(false);
   const [descUpright, setDescUpright] = useState("");
@@ -374,6 +378,12 @@ export function ReadingTable() {
   const reasonField = useRef<HTMLTextAreaElement>(null);
   const labels = useJournal((s) => s.labels) ?? [];
   questionRef.current = question;
+  useLayoutEffect(() => {
+    const node = reasonField.current;
+    if (!node) return;
+    node.style.height = "0px";
+    node.style.height = `${node.scrollHeight}px`;
+  }, [question, reasonOpen]);
 
   const deck = useMemo(() => cards ?? [], [cards]);
 
@@ -429,6 +439,7 @@ export function ReadingTable() {
   const inspection = useCardInspection(flipped);
   const [panel, setPanel] = useState<"meaning" | "journal" | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const [deckScale, setDeckScale] = useState(100);
   const [faceBox, setFaceBox] = useState({ w: 0, root: 16 });
   useEffect(() => {
@@ -578,19 +589,6 @@ export function ReadingTable() {
   const [handoff, setHandoff] = useState(false);
   const handing = useRef(false);
   const tableBand = useRef<HTMLDivElement>(null);
-  const [slabBox, setSlabBox] = useState({ w: 0, h: 0 });
-  useEffect(() => {
-    const node = tableBand.current;
-    if (!node) return;
-    const read = () => {
-      const next = { w: node.clientWidth, h: node.clientHeight };
-      setSlabBox((prev) => (prev.w === next.w && prev.h === next.h ? prev : next));
-    };
-    read();
-    const observer = new ResizeObserver(read);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
   const [tableView, setTableView] = useState({ x: 0, y: 0, scale: 1 });
   const tableViewRef = useRef(tableView);
   tableViewRef.current = tableView;
@@ -1494,17 +1492,7 @@ export function ReadingTable() {
 
   const sized = cardFrame(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55);
   const facePx = cardFacePx(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55, deckScale, faceBox.w, faceBox.root);
-  const scaleFactor = (0.96 * deckScale / 100).toFixed(4);
-  const fitCap = slabBox.w > 80 && slabBox.h > 80
-    ? Math.max(96, Math.min(slabBox.w - 96, (slabBox.h - 96) * (sized.aspect > 0 ? sized.aspect : 0.58)))
-    : null;
-  const frame = {
-    ...sized,
-    aspect: sized.aspect,
-    width: fitCap
-      ? `min(calc((${sized.width}) * ${scaleFactor}), ${Math.round(fitCap)}px)`
-      : `calc((${sized.width}) * ${scaleFactor})`,
-  };
+  const frame = { ...sized, aspect: sized.aspect, width: `calc((${sized.width}) * ${(0.96 * deckScale / 100).toFixed(4)})` };
   const backStyle = {
     transform: `translate(${backX ?? 0}%, ${backY ?? 0}%) rotate(${backRotate ?? 0}deg) scale(${(backScale ?? 100) / 100})`,
   };
@@ -1801,8 +1789,8 @@ export function ReadingTable() {
 
   return (
     <AppShell>
-      <div className="flex w-full flex-col">
-        <div className="mb-2 flex w-full items-center gap-2">
+      <div className="stagger-in flex w-full flex-col items-center">
+        <div className="mb-2 flex w-full max-w-md items-center gap-2">
           <label htmlFor="spread-choice" className="sr-only">Spread</label>
           <select
             id="spread-choice"
@@ -1824,29 +1812,14 @@ export function ReadingTable() {
               </option>
             ))}
           </select>
-          <Button type="button" variant="ghost" className="h-11 shrink-0 px-3" onClick={clearTable}>
-            {CLEAR_READING.label}
-          </Button>
-          {spreadSize > 1 ? (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={spreadGuides}
-              aria-label={spreadGuides ? "Hide the spread overlay" : "Show the spread overlay"}
-              className="flex h-11 shrink-0 items-center rounded-xl border border-border bg-surface px-3 text-sm"
-              onClick={() => setSpreadGuides((on) => !on)}
-            >
-              Overlay
-            </button>
-          ) : null}
         </div>
         <div
           ref={tableBand}
           role="group"
           aria-label={zoneCue("table", tableCards).name}
-          className={cn("marble-slab relative", (handoff || spreadLaid) && "is-opening")}
+          className={cn("marble-slab relative", ai ? "mt-2" : "mt-6", (handoff || spreadLaid) && "is-opening")}
           style={{
-            height: "clamp(16rem, calc(100dvh - 16rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 860px)",
+            height: "clamp(22rem, calc(100dvh - 13rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 860px)",
             ...(phase === "cutting" || phase === "shuffling" || cutPreview != null || phase === "drawn" ? { overflow: "visible" } : null),
           }}
         >
@@ -1861,6 +1834,9 @@ export function ReadingTable() {
             }}
           />
           <div className="table-overhead pointer-events-none absolute inset-0 z-[1]" aria-hidden />
+          <span className="zone-cue-table">
+            <ZoneCue kind="table" count={tableCards} />
+          </span>
           <p className="sr-only" role="status" aria-live="polite">{motionStatus}</p>
           <div
             className="pointer-events-none absolute inset-0 z-10"
@@ -2341,6 +2317,28 @@ export function ReadingTable() {
           </div>
         ) : null}
 
+
+        <div className="mt-3 flex w-full max-w-md items-center justify-end gap-2">
+          <Button type="button" variant="secondary" className="h-11 px-4" onClick={clearTable}>
+            {CLEAR_READING.label}
+          </Button>
+          {spreadSize > 1 ? (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={spreadGuides}
+              aria-label={spreadGuides ? "Hide the spread overlay" : "Show the spread overlay"}
+              className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm"
+              onClick={() => setSpreadGuides((on) => !on)}
+            >
+              <span className={`relative h-5 w-9 rounded-full transition-colors ${spreadGuides ? "bg-fg" : "bg-fg/25"}`}>
+                <span className={`absolute top-0.5 size-4 rounded-full bg-bg transition-transform ${spreadGuides ? "left-4" : "left-0.5"}`} />
+              </span>
+              Overlay
+            </button>
+          ) : null}
+        </div>
+
         {spreadLaid && spreadLive ? (
           <SpreadReadingBar session={spreadLive} />
         ) : null}
@@ -2353,33 +2351,128 @@ export function ReadingTable() {
           </>
         ) : null}
 
-        <div className="mt-2 flex w-full items-center gap-3">
-          <label htmlFor="deck-scale" className="sr-only">Deck scale</label>
-          <input
-            id="deck-scale"
-            type="range"
-            min={60}
-            max={160}
-            aria-valuetext={`${deckScale}`}
-            value={deckScale}
-            className="h-11 min-w-0 flex-1 accent-fg"
-            onChange={(event) => setDeckScale(Math.min(160, Math.max(60, Math.round(Number(event.target.value)))))}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-11 shrink-0 px-3"
-            onClick={() => {
-              setSaveGlobal(false);
-              setSaveDeck(false);
-              setSavePrefsOpen(true);
-            }}
-          >
-            Save
-          </Button>
+        {handoff || spreadLaid ? null : (
+        <div className="mt-6 w-full max-w-md">
+          <div className="flex items-start gap-2 rounded-lg bg-surface px-3 py-2 shadow-border">
+            <label htmlFor="draw-question" className="shrink-0 pt-2 text-sm text-fg">Reading notes</label>
+            <textarea
+              id="draw-question"
+              ref={reasonField}
+              rows={1}
+              value={question}
+              maxLength={2000}
+              placeholder="Optional text"
+              className={cn(
+                "min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-2 text-sm leading-6 text-fg placeholder:text-fg/30 focus:outline-none",
+                reasonOpen ? "min-h-28" : "min-h-10",
+              )}
+              onChange={(event) => {
+                setQuestion(event.target.value);
+                const node = event.currentTarget;
+                node.style.height = "0px";
+                node.style.height = `${node.scrollHeight}px`;
+              }}
+            />
+            <button
+              type="button"
+              className="mt-1 grid size-9 shrink-0 place-items-center rounded-full text-muted hover:text-fg"
+              aria-expanded={reasonOpen}
+              aria-label={reasonOpen ? "Collapse reading notes" : "Expand reading notes"}
+              onClick={() => setReasonOpen((open) => !open)}
+            >
+              <ChevronDown className={cn("size-4 transition-transform", reasonOpen && "rotate-180")} />
+            </button>
+          </div>
+          {reasonOpen ? (
+            <div className="mt-3 flex flex-col gap-3">
+              <p className="text-xs text-subtle">
+                <Link to="/journal" className="underline">Journals</Link>
+              </p>
+              {labels.length === 0 ? (
+                <p className="text-sm text-muted">Add labels in Journals, then they can be checked here.</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {labels.map((label) => {
+                    const on = pullLabels.includes(label.id);
+                    return (
+                      <label key={label.id} className="flex items-center gap-2 text-sm text-fg">
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-fg"
+                          checked={on}
+                          onChange={() =>
+                            setPullLabels((current) =>
+                              on ? current.filter((id) => id !== label.id) : [...current, label.id],
+                            )
+                          }
+                        />
+                        <span className="size-2.5 rounded-full" style={{ backgroundColor: label.color }} />
+                        {label.name}
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              <button
+                type="button"
+                className="self-end text-xs text-subtle underline-offset-2 hover:underline"
+                onClick={() => setQuestion("")}
+              >
+                Clear
+              </button>
+            </div>
+          ) : null}
         </div>
+        )}
+
+        <section className="mt-3 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-surface">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+            aria-expanded={prefsOpen}
+            onClick={() => setPrefsOpen((open) => !open)}
+          >
+            <span>
+              <span className="block text-sm">Deck scale</span>
+              <span className="block text-xs text-subtle">This visit only, until you save it.</span>
+            </span>
+            <ChevronDown className={cn("size-4 text-muted transition-transform", prefsOpen && "rotate-180")} />
+          </button>
+          {prefsOpen ? (
+            <div className="grid gap-4 border-t border-border px-4 py-4">
+              <div>
+                <div className="flex items-center justify-between">
+                  <label htmlFor="deck-scale" className="text-xs text-subtle">Deck scale</label>
+                  <span className="text-xs text-subtle">{deckScale}</span>
+                </div>
+                <input
+                  id="deck-scale"
+                  type="range"
+                  min={60}
+                  max={160}
+                  value={deckScale}
+                  className="mt-2 w-full accent-fg"
+                  onChange={(event) => setDeckScale(Math.min(160, Math.max(60, Math.round(Number(event.target.value)))))}
+                />
+              </div>
+              <p className="text-xs text-subtle">Scale lasts while you stay on the table. Leave without saving and it returns to the deck default, or the global default if this deck has none. Hand, reversals, shuffle, cut, and deck history are in Settings.</p>
+              <Button
+                type="button"
+                onClick={() => {
+                  setSaveGlobal(false);
+                  setSaveDeck(false);
+                  setSavePrefsOpen(true);
+                }}
+              >
+                Save
+              </Button>
+            </div>
+          ) : null}
+        </section>
 
         <StudyActivity deckId={(active?.id ?? activeDeckId) ?? null} />
+
+        <Separator className="my-10" />
       </div>
 
       <Dialog open={previewSpread != null} onOpenChange={(open) => { if (!open) setPreviewSpread(null); }}>
@@ -2500,40 +2593,6 @@ export function ReadingTable() {
             <p className="mt-3 text-xs text-subtle tabular-nums">
               Drawn {format(new Date(drawn.pulledAt), "MMM d, yyyy · h:mm a")}
             </p>
-            <label htmlFor="draw-question" className="sr-only">Reading notes</label>
-            <textarea
-              id="draw-question"
-              ref={reasonField}
-              rows={2}
-              value={question}
-              maxLength={2000}
-              placeholder="Reading notes"
-              className="mt-4 min-h-16 w-full resize-none rounded-xl border border-border bg-transparent px-3 py-2 text-sm leading-6 text-fg placeholder:text-fg/30 focus:outline-none"
-              onChange={(event) => setQuestion(event.target.value)}
-            />
-            {labels.length > 0 ? (
-              <div className="mt-3 flex w-full flex-col gap-2 text-left">
-                {labels.map((label) => {
-                  const on = pullLabels.includes(label.id);
-                  return (
-                    <label key={label.id} className="flex items-center gap-2 text-sm text-fg">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-fg"
-                        checked={on}
-                        onChange={() =>
-                          setPullLabels((current) =>
-                            on ? current.filter((id) => id !== label.id) : [...current, label.id],
-                          )
-                        }
-                      />
-                      <span className="size-2.5 rounded-full" style={{ backgroundColor: label.color }} />
-                      {label.name}
-                    </label>
-                  );
-                })}
-              </div>
-            ) : null}
             <div className="mt-6 w-full rounded-xl bg-surface text-left shadow-border">
               <button
                 type="button"
