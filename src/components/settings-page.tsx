@@ -1601,7 +1601,7 @@ function SettingsBody() {
           ) : null}
           <Section
             title="Reading table"
-            summary="Hand, reversals, shuffle, cut, and deck history. A change here is the same choice the table uses. Deck scale on the table stays for this visit until you save it there."
+            summary="Hand, reversals, shuffle, cut, and deck history. A change here is the same choice the table uses."
           >
             <ReadingTableSettings />
           </Section>

@@ -91,7 +91,7 @@ export const TUTORIALS: Tutorial[] = [
       {
         title: "Preferences",
         demo: "prefs",
-        body: "Settings keeps the hand, reversals, shuffle, cut, and deck history. Deck scale on the table lasts for this visit until you save it. None of this adds or removes cards.",
+        body: "Settings keeps the hand, reversals, shuffle, cut, and deck history. None of this adds or removes cards.",
       },
       {
         title: "When you are done",

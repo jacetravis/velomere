@@ -2523,18 +2523,7 @@ export function ReadingTable() {
           </div>
         ) : null}
 
-        <div className="order-4 mt-2 flex w-full items-center gap-3">
-          <label htmlFor="deck-scale" className="sr-only">Deck scale</label>
-          <input
-            id="deck-scale"
-            type="range"
-            min={60}
-            max={160}
-            aria-valuetext={`${deckScale}`}
-            value={deckScale}
-            className="h-11 min-w-0 flex-1 accent-fg"
-            onChange={(event) => setDeckScale(Math.min(160, Math.max(60, Math.round(Number(event.target.value)))))}
-          />
+        <div className="order-4 mt-2 flex w-full items-center justify-end gap-3">
           <Button
             type="button"
             variant="ghost"
