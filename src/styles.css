@@ -1361,8 +1361,8 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 }
 
 .card-inspect {
-  perspective: 980px;
-  perspective-origin: 50% 42%;
+  perspective: 1200px;
+  perspective-origin: 50% 50%;
   touch-action: none;
 }
 
@@ -1372,63 +1372,24 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   will-change: transform;
 }
 
+.card-slab-core {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--slab-radius, 12px);
+  background: #f4efe6;
+}
+
 .card-slab-face {
   border-radius: var(--slab-radius, 12px);
   overflow: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  transform-style: preserve-3d;
 }
 
 .card-slab-back {
   position: absolute;
   inset: 0;
-  background: #1a2744;
-}
-
-.card-slab-edge {
-  position: absolute;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, #c9beab 0%, #f4efe4 42%, #b7ab96 100%);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-.card-slab-edge-left,
-.card-slab-edge-right {
-  top: 0;
-  height: 100%;
-  width: var(--slab-depth);
-}
-
-.card-slab-edge-left {
-  left: 0;
-  transform: rotateY(-90deg) translateX(calc(var(--slab-depth) * -0.5));
-}
-
-.card-slab-edge-right {
-  right: 0;
-  transform: rotateY(90deg) translateX(calc(var(--slab-depth) * 0.5));
-}
-
-.card-slab-edge-top,
-.card-slab-edge-bottom {
-  left: 0;
-  width: 100%;
-  height: var(--slab-depth);
-  background:
-    linear-gradient(#c9beab, #f4efe4 42%, #b7ab96);
-}
-
-.card-slab-edge-top {
-  top: 0;
-  transform: rotateX(90deg) translateY(calc(var(--slab-depth) * -0.5));
-}
-
-.card-slab-edge-bottom {
-  bottom: 0;
-  transform: rotateX(-90deg) translateY(calc(var(--slab-depth) * 0.5));
+  background: #f4efe6;
 }
 
 .table-stage {

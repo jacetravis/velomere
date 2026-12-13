@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { facingFromSpin, flickIntent, tiltFromDrag, type Sample } from "@/lib/cards/inspection";
 
-const REST_YAW = 8;
-const REST_PITCH = 5;
-const DEPTH = 12;
+const REST_YAW = 0;
+const REST_PITCH = 0;
+const DEPTH = 4;
 
 export function useCardInspection(enabled: boolean) {
   const [spin, setSpin] = useState(0);
@@ -104,6 +104,7 @@ export function CardInspection({
           transition: inspection.owned || reduced.current ? "none" : "transform 620ms cubic-bezier(0.22, 0.8, 0.24, 1)",
         }}
       >
+        <div aria-hidden className="card-slab-core" />
         <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2}px)` }}>
           {children}
         </div>
@@ -112,10 +113,6 @@ export function CardInspection({
             <img src={backSrc} alt="" draggable={false} className="h-full w-full object-cover" style={backStyle} />
           ) : null}
         </div>
-        <div aria-hidden className="card-slab-edge card-slab-edge-left" />
-        <div aria-hidden className="card-slab-edge card-slab-edge-right" />
-        <div aria-hidden className="card-slab-edge card-slab-edge-top" />
-        <div aria-hidden className="card-slab-edge card-slab-edge-bottom" />
       </div>
     </div>
   );
