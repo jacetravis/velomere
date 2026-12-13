@@ -1893,7 +1893,8 @@ export function ReadingTable() {
             className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
             style={{
               transform: `translate(${table.x}%, ${table.y}%) rotate(${table.rotate}deg) scale(${table.scale / 100})`,
-              filter: `hue-rotate(${table.color}deg) saturate(${table.saturation}%) brightness(${table.luminous}%) contrast(${table.contrast}%)`,
+              filter: `hue-rotate(${table.color}deg) saturate(${table.saturation}%) brightness(${table.luminous}%) contrast(${table.contrast}%) blur(${drawn && !spreadLaid ? "2.4px" : "0px"})`,
+              transition: "filter 520ms var(--ease-smooth-out)",
             }}
           />
           <div className="table-overhead pointer-events-none absolute inset-0 z-[1]" aria-hidden />
@@ -3289,7 +3290,7 @@ function HeldCard({ children }: { children: ReactNode }) {
               className="pointer-events-none fixed z-[70] flex items-center justify-center"
               style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
             >
-              <div className="pointer-events-auto" style={{ transform: "translateY(-58%)" }}>
+              <div className="pointer-events-auto card-held-lift">
                 {children}
               </div>
             </div>,

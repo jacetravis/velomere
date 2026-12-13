@@ -1698,11 +1698,12 @@ html[data-theme="numen"] .marble-slab {
   transform: rotateX(3deg) rotateY(-10deg) rotateZ(7deg) translateZ(var(--pile-z, 0px));
   transform-origin: 50% 50%;
   transform-style: flat;
-  transition: transform 480ms var(--ease-smooth-out);
+  transition: transform 480ms var(--ease-smooth-out), filter 520ms var(--ease-smooth-out);
 }
 
 .deck-pile.has-drawn {
   transform: rotateX(11deg) rotateZ(18deg);
+  filter: blur(1.5px);
 }
 
 @media (max-width: 640px) {
@@ -1851,6 +1852,13 @@ html[data-theme="numen"] .marble-slab {
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+
+/* The lifted card is a little nearer than the deck. It grows upward from the
+   deck so the extra size reads as height, not as a wider card on the table. */
+.card-held-lift {
+  transform: translateY(-58%) scale(1.1);
+  transform-origin: 50% 100%;
 }
 
 .zone-cue-anchor,
