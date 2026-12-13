@@ -86,17 +86,17 @@ export const TUTORIALS: Tutorial[] = [
       {
         title: "Draw",
         demo: "draw",
-        body: "A draw takes the next card in the order you made. A spread takes them in the order of its positions. Turning a card shows it. It does not decide an outcome.",
+        body: "A draw places the next card face down. Tap it to turn it over. Tap the face-up card to open it. Gathering sends cards back to the deck. Turning a card does not decide an outcome.",
       },
       {
         title: "Preferences",
         demo: "prefs",
-        body: "Table Preferences sets the hand, the spread, and the cut. Thickness changes how the edge looks. None of this adds or removes cards.",
+        body: "Settings keeps the hand, reversals, shuffle, cut, and deck history. Deck scale on the table lasts for this visit until you save it. None of this adds or removes cards.",
       },
       {
         title: "When you are done",
         demo: "clear",
-        body: "Finish or clear the reading with the controls already on the table. Clearing gathers the cards and plays one Table Wash. It does not invent a new deck. Deck history stays on unless you turn it off. On washes the order you left. Off sorts to card order first, then washes once.",
+        body: "Gather cards brings them back onto the deck. When cards were out, one wash follows. If deck history is off, the deck is sorted to card order before that wash. Saved readings, journals, decks, art, and settings stay. The mark at the upper right of the table returns the view without moving the cards.",
       },
     ],
   },

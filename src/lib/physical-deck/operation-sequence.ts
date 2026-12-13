@@ -10,7 +10,7 @@ export function operationSequence(spreadPositions: number): string[] {
       ? "Shuffle and cut change only the order of the draw pile. Cards already on the waiting stack, and cards already on the table, stay in those places."
       : "Shuffle and cut change only the order of the draw pile. A card already on the table stays there.",
     "Choosing a packet size, sliding along the deck to preview a cut, or dragging without holding does not change that order. A finished shuffle pass or a finished cut keeps the new order, and then the picture plays. Letting go stops further shuffles. An order already kept stays.",
-    "A draw takes the top card of the draw pile. For one card, that card is kept face up on the table. The turn you see is the picture of that draw. A tap returns it to the top of the draw pile. A hold looks closer and does not move the deck.",
+    "A draw takes the top card of the draw pile and places it face down on the table. A tap turns that card face up. A tap on the face-up card opens it and does not move the deck. Gathering returns it to the top of the draw pile.",
   ];
   if (waiting) {
     notes.push(
@@ -20,7 +20,7 @@ export function operationSequence(spreadPositions: number): string[] {
   }
   notes.push(
     "A long hold can let one card slip out of the draw pile. It stays face down. Tapping it draws that card.",
-    "Clear reading gathers cards that left the draw pile back onto it. It does not name them, and it does not open a separate history.",
+    "Gather cards returns cards that left the draw pile. It does not name them, and it does not open a separate history.",
   );
   return notes;
 }

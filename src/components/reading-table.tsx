@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { BookOpen, ChevronDown, Lock, LockOpen, PenLine } from "lucide-react";
+import { BookOpen, ChevronDown, Lock, LockOpen, PenLine, RotateCcw } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AppShell } from "@/components/app-shell";
@@ -35,7 +35,6 @@ import { project } from "@/lib/spreads/engine";
 import { ZoneCue } from "@/components/zone-cue";
 import { PhysicalShuffleMotion, type PicturedScene } from "@/components/physical-shuffle-motion";
 import { zoneCue } from "@/lib/physical-deck/zone-cues";
-import { operationSequence } from "@/lib/physical-deck/operation-sequence";
 import {
   applyAcceptSlip,
   applyCut,
@@ -262,11 +261,20 @@ function liftedShare(
   });
 }
 
-/** The ordinary deck's place. A laid spread keeps this padding, and the slot lets touches through to the stack. */
+function emptySurface(target: EventTarget | null) {
+  return target instanceof Element
+    && !target.closest("button, a, input, textarea, select, [data-deck], [data-spread-stack]");
+}
+
+/** The ordinary deck's place. A laid spread keeps a small quiet slot so touches reach the stack. */
 export function DeckRest({ laid, children }: { laid: boolean; children?: ReactNode }) {
   return (
     <div
-      className={cn("relative z-20 flex items-center justify-center py-14", laid && "pointer-events-none")}
+      className={cn(
+        "absolute z-20",
+        laid && "pointer-events-none",
+        laid ? "top-1/2 left-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2" : "inset-0 flex items-center justify-center",
+      )}
       inert={laid || undefined}
       data-deck-rest={laid ? "quiet" : "live"}
     >
@@ -432,7 +440,6 @@ export function ReadingTable() {
   const [panel, setPanel] = useState<"meaning" | "journal" | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
-  const [movesOpen, setMovesOpen] = useState(false);
   const [deckScale, setDeckScale] = useState(100);
   const [faceBox, setFaceBox] = useState({ w: 0, root: 16 });
   useEffect(() => {
@@ -462,11 +469,11 @@ export function ReadingTable() {
     };
   }, [active?.id, activeDeckId]);
   const [spreadGuides, setSpreadGuides] = useState(() => {
-    if (typeof window === "undefined") return true;
-    return window.localStorage.getItem("solace-spread-overlay") !== "off";
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("solace-spread-overlay") === "on";
   });
   useEffect(() => {
-    const sync = () => setSpreadGuides(window.localStorage.getItem("solace-spread-overlay") !== "off");
+    const sync = () => setSpreadGuides(window.localStorage.getItem("solace-spread-overlay") === "on");
     window.addEventListener("solace-device-owner", sync);
     return () => window.removeEventListener("solace-device-owner", sync);
   }, []);
@@ -582,7 +589,13 @@ export function ReadingTable() {
   const [handoff, setHandoff] = useState(false);
   const handing = useRef(false);
   const tableBand = useRef<HTMLDivElement>(null);
-  const [tableBandHeight, setTableBandHeight] = useState<number | null>(null);
+  const [tableView, setTableView] = useState({ x: 0, y: 0, scale: 1 });
+  const tableViewRef = useRef(tableView);
+  tableViewRef.current = tableView;
+  const viewDrag = useRef<{ id: number; x: number; y: number; ox: number; oy: number } | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ distance: number; scale: number } | null>(null);
+  const viewFramed = useRef(false);
   const [slip, setSlip] = useState<{ card: Card; left: number; top: number; x: number; y: number; rot: number; spin: number; width: number; landed: boolean } | null>(null);
   useEffect(() => {
     if (!slip) return;
@@ -1406,7 +1419,6 @@ export function ReadingTable() {
     });
     setPhase("drawn");
     setFlipped(false);
-    window.setTimeout(() => setFlipped(true), 80);
     return true;
   };
 
@@ -1719,15 +1731,31 @@ export function ReadingTable() {
     }
   }, [drawn, flipped]);
 
-  useLayoutEffect(() => {
-    if (phase === "drawn" || spreadLaid || !tableBand.current) return;
+  useEffect(() => {
     const node = tableBand.current;
-    const locked = node.style.height;
-    node.style.height = "auto";
-    const next = node.offsetHeight;
-    node.style.height = locked;
-    if (next > 0) setTableBandHeight(next);
-  }, [phase, frame.width, frame.aspect, spreadLaid]);
+    if (!node) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? 1.05 : 0.95;
+      setTableView((view) => ({
+        ...view,
+        scale: Math.min(2.4, Math.max(0.7, view.scale * factor)),
+      }));
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  }, []);
+
+  useEffect(() => {
+    const settled = spreadLaid || phase === "drawn";
+    if (settled && !viewFramed.current) {
+      viewDrag.current = null;
+      pinch.current = null;
+      setTableView({ x: 0, y: 0, scale: 1 });
+    }
+    viewFramed.current = settled;
+  }, [spreadLaid, phase]);
 
   useEffect(() => {
     if (!spreadLive) {
@@ -1791,12 +1819,8 @@ export function ReadingTable() {
           aria-label={zoneCue("table", tableCards).name}
           className={cn("marble-slab relative", ai ? "mt-2" : "mt-6", (handoff || spreadLaid) && "is-opening")}
           style={{
+            height: "clamp(22rem, calc(100dvh - 13rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 860px)",
             ...(phase === "cutting" || phase === "shuffling" || cutPreview != null || phase === "drawn" ? { overflow: "visible" } : null),
-            ...(spreadLaid || handoff
-              ? { minHeight: "max(72vh, min(86vh, 800px))", height: "auto" }
-              : tableBandHeight
-                ? { height: tableBandHeight }
-                : null),
           }}
         >
           <img
@@ -1820,6 +1844,61 @@ export function ReadingTable() {
               background: `radial-gradient(ellipse at center, transparent 46%, rgb(28 22 16 / ${table.vignette / 140}))`,
             }}
           />
+          <div
+            className="table-stage absolute inset-0 z-20"
+            style={{
+              transform: `translate(${tableView.x}px, ${tableView.y}px) scale(${tableView.scale})`,
+              transformOrigin: "center center",
+              touchAction: "none",
+            }}
+            onPointerDown={(event) => {
+              if (event.button !== 0 || !emptySurface(event.target)) return;
+              pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+              if (pointers.current.size >= 2) {
+                viewDrag.current = null;
+                const [a, b] = [...pointers.current.values()];
+                pinch.current = {
+                  distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+                  scale: tableViewRef.current.scale,
+                };
+                return;
+              }
+              const view = tableViewRef.current;
+              viewDrag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: view.x, oy: view.y };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              const point = pointers.current.get(event.pointerId);
+              if (point) {
+                point.x = event.clientX;
+                point.y = event.clientY;
+              }
+              if (pinch.current && pointers.current.size >= 2) {
+                const [a, b] = [...pointers.current.values()];
+                const distance = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+                const scale = Math.min(2.4, Math.max(0.7, pinch.current.scale * (distance / pinch.current.distance)));
+                setTableView((view) => (view.scale === scale ? view : { ...view, scale }));
+                return;
+              }
+              const drag = viewDrag.current;
+              if (!drag || drag.id !== event.pointerId) return;
+              setTableView((view) => ({
+                ...view,
+                x: drag.ox + event.clientX - drag.x,
+                y: drag.oy + event.clientY - drag.y,
+              }));
+            }}
+            onPointerUp={(event) => {
+              pointers.current.delete(event.pointerId);
+              if (pointers.current.size < 2) pinch.current = null;
+              if (viewDrag.current?.id === event.pointerId) viewDrag.current = null;
+            }}
+            onPointerCancel={(event) => {
+              pointers.current.delete(event.pointerId);
+              if (pointers.current.size < 2) pinch.current = null;
+              if (viewDrag.current?.id === event.pointerId) viewDrag.current = null;
+            }}
+          >
           {spreadLaid && spreadLive ? (
             <SpreadLay
               session={spreadLive}
@@ -1860,6 +1939,14 @@ export function ReadingTable() {
           ) : drawn ? (
             <>
             <DrawnFace
+              label={flipped ? "Open this card" : "Reveal this card"}
+              onOpen={() => {
+                if (!flipped) {
+                  setFlipped(true);
+                  return;
+                }
+                setPanel("meaning");
+              }}
               onReturn={putBack}
               onHold={() => {
                 if (flipped) setZoomOpen(true);
@@ -1883,12 +1970,6 @@ export function ReadingTable() {
               />
               </CardInspection>
             </DrawnFace>
-            {flipped ? (
-              <div className="mt-2 flex justify-center gap-4 text-xs">
-                <button type="button" className="underline" onClick={inspection.turn}>Turn the card over</button>
-                <button type="button" className="underline" onClick={inspection.reset}>Reset the view</button>
-              </div>
-            ) : null}
             </>
           ) : (
             <>
@@ -1954,6 +2035,19 @@ export function ReadingTable() {
             </>
           )}
           </DeckRest>
+          </div>
+          <button
+            type="button"
+            className="absolute top-3 right-3 z-40 grid size-11 place-items-center rounded-full border border-white/25 bg-black/25 text-[#f7f1e8]"
+            aria-label="Reset the view"
+            onClick={() => {
+              viewDrag.current = null;
+              setTableView({ x: 0, y: 0, scale: 1 });
+              inspection.reset();
+            }}
+          >
+            <RotateCcw className="size-4" />
+          </button>
           {spreadSize > 1 && !spreadLaid ? (
             <button
               type="button"
@@ -2210,9 +2304,6 @@ export function ReadingTable() {
                 </span>
               </div>
             </div>
-            {slip?.landed ? (
-              <p className="text-center text-xs text-subtle">A card slipped out. Tap it.</p>
-            ) : null}
             {physicalNote ? (
               <div className="grid w-full gap-2 text-center">
                 <p className="text-xs text-subtle">{physicalNote}</p>
@@ -2227,12 +2318,11 @@ export function ReadingTable() {
         ) : null}
 
 
-        <div className="mt-3 flex w-full max-w-md flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="secondary" className="flex-1" onClick={clearTable}>
-              {CLEAR_READING.label}
-            </Button>
-            {spreadSize > 1 ? (
+        <div className="mt-3 flex w-full max-w-md items-center justify-end gap-2">
+          <Button type="button" variant="secondary" className="h-11 px-4" onClick={clearTable}>
+            {CLEAR_READING.label}
+          </Button>
+          {spreadSize > 1 ? (
             <button
               type="button"
               role="switch"
@@ -2246,22 +2336,248 @@ export function ReadingTable() {
               </span>
               Overlay
             </button>
-            ) : null}
-          </div>
-          <p className="text-xs text-subtle">{CLEAR_READING.tableNote}</p>
+          ) : null}
         </div>
 
         {spreadLaid && spreadLive ? (
           <SpreadReadingBar session={spreadLive} />
-        ) : drawn && flipped ? (
-          <div className="stagger-in mt-2 flex w-full max-w-md flex-col items-center text-center">
+        ) : null}
+        {meetWith ? (
+          <>
+            <p className="sr-only">Holding {meetWith.name}.</p>
+            <button type="button" className="sr-only" onClick={() => setMeetWith(null)}>
+              Forget {meetWith.name}
+            </button>
+          </>
+        ) : null}
+
+        {handoff || spreadLaid ? null : (
+        <div className="mt-6 w-full max-w-md">
+          <div className="flex items-start gap-2 rounded-lg bg-surface px-3 py-2 shadow-border">
+            <label htmlFor="draw-question" className="shrink-0 pt-2 text-sm text-fg">Reading notes</label>
+            <textarea
+              id="draw-question"
+              ref={reasonField}
+              rows={1}
+              value={question}
+              maxLength={2000}
+              placeholder="Optional text"
+              className={cn(
+                "min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-2 text-sm leading-6 text-fg placeholder:text-fg/30 focus:outline-none",
+                reasonOpen ? "min-h-28" : "min-h-10",
+              )}
+              onChange={(event) => {
+                setQuestion(event.target.value);
+                const node = event.currentTarget;
+                node.style.height = "0px";
+                node.style.height = `${node.scrollHeight}px`;
+              }}
+            />
+            <button
+              type="button"
+              className="mt-1 grid size-9 shrink-0 place-items-center rounded-full text-muted hover:text-fg"
+              aria-expanded={reasonOpen}
+              aria-label={reasonOpen ? "Collapse reading notes" : "Expand reading notes"}
+              onClick={() => setReasonOpen((open) => !open)}
+            >
+              <ChevronDown className={cn("size-4 transition-transform", reasonOpen && "rotate-180")} />
+            </button>
+          </div>
+          {reasonOpen ? (
+            <div className="mt-3 flex flex-col gap-3">
+              <p className="text-xs text-subtle">
+                <Link to="/journal" className="underline">Journals</Link>
+              </p>
+              {labels.length === 0 ? (
+                <p className="text-sm text-muted">Add labels in Journals, then they can be checked here.</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {labels.map((label) => {
+                    const on = pullLabels.includes(label.id);
+                    return (
+                      <label key={label.id} className="flex items-center gap-2 text-sm text-fg">
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-fg"
+                          checked={on}
+                          onChange={() =>
+                            setPullLabels((current) =>
+                              on ? current.filter((id) => id !== label.id) : [...current, label.id],
+                            )
+                          }
+                        />
+                        <span className="size-2.5 rounded-full" style={{ backgroundColor: label.color }} />
+                        {label.name}
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              <button
+                type="button"
+                className="self-end text-xs text-subtle underline-offset-2 hover:underline"
+                onClick={() => setQuestion("")}
+              >
+                Clear
+              </button>
+            </div>
+          ) : null}
+        </div>
+        )}
+
+        <section className="mt-3 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-surface">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+            aria-expanded={prefsOpen}
+            onClick={() => setPrefsOpen((open) => !open)}
+          >
+            <span>
+              <span className="block text-sm">Deck scale</span>
+              <span className="block text-xs text-subtle">This visit only, until you save it.</span>
+            </span>
+            <ChevronDown className={cn("size-4 text-muted transition-transform", prefsOpen && "rotate-180")} />
+          </button>
+          {prefsOpen ? (
+            <div className="grid gap-4 border-t border-border px-4 py-4">
+              <div>
+                <div className="flex items-center justify-between">
+                  <label htmlFor="deck-scale" className="text-xs text-subtle">Deck scale</label>
+                  <span className="text-xs text-subtle">{deckScale}</span>
+                </div>
+                <input
+                  id="deck-scale"
+                  type="range"
+                  min={60}
+                  max={160}
+                  value={deckScale}
+                  className="mt-2 w-full accent-fg"
+                  onChange={(event) => setDeckScale(Math.min(160, Math.max(60, Math.round(Number(event.target.value)))))}
+                />
+              </div>
+              <p className="text-xs text-subtle">Scale lasts while you stay on the table. Leave without saving and it returns to the deck default, or the global default if this deck has none. Hand, reversals, shuffle, cut, and deck history are in Settings.</p>
+              <Button
+                type="button"
+                onClick={() => {
+                  setSaveGlobal(false);
+                  setSaveDeck(false);
+                  setSavePrefsOpen(true);
+                }}
+              >
+                Save
+              </Button>
+            </div>
+          ) : null}
+        </section>
+
+        <StudyActivity deckId={(active?.id ?? activeDeckId) ?? null} />
+
+        <Separator className="my-10" />
+      </div>
+
+      <Dialog open={previewSpread != null} onOpenChange={(open) => { if (!open) setPreviewSpread(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Preview {spreadChoices.find((item) => item.id === previewSpread)?.name ?? "spread"}</DialogTitle>
+          </DialogHeader>
+          {(() => {
+            const chosen = spreadChoices.find((item) => item.id === previewSpread);
+            return chosen ? <SpreadPreviewBody spread={chosen} /> : null;
+          })()}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" autoFocus onClick={() => setPreviewSpread(null)}>Close</Button>
+            <Button type="button" onClick={() => {
+              const id = previewSpread;
+              setPreviewSpread(null);
+              if (id) chooseSpread(id);
+            }}>Use this spread</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={pendingSpread != null} onOpenChange={(open) => !open && setPendingSpread(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change the spread?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted">The table is not at its start. Changing spreads clears the cards and begins again.</p>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setPendingSpread(null)}>Keep this table</Button>
+            <Button type="button" onClick={() => pendingSpread && applySpread(pendingSpread)}>Clear and change</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={savePrefsOpen} onOpenChange={setSavePrefsOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Save table preferences</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <label className="flex items-start gap-3 text-sm text-fg">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-fg"
+                checked={saveGlobal}
+                onChange={(event) => setSaveGlobal(event.target.checked)}
+              />
+              <span>
+                <span className="block">Global default</span>
+                <span className="mt-1 block text-xs text-subtle">Used only by decks that do not have their own saved table settings.</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 text-sm text-fg">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-fg"
+                checked={saveDeck}
+                onChange={(event) => setSaveDeck(event.target.checked)}
+              />
+              <span>
+                <span className="block">Save as deck default</span>
+                <span className="mt-1 block text-xs text-subtle">Saved for this deck only. It is included when this deck is exported.</span>
+              </span>
+            </label>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setSavePrefsOpen(false)}>Cancel</Button>
+            <Button
+              type="button"
+              disabled={!saveGlobal && !saveDeck}
+              onClick={() => {
+                const id = active?.id ?? activeDeckId;
+                const prefs = captureTablePrefs(deckScale);
+                const state = useJournal.getState();
+                const hadDeck = id != null && cleanTablePrefs(state.deckTablePrefs?.[String(id)]) != null;
+                state.saveTableDefaults({
+                  ...(saveGlobal ? { global: prefs } : null),
+                  ...(saveDeck && id != null ? { deckId: id, deck: prefs } : null),
+                });
+                if (saveDeck && id != null) {
+                  const base = completeLook(state.deckLooks[String(id)] ?? state);
+                  state.commitDeckLook(id, { ...base, deckScale: prefs.deckScale });
+                  tableBaseline.current = prefs;
+                } else if (saveGlobal && !hadDeck) {
+                  tableBaseline.current = prefs;
+                }
+                setSavePrefsOpen(false);
+                toast("Table preferences saved.");
+              }}
+            >
+              Save
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Sheet open={panel !== null} onOpenChange={(open) => !open && setPanel(null)}>
+        <SheetContent>
+          {drawn && panel === "meaning" ? (
+          <div className="stagger-in mt-2 flex min-h-0 w-full max-w-md flex-1 flex-col items-center overflow-y-auto text-center">
             <p className="text-xs tracking-[0.18em] text-muted uppercase">
               {drawn.orientation === "reversed" ? "Reversed" : "Upright"} ·{" "}
               {suitLabel(drawn.card.suit)}
             </p>
-            <h2 className="mt-1 max-w-full px-4 font-display text-3xl font-medium tracking-tight break-words">
+            <SheetTitle className="mt-1 max-w-full px-4 text-3xl break-words">
               {drawn.card.name}
-            </h2>
+            </SheetTitle>
             {storyNumber(drawn.card.name) > 0 ? (
               <Link
                 to="/guide"
@@ -2434,266 +2750,6 @@ export function ReadingTable() {
               </Button>
             ) : null}
           </div>
-        ) : meetWith ? (
-          <div className="mt-4 flex w-full max-w-md flex-col items-center gap-3">
-            <p className="text-center text-sm text-subtle">
-              Holding {meetWith.name}. Draw another card to meet it.{" "}
-              <button type="button" className="underline" onClick={() => setMeetWith(null)}>
-                Forget it
-              </button>
-            </p>
-          </div>
-        ) : null}
-
-        {handoff || spreadLaid ? null : (
-        <div className="mt-6 w-full max-w-md">
-          <div className="flex items-start gap-2 rounded-lg bg-surface px-3 py-2 shadow-border">
-            <label htmlFor="draw-question" className="shrink-0 pt-2 text-sm text-fg">Reading notes</label>
-            <textarea
-              id="draw-question"
-              ref={reasonField}
-              rows={1}
-              value={question}
-              maxLength={2000}
-              placeholder="Optional text"
-              className={cn(
-                "min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-2 text-sm leading-6 text-fg placeholder:text-fg/30 focus:outline-none",
-                reasonOpen ? "min-h-28" : "min-h-10",
-              )}
-              onChange={(event) => {
-                setQuestion(event.target.value);
-                const node = event.currentTarget;
-                node.style.height = "0px";
-                node.style.height = `${node.scrollHeight}px`;
-              }}
-            />
-            <button
-              type="button"
-              className="mt-1 grid size-9 shrink-0 place-items-center rounded-full text-muted hover:text-fg"
-              aria-expanded={reasonOpen}
-              aria-label={reasonOpen ? "Collapse reading notes" : "Expand reading notes"}
-              onClick={() => setReasonOpen((open) => !open)}
-            >
-              <ChevronDown className={cn("size-4 transition-transform", reasonOpen && "rotate-180")} />
-            </button>
-          </div>
-          {reasonOpen ? (
-            <div className="mt-3 flex flex-col gap-3">
-              <p className="text-xs text-subtle">
-                Dreams and nightmares stay in <Link to="/journal" className="underline">Journals</Link>. They are not copied onto the table.
-              </p>
-              {labels.length === 0 ? (
-                <p className="text-sm text-muted">Add labels in Journals, then they can be checked here.</p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {labels.map((label) => {
-                    const on = pullLabels.includes(label.id);
-                    return (
-                      <label key={label.id} className="flex items-center gap-2 text-sm text-fg">
-                        <input
-                          type="checkbox"
-                          className="size-4 accent-fg"
-                          checked={on}
-                          onChange={() =>
-                            setPullLabels((current) =>
-                              on ? current.filter((id) => id !== label.id) : [...current, label.id],
-                            )
-                          }
-                        />
-                        <span className="size-2.5 rounded-full" style={{ backgroundColor: label.color }} />
-                        {label.name}
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-              <button
-                type="button"
-                className="self-end text-xs text-subtle underline-offset-2 hover:underline"
-                onClick={() => setQuestion("")}
-              >
-                Clear
-              </button>
-            </div>
-          ) : null}
-        </div>
-        )}
-
-        <section className="mt-3 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-surface">
-          <button
-            type="button"
-            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
-            aria-expanded={prefsOpen}
-            onClick={() => setPrefsOpen((open) => !open)}
-          >
-            <span>
-              <span className="block text-sm">Deck scale</span>
-              <span className="block text-xs text-subtle">This visit only, until you save it.</span>
-            </span>
-            <ChevronDown className={cn("size-4 text-muted transition-transform", prefsOpen && "rotate-180")} />
-          </button>
-          {prefsOpen ? (
-            <div className="grid gap-4 border-t border-border px-4 py-4">
-              <div>
-                <div className="flex items-center justify-between">
-                  <label htmlFor="deck-scale" className="text-xs text-subtle">Deck scale</label>
-                  <span className="text-xs text-subtle">{deckScale}</span>
-                </div>
-                <input
-                  id="deck-scale"
-                  type="range"
-                  min={60}
-                  max={160}
-                  value={deckScale}
-                  className="mt-2 w-full accent-fg"
-                  onChange={(event) => setDeckScale(Math.min(160, Math.max(60, Math.round(Number(event.target.value)))))}
-                />
-              </div>
-              <p className="text-xs text-subtle">Scale lasts while you stay on the table. Leave without saving and it returns to the deck default, or the global default if this deck has none. Hand, reversals, shuffle, cut, and deck history are in Settings.</p>
-              <Button
-                type="button"
-                onClick={() => {
-                  setSaveGlobal(false);
-                  setSaveDeck(false);
-                  setSavePrefsOpen(true);
-                }}
-              >
-                Save
-              </Button>
-            </div>
-          ) : null}
-        </section>
-
-        <StudyActivity deckId={(active?.id ?? activeDeckId) ?? null} />
-
-        <section className="mt-3 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-surface">
-          <button
-            type="button"
-            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
-            aria-expanded={movesOpen}
-            aria-controls="deck-moves"
-            onClick={() => setMovesOpen((open) => !open)}
-          >
-            <span>
-              <span className="block text-sm">How the deck moves</span>
-              <span className="block text-xs text-subtle">Shuffle, cut, and draw. Open to read those steps.</span>
-            </span>
-            <ChevronDown className={cn("size-4 text-muted transition-transform", movesOpen && "rotate-180")} />
-          </button>
-          {movesOpen ? (
-            <div id="deck-moves" className="grid gap-3 border-t border-border px-4 py-4">
-              {operationSequence(spreadSize).map((note) => (
-                <p key={note} className="text-sm leading-relaxed text-muted">{note}</p>
-              ))}
-            </div>
-          ) : null}
-        </section>
-
-        <Separator className="my-10" />
-      </div>
-
-      <Dialog open={previewSpread != null} onOpenChange={(open) => { if (!open) setPreviewSpread(null); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Preview {spreadChoices.find((item) => item.id === previewSpread)?.name ?? "spread"}</DialogTitle>
-          </DialogHeader>
-          {(() => {
-            const chosen = spreadChoices.find((item) => item.id === previewSpread);
-            return chosen ? <SpreadPreviewBody spread={chosen} /> : null;
-          })()}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" autoFocus onClick={() => setPreviewSpread(null)}>Close</Button>
-            <Button type="button" onClick={() => {
-              const id = previewSpread;
-              setPreviewSpread(null);
-              if (id) chooseSpread(id);
-            }}>Use this spread</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={pendingSpread != null} onOpenChange={(open) => !open && setPendingSpread(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Change the spread?</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted">The table is not at its start. Changing spreads clears the cards and begins again.</p>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setPendingSpread(null)}>Keep this table</Button>
-            <Button type="button" onClick={() => pendingSpread && applySpread(pendingSpread)}>Clear and change</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={savePrefsOpen} onOpenChange={setSavePrefsOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Save table preferences</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <label className="flex items-start gap-3 text-sm text-fg">
-              <input
-                type="checkbox"
-                className="mt-0.5 size-4 accent-fg"
-                checked={saveGlobal}
-                onChange={(event) => setSaveGlobal(event.target.checked)}
-              />
-              <span>
-                <span className="block">Global default</span>
-                <span className="mt-1 block text-xs text-subtle">Used only by decks that do not have their own saved table settings.</span>
-              </span>
-            </label>
-            <label className="flex items-start gap-3 text-sm text-fg">
-              <input
-                type="checkbox"
-                className="mt-0.5 size-4 accent-fg"
-                checked={saveDeck}
-                onChange={(event) => setSaveDeck(event.target.checked)}
-              />
-              <span>
-                <span className="block">Save as deck default</span>
-                <span className="mt-1 block text-xs text-subtle">Saved for this deck only. It is included when this deck is exported.</span>
-              </span>
-            </label>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setSavePrefsOpen(false)}>Cancel</Button>
-            <Button
-              type="button"
-              disabled={!saveGlobal && !saveDeck}
-              onClick={() => {
-                const id = active?.id ?? activeDeckId;
-                const prefs = captureTablePrefs(deckScale);
-                const state = useJournal.getState();
-                const hadDeck = id != null && cleanTablePrefs(state.deckTablePrefs?.[String(id)]) != null;
-                state.saveTableDefaults({
-                  ...(saveGlobal ? { global: prefs } : null),
-                  ...(saveDeck && id != null ? { deckId: id, deck: prefs } : null),
-                });
-                if (saveDeck && id != null) {
-                  const base = completeLook(state.deckLooks[String(id)] ?? state);
-                  state.commitDeckLook(id, { ...base, deckScale: prefs.deckScale });
-                  tableBaseline.current = prefs;
-                } else if (saveGlobal && !hadDeck) {
-                  tableBaseline.current = prefs;
-                }
-                setSavePrefsOpen(false);
-                toast("Table preferences saved.");
-              }}
-            >
-              Save
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <Sheet open={panel !== null} onOpenChange={(open) => !open && setPanel(null)}>
-        <SheetContent>
-          {drawn && panel === "meaning" ? (
-            <MeaningPanel
-              card={drawn.card}
-              orientation={drawn.orientation}
-              deckId={active?.id ?? activeDeckId}
-              ownerId={user?.id ?? null}
-              face={flipped ? "up" : "down"}
-            />
           ) : null}
           {drawn && panel === "journal" ? (
             <JournalPanel
@@ -3172,10 +3228,14 @@ export function DrawnFace({
   children,
   onReturn,
   onHold,
+  onOpen,
+  label,
 }: {
   children: ReactNode;
   onReturn: () => void;
   onHold: () => void;
+  onOpen?: () => void;
+  label?: string;
 }) {
   const press = useRef<{ x: number; y: number; moved: boolean; held: boolean; timer: number } | null>(null);
   const gate = useRef(false);
@@ -3191,7 +3251,8 @@ export function DrawnFace({
       gate.current = false;
     });
     const focused = node != null && document.activeElement === node;
-    onReturn();
+    if (onOpen) onOpen();
+    else onReturn();
     if (!focused || !node) return;
     requestAnimationFrame(() => {
       if (node.isConnected || !focusIsLost()) return;
@@ -3203,7 +3264,7 @@ export function DrawnFace({
       type="button"
       className="card-return relative touch-none"
       data-return-card=""
-      aria-label="Return this card to the deck"
+      aria-label={label ?? "Return this card to the deck"}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         const active = {

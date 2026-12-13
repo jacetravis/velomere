@@ -1171,7 +1171,6 @@ export function SpreadTable() {
             Draw {Math.min(view.drawnCount + 1, view.requiredCount)} of {view.requiredCount}
           </Button>
           {live ? <Button type="button" variant="ghost" onClick={releaseReading}>{CLEAR_READING.label}</Button> : null}
-          {live ? <p className="text-center text-xs text-subtle">{CLEAR_READING.spreadNote}</p> : null}
         </div>
       ) : (
         <div className="relative mt-6">
@@ -1238,12 +1237,10 @@ export function SpreadTable() {
                 <Button type="button" variant="secondary" onClick={talk}>Chat with Solace</Button>
               </WhenAi>
               <Button type="button" variant="ghost" onClick={releaseReading}>{CLEAR_READING.label}</Button>
-              <p className="text-xs text-subtle">{CLEAR_READING.spreadNote}</p>
             </div>
           ) : (
             <div>
               <Button type="button" variant="ghost" className="mt-3" onClick={releaseReading}>{CLEAR_READING.label}</Button>
-              <p className="mt-1 text-xs text-subtle">{CLEAR_READING.spreadNote}</p>
             </div>
           )}
         </div>
@@ -1731,7 +1728,7 @@ export function SpreadLay({
         >
           <span className={`relative block shadow-card ${stackGlow ? "card-beckon" : ""}`} style={pileStyle} data-stack-face="">
             <img src={backSrc} alt="" className="absolute inset-0 h-full w-full object-cover" style={backStyle} />
-            <span className="absolute right-0.5 bottom-0.5 rounded-full bg-black/70 px-1.5 text-[10px] leading-4 text-white">{view.waitingStackRemaining}</span>
+            <span className="sr-only">{view.waitingStackRemaining}</span>
           </span>
           <span className="zone-cue-wait" style={{ pointerEvents: "auto", padding: "12px 16px" }}>
             <ZoneCue kind="waiting-stack" count={view.waitingStackRemaining} />

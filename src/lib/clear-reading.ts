@@ -4,7 +4,7 @@
  */
 
 export const CLEAR_READING = {
-  label: "Clear reading",
+  label: "Gather cards",
   tableNote: "Gathers the cards back onto the deck. When cards were out, one wash follows. Saved readings, journals, decks, art, and settings stay.",
   spreadNote: "Returns the cards to the deck. A saved journal entry stays.",
 } as const;

@@ -100,3 +100,31 @@ test("oak chips name the group, and a long name becomes the position number", ()
   assert.equal(page.includes("fittedSpread"), true);
   assert.equal(page.includes("stackFootprint"), false);
 });
+
+test("a centered card stays near the middle of a tall table, and a row keeps even gaps", () => {
+  const one = fittedSpread({
+    width: 390,
+    height: 720,
+    aspect: 0.62,
+    positions: [{ id: "only", x: 0.5, y: 0.5, rotationDeg: 0 }],
+  });
+  const center = projectFrame(0.5, 0.5, one.frame);
+  assert.ok(Math.abs(center.x - 0.5) < 0.04, `one-card x ${center.x}`);
+  assert.ok(Math.abs(center.y - 0.5) < 0.04, `one-card y ${center.y}`);
+  const row = fittedSpread({
+    width: 900,
+    height: 520,
+    aspect: 0.62,
+    positions: [
+      { id: "a", x: 0.2, y: 0.5, rotationDeg: 0 },
+      { id: "b", x: 0.5, y: 0.5, rotationDeg: 0 },
+      { id: "c", x: 0.8, y: 0.5, rotationDeg: 0 },
+    ],
+  });
+  const placed = [0.2, 0.5, 0.8].map((x) => projectFrame(x, 0.5, row.frame));
+  const gapAB = placed[1].x - placed[0].x;
+  const gapBC = placed[2].x - placed[1].x;
+  assert.ok(Math.abs(gapAB - gapBC) < 0.02, `${gapAB} vs ${gapBC}`);
+  assert.ok(Math.abs((placed[0].x + placed[2].x) / 2 - 0.5) < 0.04);
+  assert.ok(Math.abs(placed[0].y - placed[2].y) < 0.02);
+});

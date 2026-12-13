@@ -80,7 +80,7 @@ test("ordinary clear does not take a reset scope, and each confirm changes only 
     assert.equal(resetScope(kind).confirm.length > 0, true);
     assert.equal(resetScope(kind).body.includes("stay"), true);
   }
-  assert.equal(CLEAR_READING.label, "Clear reading");
+  assert.equal(CLEAR_READING.label, "Gather cards");
   assert.equal(CLEAR_READING.tableNote.includes("Saved readings"), true);
   assert.equal(CLEAR_READING.spreadNote.includes("saved journal"), true);
   assert.equal(JSON.stringify(CLEAR_READING).includes("Reset"), false);
@@ -96,10 +96,12 @@ test("the table clear stays a clear, and reset buttons do not mutate before conf
   assert.equal(clearBody.includes("resetProgress"), false);
   assert.equal(clearBody.includes("deleteDeck"), false);
   assert.equal(table.includes("{CLEAR_READING.label}"), true);
-  assert.equal(table.includes("{CLEAR_READING.tableNote}"), true);
+  assert.equal(table.includes("{CLEAR_READING.tableNote}"), false);
+  assert.equal(table.includes("Turn the card over"), false);
+  assert.equal(table.includes(">Reset the view<"), false);
   const spread = readFileSync(new URL("../components/spread-table.tsx", import.meta.url), "utf8");
   assert.equal(spread.includes("onClick={releaseReading}>{CLEAR_READING.label}"), true);
-  assert.equal(spread.includes("{CLEAR_READING.spreadNote}"), true);
+  assert.equal(spread.includes("{CLEAR_READING.spreadNote}"), false);
   const settings = readFileSync(new URL("../components/tutorials/tutorial-layer.tsx", import.meta.url), "utf8");
   const buttonAt = settings.indexOf("Reset guides");
   assert.equal(buttonAt, -1);

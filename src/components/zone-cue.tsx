@@ -6,7 +6,7 @@ export function ZoneCue({ kind, count }: { kind: ZoneKind; count: number }) {
   return (
     <span className={`zone-cue zone-cue--${cue.shape}`} aria-hidden="true">
       <span className="zone-cue__mark" />
-      <span className="zone-cue__title">{cue.title}</span>
+      <span className="sr-only">{cue.title}</span>
       <span className="zone-cue__count sr-only">{cue.countLabel}</span>
     </span>
   );

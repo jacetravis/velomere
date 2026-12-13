@@ -18,8 +18,9 @@ test("one card explains draw-pile order without a waiting stack or a card name",
   assert.match(text, /Shuffle and cut change only the order of the draw pile/);
   assert.match(text, /does not change that order/);
   assert.match(text, /keeps the new order, and then the picture plays/);
-  assert.match(text, /kept face up on the table/);
-  assert.match(text, /tap returns it to the top of the draw pile/);
+  assert.match(text, /places it face down on the table/);
+  assert.match(text, /tap turns that card face up/);
+  assert.match(text, /Gathering returns it/);
   assert.match(text, /stays face down/);
   assert.match(text, /does not name them/);
   assert.equal(/waiting/i.test(text), false);
@@ -41,16 +42,15 @@ test("a spread explains the waiting stack only for that spread", () => {
   assert.notEqual(joined(1), text);
 });
 
-test("the table disclosure opens and closes without changing the older controls", () => {
-  assert.equal(table.includes('operationSequence(spreadSize)'), true);
-  assert.equal(table.includes("aria-expanded={movesOpen}"), true);
-  assert.equal(table.includes("setMovesOpen((open) => !open)"), true);
-  assert.equal(table.includes("const [movesOpen, setMovesOpen] = useState(false)"), true);
-  assert.equal(table.includes("How the deck moves"), true);
+test("the table keeps the shuffle and leaves the explanation in the guide", () => {
+  assert.equal(table.includes("How the deck moves"), false);
+  assert.equal(table.includes("operationSequence(spreadSize)"), false);
   assert.equal(table.includes("Hold to Shuffle. Drag to scroll the page. Touch location selects packet size. Release to stop."), true);
-  const prefs = table.indexOf("Table Preferences");
-  const moves = table.indexOf("How the deck moves");
-  assert.ok(prefs > 0 && moves > prefs);
+  assert.equal(table.includes("Gather cards"), false);
+  assert.equal(table.includes("{CLEAR_READING.label}"), true);
+  const catalog = readFileSync(new URL("../tutorials/catalog.ts", import.meta.url), "utf8");
+  assert.match(catalog, /Gather cards brings them back onto the deck/);
+  assert.match(catalog, /Saved readings, journals, decks, art, and settings stay/);
   assert.equal(spread.includes("commitSpreadToJournal"), true);
   const saveStart = spread.indexOf("async function commitSpreadToJournal");
   const save = spread.slice(saveStart, spread.indexOf("function alignSpread"));
