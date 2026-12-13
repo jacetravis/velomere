@@ -1,14 +1,14 @@
 export type InspectionFace = "front" | "back";
 export type Sample = { t: number; x: number; y: number };
 
-const YAW_LIMIT = 48;
-const PITCH_LIMIT = 34;
+const YAW_LIMIT = 22;
+const PITCH_LIMIT = 14;
 
 /** Distance tilts the card in the hand. It never chooses a side. */
 export function tiltFromDrag(dx: number, dy: number, width: number) {
   const span = Math.max(width, 1);
-  const yaw = Math.max(-YAW_LIMIT, Math.min(YAW_LIMIT, (dx / span) * 78));
-  const pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, (-dy / span) * 56));
+  const yaw = Math.max(-YAW_LIMIT, Math.min(YAW_LIMIT, (dx / span) * 36));
+  const pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, (-dy / span) * 24));
   return { yaw, pitch };
 }
 
@@ -33,8 +33,8 @@ export function otherFace(face: InspectionFace): InspectionFace {
 
 /** Which edge is nearer the person holding the card. +x is the right edge, +y is the bottom. */
 export function nearerSide(yaw: number, pitch: number) {
-  const x = Number.isFinite(yaw) ? Math.max(-1, Math.min(1, -yaw / 48)) : 0;
-  const y = Number.isFinite(pitch) ? Math.max(-1, Math.min(1, pitch / 34)) : 0;
+  const x = Number.isFinite(yaw) ? Math.max(-1, Math.min(1, -yaw / 22)) : 0;
+  const y = Number.isFinite(pitch) ? Math.max(-1, Math.min(1, pitch / 14)) : 0;
   return { x: x || 0, y: y || 0 };
 }
 
