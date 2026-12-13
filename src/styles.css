@@ -1434,11 +1434,7 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transform-style: preserve-3d;
   will-change: transform;
   transform:
-    translate3d(
-      calc(var(--hold-yaw) * 1.6px),
-      calc(var(--hold-pitch) * -1.6px),
-      calc(var(--hold-tilt) * 12px)
-    )
+    translateZ(calc(var(--hold-tilt) * 12px))
     rotateX(calc(var(--hold-pitch) * 1deg))
     rotateY(calc((var(--hold-spin) + var(--hold-yaw)) * 1deg));
 }
