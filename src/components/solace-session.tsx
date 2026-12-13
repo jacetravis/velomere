@@ -15,13 +15,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { aiDispatchAllowed, aiGeneration, onAiStopped, useAiEnabled, useSetupRequired } from "@/lib/ai/client";
+import { isDeveloperEmail } from "@/lib/auth/developer";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { flushAccountLibrary, useLibraryReady } from "@/lib/journal/sync";
 import { atmospherePrefs, type AtmospherePrefs } from "@/lib/solace/atmosphere";
 import { commitReply, proposeEdit, proposeRegen, validReply } from "@/lib/solace/conversation";
 import { DEFAULT_ANCHOR, dragExceeded, fullWidthRest, nudgeAnchor, parseAnchor, placeAnchor, placeFromAnchor, placePanel, preferenceFromPoint, type AnchorPreference } from "@/lib/solace/anchor";
 import { BAR_STYLE_DEFAULT, borderTransparency, classifySendFailure, conversationReady, HISTORY_IDLE_TRANSPARENCY_DEFAULT, HISTORY_TRANSPARENCY_DEFAULT, historyOpacity, idlePopoutHeight, idlePopoutWidth, initialDockSpan, keyboardDockHeight, markInterrupted, POPOUT_EDGE_LEFT_DEFAULT, POPOUT_EDGE_RIGHT_DEFAULT, POPOUT_HEIGHT_DEFAULT, POPOUT_PREFS_EVENT, prepareOutgoing, readPopoutPrefs, recoverFailedDraft, resolvePopoutHeight, resolvePopoutWidth, runGuardedDispatch, safeReturnPath, sameDispatch, shouldFollowTranscript, type BarStyle, type DockSpan } from "@/lib/solace/continuity";
-import { resolveInstrument, type InstrumentId } from "@/lib/solace/instruments";
+import { resolveInstrument, visibleInstrumentChoice, type InstrumentId } from "@/lib/solace/instruments";
 import { ConversationRuntime } from "@/lib/solace/runtime";
 import { DEFAULT_THEME, subscribeTheme, themeId, type ThemeId } from "@/lib/themes";
 import { explicitShareOnly } from "@/lib/solace/awareness";
@@ -1105,7 +1106,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     insets: anchorInsets,
     anchor: anchorSize,
   });
-  const instrument = resolveInstrument(barStyle, roomTheme);
+  const instrument = resolveInstrument(visibleInstrumentChoice(barStyle, isDeveloperEmail(user?.primaryEmail)), roomTheme);
   const keyboardDocked = typing && keyboardShown;
   const floatPlace = !keyboardDocked;
   const panelBottom = typing && keyboardDocked

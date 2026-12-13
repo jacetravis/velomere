@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { LEGACY_BAR_IDS, collectionGeometry, parseInstrumentChoice, resolveInstrument } from "./instruments.ts";
+import { LEGACY_BAR_IDS, collectionGeometry, parseInstrumentChoice, resolveInstrument, visibleInstrumentChoice } from "./instruments.ts";
 
 const ROOMS = ["moonwell", "rite", "scriptorium", "firmament", "glasshouse", "atelier", "numen", "threshold"] as const;
 
@@ -29,6 +29,10 @@ test("follow room theme maps each room and leaves an explicit choice fixed", () 
   assert.equal(resolveInstrument("room", null), "obsidian");
   assert.equal(resolveInstrument("folio", "moonwell"), "folio");
   assert.equal(resolveInstrument("obsidian", "scriptorium"), "obsidian");
+  assert.equal(visibleInstrumentChoice("folio", false), "room");
+  assert.equal(visibleInstrumentChoice("folio", true), "folio");
+  assert.equal(resolveInstrument(visibleInstrumentChoice("folio", false), "moonwell"), "selene");
+  assert.equal(resolveInstrument(visibleInstrumentChoice("folio", false), "missing"), "obsidian");
 });
 
 test("the room instruments keep a six pixel edge and a concentric seat inset", () => {

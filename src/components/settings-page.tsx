@@ -72,6 +72,7 @@ import { AiSettings } from "@/components/setup-flow";
 import { SettingsPortability } from "@/components/settings-portability";
 import { useAiEnabled } from "@/lib/ai/client";
 import { atmospherePrefs, rememberAtmosphere, sameAtmosphere, type AtmospherePrefs } from "@/lib/solace/atmosphere";
+import { ReadingTableSettings } from "@/components/reading-table-settings";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import {
@@ -796,6 +797,8 @@ function BarPreview({ style, transparency, idleTransparency }: { style: BarStyle
 }
 
 function PopoutShape() {
+  const { user } = useCurrentUserState();
+  const developer = isDeveloperEmail(user?.primaryEmail);
   const [transparency, setTransparency] = useState(HISTORY_TRANSPARENCY_DEFAULT);
   const [idleTransparency, setIdleTransparency] = useState(HISTORY_IDLE_TRANSPARENCY_DEFAULT);
   const [width, setWidth] = useState<number | null>(null);
@@ -940,9 +943,10 @@ function PopoutShape() {
           Use the screen width
         </button>
       ) : null}
+      {developer ? (
       <label className="grid gap-1 text-sm" htmlFor="solace-popout-bar">
         Bar
-        <span className="text-xs text-subtle">Obsidian stays the default. Follow Room Theme uses the instrument that belongs to the room you are in.</span>
+        <span className="text-xs text-subtle">Developer override. Follow Room Theme returns to the instrument for the room. Everyone else follows the room.</span>
         <BarPreview style={barStyle} transparency={transparency} idleTransparency={idleTransparency} />
         <select
           id="solace-popout-bar"
@@ -955,6 +959,9 @@ function PopoutShape() {
           ))}
         </select>
       </label>
+      ) : (
+        <p className="text-sm text-subtle">The instrument follows the room. A room without one uses Obsidian.</p>
+      )}
       <label className="grid gap-1 text-sm" htmlFor="solace-popout-edge-left">
         Left edge
         <span className="text-xs text-subtle">{edgeLeft} px · {edgeLabel(edgeLeft)} from the screen</span>
@@ -1584,11 +1591,19 @@ function SettingsBody() {
             <TutorialSettings />
           </Section>
           <AccountSignOut />
+          {showBuiltTools ? (
+            <Section
+              title="Table Preferences"
+              summary="The Velomere Table keeps its own hand. Shuffle hand, reversals, and deck history for the reading table are in Reading table below."
+            >
+              <TablePreferences />
+            </Section>
+          ) : null}
           <Section
-            title="Table Preferences"
-            summary="The Velomere Table keeps its own hand. The Reading Table hand and reversals are on the table."
+            title="Reading table"
+            summary="Hand, reversals, shuffle, cut, and deck history. A change here is the same choice the table uses. Deck scale on the table stays for this visit until you save it there."
           >
-            <TablePreferences />
+            <ReadingTableSettings />
           </Section>
           <Section
             title="Solace"

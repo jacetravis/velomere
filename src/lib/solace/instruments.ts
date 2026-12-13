@@ -54,6 +54,12 @@ export function resolveInstrument(choice: InstrumentChoice, room: ThemeId | stri
   return ROOM_TO_INSTRUMENT[room ?? ""] ?? "obsidian";
 }
 
+/** Ordinary readers follow the room. A developer may keep an explicit instrument. */
+export function visibleInstrumentChoice(stored: InstrumentChoice, developer: boolean): InstrumentChoice {
+  if (developer) return stored;
+  return "room";
+}
+
 /** Shared seat math for the eight room instruments. Obsidian keeps its own locked profile.
  *  A sidewall is the housing's thickness, not a separate rectangle. It has to follow that instrument's own silhouette. Folio is the reference in instruments.css. Do not copy its contour onto the others.
  */

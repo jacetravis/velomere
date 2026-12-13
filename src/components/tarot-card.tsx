@@ -2,8 +2,9 @@
 
 import type { Card } from "@/lib/cards/types";
 import { cardPortrait } from "@/lib/cards/portrait";
+import { placeLoadedImage } from "@/lib/cards/fit";
 import { cn } from "@/lib/utils";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 type Size = "sm" | "md" | "lg";
 
@@ -13,7 +14,23 @@ const SIZE: Record<Size, string> = {
   lg: "max-w-[78vw]",
 };
 
-/** Position the art inside the card. 0, 0 is centered. The picture keeps its shape. */
+/** A deck fit the reader saved. The default placement is not one, so the card can still be fitted to the deck shape. */
+export function savedArtFrame(card: {
+  imageScale?: number;
+  imageScaleX?: number | null;
+  imageX?: number;
+  imageY?: number;
+} | null | undefined): { scale: number; scaleX?: number | null; x: number; y: number } | null {
+  if (!card) return null;
+  const scale = card.imageScale ?? 100;
+  const x = card.imageX ?? 0;
+  const y = card.imageY ?? 0;
+  const scaleX = card.imageScaleX;
+  const custom = scale !== 100 || x !== 0 || y !== 0 || (scaleX != null && scaleX !== scale);
+  if (!custom) return null;
+  return { scale, scaleX, x, y };
+}
+
 export function placedArtStyle(scale = 100, x = 0, y = 0, scaleX?: number | null): CSSProperties {
   const sy = Number.isFinite(scale) ? scale : 100;
   const sx = scaleX == null || Number.isNaN(scaleX) ? sy : scaleX;
@@ -161,6 +178,7 @@ export function PhysicalCard({
   shuffling = false,
   art = false,
   frame,
+  fitAspect,
   className,
   style,
   backSrc,
@@ -174,6 +192,8 @@ export function PhysicalCard({
   shuffling?: boolean;
   art?: boolean;
   frame?: { scale?: number; scaleX?: number | null; x?: number; y?: number; radius?: number };
+  /** Deck frame to fill. A saved placement is kept only when it already crops at least this far. */
+  fitAspect?: number | null;
   className?: string;
   style?: CSSProperties;
   backSrc?: string;
@@ -182,6 +202,39 @@ export function PhysicalCard({
 }) {
   const full = art && !!card?.imageUrl;
   const radius = frame?.radius;
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [fitted, setFitted] = useState<{ scale: number; x: number; y: number } | null>(null);
+  const measure = (image: HTMLImageElement) => {
+    if (!fitAspect || fitAspect <= 0) return;
+    if (image.naturalWidth <= 0 || image.naturalHeight <= 0) return;
+    onArtRatio?.(image.naturalWidth / image.naturalHeight);
+    const placed = placeLoadedImage(image, fitAspect, true);
+    if (!placed) return;
+    const saved = frame?.scale;
+    if (saved != null && placed.imageScale <= saved + 1) {
+      setFitted((prev) => (prev == null ? prev : null));
+      return;
+    }
+    setFitted((prev) =>
+      prev && prev.scale === placed.imageScale && prev.x === placed.imageX && prev.y === placed.imageY
+        ? prev
+        : { scale: placed.imageScale, x: placed.imageX, y: placed.imageY },
+    );
+  };
+  useEffect(() => {
+    if (!fitAspect || fitAspect <= 0) {
+      setFitted(null);
+      return;
+    }
+    const image = imageRef.current;
+    if (image?.complete) measure(image);
+    else setFitted(null);
+  }, [card?.imageUrl, fitAspect, frame?.scale]);
+  const tight = fitted != null;
+  const scale = tight ? fitted.scale : frame?.scale ?? 100;
+  const panX = tight ? fitted.x : frame?.x ?? 0;
+  const panY = tight ? fitted.y : frame?.y ?? 0;
+  const pending = !tight && (frame?.scale == null) && !!fitAspect && fitAspect > 0;
   const faceRadius =
     radius == null
       ? undefined
@@ -198,28 +251,24 @@ export function PhysicalCard({
         <div className="card-face card-face-back" style={faceRadius}>
           <TarotCardBack src={backSrc} style={backStyle} />
         </div>
-        <div className={cn("card-face card-face-front", full && "bg-[#f7f3ea]")} style={faceRadius}>
+        <div className="card-face card-face-front" style={{ ...faceRadius, ...(full ? { background: "transparent" } : null) }}>
           {full && card ? (
             <div
               className="relative h-full w-full overflow-hidden"
               style={{ borderRadius: frame?.radius ?? undefined }}
             >
               <img
+                ref={imageRef}
                 src={cardImageSrc(card.imageUrl ?? "")}
                 alt=""
                 draggable={false}
-                className="h-full w-full object-contain"
+                className={cn("h-full w-full", pending ? "object-cover" : "object-contain")}
                 style={(() => {
-                  const art = placedArtStyle(frame?.scale ?? 100, frame?.x ?? 0, frame?.y ?? 0, frame?.scaleX);
+                  const art = placedArtStyle(scale, panX, panY, tight ? null : frame?.scaleX);
                   if (orientation !== "reversed") return art;
                   return { ...art, transform: [art.transform, "rotate(180deg)"].filter(Boolean).join(" ") };
                 })()}
-                onLoad={(event) => {
-                  const image = event.currentTarget;
-                  if (image.naturalWidth > 0 && image.naturalHeight > 0) {
-                    onArtRatio?.(image.naturalWidth / image.naturalHeight);
-                  }
-                }}
+                onLoad={(event) => measure(event.currentTarget)}
               />
               <VelomereBorder src={card.imageUrl} suit={card.suit} className={orientation === "reversed" ? "rotate-180" : undefined} />
             </div>

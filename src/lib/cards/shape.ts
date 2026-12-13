@@ -26,3 +26,23 @@ export function cardFrame(template: CardTemplateId | null, width: number, length
     aspect,
   };
 }
+
+/** Pixel width of one card at this deck size, before a spread shrinks it to fit the table. */
+export function cardFacePx(
+  template: CardTemplateId | null,
+  width: number,
+  length: number,
+  deckScale = 100,
+  viewportWidth = 0,
+  rootPx = 16,
+) {
+  const spec = CARD_TEMPLATES.find((item) => item.id === template) ?? CLASSIC;
+  const widthScale = width / 100;
+  const size = template ? spec.w / 2.75 : 1;
+  const rem = 12.33 * size * widthScale;
+  const vw = Math.min(86, 52 * size * widthScale);
+  const scale = (0.96 * (Number.isFinite(deckScale) ? deckScale : 100)) / 100;
+  const fromRem = rem * (rootPx > 0 ? rootPx : 16);
+  const fromVw = viewportWidth > 0 ? (vw / 100) * viewportWidth : fromRem;
+  return Math.max(0, Math.min(fromRem, fromVw) * scale);
+}

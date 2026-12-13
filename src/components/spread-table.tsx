@@ -11,7 +11,8 @@ import { ChatWithSolace, WhenAi } from "@/components/entry-links";
 import { CardMeaningBlocks, SourceProvenanceNote, UserNoteField } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
 import { ArtZoom } from "@/components/art-zoom";
-import { TarotCardFace, VelomereBorder, cardImageSrc } from "@/components/tarot-card";
+import { TarotCardFace, VelomereBorder, cardImageSrc, placedArtStyle } from "@/components/tarot-card";
+import { placeLoadedImage } from "@/lib/cards/fit";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { listCards, listDecks } from "@/lib/cards/server";
 import { suitLabel } from "@/lib/cards/types";
@@ -233,15 +234,18 @@ function HoldArt({
 }
 
 const SIDE_SCALE = 0.26;
+const CARD_RATIO = 2.75 / 4.75;
 
-function stripMetrics(width: number, height: number) {
-  const byHeight = height > 0 ? (height - 4) / 1.5 : Number.POSITIVE_INFINITY;
+function stripMetrics(width: number, height: number, ratio: number) {
+  const shape = Math.min(0.9, Math.max(0.35, ratio));
+  const tall = 1 / shape;
+  const byHeight = height > 0 ? (height - 4) / tall : Number.POSITIVE_INFINITY;
   const hero = Math.max(120, Math.min(320, width * 0.58, byHeight));
   const thumb = hero * SIDE_SCALE;
   const edgePitch = width / 2 - 8 - thumb / 2;
   const hugPitch = hero / 2 + thumb / 2 + 16;
   const pitch = Math.max(hero / 2 + 8, Math.min(edgePitch, hugPitch));
-  return { hero, pitch, lane: 16, block: hero * 1.5 + 4 };
+  return { hero, pitch, lane: 16, block: hero * tall + 4 };
 }
 
 function slotVisual(slot: number) {
@@ -252,8 +256,28 @@ function slotVisual(slot: number) {
   return { scale, opacity, z: Math.round(40 - dist * 8) };
 }
 
-function DetailArt({ card, labeled }: { card: Assignment; labeled: boolean }) {
+function DetailArt({ card, labeled, ratio, fit, onRatio }: { card: Assignment; labeled: boolean; ratio: number; fit?: boolean; onRatio?: (ratio: number) => void }) {
   const turned = card.physicalAngle === 180;
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [placed, setPlaced] = useState<{ scale: number; x: number; y: number } | null>(null);
+  const measure = (image: HTMLImageElement) => {
+    if (!fit || !(ratio > 0)) {
+      if (image.naturalWidth > 0 && image.naturalHeight > 0) onRatio?.(image.naturalWidth / image.naturalHeight);
+      return;
+    }
+    const next = placeLoadedImage(image, ratio, true);
+    if (!next) return;
+    setPlaced((prev) =>
+      prev && prev.scale === next.imageScale && prev.x === next.imageX && prev.y === next.imageY
+        ? prev
+        : { scale: next.imageScale, x: next.imageX, y: next.imageY },
+    );
+  };
+  useEffect(() => {
+    setPlaced(null);
+    const image = imageRef.current;
+    if (image?.complete && image.naturalWidth > 0) measure(image);
+  }, [card.imageUrl, ratio, fit]);
   const face = {
     name: card.cardName,
     suit: card.suit,
@@ -266,19 +290,22 @@ function DetailArt({ card, labeled }: { card: Assignment; labeled: boolean }) {
     imageRadius: 2,
   };
   return (
-    <div className="relative w-full" style={{ aspectRatio: "2 / 3", transform: turned ? "rotate(180deg)" : undefined }}>
+    <div className="relative w-full overflow-hidden rounded-md" style={{ aspectRatio: ratio, transform: turned ? "rotate(180deg)" : undefined }}>
       {card.imageUrl ? (
         <>
           <img
+            ref={imageRef}
             src={cardImageSrc(card.imageUrl)}
             alt={labeled ? card.cardName : ""}
             draggable={false}
-            className="h-full w-full rounded-md object-contain"
+            className="pointer-events-none h-full w-full object-contain select-none [-webkit-touch-callout:none]"
+            style={fit && placed ? placedArtStyle(placed.scale, placed.x, placed.y) : undefined}
+            onLoad={(event) => measure(event.currentTarget)}
           />
-          <VelomereBorder src={card.imageUrl} suit={card.suit} className="rounded-md" />
+          <VelomereBorder src={card.imageUrl} suit={card.suit} />
         </>
       ) : (
-        <div className="h-full overflow-hidden rounded-md bg-[#f7f3ea]">
+        <div className="h-full overflow-hidden bg-[#f7f3ea]">
           <TarotCardFace card={face} />
         </div>
       )}
@@ -299,6 +326,7 @@ function DetailFilmstrip({
   cancelHold,
   onHold,
   onStep,
+  aspect,
 }: {
   cards: { offset: number; card: Assignment; positionName: string }[];
   place: string;
@@ -312,10 +340,20 @@ function DetailFilmstrip({
   cancelHold?: { current: () => void };
   onHold: () => void;
   onStep: (delta: -1 | 1) => void;
+  aspect?: number;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const nodes = useRef(new Map<number, HTMLDivElement>());
   const [size, setSize] = useState({ w: 320, h: 0 });
+  const locked = aspect != null && aspect > 0;
+  const [ratio, setRatio] = useState(locked ? aspect : CARD_RATIO);
+  const rememberRatio = (next: number) => {
+    if (locked || !Number.isFinite(next) || next <= 0) return;
+    setRatio((prev) => (Math.abs(prev - next) < 0.004 ? prev : next));
+  };
+  useEffect(() => {
+    if (locked) setRatio(aspect);
+  }, [aspect, locked]);
   useEffect(() => {
     const node = stageRef.current;
     if (!node) return;
@@ -328,7 +366,7 @@ function DetailFilmstrip({
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  const metrics = stripMetrics(size.w, size.h);
+  const metrics = stripMetrics(size.w, size.h, ratio);
   pitchRef.current = metrics.pitch || 140;
   const paint = (value: number) => {
     for (const item of cards) {
@@ -379,7 +417,7 @@ function DetailFilmstrip({
               data-spread-detail-thumb={neighbor ? side : undefined}
             >
               <div className="relative">
-                <DetailArt card={item.card} labeled={item.offset === 0} />
+                <DetailArt card={item.card} labeled={item.offset === 0} ratio={ratio} fit={locked} onRatio={locked || item.offset !== 0 ? undefined : rememberRatio} />
                 {item.offset === 0 ? (
                   <HoldArt cover onHold={onHold} cancelHold={cancelHold} />
                 ) : neighbor ? (
@@ -435,6 +473,7 @@ function SpreadCardRead({
   strip = null,
   cancelHold,
   onZoom,
+  aspect,
 }: {
   card: Assignment;
   position: SpreadPosition | null;
@@ -454,6 +493,7 @@ function SpreadCardRead({
   } | null;
   cancelHold?: { current: () => void };
   onZoom?: (open: boolean) => void;
+  aspect?: number;
 }) {
   const { user } = useCurrentUserState();
   const [zoom, setZoom] = useState(false);
@@ -492,6 +532,7 @@ function SpreadCardRead({
           cancelHold={cancelHold}
           onHold={() => setZoom(true)}
           onStep={strip.onStep}
+          aspect={aspect}
         />
       ) : (
       <div className="flex flex-col items-center">
@@ -505,7 +546,7 @@ function SpreadCardRead({
                 src={cardImageSrc(card.imageUrl)}
                 alt={card.cardName}
                 draggable={false}
-                className="mx-auto max-h-[34dvh] w-auto max-w-full rounded-md object-contain"
+                className="pointer-events-none mx-auto max-h-[34dvh] w-auto max-w-full rounded-md object-contain select-none [-webkit-touch-callout:none]"
               />
               <VelomereBorder src={card.imageUrl} suit={card.suit} className="rounded-md" />
             </div>
@@ -574,6 +615,7 @@ function CardPullNote({
   strip = null,
   cancelHold,
   onZoom,
+  aspect,
 }: {
   card: Assignment;
   position: SpreadPosition | null;
@@ -594,6 +636,7 @@ function CardPullNote({
   } | null;
   cancelHold?: { current: () => void };
   onZoom?: (open: boolean) => void;
+  aspect?: number;
 }) {
   const noteCard = useSpreads((s) => s.noteCard);
   const [text, setText] = useState(value);
@@ -604,7 +647,7 @@ function CardPullNote({
   }
   return (
     <div className="grid gap-4 text-sm">
-      <SpreadCardRead card={card} position={position} groupLine={groupLine} nav={nav} strip={strip} cancelHold={cancelHold} onZoom={onZoom} />
+      <SpreadCardRead card={card} position={position} groupLine={groupLine} nav={nav} strip={strip} cancelHold={cancelHold} onZoom={onZoom} aspect={aspect} />
       <UserNoteField
         id={`spread-card-note-${card.positionOrder}`}
         value={text}
@@ -637,10 +680,12 @@ export function SpreadDetailDialog({
   session,
   order,
   onOrder,
+  aspect,
 }: {
   session: Session | null;
   order: number | null;
   onOrder: (order: number | null) => void;
+  aspect?: number;
 }) {
   const trail = useMemo(() => revealedPullOrder(session?.assignments ?? []), [session?.assignments]);
   const orders = useMemo(() => trail.map((item) => item.positionOrder), [trail]);
@@ -923,6 +968,7 @@ export function SpreadDetailDialog({
               strip={strip}
               cancelHold={cancelHold}
               onZoom={onZoom}
+              aspect={aspect}
             />
           </div>
         ) : null}
@@ -1238,12 +1284,14 @@ export function SpreadLay({
   backStyle,
   shape,
   guides = true,
+  artFor,
 }: {
   session: Session;
   backSrc: string;
   backStyle?: CSSProperties;
-  shape: { width: string; aspect: number; radius: number };
+  shape: { width: string; aspect: number; radius: number; px?: number };
   guides?: boolean;
+  artFor?: (cardId: number) => { scale: number; scaleX?: number | null; x: number; y: number } | null;
 }) {
   const view = project(session, session.spread.positions.length);
   const [busy, setBusy] = useState(false);
@@ -1278,7 +1326,9 @@ export function SpreadLay({
       })
     : null;
   const placed = layout?.positions ?? placedPreview;
-  const fitted = layout?.cardWidth ?? 0;
+  const maxFit = layout?.cardWidth ?? 0;
+  const deckPx = shape.px && shape.px > 0 ? shape.px : 0;
+  const fitted = maxFit > 0 && deckPx > 0 ? Math.min(maxFit, deckPx) : maxFit;
   const frame = layout?.frame ?? null;
   const templateStack = useMemo(() => {
     const raw = waitingStackOf(session.spread);
@@ -1400,6 +1450,15 @@ export function SpreadLay({
       window.setTimeout(() => setBusy(false), reduce ? 0 : 280);
     }
   };
+  const overStack = (x: number, y: number) => {
+    const node = canvasRef.current?.querySelector<HTMLElement>("[data-spread-stack]");
+    if (!node) return false;
+    const boxes = [node.getBoundingClientRect()];
+    const cue = node.querySelector(".zone-cue-wait");
+    if (cue) boxes.push(cue.getBoundingClientRect());
+    const pad = 18;
+    return boxes.some((box) => box.width > 0 && x >= box.left - pad && x <= box.right + pad && y >= box.top - pad && y <= box.bottom + pad);
+  };
   const placeNext = (node?: HTMLElement | null) => {
     if (deliverGate.current) return;
     if (view.nextAction !== "reveal_next_from_stack") return;
@@ -1500,9 +1559,13 @@ export function SpreadLay({
               aria-label={slot.visual === "first_face_down" ? "Flip first card" : `${slot.revealed?.cardName}, ${facing}`}
               className="spread-key relative z-10 block w-full leading-none"
               style={{ borderRadius: shape.radius }}
-              onClick={() => {
+              onClick={(event) => {
                 if (skipClick.current) {
                   skipClick.current = false;
+                  return;
+                }
+                if (overStack(event.clientX, event.clientY)) {
+                  placeNext(canvasRef.current?.querySelector<HTMLElement>("[data-spread-stack]"));
                   return;
                 }
                 if (liftIndex >= 0) {
@@ -1547,7 +1610,11 @@ export function SpreadLay({
                 card={slot.revealed ? { name: slot.revealed.cardName, suit: slot.revealed.suit, rank: slot.revealed.rank, imageUrl: slot.revealed.imageUrl, keywords: slot.revealed.keywords } : { name: "", suit: "", rank: "", imageUrl: null, keywords: "" }}
                 backSrc={backSrc}
                 backStyle={backStyle}
-                frame={{ radius: shape.radius }}
+                frame={{
+                  radius: shape.radius,
+                  ...(slot.revealed ? artFor?.(slot.revealed.cardId) ?? {} : {}),
+                }}
+                fitAspect={shape.aspect}
                 style={{ ...cardStyle, width: "100%" }}
               />
             </button>
@@ -1587,6 +1654,11 @@ export function SpreadLay({
           style={{ left: `${pile.x * 100}%`, top: `${pile.y * 100}%`, borderRadius: Math.max(1, shape.radius * 0.34) }}
           onPointerDown={(event) => {
             if (event.button !== 0) return;
+            event.preventDefault();
+            skipClick.current = true;
+            window.setTimeout(() => {
+              skipClick.current = false;
+            }, 450);
             const rect = canvasRef.current?.getBoundingClientRect();
             if (!rect) return;
             dragRef.current = {
@@ -1661,7 +1733,7 @@ export function SpreadLay({
             <img src={backSrc} alt="" className="absolute inset-0 h-full w-full object-cover" style={backStyle} />
             <span className="absolute right-0.5 bottom-0.5 rounded-full bg-black/70 px-1.5 text-[10px] leading-4 text-white">{view.waitingStackRemaining}</span>
           </span>
-          <span className="zone-cue-wait">
+          <span className="zone-cue-wait" style={{ pointerEvents: "auto", padding: "12px 16px" }}>
             <ZoneCue kind="waiting-stack" count={view.waitingStackRemaining} />
           </span>
         </button>
@@ -1697,7 +1769,11 @@ export function SpreadLay({
             card={{ name: traveling.cardName, suit: traveling.suit, rank: traveling.rank, imageUrl: traveling.imageUrl, keywords: traveling.keywords }}
             backSrc={backSrc}
             backStyle={backStyle}
-            frame={{ radius: shape.radius }}
+            frame={{
+              radius: shape.radius,
+              ...(artFor?.(traveling.cardId) ?? {}),
+            }}
+            fitAspect={shape.aspect}
             style={cardStyle}
           />
         </div>
@@ -1708,7 +1784,7 @@ export function SpreadLay({
           {info ? <div className="grid gap-2 text-sm"><p>{session.spread.description}</p><p>{info.question}</p>{infoGroupLine ? <p>{infoGroupLine}</p> : null}<p className="text-subtle">{info.meaningApplication}</p><p className="text-subtle">{info.rotationDeg}°. {info.angleNotes[String(info.rotationDeg) as "0" | "90" | "180" | "270"]}</p></div> : null}
         </DialogContent>
       </Dialog>
-      <SpreadDetailDialog session={session} order={detailOrder} onOrder={setDetailOrder} />
+      <SpreadDetailDialog session={session} order={detailOrder} onOrder={setDetailOrder} aspect={shape.aspect} />
       {overview ? (
         <CardOverview
           card={overview}

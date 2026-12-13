@@ -15,15 +15,18 @@ import { SpreadLay, SpreadReadingBar } from "@/components/spread-table";
 import { SpreadPreviewBody } from "@/components/spread-diagram";
 import { SourceProvenanceNote } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
-import { PhysicalCard } from "@/components/tarot-card";
+import { PhysicalCard, savedArtFrame } from "@/components/tarot-card";
+import { CardInspection, useCardInspection } from "@/components/card-inspection";
+import { StudyActivity } from "@/components/study-activity";
+import { deckHistoryKey } from "@/components/reading-table-settings";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { classifyCardText } from "@/lib/cards/detail-provenance";
+import { cardFacePx, cardFrame } from "@/lib/cards/shape";
 import { listCards, listDecks, updateCardMeaning } from "@/lib/cards/server";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useAiEnabled } from "@/lib/ai/client";
-import { BAR_STYLE_DEFAULT, BAR_STYLES, POPOUT_BAR_KEY, POPOUT_PREFS_EVENT, readPopoutPrefs, type BarStyle } from "@/lib/solace/continuity";
 import { readingContextEnabled } from "@/lib/solace/capabilities";
 import { CLEAR_READING } from "@/lib/clear-reading";
 import { clearFaceUpReading, publishFaceUpReading } from "@/lib/solace/reading-surface";
@@ -67,10 +70,9 @@ import { catalogPileOrder, deckHistoryOn } from "@/lib/physical-deck/catalog-ord
 import { canonCardText, liftedSingleFace } from "@/lib/solace/shown-face";
 import { waitingSheets } from "@/lib/physical-deck/waiting-stack";
 import { edgeLook, paperTone, sheetLean } from "@/lib/cards/edge";
-import { cardFrame } from "@/lib/cards/shape";
 import { cutSections, latchShuffleCount, SHUFFLE_MAX, SHUFFLE_MIN } from "@/lib/cards/shuffle-count";
-import { DEFAULT_SHUFFLE_ANIMATION, setShuffleAnimation, shuffleAnimation, subscribeShuffleAnimation, type ShuffleAnimationId } from "@/lib/shuffle-animation";
-import { CUT_HOLD, CUT_STYLES, DEFAULT_CUT_STYLE, EDGE_SLIP, cutStyle, isCutStyle, restSheetStep, setCutStyle, subscribeCutStyle, type CutStyleId } from "@/lib/cut-style";
+import { DEFAULT_SHUFFLE_ANIMATION, shuffleAnimation, subscribeShuffleAnimation, type ShuffleAnimationId } from "@/lib/shuffle-animation";
+import { CUT_HOLD, DEFAULT_CUT_STYLE, EDGE_SLIP, cutStyle, restSheetStep, subscribeCutStyle, type CutStyleId } from "@/lib/cut-style";
 import { cutIndex, type PhysicalState } from "@/lib/physical-deck/state";
 import { suitLabel, type Card } from "@/lib/cards/types";
 import labels from "@/lib/cards/d3-labels.json";
@@ -94,11 +96,10 @@ import { applyTablePrefs, captureTablePrefs, cleanTablePrefs, resolveTablePrefs,
 import { useSpreads } from "@/lib/spreads/store";
 import { FRESH_DECK_BACK } from "@/lib/deck-backs";
 import { LIBRARY_LOOK_STAMP } from "@/lib/cards/library";
-import { readingHand, setReadingHand, subscribeHands } from "@/lib/table-hands";
+import { readingHand, subscribeHands } from "@/lib/table-hands";
 import { subscribeTheme, themeById, themeId, DEFAULT_THEME } from "@/lib/themes";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Sheet,
@@ -239,43 +240,6 @@ function PacketGlyph({ groups, active }: { groups: readonly number[]; active: bo
   );
 }
 
-function TableChatBar() {
-  const [barStyle, setBarStyle] = useState<BarStyle>(BAR_STYLE_DEFAULT);
-  useEffect(() => {
-    const read = () => {
-      try {
-        setBarStyle(readPopoutPrefs((key) => window.localStorage.getItem(key)).barStyle);
-      } catch {
-        setBarStyle(BAR_STYLE_DEFAULT);
-      }
-    };
-    read();
-    window.addEventListener(POPOUT_PREFS_EVENT, read);
-    return () => window.removeEventListener(POPOUT_PREFS_EVENT, read);
-  }, []);
-  return (
-    <select
-      id="table-chat-bar"
-      aria-label="Chat bar"
-      className="-mt-2 h-9 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg"
-      value={barStyle}
-      onChange={(event) => {
-        const next = event.target.value as BarStyle;
-        try {
-          window.localStorage.setItem(POPOUT_BAR_KEY, next);
-        } catch {
-          /* The open window keeps its current bar if this write fails. */
-        }
-        window.dispatchEvent(new Event(POPOUT_PREFS_EVENT));
-      }}
-    >
-      {BAR_STYLES.map((style) => (
-        <option key={style.id} value={style.id}>{style.label}</option>
-      ))}
-    </select>
-  );
-}
-
 function liftedShare(
   card: { card: Card; orientation: Orientation; pulledAt: string; question: string; reading: { id: string } | null },
   deck: { id: number | null; name?: string },
@@ -337,7 +301,6 @@ export function ReadingTable() {
     enabled: user !== null,
   });
   const includeReversals = useJournal((s) => s.includeReversals);
-  const setIncludeReversals = useJournal((s) => s.setIncludeReversals);
   const savedLook = useJournal((s) => {
     const id = s.activeDeckId;
     return id != null ? s.deckLooks[String(id)] : undefined;
@@ -465,11 +428,22 @@ export function ReadingTable() {
   const [shufflingTimes, setShufflingTimes] = useState(1);
   const [, setShuffleStep] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const inspection = useCardInspection(flipped);
   const [panel, setPanel] = useState<"meaning" | "journal" | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [movesOpen, setMovesOpen] = useState(false);
   const [deckScale, setDeckScale] = useState(100);
+  const [faceBox, setFaceBox] = useState({ w: 0, root: 16 });
+  useEffect(() => {
+    const read = () => setFaceBox({
+      w: window.innerWidth,
+      root: Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16,
+    });
+    read();
+    window.addEventListener("resize", read);
+    return () => window.removeEventListener("resize", read);
+  }, []);
   const [savePrefsOpen, setSavePrefsOpen] = useState(false);
   const [saveGlobal, setSaveGlobal] = useState(false);
   const [saveDeck, setSaveDeck] = useState(false);
@@ -503,7 +477,7 @@ export function ReadingTable() {
   const deckHistoryRef = useRef(true);
   const deckHistoryTouched = useRef(false);
   useEffect(() => {
-    const key = `solace-deck-history:${user?.id ?? "local"}`;
+    const key = deckHistoryKey(user?.id);
     if (deckHistoryTouched.current) {
       try {
         window.localStorage.setItem(key, deckHistoryRef.current ? "on" : "off");
@@ -521,16 +495,20 @@ export function ReadingTable() {
       setDeckHistory(true);
     }
   }, [user?.id]);
-  const rememberDeckHistory = (on: boolean) => {
-    deckHistoryTouched.current = true;
-    deckHistoryRef.current = on;
-    setDeckHistory(on);
-    try {
-      window.localStorage.setItem(`solace-deck-history:${user?.id ?? "local"}`, on ? "on" : "off");
-    } catch {
-      /* This visit keeps the choice. */
-    }
-  };
+  useEffect(() => {
+    const sync = () => {
+      if (deckHistoryTouched.current) return;
+      try {
+        const on = deckHistoryOn(window.localStorage.getItem(deckHistoryKey(user?.id)));
+        deckHistoryRef.current = on;
+        setDeckHistory(on);
+      } catch {
+        /* This visit keeps the choice. */
+      }
+    };
+    window.addEventListener("solace-deck-history", sync);
+    return () => window.removeEventListener("solace-deck-history", sync);
+  }, [user?.id]);
   useEffect(() => {
     const stop = () => {
       if (holdWait.current != null) {
@@ -1501,7 +1479,8 @@ export function ReadingTable() {
   };
 
   const sized = cardFrame(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55);
-  const frame = { ...sized, width: `calc((${sized.width}) * ${(0.96 * deckScale / 100).toFixed(4)})` };
+  const facePx = cardFacePx(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55, deckScale, faceBox.w, faceBox.root);
+  const frame = { ...sized, aspect: sized.aspect, width: `calc((${sized.width}) * ${(0.96 * deckScale / 100).toFixed(4)})` };
   const backStyle = {
     transform: `translate(${backX ?? 0}%, ${backY ?? 0}%) rotate(${backRotate ?? 0}deg) scale(${(backScale ?? 100) / 100})`,
   };
@@ -1783,7 +1762,29 @@ export function ReadingTable() {
   return (
     <AppShell>
       <div className="stagger-in flex w-full flex-col items-center">
-        {ai ? <TableChatBar /> : null}
+        <div className="mb-2 flex w-full max-w-md items-center gap-2">
+          <label htmlFor="spread-choice" className="sr-only">Spread</label>
+          <select
+            id="spread-choice"
+            className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 text-sm"
+            value={spreadId}
+            onChange={(event) => {
+              const id = event.target.value;
+              const chosen = spreadChoices.find((item) => item.id === id);
+              if (chosen?.categoryId === "my-spreads" && id !== spreadId) {
+                setPreviewSpread(id);
+                return;
+              }
+              chooseSpread(id);
+            }}
+          >
+            {spreadChoices.map((spread) => (
+              <option key={spread.id} value={spread.id}>
+                {spread.name}
+              </option>
+            ))}
+          </select>
+        </div>
         <div
           ref={tableBand}
           role="group"
@@ -1824,7 +1825,8 @@ export function ReadingTable() {
               session={spreadLive}
               backSrc={backSrc}
               backStyle={backStyle}
-              shape={{ width: frame.width, aspect: frame.aspect, radius: cardRadius ?? 5 }}
+              shape={{ width: frame.width, aspect: frame.aspect, radius: cardRadius ?? 5, px: facePx }}
+              artFor={(cardId) => savedArtFrame(deck.find((card) => card.id === cardId))}
               guides={spreadGuides}
             />
           ) : null}
@@ -1856,12 +1858,14 @@ export function ReadingTable() {
               ) : null}
             </div>
           ) : drawn ? (
+            <>
             <DrawnFace
               onReturn={putBack}
               onHold={() => {
                 if (flipped) setZoomOpen(true);
               }}
             >
+              <CardInspection enabled={flipped} inspection={inspection}>
               <PhysicalCard
                 art
                 className="table-lit"
@@ -1870,16 +1874,22 @@ export function ReadingTable() {
                 orientation={drawn.orientation}
                 style={drawnStyle}
                 frame={{
-                  scale: drawn.card.imageScale,
-                  scaleX: drawn.card.imageScaleX,
-                  x: drawn.card.imageX,
-                  y: drawn.card.imageY,
+                  ...savedArtFrame(drawn.card),
                   radius: cardRadius ?? 7,
                 }}
+                fitAspect={frame.aspect}
                 backSrc={backSrc}
                 backStyle={backStyle}
               />
+              </CardInspection>
             </DrawnFace>
+            {flipped ? (
+              <div className="mt-2 flex justify-center gap-4 text-xs">
+                <button type="button" className="underline" onClick={inspection.turn}>Turn the card over</button>
+                <button type="button" className="underline" onClick={inspection.reset}>Reset the view</button>
+              </div>
+            ) : null}
+            </>
           ) : (
             <>
             <DeckStack
@@ -2015,16 +2025,10 @@ export function ReadingTable() {
         {!(spreadLaid && spreadLive) && !(drawn && flipped) ? (
           <div className="mt-3 flex w-full max-w-md flex-col items-center gap-2">
             {spreadSize > 1 ? (
-              <p className="text-center text-xs text-subtle">
+              <p className="sr-only">
                 {spreadLive?.drawnCount ?? 0} of {spreadSize} cards drawn for {spreadLive?.spread.name ?? spreadChoices.find((item) => item.id === spreadId)?.name ?? "this spread"}
               </p>
             ) : null}
-            <DeckCutButton
-              count={order.length}
-              concealed={!!drawn || phase === "drawn"}
-              disabled={!!slip || !!physicalNote || phase === "shuffling" || !!playback}
-              onCut={cut}
-            />
             <div
               ref={thicknessTrack}
               role="slider"
@@ -2245,13 +2249,6 @@ export function ReadingTable() {
             ) : null}
           </div>
           <p className="text-xs text-subtle">{CLEAR_READING.tableNote}</p>
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2">
-            <div>
-              <Label htmlFor="deck-history" className="text-sm text-fg">Deck history</Label>
-              <p className="text-xs text-subtle">A reading clears with one Table Wash. On starts from the order you left. Off sorts to card order first.</p>
-            </div>
-            <Switch id="deck-history" checked={deckHistory} onCheckedChange={rememberDeckHistory} />
-          </div>
         </div>
 
         {spreadLaid && spreadLive ? (
@@ -2451,7 +2448,7 @@ export function ReadingTable() {
         {handoff || spreadLaid ? null : (
         <div className="mt-6 w-full max-w-md">
           <div className="flex items-start gap-2 rounded-lg bg-surface px-3 py-2 shadow-border">
-            <label htmlFor="draw-question" className="shrink-0 pt-2 text-sm text-fg">Reason for pull</label>
+            <label htmlFor="draw-question" className="shrink-0 pt-2 text-sm text-fg">Reading notes</label>
             <textarea
               id="draw-question"
               ref={reasonField}
@@ -2474,7 +2471,7 @@ export function ReadingTable() {
               type="button"
               className="mt-1 grid size-9 shrink-0 place-items-center rounded-full text-muted hover:text-fg"
               aria-expanded={reasonOpen}
-              aria-label={reasonOpen ? "Collapse reason" : "Expand reason"}
+              aria-label={reasonOpen ? "Collapse reading notes" : "Expand reading notes"}
               onClick={() => setReasonOpen((open) => !open)}
             >
               <ChevronDown className={cn("size-4 transition-transform", reasonOpen && "rotate-180")} />
@@ -2482,6 +2479,9 @@ export function ReadingTable() {
           </div>
           {reasonOpen ? (
             <div className="mt-3 flex flex-col gap-3">
+              <p className="text-xs text-subtle">
+                Dreams and nightmares stay in <Link to="/journal" className="underline">Journals</Link>. They are not copied onto the table.
+              </p>
               {labels.length === 0 ? (
                 <p className="text-sm text-muted">Add labels in Journals, then they can be checked here.</p>
               ) : (
@@ -2527,97 +2527,13 @@ export function ReadingTable() {
             onClick={() => setPrefsOpen((open) => !open)}
           >
             <span>
-              <span className="block text-sm">Table Preferences</span>
-              <span className="block text-xs text-subtle">
-                {hand === "left" ? "Left hand" : "Right hand"} · {spreadChoices.find((item) => item.id === spreadId)?.name ?? "One Card"} · {CUT_STYLES.find((item) => item.id === cutChoice)?.label ?? "Turned lift"}
-              </span>
+              <span className="block text-sm">Deck scale</span>
+              <span className="block text-xs text-subtle">This visit only, until you save it.</span>
             </span>
             <ChevronDown className={cn("size-4 text-muted transition-transform", prefsOpen && "rotate-180")} />
           </button>
           {prefsOpen ? (
             <div className="grid gap-4 border-t border-border px-4 py-4">
-              <div>
-                <label htmlFor="spread-choice" className="text-xs text-subtle">Spread</label>
-                <select
-                  id="spread-choice"
-                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
-                  value={spreadId}
-                  onChange={(event) => {
-                    const id = event.target.value;
-                    const chosen = spreadChoices.find((item) => item.id === id);
-                    if (chosen?.categoryId === "my-spreads" && id !== spreadId) {
-                      setPreviewSpread(id);
-                      return;
-                    }
-                    chooseSpread(id);
-                  }}
-                >
-                  {spreadChoices.map((spread) => (
-                    <option key={spread.id} value={spread.id}>
-                      {spread.name} · {spread.positions.length} {spread.positions.length === 1 ? "card" : "cards"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="reading-hand" className="text-sm text-fg">Shuffle hand</Label>
-                <div className="flex shrink-0 items-center gap-2 text-xs tracking-wide text-subtle">
-                  <span className={hand === "right" ? "text-fg" : undefined}>Right</span>
-                  <Switch
-                    id="reading-hand"
-                    checked={hand === "left"}
-                    onCheckedChange={(on) => setReadingHand(on ? "left" : "right")}
-                    aria-label="Shuffle hand"
-                  />
-                  <span className={hand === "left" ? "text-fg" : undefined}>Left</span>
-                </div>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="reversals" className="text-sm text-fg">Allow reversed cards</Label>
-                <Switch
-                  id="reversals"
-                  checked={includeReversals}
-                  onCheckedChange={setIncludeReversals}
-                />
-              </div>
-              <div>
-                <label htmlFor="shuffle-animation" className="text-xs text-subtle">Shuffle style</label>
-                <select
-                  id="shuffle-animation"
-                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
-                  value={animationChoice}
-                  disabled={phase === "shuffling" || phase === "cutting"}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    if (next === "original" || next === "overhand" || next === "riffle_bridge" || next === "hindu" || next === "table_wash" || next === "three_packet_cut") {
-                      setShuffleAnimation(next);
-                    }
-                  }}
-                >
-                  <option value="original">Original</option>
-                  <option value="overhand">Overhand</option>
-                  <option value="riffle_bridge">Riffle & Bridge</option>
-                  <option value="hindu">Hindu</option>
-                  <option value="table_wash">Table Wash</option>
-                  <option value="three_packet_cut">Three-Packet Cut</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="cut-style" className="text-xs text-subtle">Cut style</label>
-                <select
-                  id="cut-style"
-                  className="mt-1 h-11 w-full rounded-xl border border-border bg-bg px-3 text-sm"
-                  value={cutChoice}
-                  disabled={phase === "cutting"}
-                  onChange={(event) => {
-                    if (isCutStyle(event.target.value)) setCutStyle(event.target.value);
-                  }}
-                >
-                  {CUT_STYLES.map((item) => (
-                    <option key={item.id} value={item.id}>{item.label}</option>
-                  ))}
-                </select>
-              </div>
               <div>
                 <div className="flex items-center justify-between">
                   <label htmlFor="deck-scale" className="text-xs text-subtle">Deck scale</label>
@@ -2633,7 +2549,7 @@ export function ReadingTable() {
                   onChange={(event) => setDeckScale(Math.min(160, Math.max(60, Math.round(Number(event.target.value)))))}
                 />
               </div>
-              <p className="text-xs text-subtle">These changes last while you stay on the table. Leave without saving and they return to the deck default, or the global default if this deck has none.</p>
+              <p className="text-xs text-subtle">Scale lasts while you stay on the table. Leave without saving and it returns to the deck default, or the global default if this deck has none. Hand, reversals, shuffle, cut, and deck history are in Settings.</p>
               <Button
                 type="button"
                 onClick={() => {
@@ -2647,6 +2563,8 @@ export function ReadingTable() {
             </div>
           ) : null}
         </section>
+
+        <StudyActivity deckId={(active?.id ?? activeDeckId) ?? null} />
 
         <section className="mt-3 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-surface">
           <button

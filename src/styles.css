@@ -1360,6 +1360,12 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transform: rotateY(180deg);
 }
 
+.card-inspect {
+  transform-style: preserve-3d;
+  touch-action: pan-y;
+  will-change: transform;
+}
+
 .table-lit {
   transform-origin: 50% 60%;
   transition: transform 700ms var(--ease-smooth-out);

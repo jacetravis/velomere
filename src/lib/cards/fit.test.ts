@@ -5,9 +5,11 @@ import {
   borderWindow,
   contentAspect,
   cropPlace,
+  deckFaceAspect,
   dimsForAspect,
   fitPicture,
   placeInFrame,
+  placedFrame,
   planFromExample,
   printedBox,
   TIGHT_INSET,
@@ -119,6 +121,25 @@ test("height and width add a white border or crop extra space without stretching
   assert.equal(sideCrop.imageScale, sideCrop.imageScaleX);
   assert.equal(sideCrop.imageX, 12);
   assert.equal(sideCrop.imageY, -8);
+});
+
+test("a printed rim stays, and a wide scan margin is still cropped", () => {
+  const frame = 2.75 / 4.75;
+  const picture = 1478 / 2560;
+  const printed = placedFrame(picture, { x: 0, y: 0.029, w: 1, h: 0.969 }, frame);
+  assert.equal(printed.imageScale, 100);
+  assert.equal(printed.imageX, 0);
+  assert.equal(printed.imageY, 0);
+  const scanned = placedFrame(0.7, { x: 0.12, y: 0.1, w: 0.76, h: 0.8 }, frame);
+  assert.ok(scanned.imageScale > 100);
+});
+
+test("a deck takes its shape from its pictures", () => {
+  const picture = { imageAspect: 2 / 3, content: full };
+  near(deckFaceAspect([picture, { imageAspect: 0.67, content: full }, picture]) ?? 0, 2 / 3);
+  const scanned = { imageAspect: 0.62, content: { x: 0.08, y: 0.1, w: 0.84, h: 0.8 } };
+  near(deckFaceAspect([scanned]) ?? 0, contentAspect(scanned));
+  assert.equal(deckFaceAspect([]), null);
 });
 
 test("a thin white border stays on the card and a wide scan margin does not", () => {

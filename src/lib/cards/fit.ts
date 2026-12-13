@@ -208,17 +208,22 @@ export function printedBox(raw: PictureBox["content"]): PictureBox["content"] | 
 }
 
 function isMargin(r: number, g: number, b: number, a: number) {
+  return palePixel(r, g, b, a, false);
+}
+
+/** A tight pass also treats a near-white printed rim as outside the card. */
+function palePixel(r: number, g: number, b: number, a: number, tight: boolean) {
   if (a < 12) return true;
   const light = (r + g + b) / 3;
   const chroma = Math.max(r, g, b) - Math.min(r, g, b);
-  return light > 236 && chroma < 22;
+  return tight ? light > 230 && chroma < 26 : light > 236 && chroma < 22;
 }
 
-function readContent(image: HTMLImageElement): PictureBox["content"] | null {
+function scanContent(image: HTMLImageElement, tight = false): PictureBox["content"] | null {
   const iw = image.naturalWidth;
   const ih = image.naturalHeight;
   const longest = Math.max(iw, ih);
-  const scale = Math.min(1, 200 / longest);
+  const scale = Math.min(1, 720 / longest);
   const sw = Math.max(1, Math.round(iw * scale));
   const sh = Math.max(1, Math.round(ih * scale));
   const canvas = document.createElement("canvas");
@@ -228,21 +233,33 @@ function readContent(image: HTMLImageElement): PictureBox["content"] | null {
   if (!context) return null;
   context.drawImage(image, 0, 0, sw, sh);
   const data = context.getImageData(0, 0, sw, sh).data;
+  const paleAt = (x: number, y: number) => {
+    const index = (y * sw + x) * 4;
+    return palePixel(data[index], data[index + 1], data[index + 2], data[index + 3], tight);
+  };
+  // A rounded white frame leaves art in the square corners. The tight pass
+  // reads the middle of each edge, where that frame is a solid pale band.
   const marginRow = (y: number) => {
+    const x0 = tight ? Math.floor(sw * 0.16) : 0;
+    const x1 = tight ? Math.ceil(sw * 0.84) : sw;
     let ink = 0;
-    for (let x = 0; x < sw; x += 1) {
-      const index = (y * sw + x) * 4;
-      if (!isMargin(data[index], data[index + 1], data[index + 2], data[index + 3])) ink += 1;
+    let seen = 0;
+    for (let x = x0; x < x1; x += 1) {
+      seen += 1;
+      if (!paleAt(x, y)) ink += 1;
     }
-    return ink < sw * 0.02;
+    return ink < seen * (tight ? 0.08 : 0.02);
   };
   const marginCol = (x: number) => {
+    const y0 = tight ? Math.floor(sh * 0.16) : 0;
+    const y1 = tight ? Math.ceil(sh * 0.84) : sh;
     let ink = 0;
-    for (let y = 0; y < sh; y += 1) {
-      const index = (y * sw + x) * 4;
-      if (!isMargin(data[index], data[index + 1], data[index + 2], data[index + 3])) ink += 1;
+    let seen = 0;
+    for (let y = y0; y < y1; y += 1) {
+      seen += 1;
+      if (!paleAt(x, y)) ink += 1;
     }
-    return ink < sh * 0.02;
+    return ink < seen * (tight ? 0.08 : 0.02);
   };
   let top = 0;
   while (top < sh - 1 && marginRow(top)) top += 1;
@@ -256,7 +273,52 @@ function readContent(image: HTMLImageElement): PictureBox["content"] | null {
   const y = top / sh;
   const w = (right - left + 1) / sw;
   const h = (bottom - top + 1) / sh;
-  return printedBox({ x, y, w, h });
+  if (w < 0.45 || h < 0.45) return null;
+  return { x, y, w, h };
+}
+
+function readContent(image: HTMLImageElement): PictureBox["content"] | null {
+  const raw = scanContent(image);
+  if (!raw) return null;
+  return printedBox(raw);
+}
+
+/** Fit a loaded picture into the deck's frame. A thin pale rim is the printed card. Only a wide scan margin is cropped. */
+export function placeLoadedImage(image: HTMLImageElement, frameAspect: number, tight = false) {
+  const iw = image.naturalWidth;
+  const ih = image.naturalHeight;
+  if (!iw || !ih) return null;
+  const imageAspect = iw / ih;
+  let raw: PictureBox["content"] | null = null;
+  try {
+    raw = scanContent(image, tight);
+  } catch {
+    raw = null;
+  }
+  return placedFrame(imageAspect, raw, frameAspect);
+}
+
+/** The picture that should fill the frame. A printed border stays. A wide pale scan margin does not. */
+export function placedFrame(imageAspect: number, raw: PictureBox["content"] | null, frameAspect: number) {
+  const content = (raw && printedBox(raw)) ?? { x: 0, y: 0, w: 1, h: 1 };
+  const picture = { imageAspect, content };
+  const aspect = frameAspect > 0 ? frameAspect : contentAspect(picture);
+  return {
+    aspect: contentAspect(picture),
+    ...fitPicture("contain", aspect, picture),
+  };
+}
+
+/** One ratio for a deck, taken from its pictures. A wide pale scan margin is not part of the card. */
+export function deckFaceAspect(pictures: PictureBox[]): number | null {
+  const ratios = pictures.flatMap((picture) => {
+    const ratio =
+      picture.content.w < 0.94 || picture.content.h < 0.94 ? contentAspect(picture) : picture.imageAspect;
+    return ratio > 0.28 && ratio < 2.4 ? [ratio] : [];
+  });
+  if (ratios.length === 0) return null;
+  ratios.sort((a, b) => a - b);
+  return ratios[Math.floor((ratios.length - 1) / 2)];
 }
 
 export function measurePicture(src: string): Promise<PictureBox | null> {
