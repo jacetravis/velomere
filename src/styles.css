@@ -1981,7 +1981,17 @@ html[data-theme="numen"] .marble-slab {
 }
 
 .table-photo {
+  filter: blur(0px);
   transition: filter 840ms var(--ease-smooth-out);
+}
+
+.table-chrome {
+  filter: blur(0px);
+  transition: filter 840ms var(--ease-smooth-out);
+}
+
+.table-chrome.is-soft {
+  filter: blur(2.4px);
 }
 
 .zone-cue-anchor,
@@ -2508,6 +2518,7 @@ html[data-theme="numen"] .marble-slab {
   }
 
   .table-photo,
+  .table-chrome,
   .card-held-lift,
   .deck-pile {
     transition: none;

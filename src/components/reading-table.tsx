@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { BookOpen, ChevronDown, Lock, LockOpen, PenLine, RotateCcw } from "lucide-react";
+import { BookOpen, ChevronDown, Lock, LockOpen, PenLine } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AppShell } from "@/components/app-shell";
@@ -1891,7 +1891,7 @@ export function ReadingTable() {
   return (
     <AppShell>
       <div className="flex w-full flex-col">
-        <div className="mb-2 flex w-full items-center gap-2">
+        <div className={cn("table-chrome order-1 mb-1.5 flex w-full items-center gap-2", lifted && drawn && !spreadLaid && "is-soft")}>
           <label htmlFor="spread-choice" className="sr-only">Spread</label>
           <select
             id="spread-choice"
@@ -1933,7 +1933,7 @@ export function ReadingTable() {
           ref={tableBand}
           role="group"
           aria-label={zoneCue("table", tableCards).name}
-          className={cn("marble-slab relative", (handoff || spreadLaid) && "is-opening")}
+          className={cn("marble-slab relative order-3", (handoff || spreadLaid) && "is-opening")}
           style={{
             height: "clamp(16rem, calc(100dvh - 16rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 860px)",
             ...(phase === "cutting" || phase === "shuffling" || cutPreview != null || phase === "drawn" ? { overflow: "visible" } : null),
@@ -2200,19 +2200,6 @@ export function ReadingTable() {
           )}
           </DeckRest>
           </div>
-          <button
-            type="button"
-            className="absolute top-3 right-3 z-40 grid size-11 place-items-center rounded-full border border-white/25 bg-black/25 text-[#f7f1e8]"
-            aria-label="Reset the view"
-            onClick={() => {
-              viewDrag.current = null;
-              pinch.current = null;
-              setTableView({ x: 0, y: 0, scale: 1 });
-              inspection.reset();
-            }}
-          >
-            <RotateCcw className="size-4" />
-          </button>
           {spreadSize > 1 && !spreadLaid ? (
             <button
               type="button"
@@ -2281,8 +2268,8 @@ export function ReadingTable() {
           ))}
         </div>
 
-        {!(spreadLaid && spreadLive) && !(drawn && flipped) ? (
-          <div className="mt-3 flex w-full max-w-md flex-col items-center gap-2">
+        {!(spreadLaid && spreadLive) ? (
+          <div className={cn("table-chrome order-2 mb-2 flex w-full flex-col items-center gap-2", lifted && drawn && !spreadLaid && "is-soft")}>
             {spreadSize > 1 ? (
               <p className="sr-only">
                 {spreadLive?.drawnCount ?? 0} of {spreadSize} cards drawn for {spreadLive?.spread.name ?? spreadChoices.find((item) => item.id === spreadId)?.name ?? "this spread"}
@@ -2483,18 +2470,20 @@ export function ReadingTable() {
         ) : null}
 
         {spreadLaid && spreadLive ? (
-          <SpreadReadingBar session={spreadLive} />
+          <div className="order-4">
+            <SpreadReadingBar session={spreadLive} />
+          </div>
         ) : null}
         {meetWith ? (
-          <>
+          <div className="order-4">
             <p className="sr-only">Holding {meetWith.name}.</p>
             <button type="button" className="sr-only" onClick={() => setMeetWith(null)}>
               Forget {meetWith.name}
             </button>
-          </>
+          </div>
         ) : null}
 
-        <div className="mt-2 flex w-full items-center gap-3">
+        <div className="order-4 mt-2 flex w-full items-center gap-3">
           <label htmlFor="deck-scale" className="sr-only">Deck scale</label>
           <input
             id="deck-scale"
@@ -3318,9 +3307,6 @@ export function DeckStack({
           }}
         />
       </div>
-      <span className="zone-cue-anchor">
-        <ZoneCue kind="draw-pile" count={count} />
-      </span>
     </div>
   );
 }
