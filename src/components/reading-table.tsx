@@ -1901,7 +1901,7 @@ export function ReadingTable() {
           <div
             className="pointer-events-none absolute inset-0 z-10"
             style={{
-              background: `radial-gradient(ellipse at center, transparent 46%, rgb(28 22 16 / ${table.vignette / 140}))`,
+              background: `radial-gradient(ellipse at center, transparent 46%, rgb(120 114 108 / ${table.vignette / 180}))`,
             }}
           />
           <div

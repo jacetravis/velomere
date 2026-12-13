@@ -353,7 +353,7 @@ export function EncounterDeck({
         <div className="table-overhead pointer-events-none absolute inset-0 z-[1]" aria-hidden />
         <div
           className="pointer-events-none absolute inset-0 z-10"
-          style={{ background: `radial-gradient(ellipse at center, transparent 46%, rgb(28 22 16 / ${table.vignette / 140}))` }}
+          style={{ background: `radial-gradient(ellipse at center, transparent 46%, rgb(120 114 108 / ${table.vignette / 180}))` }}
         />
         <div className="relative z-20 flex items-center justify-center py-10">
           {risen ? null : stage}
