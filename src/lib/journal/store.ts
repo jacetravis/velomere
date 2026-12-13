@@ -529,6 +529,22 @@ function phoneStorage(): StateStorage {
   };
 }
 
+/** A full phone must not reject the in-memory library. */
+function quietJSONStorage() {
+  const storage = createJSONStorage(phoneStorage);
+  if (!storage) return storage;
+  return {
+    ...storage,
+    setItem: (name: string, value: unknown) => {
+      try {
+        return storage.setItem(name, value);
+      } catch (error) {
+        rememberWriteError(error, "unknown");
+      }
+    },
+  };
+}
+
 export const useJournal = create<JournalState>()(
   persist(
     (set, get) => ({
@@ -845,7 +861,7 @@ export const useJournal = create<JournalState>()(
     {
       name: "lumen-journal",
       version: 18,
-      storage: createJSONStorage(phoneStorage),
+      storage: quietJSONStorage(),
       partialize: (state) => ({
         readings: state.readings,
         dreams: state.dreams,
@@ -923,6 +939,27 @@ export const useJournal = create<JournalState>()(
   ),
 );
 
+/** Official sizes before every library deck was scaled to the This Might Hurt table size. */
+const PREVIOUS_LIBRARY_SIZE: Record<string, { cardWidth: number; cardLength: number }> = {
+  "rider-waite-smith": { cardWidth: 62, cardLength: 64 },
+  thoth: { cardWidth: 59, cardLength: 55 },
+  "visconti-sforza": { cardWidth: 67, cardLength: 81 },
+  "sola-busca": { cardWidth: 61, cardLength: 67 },
+  "marseille-dodal": { cardWidth: 62, cardLength: 73 },
+  marseille: { cardWidth: 62, cardLength: 73 },
+  "florentine-minchiate": { cardWidth: 62, cardLength: 73 },
+  "etteilla-i-basan": { cardWidth: 62, cardLength: 73 },
+  "etteilla-i-grimaud": { cardWidth: 62, cardLength: 73 },
+  "etteilla-ii-pussey": { cardWidth: 62, cardLength: 73 },
+  "etteilla-ii-orsini": { cardWidth: 62, cardLength: 73 },
+  "etteilla-iii-1870": { cardWidth: 62, cardLength: 73 },
+};
+
+function previousLibrarySize(slug: string, cardWidth: number, cardLength: number) {
+  const previous = PREVIOUS_LIBRARY_SIZE[slug];
+  return previous != null && previous.cardWidth === cardWidth && previous.cardLength === cardLength;
+}
+
 export function applyStarterDecks(decks: { id: number; name: string; locked?: boolean; catalogSlug?: string | null }[]) {
   const state = useJournal.getState();
   const deckLooks = { ...state.deckLooks };
@@ -959,6 +996,12 @@ export function applyStarterDecks(decks: { id: number; name: string; locked?: bo
     ) {
       // The first official size was the slider minimum. Raise it unless a side was set on its own.
       touchLook(deck.id, { ...completeLook(current), cardWidth: next.cardWidth, cardLength: next.cardLength, cardLocked: true });
+    } else if (
+      current.cardTemplate === next.cardTemplate &&
+      previousLibrarySize(spec.slug, current.cardWidth, current.cardLength)
+    ) {
+      // Bring an untouched library deck up to the same on-screen scale, keeping its own proportions.
+      touchLook(deck.id, { ...completeLook(current), cardWidth: next.cardWidth, cardLength: next.cardLength });
     }
     if (!suitOrders[key]) touchOrder(deck.id, spec.suits);
   }

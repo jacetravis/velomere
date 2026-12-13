@@ -2591,6 +2591,10 @@ html[data-theme="numen"] .marble-slab {
   transform: translateY(-4%);
 }
 
+.deck-table.is-approach {
+  top: 11.2%;
+}
+
 .deck-table.is-approach .deck-pile {
   z-index: 1;
   transform: translateY(-8%) scale(0.84) rotateX(12deg) rotateY(-7deg) rotateZ(7deg) translateZ(var(--pile-z, 0px));
