@@ -21,12 +21,10 @@ import { StudyActivity } from "@/components/study-activity";
 import { deckHistoryKey } from "@/components/reading-table-settings";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
 import { classifyCardText } from "@/lib/cards/detail-provenance";
 import { cardFacePx, cardFrame } from "@/lib/cards/shape";
 import { listCards, listDecks, updateCardMeaning } from "@/lib/cards/server";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { useAiEnabled } from "@/lib/ai/client";
 import { readingContextEnabled } from "@/lib/solace/capabilities";
 import { CLEAR_READING } from "@/lib/clear-reading";
 import { clearFaceUpReading, publishFaceUpReading } from "@/lib/solace/reading-surface";
@@ -35,6 +33,7 @@ import { project } from "@/lib/spreads/engine";
 import { ZoneCue } from "@/components/zone-cue";
 import { PhysicalShuffleMotion, type PicturedScene } from "@/components/physical-shuffle-motion";
 import { zoneCue } from "@/lib/physical-deck/zone-cues";
+import { clampCamera, emptyTableGesture } from "@/lib/table/camera-gesture";
 import {
   applyAcceptSlip,
   applyCut,
@@ -285,7 +284,6 @@ export function DeckRest({ laid, children }: { laid: boolean; children?: ReactNo
 
 export function ReadingTable() {
   const navigate = useNavigate();
-  const ai = useAiEnabled();
   const { user, isPending } = useCurrentUserState();
   const activeDeckId = useJournal((s) => s.activeDeckId);
   const ensureActiveLook = useJournal((s) => s.ensureActiveLook);
@@ -367,7 +365,6 @@ export function ReadingTable() {
   const addReading = useJournal((s) => s.addReading);
   const [question, setQuestion] = useState("");
   const [pullLabels, setPullLabels] = useState<string[]>([]);
-  const [reasonOpen, setReasonOpen] = useState(false);
   const [descOpen, setDescOpen] = useState(false);
   const [descEdit, setDescEdit] = useState(false);
   const [descUpright, setDescUpright] = useState("");
@@ -378,12 +375,6 @@ export function ReadingTable() {
   const reasonField = useRef<HTMLTextAreaElement>(null);
   const labels = useJournal((s) => s.labels) ?? [];
   questionRef.current = question;
-  useLayoutEffect(() => {
-    const node = reasonField.current;
-    if (!node) return;
-    node.style.height = "0px";
-    node.style.height = `${node.scrollHeight}px`;
-  }, [question, reasonOpen]);
 
   const deck = useMemo(() => cards ?? [], [cards]);
 
@@ -439,7 +430,6 @@ export function ReadingTable() {
   const inspection = useCardInspection(flipped);
   const [panel, setPanel] = useState<"meaning" | "journal" | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
-  const [prefsOpen, setPrefsOpen] = useState(false);
   const [deckScale, setDeckScale] = useState(100);
   const [faceBox, setFaceBox] = useState({ w: 0, root: 16 });
   useEffect(() => {
@@ -589,12 +579,28 @@ export function ReadingTable() {
   const [handoff, setHandoff] = useState(false);
   const handing = useRef(false);
   const tableBand = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [slabBox, setSlabBox] = useState({ w: 0, h: 0 });
+  const slabBoxRef = useRef(slabBox);
+  slabBoxRef.current = slabBox;
+  useEffect(() => {
+    const node = tableBand.current;
+    if (!node) return;
+    const read = () => {
+      const next = { w: node.clientWidth, h: node.clientHeight };
+      setSlabBox((prev) => (prev.w === next.w && prev.h === next.h ? prev : next));
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const [tableView, setTableView] = useState({ x: 0, y: 0, scale: 1 });
   const tableViewRef = useRef(tableView);
   tableViewRef.current = tableView;
   const viewDrag = useRef<{ id: number; x: number; y: number; ox: number; oy: number } | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const pinch = useRef<{ distance: number; scale: number } | null>(null);
+  const pinch = useRef<{ distance: number; scale: number; midX: number; midY: number; ox: number; oy: number } | null>(null);
   const viewFramed = useRef(false);
   const [slip, setSlip] = useState<{ card: Card; left: number; top: number; x: number; y: number; rot: number; spin: number; width: number; landed: boolean } | null>(null);
   useEffect(() => {
@@ -1492,7 +1498,17 @@ export function ReadingTable() {
 
   const sized = cardFrame(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55);
   const facePx = cardFacePx(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55, deckScale, faceBox.w, faceBox.root);
-  const frame = { ...sized, aspect: sized.aspect, width: `calc((${sized.width}) * ${(0.96 * deckScale / 100).toFixed(4)})` };
+  const scaleFactor = (0.96 * deckScale / 100).toFixed(4);
+  const fitCap = slabBox.w > 80 && slabBox.h > 80
+    ? Math.max(96, Math.min(slabBox.w - 96, (slabBox.h - 96) * (sized.aspect > 0 ? sized.aspect : 0.58)))
+    : null;
+  const frame = {
+    ...sized,
+    aspect: sized.aspect,
+    width: fitCap
+      ? `min(calc((${sized.width}) * ${scaleFactor}), ${Math.round(fitCap)}px)`
+      : `calc((${sized.width}) * ${scaleFactor})`,
+  };
   const backStyle = {
     transform: `translate(${backX ?? 0}%, ${backY ?? 0}%) rotate(${backRotate ?? 0}deg) scale(${(backScale ?? 100) / 100})`,
   };
@@ -1731,20 +1747,53 @@ export function ReadingTable() {
     }
   }, [drawn, flipped]);
 
+  const pinchArmed = useRef(false);
+  const armPinch = useRef<(() => void) | null>(null);
   useEffect(() => {
     const node = tableBand.current;
     if (!node) return;
+    const blockTouch = (event: TouchEvent) => {
+      if (pointers.current.size < 2) return;
+      if (event.cancelable) event.preventDefault();
+    };
+    const disarm = () => {
+      if (!pinchArmed.current) return;
+      node.removeEventListener("touchmove", blockTouch);
+      pinchArmed.current = false;
+    };
+    const arm = () => {
+      if (pinchArmed.current) return;
+      node.addEventListener("touchmove", blockTouch, { passive: false });
+      pinchArmed.current = true;
+    };
+    armPinch.current = arm;
+    const release = (event: PointerEvent) => {
+      const id = event.pointerId;
+      pointers.current.delete(id);
+      if (viewDrag.current?.id === id) viewDrag.current = null;
+      if (pointers.current.size < 2) {
+        pinch.current = null;
+        disarm();
+      }
+      const stage = stageRef.current;
+      if (stage?.hasPointerCapture(id)) stage.releasePointerCapture(id);
+    };
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       const factor = event.deltaY < 0 ? 1.05 : 0.95;
-      setTableView((view) => ({
-        ...view,
-        scale: Math.min(2.4, Math.max(0.7, view.scale * factor)),
-      }));
+      setTableView((view) => clampCamera(view.x, view.y, view.scale * factor, slabBoxRef.current));
     };
     node.addEventListener("wheel", onWheel, { passive: false });
-    return () => node.removeEventListener("wheel", onWheel);
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    return () => {
+      armPinch.current = null;
+      node.removeEventListener("wheel", onWheel);
+      disarm();
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+    };
   }, []);
 
   useEffect(() => {
@@ -1789,8 +1838,8 @@ export function ReadingTable() {
 
   return (
     <AppShell>
-      <div className="stagger-in flex w-full flex-col items-center">
-        <div className="mb-2 flex w-full max-w-md items-center gap-2">
+      <div className="flex w-full flex-col">
+        <div className="mb-2 flex w-full items-center gap-2">
           <label htmlFor="spread-choice" className="sr-only">Spread</label>
           <select
             id="spread-choice"
@@ -1812,14 +1861,29 @@ export function ReadingTable() {
               </option>
             ))}
           </select>
+          <Button type="button" variant="ghost" className="h-11 shrink-0 px-3" onClick={clearTable}>
+            {CLEAR_READING.label}
+          </Button>
+          {spreadSize > 1 ? (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={spreadGuides}
+              aria-label={spreadGuides ? "Hide the spread overlay" : "Show the spread overlay"}
+              className="flex h-11 shrink-0 items-center rounded-xl border border-border bg-surface px-3 text-sm"
+              onClick={() => setSpreadGuides((on) => !on)}
+            >
+              Overlay
+            </button>
+          ) : null}
         </div>
         <div
           ref={tableBand}
           role="group"
           aria-label={zoneCue("table", tableCards).name}
-          className={cn("marble-slab relative", ai ? "mt-2" : "mt-6", (handoff || spreadLaid) && "is-opening")}
+          className={cn("marble-slab relative", (handoff || spreadLaid) && "is-opening")}
           style={{
-            height: "clamp(22rem, calc(100dvh - 13rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 860px)",
+            height: "clamp(16rem, calc(100dvh - 16rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 860px)",
             ...(phase === "cutting" || phase === "shuffling" || cutPreview != null || phase === "drawn" ? { overflow: "visible" } : null),
           }}
         >
@@ -1834,9 +1898,6 @@ export function ReadingTable() {
             }}
           />
           <div className="table-overhead pointer-events-none absolute inset-0 z-[1]" aria-hidden />
-          <span className="zone-cue-table">
-            <ZoneCue kind="table" count={tableCards} />
-          </span>
           <p className="sr-only" role="status" aria-live="polite">{motionStatus}</p>
           <div
             className="pointer-events-none absolute inset-0 z-10"
@@ -1845,27 +1906,51 @@ export function ReadingTable() {
             }}
           />
           <div
+            ref={stageRef}
             className="table-stage absolute inset-0 z-20"
             style={{
               transform: `translate(${tableView.x}px, ${tableView.y}px) scale(${tableView.scale})`,
               transformOrigin: "center center",
-              touchAction: "none",
+              touchAction: "pan-y",
             }}
             onPointerDown={(event) => {
               if (event.button !== 0 || !emptySurface(event.target)) return;
               pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-              if (pointers.current.size >= 2) {
-                viewDrag.current = null;
-                const [a, b] = [...pointers.current.values()];
+              const owner = emptyTableGesture(event.pointerType, pointers.current.size);
+              const node = event.currentTarget;
+              if (owner === "scroll") return;
+              if (owner === "pan") {
+                const view = tableViewRef.current;
+                viewDrag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: view.x, oy: view.y };
+                try {
+                  node.setPointerCapture(event.pointerId);
+                } catch {
+                  /* The pointer can end before capture. */
+                }
+                return;
+              }
+              viewDrag.current = null;
+              armPinch.current?.();
+              const pts = [...pointers.current.values()];
+              const a = pts[0];
+              const b = pts[1];
+              if (a && b && !pinch.current) {
                 pinch.current = {
                   distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
                   scale: tableViewRef.current.scale,
+                  midX: (a.x + b.x) / 2,
+                  midY: (a.y + b.y) / 2,
+                  ox: tableViewRef.current.x,
+                  oy: tableViewRef.current.y,
                 };
-                return;
               }
-              const view = tableViewRef.current;
-              viewDrag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: view.x, oy: view.y };
-              event.currentTarget.setPointerCapture(event.pointerId);
+              for (const id of pointers.current.keys()) {
+                try {
+                  node.setPointerCapture(id);
+                } catch {
+                  /* A pointer that already ended cannot be captured. */
+                }
+              }
             }}
             onPointerMove={(event) => {
               const point = pointers.current.get(event.pointerId);
@@ -1874,29 +1959,44 @@ export function ReadingTable() {
                 point.y = event.clientY;
               }
               if (pinch.current && pointers.current.size >= 2) {
-                const [a, b] = [...pointers.current.values()];
+                const pts = [...pointers.current.values()];
+                const a = pts[0];
+                const b = pts[1];
+                if (!a || !b) return;
                 const distance = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
-                const scale = Math.min(2.4, Math.max(0.7, pinch.current.scale * (distance / pinch.current.distance)));
-                setTableView((view) => (view.scale === scale ? view : { ...view, scale }));
+                const scale = pinch.current.scale * (distance / pinch.current.distance);
+                const midX = (a.x + b.x) / 2;
+                const midY = (a.y + b.y) / 2;
+                const next = clampCamera(
+                  pinch.current.ox + (midX - pinch.current.midX),
+                  pinch.current.oy + (midY - pinch.current.midY),
+                  scale,
+                  slabBoxRef.current,
+                );
+                setTableView((view) => (view.x === next.x && view.y === next.y && view.scale === next.scale ? view : next));
                 return;
               }
               const drag = viewDrag.current;
-              if (!drag || drag.id !== event.pointerId) return;
-              setTableView((view) => ({
-                ...view,
-                x: drag.ox + event.clientX - drag.x,
-                y: drag.oy + event.clientY - drag.y,
-              }));
+              if (!drag || drag.id !== event.pointerId || event.pointerType === "touch") return;
+              const next = clampCamera(
+                drag.ox + event.clientX - drag.x,
+                drag.oy + event.clientY - drag.y,
+                tableViewRef.current.scale,
+                slabBoxRef.current,
+              );
+              setTableView((view) => (view.x === next.x && view.y === next.y && view.scale === next.scale ? view : next));
             }}
             onPointerUp={(event) => {
               pointers.current.delete(event.pointerId);
               if (pointers.current.size < 2) pinch.current = null;
               if (viewDrag.current?.id === event.pointerId) viewDrag.current = null;
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
             }}
             onPointerCancel={(event) => {
               pointers.current.delete(event.pointerId);
               if (pointers.current.size < 2) pinch.current = null;
               if (viewDrag.current?.id === event.pointerId) viewDrag.current = null;
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
             }}
           >
           {spreadLaid && spreadLive ? (
@@ -2042,6 +2142,7 @@ export function ReadingTable() {
             aria-label="Reset the view"
             onClick={() => {
               viewDrag.current = null;
+              pinch.current = null;
               setTableView({ x: 0, y: 0, scale: 1 });
               inspection.reset();
             }}
@@ -2317,28 +2418,6 @@ export function ReadingTable() {
           </div>
         ) : null}
 
-
-        <div className="mt-3 flex w-full max-w-md items-center justify-end gap-2">
-          <Button type="button" variant="secondary" className="h-11 px-4" onClick={clearTable}>
-            {CLEAR_READING.label}
-          </Button>
-          {spreadSize > 1 ? (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={spreadGuides}
-              aria-label={spreadGuides ? "Hide the spread overlay" : "Show the spread overlay"}
-              className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm"
-              onClick={() => setSpreadGuides((on) => !on)}
-            >
-              <span className={`relative h-5 w-9 rounded-full transition-colors ${spreadGuides ? "bg-fg" : "bg-fg/25"}`}>
-                <span className={`absolute top-0.5 size-4 rounded-full bg-bg transition-transform ${spreadGuides ? "left-4" : "left-0.5"}`} />
-              </span>
-              Overlay
-            </button>
-          ) : null}
-        </div>
-
         {spreadLaid && spreadLive ? (
           <SpreadReadingBar session={spreadLive} />
         ) : null}
@@ -2351,128 +2430,33 @@ export function ReadingTable() {
           </>
         ) : null}
 
-        {handoff || spreadLaid ? null : (
-        <div className="mt-6 w-full max-w-md">
-          <div className="flex items-start gap-2 rounded-lg bg-surface px-3 py-2 shadow-border">
-            <label htmlFor="draw-question" className="shrink-0 pt-2 text-sm text-fg">Reading notes</label>
-            <textarea
-              id="draw-question"
-              ref={reasonField}
-              rows={1}
-              value={question}
-              maxLength={2000}
-              placeholder="Optional text"
-              className={cn(
-                "min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-2 text-sm leading-6 text-fg placeholder:text-fg/30 focus:outline-none",
-                reasonOpen ? "min-h-28" : "min-h-10",
-              )}
-              onChange={(event) => {
-                setQuestion(event.target.value);
-                const node = event.currentTarget;
-                node.style.height = "0px";
-                node.style.height = `${node.scrollHeight}px`;
-              }}
-            />
-            <button
-              type="button"
-              className="mt-1 grid size-9 shrink-0 place-items-center rounded-full text-muted hover:text-fg"
-              aria-expanded={reasonOpen}
-              aria-label={reasonOpen ? "Collapse reading notes" : "Expand reading notes"}
-              onClick={() => setReasonOpen((open) => !open)}
-            >
-              <ChevronDown className={cn("size-4 transition-transform", reasonOpen && "rotate-180")} />
-            </button>
-          </div>
-          {reasonOpen ? (
-            <div className="mt-3 flex flex-col gap-3">
-              <p className="text-xs text-subtle">
-                <Link to="/journal" className="underline">Journals</Link>
-              </p>
-              {labels.length === 0 ? (
-                <p className="text-sm text-muted">Add labels in Journals, then they can be checked here.</p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {labels.map((label) => {
-                    const on = pullLabels.includes(label.id);
-                    return (
-                      <label key={label.id} className="flex items-center gap-2 text-sm text-fg">
-                        <input
-                          type="checkbox"
-                          className="size-4 accent-fg"
-                          checked={on}
-                          onChange={() =>
-                            setPullLabels((current) =>
-                              on ? current.filter((id) => id !== label.id) : [...current, label.id],
-                            )
-                          }
-                        />
-                        <span className="size-2.5 rounded-full" style={{ backgroundColor: label.color }} />
-                        {label.name}
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-              <button
-                type="button"
-                className="self-end text-xs text-subtle underline-offset-2 hover:underline"
-                onClick={() => setQuestion("")}
-              >
-                Clear
-              </button>
-            </div>
-          ) : null}
-        </div>
-        )}
-
-        <section className="mt-3 w-full max-w-md overflow-hidden rounded-2xl border border-border bg-surface">
-          <button
+        <div className="mt-2 flex w-full items-center gap-3">
+          <label htmlFor="deck-scale" className="sr-only">Deck scale</label>
+          <input
+            id="deck-scale"
+            type="range"
+            min={60}
+            max={160}
+            aria-valuetext={`${deckScale}`}
+            value={deckScale}
+            className="h-11 min-w-0 flex-1 accent-fg"
+            onChange={(event) => setDeckScale(Math.min(160, Math.max(60, Math.round(Number(event.target.value)))))}
+          />
+          <Button
             type="button"
-            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
-            aria-expanded={prefsOpen}
-            onClick={() => setPrefsOpen((open) => !open)}
+            variant="ghost"
+            className="h-11 shrink-0 px-3"
+            onClick={() => {
+              setSaveGlobal(false);
+              setSaveDeck(false);
+              setSavePrefsOpen(true);
+            }}
           >
-            <span>
-              <span className="block text-sm">Deck scale</span>
-              <span className="block text-xs text-subtle">This visit only, until you save it.</span>
-            </span>
-            <ChevronDown className={cn("size-4 text-muted transition-transform", prefsOpen && "rotate-180")} />
-          </button>
-          {prefsOpen ? (
-            <div className="grid gap-4 border-t border-border px-4 py-4">
-              <div>
-                <div className="flex items-center justify-between">
-                  <label htmlFor="deck-scale" className="text-xs text-subtle">Deck scale</label>
-                  <span className="text-xs text-subtle">{deckScale}</span>
-                </div>
-                <input
-                  id="deck-scale"
-                  type="range"
-                  min={60}
-                  max={160}
-                  value={deckScale}
-                  className="mt-2 w-full accent-fg"
-                  onChange={(event) => setDeckScale(Math.min(160, Math.max(60, Math.round(Number(event.target.value)))))}
-                />
-              </div>
-              <p className="text-xs text-subtle">Scale lasts while you stay on the table. Leave without saving and it returns to the deck default, or the global default if this deck has none. Hand, reversals, shuffle, cut, and deck history are in Settings.</p>
-              <Button
-                type="button"
-                onClick={() => {
-                  setSaveGlobal(false);
-                  setSaveDeck(false);
-                  setSavePrefsOpen(true);
-                }}
-              >
-                Save
-              </Button>
-            </div>
-          ) : null}
-        </section>
+            Save
+          </Button>
+        </div>
 
         <StudyActivity deckId={(active?.id ?? activeDeckId) ?? null} />
-
-        <Separator className="my-10" />
       </div>
 
       <Dialog open={previewSpread != null} onOpenChange={(open) => { if (!open) setPreviewSpread(null); }}>
@@ -2593,6 +2577,40 @@ export function ReadingTable() {
             <p className="mt-3 text-xs text-subtle tabular-nums">
               Drawn {format(new Date(drawn.pulledAt), "MMM d, yyyy · h:mm a")}
             </p>
+            <label htmlFor="draw-question" className="sr-only">Reading notes</label>
+            <textarea
+              id="draw-question"
+              ref={reasonField}
+              rows={2}
+              value={question}
+              maxLength={2000}
+              placeholder="Reading notes"
+              className="mt-4 min-h-16 w-full resize-none rounded-xl border border-border bg-transparent px-3 py-2 text-sm leading-6 text-fg placeholder:text-fg/30 focus:outline-none"
+              onChange={(event) => setQuestion(event.target.value)}
+            />
+            {labels.length > 0 ? (
+              <div className="mt-3 flex w-full flex-col gap-2 text-left">
+                {labels.map((label) => {
+                  const on = pullLabels.includes(label.id);
+                  return (
+                    <label key={label.id} className="flex items-center gap-2 text-sm text-fg">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-fg"
+                        checked={on}
+                        onChange={() =>
+                          setPullLabels((current) =>
+                            on ? current.filter((id) => id !== label.id) : [...current, label.id],
+                          )
+                        }
+                      />
+                      <span className="size-2.5 rounded-full" style={{ backgroundColor: label.color }} />
+                      {label.name}
+                    </label>
+                  );
+                })}
+              </div>
+            ) : null}
             <div className="mt-6 w-full rounded-xl bg-surface text-left shadow-border">
               <button
                 type="button"

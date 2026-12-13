@@ -1366,13 +1366,17 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   will-change: transform;
 }
 
+.table-stage {
+  touch-action: pan-y;
+}
+
 .table-lit {
-  transform-origin: 50% 60%;
-  transition: transform 700ms var(--ease-smooth-out);
+  transform-origin: center center;
+  transition: box-shadow 700ms var(--ease-smooth-out);
 }
 
 .table-lit:has(.card-flip.is-flipped) {
-  transform: translateY(-10%) scale(1.22);
+  transform: none;
 }
 
 .card-face {
