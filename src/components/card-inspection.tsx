@@ -7,7 +7,6 @@ export function useCardInspection(enabled: boolean) {
   const [face, setFace] = useState<InspectionFace>("front");
   const [yaw, setYaw] = useState(0);
   const [pitch, setPitch] = useState(0);
-  const [spin, setSpin] = useState(0);
   const [owned, setOwned] = useState(false);
   const samples = useRef<Sample[]>([]);
   const origin = useRef({ x: 0, y: 0, width: 180 });
@@ -16,7 +15,6 @@ export function useCardInspection(enabled: boolean) {
     setFace("front");
     setYaw(0);
     setPitch(0);
-    setSpin(0);
     setOwned(false);
   }, [enabled]);
   const reset = () => {
@@ -25,7 +23,6 @@ export function useCardInspection(enabled: boolean) {
   };
   const turn = () => {
     setFace((current) => otherFace(current));
-    setSpin((current) => current + 180);
     setYaw(0);
     setPitch(0);
   };
@@ -61,7 +58,7 @@ export function useCardInspection(enabled: boolean) {
     setPitch(0);
     if (flick) turn();
   };
-  return { face, yaw, pitch, spin, owned, reset, turn, pointerDown, pointerMove, pointerUp };
+  return { face, yaw, pitch, owned, reset, turn, pointerDown, pointerMove, pointerUp };
 }
 
 export function CardInspection({
@@ -83,7 +80,7 @@ export function CardInspection({
       className="card-inspect"
       data-inspection-face={inspection.face}
       style={{
-        transform: `rotateX(${inspection.pitch}deg) rotateY(${inspection.spin + inspection.yaw}deg)`,
+        transform: `rotateX(${inspection.pitch}deg) rotateY(${inspection.yaw}deg)`,
         transition: inspection.owned || reduced.current ? "none" : "transform 480ms cubic-bezier(0.22, 0.7, 0.2, 1)",
         transformStyle: "preserve-3d",
       }}

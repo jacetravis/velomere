@@ -2079,7 +2079,7 @@ export function ReadingTable() {
                       <PhysicalCard
                         art
                         className="table-lit"
-                        flipped={flipped}
+                        flipped={flipped && inspection.face === "front"}
                         card={drawn.card}
                         orientation={drawn.orientation}
                         style={drawnStyle}
