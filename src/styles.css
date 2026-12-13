@@ -1401,31 +1401,30 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transition: none;
 }
 
-/* Daylight from above the hand. The painting stays full color.
-   A thin rim marks the nearer edge. The table shadow softens as the card lifts. */
+/* A lamp above the hand. The nearer side of the card catches it.
+   The far side stays the printed color. The shadow is only where that light misses the stone. */
 .card-hold-shadow {
   position: absolute;
-  inset: 8% 8% -4%;
+  inset: 10% 12% -2%;
   z-index: 0;
   border-radius: 46%;
   background: radial-gradient(
-    ellipse at 50% 42%,
-    rgb(132 116 98 / 0.16) 0%,
-    rgb(132 116 98 / 0.05) 50%,
-    transparent 74%
+    ellipse at 50% 40%,
+    rgb(120 108 96 / 0.14) 0%,
+    transparent 70%
   );
   pointer-events: none;
   transform-origin: center center;
-  opacity: calc(0.85 - var(--hold-tilt) * 0.35);
-  filter: blur(calc(18px + var(--hold-tilt) * 10px));
+  opacity: calc(0.55 - var(--hold-tilt) * 0.2);
+  filter: blur(calc(20px + var(--hold-tilt) * 8px));
   transform:
     translate(
-      calc(3% - var(--hold-yaw) * 0.22px),
-      calc(6% + var(--hold-tilt) * 8% - var(--hold-pitch) * 0.14px)
+      calc(2% - var(--hold-yaw) * 0.16px),
+      calc(8% + var(--hold-tilt) * 6% - var(--hold-pitch) * 0.1px)
     )
     scale(
-      calc(0.72 + 0.28 * abs(cos((var(--hold-spin) + var(--hold-yaw)) * 1deg))),
-      calc(0.7 - var(--hold-tilt) * 0.06)
+      calc(0.78 + 0.22 * abs(cos((var(--hold-spin) + var(--hold-yaw)) * 1deg))),
+      0.62
     );
 }
 
@@ -1456,18 +1455,36 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   -webkit-backface-visibility: hidden;
 }
 
-/* Gloss on the nearer rim only. Nothing is painted over the picture. */
+/* Light falls from the person holding the card. Screen blend brightens the print
+   on the nearer side and never paints gray over it. */
 .card-slab-light {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   border-radius: inherit;
   pointer-events: none;
-  box-shadow:
-    inset calc(var(--near-left) * 8px) 0 9px -8px rgb(255 252 246 / 0.95),
-    inset calc(var(--near-right) * -8px) 0 9px -8px rgb(255 252 246 / 0.95),
-    inset 0 calc(var(--near-top) * 8px) 9px -8px rgb(255 252 246 / 0.9),
-    inset 0 calc(var(--near-bottom) * -8px) 9px -8px rgb(255 252 246 / 0.9);
+  mix-blend-mode: screen;
+  background:
+    linear-gradient(90deg,
+      rgb(255 248 232 / calc(var(--near-left) * 0.72)) 0%,
+      rgb(255 248 232 / calc(var(--near-left) * 0.28)) 22%,
+      transparent 58%),
+    linear-gradient(270deg,
+      rgb(255 248 232 / calc(var(--near-right) * 0.72)) 0%,
+      rgb(255 248 232 / calc(var(--near-right) * 0.28)) 22%,
+      transparent 58%),
+    linear-gradient(180deg,
+      rgb(255 248 232 / calc(0.16 + var(--near-top) * 0.62)) 0%,
+      rgb(255 248 232 / calc(var(--near-top) * 0.26)) 24%,
+      transparent 60%),
+    linear-gradient(0deg,
+      rgb(255 248 232 / calc(var(--near-bottom) * 0.68)) 0%,
+      rgb(255 248 232 / calc(var(--near-bottom) * 0.24)) 24%,
+      transparent 60%);
+}
+
+.card-inspect .card-face::after {
+  content: none;
 }
 
 .card-slab-back {
