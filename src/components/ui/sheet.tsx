@@ -53,7 +53,7 @@ const SheetContent = React.forwardRef<
       {...props}
       style={{ ...style, paddingBottom: `calc(1.25rem + ${inset}px)` }}
     >
-      <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
+      <div className="mx-auto mb-3 h-1 w-10 touch-none rounded-full bg-border sm:hidden" />
       {children}
       <SheetPrimitive.Close className="absolute top-4 right-4 rounded-sm text-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
         <X className="size-4" />

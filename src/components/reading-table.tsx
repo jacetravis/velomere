@@ -435,6 +435,20 @@ export function ReadingTable() {
   const [flipped, setFlipped] = useState(false);
   const inspection = useCardInspection(flipped);
   const [panel, setPanel] = useState<"meaning" | "journal" | null>(null);
+  const meaningBodyRef = useRef<HTMLDivElement>(null);
+  const sheetDrag = useRef<{ id: number; x: number; y: number; lastY: number; lastT: number; vy: number; active: boolean } | null>(null);
+  const sheetSuppress = useRef(false);
+  const sheetLeave = useRef<number | null>(null);
+  const [sheetY, setSheetY] = useState(0);
+  const [sheetMotion, setSheetMotion] = useState<"drag" | "settle" | "leave" | null>(null);
+  const closeMeaningSheet = () => {
+    if (sheetLeave.current != null) window.clearTimeout(sheetLeave.current);
+    sheetLeave.current = null;
+    sheetDrag.current = null;
+    setSheetY(0);
+    setSheetMotion(null);
+    setPanel(null);
+  };
   const [zoomOpen, setZoomOpen] = useState(false);
   const [deckScale, setDeckScale] = useState(100);
   const [faceBox, setFaceBox] = useState({ w: 0, root: 16 });
@@ -1926,6 +1940,68 @@ export function ReadingTable() {
     }, 860);
   }, [spreadLive, question]);
 
+  const meaningPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (panel !== "meaning" || event.button !== 0) return;
+    const line = meaningBodyRef.current?.getBoundingClientRect().top;
+    if (line != null && event.clientY >= line - 2) return;
+    if (sheetLeave.current != null) window.clearTimeout(sheetLeave.current);
+    sheetDrag.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      lastY: event.clientY,
+      lastT: event.timeStamp,
+      vy: 0,
+      active: false,
+    };
+  };
+  const meaningPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = sheetDrag.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    const dt = event.timeStamp - drag.lastT;
+    if (dt > 0) drag.vy = (event.clientY - drag.lastY) / dt;
+    drag.lastY = event.clientY;
+    drag.lastT = event.timeStamp;
+    if (!drag.active) {
+      if (dy < 12) {
+        if (dy < -10 || Math.abs(dx) > 16) sheetDrag.current = null;
+        return;
+      }
+      drag.active = true;
+      sheetSuppress.current = true;
+      setSheetMotion("drag");
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        /* The gesture can finish without capture. */
+      }
+    }
+    setSheetY(Math.max(0, dy));
+  };
+  const meaningPointerEnd = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = sheetDrag.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    sheetDrag.current = null;
+    if (!drag.active) return;
+    const travel = Math.max(0, event.clientY - drag.y);
+    const height = event.currentTarget.offsetHeight || window.innerHeight;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (travel > Math.min(150, height * 0.22) || drag.vy > 0.55) {
+      if (reduced) {
+        closeMeaningSheet();
+        return;
+      }
+      setSheetMotion("leave");
+      setSheetY(height + 48);
+      sheetLeave.current = window.setTimeout(() => closeMeaningSheet(), 280);
+      return;
+    }
+    setSheetMotion("settle");
+    setSheetY(0);
+  };
+
   return (
     <AppShell>
       <div className="table-fit fixed inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-3xl flex-col overflow-hidden px-4 pt-3">
@@ -2572,10 +2648,35 @@ export function ReadingTable() {
           </div>
         </DialogContent>
       </Dialog>
-      <Sheet open={panel !== null} onOpenChange={(open) => !open && setPanel(null)}>
-        <SheetContent>
+      <Sheet
+        open={panel !== null}
+        onOpenChange={(open) => {
+          if (!open) closeMeaningSheet();
+        }}
+      >
+        <SheetContent
+          style={
+            panel === "meaning" && sheetMotion
+              ? {
+                  transform: `translate3d(0, ${sheetY}px, 0)`,
+                  transition: sheetMotion === "drag" ? "none" : "transform 280ms cubic-bezier(0.22, 0.8, 0.24, 1)",
+                }
+              : undefined
+          }
+          onPointerDown={meaningPointerDown}
+          onPointerMove={meaningPointerMove}
+          onPointerUp={meaningPointerEnd}
+          onPointerCancel={meaningPointerEnd}
+          onClickCapture={(event) => {
+            if (!sheetSuppress.current) return;
+            event.preventDefault();
+            event.stopPropagation();
+            sheetSuppress.current = false;
+          }}
+        >
           {drawn && panel === "meaning" ? (
-          <div className="stagger-in mt-2 flex min-h-0 w-full max-w-md flex-1 flex-col items-center overflow-y-auto text-center">
+          <div className="stagger-in mt-2 flex min-h-0 w-full max-w-md flex-1 flex-col items-center text-center">
+            <div className="w-full shrink-0 touch-none">
             <p className="text-xs tracking-[0.18em] text-muted uppercase">
               {drawn.orientation === "reversed" ? "Reversed" : "Upright"} ·{" "}
               {suitLabel(drawn.card.suit)}
@@ -2598,12 +2699,13 @@ export function ReadingTable() {
             <p className="mt-3 text-xs text-subtle tabular-nums">
               Drawn {format(new Date(drawn.pulledAt), "MMM d, yyyy · h:mm a")}
             </p>
-            <div className="mt-4 w-full rounded-xl bg-surface text-left shadow-border">
+            <div className={cn("mt-4 w-full bg-surface text-left shadow-border", descOpen ? "rounded-t-xl" : "rounded-xl")}>
               <button
                 type="button"
                 className="flex w-full items-center justify-between gap-3 px-4 py-3"
                 aria-expanded={descOpen}
                 onClick={() => {
+                  if (sheetSuppress.current) return;
                   setDescOpen((open) => !open);
                   setDescEdit(false);
                 }}
@@ -2614,8 +2716,11 @@ export function ReadingTable() {
                 </span>
                 <ChevronDown className={cn("size-4 text-muted transition-transform", descOpen && "rotate-180")} />
               </button>
+            </div>
+            </div>
+            <div ref={meaningBodyRef} className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overscroll-contain text-center">
               {descOpen ? (
-                <div className="border-t border-border px-4 py-4">
+                <div className="w-full rounded-b-xl border-t border-border bg-surface px-4 py-4 text-left shadow-border">
                   {descEdit ? (
                     <div className="flex flex-col gap-3">
                       <Label htmlFor="desc-upright">Upright</Label>
@@ -2717,7 +2822,6 @@ export function ReadingTable() {
                   )}
                 </div>
               ) : null}
-            </div>
             <div className="mt-2 grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
               <Button variant="secondary" onClick={() => setPanel("journal")}>
                 <PenLine />
@@ -2788,6 +2892,7 @@ export function ReadingTable() {
                 })}
               </div>
             ) : null}
+            </div>
           </div>
           ) : null}
           {drawn && panel === "journal" ? (

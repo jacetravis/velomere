@@ -1535,8 +1535,8 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
       transparent 90%);
 }
 
-/* The far side of a tilted card is a hair softer than the center and the near side.
-   The blur stays under a pixel and never crosses the middle of the card. */
+/* The far side of a tilted card falls softer than the center and the near side,
+   so the edge moving away from the hand reads as farther away. */
 .card-slab-dof {
   position: absolute;
   inset: 0;
@@ -1544,41 +1544,49 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   border-radius: inherit;
   overflow: hidden;
   pointer-events: none;
-  filter: blur(0.7px);
+  filter: blur(calc(1.15px + var(--hold-tilt) * 3.1px));
   -webkit-mask-image:
     linear-gradient(to right,
-      rgb(255 255 255 / calc(var(--far-left) * 0.55)) 0%,
-      rgb(255 255 255 / calc(var(--far-left) * 0.16)) 16%,
-      transparent 40%),
+      rgb(255 255 255 / calc(var(--far-left) * 0.96)) 0%,
+      rgb(255 255 255 / calc(var(--far-left) * 0.7)) 20%,
+      rgb(255 255 255 / calc(var(--far-left) * 0.28)) 40%,
+      transparent 54%),
     linear-gradient(to left,
-      rgb(255 255 255 / calc(var(--far-right) * 0.55)) 0%,
-      rgb(255 255 255 / calc(var(--far-right) * 0.16)) 16%,
-      transparent 40%),
+      rgb(255 255 255 / calc(var(--far-right) * 0.96)) 0%,
+      rgb(255 255 255 / calc(var(--far-right) * 0.7)) 20%,
+      rgb(255 255 255 / calc(var(--far-right) * 0.28)) 40%,
+      transparent 54%),
     linear-gradient(to bottom,
-      rgb(255 255 255 / calc(var(--far-top) * 0.55)) 0%,
-      rgb(255 255 255 / calc(var(--far-top) * 0.16)) 16%,
-      transparent 42%),
+      rgb(255 255 255 / calc(var(--far-top) * 0.96)) 0%,
+      rgb(255 255 255 / calc(var(--far-top) * 0.7)) 20%,
+      rgb(255 255 255 / calc(var(--far-top) * 0.28)) 42%,
+      transparent 56%),
     linear-gradient(to top,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.55)) 0%,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.16)) 16%,
-      transparent 42%);
+      rgb(255 255 255 / calc(var(--far-bottom) * 0.96)) 0%,
+      rgb(255 255 255 / calc(var(--far-bottom) * 0.7)) 20%,
+      rgb(255 255 255 / calc(var(--far-bottom) * 0.28)) 42%,
+      transparent 56%);
   mask-image:
     linear-gradient(to right,
-      rgb(255 255 255 / calc(var(--far-left) * 0.55)) 0%,
-      rgb(255 255 255 / calc(var(--far-left) * 0.16)) 16%,
-      transparent 40%),
+      rgb(255 255 255 / calc(var(--far-left) * 0.96)) 0%,
+      rgb(255 255 255 / calc(var(--far-left) * 0.7)) 20%,
+      rgb(255 255 255 / calc(var(--far-left) * 0.28)) 40%,
+      transparent 54%),
     linear-gradient(to left,
-      rgb(255 255 255 / calc(var(--far-right) * 0.55)) 0%,
-      rgb(255 255 255 / calc(var(--far-right) * 0.16)) 16%,
-      transparent 40%),
+      rgb(255 255 255 / calc(var(--far-right) * 0.96)) 0%,
+      rgb(255 255 255 / calc(var(--far-right) * 0.7)) 20%,
+      rgb(255 255 255 / calc(var(--far-right) * 0.28)) 40%,
+      transparent 54%),
     linear-gradient(to bottom,
-      rgb(255 255 255 / calc(var(--far-top) * 0.55)) 0%,
-      rgb(255 255 255 / calc(var(--far-top) * 0.16)) 16%,
-      transparent 42%),
+      rgb(255 255 255 / calc(var(--far-top) * 0.96)) 0%,
+      rgb(255 255 255 / calc(var(--far-top) * 0.7)) 20%,
+      rgb(255 255 255 / calc(var(--far-top) * 0.28)) 42%,
+      transparent 56%),
     linear-gradient(to top,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.55)) 0%,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.16)) 16%,
-      transparent 42%);
+      rgb(255 255 255 / calc(var(--far-bottom) * 0.96)) 0%,
+      rgb(255 255 255 / calc(var(--far-bottom) * 0.7)) 20%,
+      rgb(255 255 255 / calc(var(--far-bottom) * 0.28)) 42%,
+      transparent 56%);
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   -webkit-mask-composite: source-over;
