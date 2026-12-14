@@ -5,7 +5,7 @@ import { facingFromSpin, flickIntent, tiltFromDrag, type Sample } from "@/lib/ca
 
 const REST_YAW = 0;
 const REST_PITCH = 0;
-const DEPTH = 4;
+const DEPTH = 16;
 
 export function useCardInspection(enabled: boolean) {
   const [spin, setSpin] = useState(0);
@@ -128,6 +128,10 @@ export function CardInspection({
             ) : null}
             <div aria-hidden className="card-slab-light" />
           </div>
+          <div aria-hidden className="card-slab-edge card-slab-edge-left" />
+          <div aria-hidden className="card-slab-edge card-slab-edge-right" />
+          <div aria-hidden className="card-slab-edge card-slab-edge-top" />
+          <div aria-hidden className="card-slab-edge card-slab-edge-bottom" />
         </div>
       </div>
     </div>

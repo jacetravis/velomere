@@ -1491,8 +1491,70 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   position: absolute;
   inset: 0;
   border-radius: var(--slab-radius, 12px);
-  background: #f8f3ea;
+  background: #f4efe6;
   box-shadow: inset 0 0 0 1px rgb(186 168 146 / 0.45);
+}
+
+/* The stock between the faces. The nearer edge takes the room light; the far edge stays dull. */
+.card-slab-edge {
+  --edge-near: 0;
+  --edge-far: 0;
+  --edge-turn: 90deg;
+  position: absolute;
+  pointer-events: none;
+  border-radius: 1.5px;
+  background:
+    linear-gradient(var(--edge-turn),
+      rgb(var(--lamp) / calc(var(--edge-near) * 0.92)) 0%,
+      rgb(var(--lamp) / calc(var(--edge-near) * 0.34)) 58%,
+      transparent 100%),
+    linear-gradient(var(--edge-turn),
+      rgb(36 24 14 / calc(0.08 + var(--edge-far) * 0.46)) 0%,
+      rgb(36 24 14 / calc(var(--edge-far) * 0.22)) 100%),
+    linear-gradient(var(--edge-turn), #c9bba6 0%, #f6f1e6 20%, #fffaf3 50%, #efe4d3 80%, #d2c4ae 100%);
+}
+
+.card-slab-edge-left,
+.card-slab-edge-right {
+  top: calc(var(--slab-radius, 12px) * 0.72);
+  bottom: calc(var(--slab-radius, 12px) * 0.72);
+  width: var(--slab-depth, 16px);
+}
+
+.card-slab-edge-left {
+  --edge-near: var(--near-left);
+  --edge-far: var(--far-left);
+  left: 0;
+  transform: translateX(calc(var(--slab-depth, 16px) * -0.5)) rotateY(90deg);
+}
+
+.card-slab-edge-right {
+  --edge-near: var(--near-right);
+  --edge-far: var(--far-right);
+  right: 0;
+  transform: translateX(calc(var(--slab-depth, 16px) * 0.5)) rotateY(90deg);
+}
+
+.card-slab-edge-top,
+.card-slab-edge-bottom {
+  --edge-turn: 180deg;
+  left: calc(var(--slab-radius, 12px) * 0.72);
+  right: calc(var(--slab-radius, 12px) * 0.72);
+  height: var(--slab-depth, 16px);
+}
+
+.card-slab-edge-top {
+  --edge-near: var(--near-top);
+  --edge-far: var(--far-top);
+  top: 0;
+  transform: translateY(calc(var(--slab-depth, 16px) * -0.5)) rotateX(90deg);
+}
+
+.card-slab-edge-bottom {
+  --edge-near: var(--near-bottom);
+  --edge-far: var(--far-bottom);
+  bottom: 0;
+  transform: translateY(calc(var(--slab-depth, 16px) * 0.5)) rotateX(90deg);
 }
 
 .card-slab-face {
@@ -1514,24 +1576,24 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   mix-blend-mode: screen;
   background:
     linear-gradient(90deg,
-      rgb(var(--lamp) / calc(var(--near-left) * 0.22)) 0%,
-      rgb(var(--lamp) / calc(var(--near-left) * 0.12)) 32%,
-      rgb(var(--lamp) / calc(var(--near-left) * 0.04)) 62%,
+      rgb(var(--lamp) / calc(var(--near-left) * 0.34)) 0%,
+      rgb(var(--lamp) / calc(var(--near-left) * 0.18)) 32%,
+      rgb(var(--lamp) / calc(var(--near-left) * 0.06)) 62%,
       transparent 88%),
     linear-gradient(270deg,
-      rgb(var(--lamp) / calc(var(--near-right) * 0.22)) 0%,
-      rgb(var(--lamp) / calc(var(--near-right) * 0.12)) 32%,
-      rgb(var(--lamp) / calc(var(--near-right) * 0.04)) 62%,
+      rgb(var(--lamp) / calc(var(--near-right) * 0.34)) 0%,
+      rgb(var(--lamp) / calc(var(--near-right) * 0.18)) 32%,
+      rgb(var(--lamp) / calc(var(--near-right) * 0.06)) 62%,
       transparent 88%),
     linear-gradient(180deg,
-      rgb(var(--lamp) / calc(var(--near-top) * 0.2)) 0%,
-      rgb(var(--lamp) / calc(var(--near-top) * 0.1)) 34%,
-      rgb(var(--lamp) / calc(var(--near-top) * 0.035)) 64%,
+      rgb(var(--lamp) / calc(var(--near-top) * 0.3)) 0%,
+      rgb(var(--lamp) / calc(var(--near-top) * 0.16)) 34%,
+      rgb(var(--lamp) / calc(var(--near-top) * 0.05)) 64%,
       transparent 90%),
     linear-gradient(0deg,
-      rgb(var(--lamp) / calc(var(--near-bottom) * 0.18)) 0%,
-      rgb(var(--lamp) / calc(var(--near-bottom) * 0.09)) 34%,
-      rgb(var(--lamp) / calc(var(--near-bottom) * 0.03)) 64%,
+      rgb(var(--lamp) / calc(var(--near-bottom) * 0.28)) 0%,
+      rgb(var(--lamp) / calc(var(--near-bottom) * 0.14)) 34%,
+      rgb(var(--lamp) / calc(var(--near-bottom) * 0.05)) 64%,
       transparent 90%);
 }
 
@@ -1772,9 +1834,9 @@ html[data-theme="numen"] .marble-slab {
 
 .table-overhead {
   background-image:
-    radial-gradient(ellipse 64% 48% at 50% 30%, rgb(var(--lamp) / 0.38), transparent 70%),
+    radial-gradient(ellipse 64% 48% at 50% 30%, rgb(var(--lamp) / 0.52), transparent 70%),
     radial-gradient(ellipse 52% 40% at 50% 34%, rgb(255 252 246 / 0.55), transparent 70%),
-    linear-gradient(180deg, rgb(var(--lamp) / 0.16), transparent 22% 84%, rgb(var(--lamp-cast) / 0.08)),
+    linear-gradient(180deg, rgb(var(--lamp) / 0.24), transparent 22% 84%, rgb(var(--lamp-cast) / 0.1)),
     linear-gradient(90deg, rgb(var(--lamp-cast) / 0.06), transparent 8% 92%, rgb(var(--lamp-cast) / 0.06)),
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='80'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.5'/></svg>");
   background-size: auto, auto, auto, auto, 80px 80px;
@@ -2731,7 +2793,7 @@ html[data-theme="numen"] .marble-slab {
   border-radius: inherit;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 78% 48% at 50% 16%, rgb(var(--lamp) / 0.24), transparent 64%);
+    radial-gradient(ellipse 78% 48% at 50% 16%, rgb(var(--lamp) / 0.34), transparent 64%);
   mix-blend-mode: soft-light;
 }
 
@@ -2741,7 +2803,7 @@ html[data-theme="numen"] .marble-slab {
 .trace-proxy-face::after,
 .trace-proxy-edge::after {
   background-image:
-    radial-gradient(ellipse 78% 48% at 50% 16%, rgb(var(--lamp) / 0.24), transparent 64%),
+    radial-gradient(ellipse 78% 48% at 50% 16%, rgb(var(--lamp) / 0.34), transparent 64%),
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.45'/></svg>");
   background-size: auto, auto, 36px 36px;
   background-repeat: no-repeat, no-repeat, repeat;
@@ -2750,12 +2812,12 @@ html[data-theme="numen"] .marble-slab {
 /* The held card's resting sheen is a wide, quiet wash. Direction comes from the tilt light. */
 .table-lit .card-face::after {
   background:
-    radial-gradient(ellipse 160% 120% at 50% 42%, rgb(var(--lamp) / 0.1), transparent 78%);
+    radial-gradient(ellipse 160% 120% at 50% 42%, rgb(var(--lamp) / 0.16), transparent 78%);
 }
 
 .table-lit .card-face-back::after {
   background-image:
-    radial-gradient(ellipse 160% 120% at 50% 42%, rgb(var(--lamp) / 0.1), transparent 78%),
+    radial-gradient(ellipse 160% 120% at 50% 42%, rgb(var(--lamp) / 0.16), transparent 78%),
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.45'/></svg>");
   background-size: auto, 36px 36px;
   background-repeat: no-repeat, repeat;
@@ -2803,7 +2865,7 @@ html[data-theme="numen"] .marble-slab {
   42% {
     box-shadow:
       0 18px 22px -10px rgb(var(--lamp-cast) / 0.22),
-      0 0 24px -4px rgb(var(--lamp) / 0.2);
+      0 0 24px -4px rgb(var(--lamp) / 0.3);
   }
   100% {
     box-shadow:
