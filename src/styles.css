@@ -1495,66 +1495,96 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   box-shadow: inset 0 0 0 1px rgb(186 168 146 / 0.45);
 }
 
-/* The stock between the faces. The nearer edge takes the room light; the far edge stays dull. */
+/* The stock between the faces: pressed paper, a pale core, and the seam where the print meets the edge.
+   The nearer edge takes the room light; the far edge stays dull. */
 .card-slab-edge {
   --edge-near: 0;
   --edge-far: 0;
   --edge-turn: 90deg;
   position: absolute;
   pointer-events: none;
-  border-radius: 1.5px;
-  background:
+  border-radius: 2px;
+  background-color: #e7dcc8;
+  background-image:
     linear-gradient(var(--edge-turn),
-      rgb(var(--lamp) / calc(var(--edge-near) * 0.92)) 0%,
-      rgb(var(--lamp) / calc(var(--edge-near) * 0.34)) 58%,
-      transparent 100%),
+      transparent 0%,
+      rgb(255 250 240 / calc(var(--edge-near) * 0.8)) 5%,
+      transparent 11%),
     linear-gradient(var(--edge-turn),
-      rgb(36 24 14 / calc(0.08 + var(--edge-far) * 0.46)) 0%,
-      rgb(36 24 14 / calc(var(--edge-far) * 0.22)) 100%),
-    linear-gradient(var(--edge-turn), #c9bba6 0%, #f6f1e6 20%, #fffaf3 50%, #efe4d3 80%, #d2c4ae 100%);
+      rgb(var(--lamp) / calc(var(--edge-near) * 0.5)) 0%,
+      rgb(var(--lamp) / calc(var(--edge-near) * 0.16)) 34%,
+      transparent 70%),
+    linear-gradient(var(--edge-turn),
+      rgb(28 18 10 / calc(0.55 + var(--edge-far) * 0.28)) 0%,
+      rgb(28 18 10 / 0.2) 4%,
+      transparent 9%,
+      transparent 91%,
+      rgb(28 18 10 / 0.2) 96%,
+      rgb(28 18 10 / calc(0.55 + var(--edge-far) * 0.28)) 100%),
+    repeating-linear-gradient(var(--edge-turn),
+      rgb(255 252 246 / 0.55) 0px,
+      rgb(255 252 246 / 0.55) 2.4px,
+      rgb(118 96 72 / 0.45) 2.4px,
+      rgb(118 96 72 / 0.45) 3.15px),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.28'/></svg>"),
+    linear-gradient(var(--edge-turn),
+      #7d6b56 0%,
+      #cbbba3 5%,
+      #f0e6d6 14%,
+      #f7f1e6 28%,
+      #fffdf8 44%,
+      #fffdf8 56%,
+      #f7f1e6 72%,
+      #f0e6d6 86%,
+      #cbbba3 95%,
+      #7d6b56 100%);
+  background-size: auto, auto, auto, auto, 42px 42px, auto;
+  box-shadow:
+    inset 0 0 0 1px rgb(62 46 32 / 0.28),
+    inset 0 0 10px rgb(var(--lamp) / calc(var(--edge-near) * 0.28));
 }
 
 .card-slab-edge-left,
 .card-slab-edge-right {
-  top: calc(var(--slab-radius, 12px) * 0.72);
-  bottom: calc(var(--slab-radius, 12px) * 0.72);
-  width: var(--slab-depth, 44px);
+  top: calc(var(--slab-radius, 12px) * 0.42);
+  bottom: calc(var(--slab-radius, 12px) * 0.42);
+  width: var(--slab-depth, 72px);
 }
 
 .card-slab-edge-left {
   --edge-near: var(--near-left);
   --edge-far: var(--far-left);
   left: 0;
-  transform: translateX(calc(var(--slab-depth, 44px) * -0.5)) rotateY(90deg);
+  transform: translateX(calc(var(--slab-depth, 72px) * -0.5)) rotateY(90deg);
 }
 
 .card-slab-edge-right {
   --edge-near: var(--near-right);
   --edge-far: var(--far-right);
   right: 0;
-  transform: translateX(calc(var(--slab-depth, 44px) * 0.5)) rotateY(90deg);
+  transform: translateX(calc(var(--slab-depth, 72px) * 0.5)) rotateY(90deg);
 }
 
 .card-slab-edge-top,
 .card-slab-edge-bottom {
   --edge-turn: 180deg;
-  left: calc(var(--slab-radius, 12px) * 0.72);
-  right: calc(var(--slab-radius, 12px) * 0.72);
-  height: var(--slab-depth, 44px);
+  left: calc(var(--slab-radius, 12px) * 0.42);
+  right: calc(var(--slab-radius, 12px) * 0.42);
+  height: var(--slab-depth, 72px);
 }
 
 .card-slab-edge-top {
   --edge-near: var(--near-top);
   --edge-far: var(--far-top);
   top: 0;
-  transform: translateY(calc(var(--slab-depth, 44px) * -0.5)) rotateX(90deg);
+  transform: translateY(calc(var(--slab-depth, 72px) * -0.5)) rotateX(90deg);
 }
 
 .card-slab-edge-bottom {
   --edge-near: var(--near-bottom);
   --edge-far: var(--far-bottom);
   bottom: 0;
-  transform: translateY(calc(var(--slab-depth, 44px) * 0.5)) rotateX(90deg);
+  transform: translateY(calc(var(--slab-depth, 72px) * 0.5)) rotateX(90deg);
 }
 
 .card-slab-face {
