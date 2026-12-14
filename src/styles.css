@@ -1487,17 +1487,17 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transition: none;
 }
 
-/* One solid side. Four walls and the corner, painted once, so tilting the card is a single move. */
+/* One solid side. The straight run is a single wall. The corner is the same stock, bent to the card's radius. */
 .card-slab-stock {
   position: absolute;
   pointer-events: none;
-  background: linear-gradient(#f6f1e8, #e4dccf 42%, #d5cdc0 58%, #f3eee6);
+  background: linear-gradient(#f7f3ec, #f1ebe1 28%, #f1ebe1 72%, #f7f3ec);
 }
 
 .card-slab-stock-left,
 .card-slab-stock-right {
-  top: calc(var(--slab-radius, 12px) - 2px);
-  bottom: calc(var(--slab-radius, 12px) - 2px);
+  top: calc(max(0px, var(--slab-radius, 12px) - 3px));
+  bottom: calc(max(0px, var(--slab-radius, 12px) - 3px));
   width: var(--slab-depth, 22px);
 }
 
@@ -1513,8 +1513,8 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 
 .card-slab-stock-top,
 .card-slab-stock-bottom {
-  left: calc(var(--slab-radius, 12px) - 2px);
-  right: calc(var(--slab-radius, 12px) - 2px);
+  left: calc(max(0px, var(--slab-radius, 12px) - 3px));
+  right: calc(max(0px, var(--slab-radius, 12px) - 3px));
   height: var(--slab-depth, 22px);
 }
 
@@ -1526,10 +1526,6 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 .card-slab-stock-bottom {
   bottom: 0;
   transform: translateY(calc(var(--slab-depth, 22px) * 0.5)) rotateX(90deg);
-}
-
-.card-slab-facet {
-  border-radius: 1px;
 }
 
 .card-slab .shadow-card,

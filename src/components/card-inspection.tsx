@@ -6,32 +6,37 @@ import { facingFromSpin, flickIntent, tiltFromDrag, type Sample } from "@/lib/ca
 const REST_YAW = 0;
 const REST_PITCH = 0;
 const DEPTH = 22;
-const FACET_STEPS = [14, 32, 50, 68];
 
 function stockFacets(radius: number) {
-  const chord = Math.max(6, Math.round(radius * 0.85));
-  const corners = [
-    { id: "br", x: "right", y: "bottom", from: 0 },
-    { id: "bl", x: "left", y: "bottom", from: 90 },
-    { id: "tl", x: "left", y: "top", from: 180 },
-    { id: "tr", x: "right", y: "top", from: 270 },
-  ] as const;
+  if (radius < 2) return [];
+  const chord = Math.max(4, radius * 0.62);
+  const steps: number[] = [];
+  for (let deg = 4; deg <= 86; deg += 8) steps.push(deg);
+  const corners = ["br", "bl", "tr", "tl"] as const;
   return corners.flatMap((corner) =>
-    FACET_STEPS.map((step) => {
-      const beta = corner.from + step;
-      const rad = (beta * Math.PI) / 180;
-      const alongX = radius - radius * Math.cos(rad) - chord / 2;
-      const alongY = radius - radius * Math.sin(rad) - DEPTH / 2;
-      const style: CSSProperties = {
-        width: chord,
-        height: DEPTH,
-        transform: `rotateZ(${beta - 90}deg) rotateX(90deg)`,
-      };
-      if (corner.x === "right") style.right = alongX;
-      else style.left = radius + radius * Math.cos(rad) - chord / 2;
-      if (corner.y === "bottom") style.bottom = alongY;
-      else style.top = radius + radius * Math.sin(rad) - DEPTH / 2;
-      return { key: `${corner.id}-${step}`, style };
+    steps.map((theta) => {
+      const t = (theta * Math.PI) / 180;
+      const across = radius - Math.sin(t) * radius - chord / 2;
+      const along = radius - Math.cos(t) * radius - DEPTH / 2;
+      const style: CSSProperties = { width: chord, height: DEPTH };
+      if (corner === "br") {
+        style.right = across;
+        style.bottom = along;
+        style.transform = `rotateZ(${-theta}deg) rotateX(90deg)`;
+      } else if (corner === "bl") {
+        style.left = across;
+        style.bottom = along;
+        style.transform = `rotateZ(${theta}deg) rotateX(90deg)`;
+      } else if (corner === "tr") {
+        style.right = across;
+        style.top = along;
+        style.transform = `rotateZ(${180 + theta}deg) rotateX(90deg)`;
+      } else {
+        style.left = across;
+        style.top = along;
+        style.transform = `rotateZ(${180 - theta}deg) rotateX(90deg)`;
+      }
+      return { key: `${corner}-${theta}`, style };
     }),
   );
 }
