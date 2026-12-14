@@ -76,6 +76,7 @@ function focusCopy(node: ReactNode) {
 
 export function CardInspection({
   enabled,
+  quiet = false,
   inspection,
   backSrc,
   backStyle,
@@ -83,6 +84,7 @@ export function CardInspection({
   children,
 }: {
   enabled: boolean;
+  quiet?: boolean;
   inspection: ReturnType<typeof useCardInspection>;
   backSrc?: string;
   backStyle?: CSSProperties;
@@ -92,19 +94,19 @@ export function CardInspection({
   if (!enabled) return <>{children}</>;
   return (
     <div
-      className={`card-well card-inspect${inspection.owned ? " is-owned" : ""}`}
+      className={`card-well card-inspect${inspection.owned && !quiet ? " is-owned" : ""}`}
       data-inspection-face={inspection.face}
       style={{
-        ["--hold-yaw" as string]: inspection.yaw,
-        ["--hold-pitch" as string]: inspection.pitch,
+        ["--hold-yaw" as string]: quiet ? 0 : inspection.yaw,
+        ["--hold-pitch" as string]: quiet ? 0 : inspection.pitch,
         ["--hold-spin" as string]: inspection.spin,
         ["--slab-radius" as string]: `${radius}px`,
         ["--slab-depth" as string]: `${DEPTH}px`,
       }}
-      onPointerDown={inspection.pointerDown}
-      onPointerMove={inspection.pointerMove}
-      onPointerUp={inspection.pointerUp}
-      onPointerCancel={inspection.pointerUp}
+      onPointerDown={quiet ? undefined : inspection.pointerDown}
+      onPointerMove={quiet ? undefined : inspection.pointerMove}
+      onPointerUp={quiet ? undefined : inspection.pointerUp}
+      onPointerCancel={quiet ? undefined : inspection.pointerUp}
     >
       <div aria-hidden className="card-hold-shadow" />
       <div className="card-turn">

@@ -1384,6 +1384,12 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   initial-value: 0;
 }
 
+@property --held-pose {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 .card-inspect {
   --hold-tilt: min(1, hypot(
     clamp(-1, calc(var(--hold-yaw) / 48), 1),
@@ -1462,7 +1468,7 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 }
 
 .card-held-lift.is-seated .card-turn {
-  transition: transform 840ms var(--ease-smooth-out);
+  transition: none;
 }
 
 .card-slab-core {
@@ -1948,36 +1954,44 @@ html[data-theme="numen"] .marble-slab {
 /* The drawn card leaves the top of the deck and rises toward the reader.
    It turns from the back onto its face on the way up, and back onto the
    deck face down on the way home. Focus racks over the same 840ms. */
+.table-fit {
+  top: calc(5.5rem + env(safe-area-inset-top, 0px));
+}
+
 .card-held-stage {
   perspective: 1200px;
   perspective-origin: 50% 50%;
 }
 
 .card-held-lift {
+  --held-pose: 0;
   transform-origin: 50% 50%;
   opacity: 0;
   pointer-events: none;
   transform:
-    translate3d(var(--seat-x, 0px), var(--seat-y, 0px), 0)
-    scale(var(--seat-scale, 0.84))
-    rotateX(12deg)
-    rotateY(var(--seat-yaw, -7deg))
-    rotateZ(var(--seat-roll, 7deg));
+    translate3d(
+      calc(var(--seat-x, 0px) * (1 - var(--held-pose))),
+      calc((var(--seat-y, 0px) * (1 - var(--held-pose))) + (var(--held-y, 0px) * var(--held-pose))),
+      0
+    )
+    scale(calc(var(--seat-scale, 0.84) + (1.1 - var(--seat-scale, 0.84)) * var(--held-pose)))
+    rotateX(calc(12deg * (1 - var(--held-pose))))
+    rotateY(calc(var(--seat-yaw, -7deg) * (1 - var(--held-pose))))
+    rotateZ(calc(var(--seat-roll, 7deg) * (1 - var(--held-pose))));
 }
 
 .card-held-lift.is-seated {
+  --held-pose: 0;
   opacity: 1;
-  pointer-events: auto;
-  transition: transform 840ms var(--ease-smooth-out);
+  pointer-events: none;
+  transition:
+    --held-pose 840ms cubic-bezier(0.22, 0.68, 0.24, 1),
+    --lay-spin 840ms cubic-bezier(0.22, 0.68, 0.24, 1);
 }
 
-.card-held-lift.is-up {
-  transform:
-    translate3d(0px, var(--held-y, 0px), 0)
-    scale(1.1)
-    rotateX(0deg)
-    rotateY(0deg)
-    rotateZ(0deg);
+.card-held-lift.is-seated.is-up {
+  --held-pose: 1;
+  pointer-events: auto;
 }
 
 .card-held-caption {

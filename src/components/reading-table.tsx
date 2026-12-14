@@ -91,7 +91,7 @@ import {
   peekTableReturn,
 } from "@/lib/table-return";
 import { applyStarterDecks, completeLook, useJournal, type Orientation, type Reading } from "@/lib/journal/store";
-import { applyTablePrefs, captureTablePrefs, cleanTablePrefs, resolveTablePrefs, type TablePrefs } from "@/lib/table-prefs";
+import { applyTablePrefs, resolveTablePrefs, type TablePrefs } from "@/lib/table-prefs";
 import { useSpreads } from "@/lib/spreads/store";
 import { FRESH_DECK_BACK } from "@/lib/deck-backs";
 import { LIBRARY_LOOK_STAMP } from "@/lib/cards/library";
@@ -438,6 +438,7 @@ export function ReadingTable() {
   const [zoomOpen, setZoomOpen] = useState(false);
   const [deckScale, setDeckScale] = useState(100);
   const [faceBox, setFaceBox] = useState({ w: 0, root: 16 });
+  const tableBaseline = useRef<TablePrefs | null>(null);
   useEffect(() => {
     const read = () => setFaceBox({
       w: window.innerWidth,
@@ -447,10 +448,27 @@ export function ReadingTable() {
     window.addEventListener("resize", read);
     return () => window.removeEventListener("resize", read);
   }, []);
-  const [savePrefsOpen, setSavePrefsOpen] = useState(false);
-  const [saveGlobal, setSaveGlobal] = useState(false);
-  const [saveDeck, setSaveDeck] = useState(false);
-  const tableBaseline = useRef<TablePrefs | null>(null);
+  useLayoutEffect(() => {
+    const header = document.querySelector("header");
+    const node = document.querySelector<HTMLElement>(".table-fit");
+    if (!node) return;
+    const place = () => {
+      const bottom = header?.getBoundingClientRect().bottom ?? 0;
+      node.style.top = `${Math.max(0, Math.round(bottom))}px`;
+    };
+    place();
+    const html = document.documentElement;
+    const body = document.body;
+    const previous = { html: html.style.overflow, body: body.style.overflow };
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("resize", place);
+      html.style.overflow = previous.html;
+      body.style.overflow = previous.body;
+    };
+  }, []);
   useEffect(() => {
     const id = active?.id ?? activeDeckId;
     if (id == null) return;
@@ -1910,7 +1928,7 @@ export function ReadingTable() {
 
   return (
     <AppShell>
-      <div className="flex w-full flex-col">
+      <div className="table-fit fixed inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-3xl flex-col overflow-hidden px-4 pt-3">
         <div className={cn("table-chrome order-1 mb-1.5 flex w-full items-center gap-2", lifted && drawn && !spreadLaid && "is-soft")}>
           <label htmlFor="spread-choice" className="sr-only">Spread</label>
           <select
@@ -1953,9 +1971,8 @@ export function ReadingTable() {
           ref={tableBand}
           role="group"
           aria-label={zoneCue("table", tableCards).name}
-          className={cn("marble-slab relative order-3", (handoff || spreadLaid) && "is-opening")}
+          className={cn("marble-slab relative order-3 min-h-0 flex-1", (handoff || spreadLaid) && "is-opening")}
           style={{
-            height: "clamp(16rem, calc(100dvh - 16rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 860px)",
             ...(phase === "cutting" || phase === "shuffling" || cutPreview != null || phase === "drawn" ? { overflow: "visible" } : null),
           }}
         >
@@ -2169,11 +2186,8 @@ export function ReadingTable() {
                   if (!returning.current) return;
                   if (performance.now() - returnAt.current < 680) return;
                   if (returnTimer.current != null) window.clearTimeout(returnTimer.current);
-                  returnTimer.current = window.setTimeout(() => {
-                    returnTimer.current = null;
-                    if (!returning.current) return;
-                    commitPutBack();
-                  }, 240);
+                  returnTimer.current = null;
+                  commitPutBack();
                 }}
               >
                   <DrawnFace
@@ -2183,6 +2197,7 @@ export function ReadingTable() {
                   >
                     <CardInspection
                       enabled={flipped}
+                      quiet={!lifted}
                       inspection={inspection}
                       backSrc={backSrc}
                       backStyle={backStyle}
@@ -2523,21 +2538,6 @@ export function ReadingTable() {
           </div>
         ) : null}
 
-        <div className="order-4 mt-2 flex w-full items-center justify-end gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-11 shrink-0 px-3"
-            onClick={() => {
-              setSaveGlobal(false);
-              setSaveDeck(false);
-              setSavePrefsOpen(true);
-            }}
-          >
-            Save
-          </Button>
-        </div>
-
         <StudyActivity deckId={(active?.id ?? activeDeckId) ?? null} />
       </div>
 
@@ -2569,67 +2569,6 @@ export function ReadingTable() {
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setPendingSpread(null)}>Keep this table</Button>
             <Button type="button" onClick={() => pendingSpread && applySpread(pendingSpread)}>Clear and change</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={savePrefsOpen} onOpenChange={setSavePrefsOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Save table preferences</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <label className="flex items-start gap-3 text-sm text-fg">
-              <input
-                type="checkbox"
-                className="mt-0.5 size-4 accent-fg"
-                checked={saveGlobal}
-                onChange={(event) => setSaveGlobal(event.target.checked)}
-              />
-              <span>
-                <span className="block">Global default</span>
-                <span className="mt-1 block text-xs text-subtle">Used only by decks that do not have their own saved table settings.</span>
-              </span>
-            </label>
-            <label className="flex items-start gap-3 text-sm text-fg">
-              <input
-                type="checkbox"
-                className="mt-0.5 size-4 accent-fg"
-                checked={saveDeck}
-                onChange={(event) => setSaveDeck(event.target.checked)}
-              />
-              <span>
-                <span className="block">Save as deck default</span>
-                <span className="mt-1 block text-xs text-subtle">Saved for this deck only. It is included when this deck is exported.</span>
-              </span>
-            </label>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setSavePrefsOpen(false)}>Cancel</Button>
-            <Button
-              type="button"
-              disabled={!saveGlobal && !saveDeck}
-              onClick={() => {
-                const id = active?.id ?? activeDeckId;
-                const prefs = captureTablePrefs(deckScale);
-                const state = useJournal.getState();
-                const hadDeck = id != null && cleanTablePrefs(state.deckTablePrefs?.[String(id)]) != null;
-                state.saveTableDefaults({
-                  ...(saveGlobal ? { global: prefs } : null),
-                  ...(saveDeck && id != null ? { deckId: id, deck: prefs } : null),
-                });
-                if (saveDeck && id != null) {
-                  const base = completeLook(state.deckLooks[String(id)] ?? state);
-                  state.commitDeckLook(id, { ...base, deckScale: prefs.deckScale });
-                  tableBaseline.current = prefs;
-                } else if (saveGlobal && !hadDeck) {
-                  tableBaseline.current = prefs;
-                }
-                setSavePrefsOpen(false);
-                toast("Table preferences saved.");
-              }}
-            >
-              Save
-            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -3402,7 +3341,7 @@ function HeldCard({ children, caption, lifted, spin, behind, onLanded }: { child
                 ref={lift}
                 className={cn("card-held-lift", seat && "is-seated", risen && "is-up")}
                 onTransitionEnd={(event) => {
-                  if (event.propertyName !== "transform" || event.target !== event.currentTarget) return;
+                  if (event.propertyName !== "--held-pose" || event.target !== event.currentTarget) return;
                   onLanded?.();
                 }}
                 style={{
