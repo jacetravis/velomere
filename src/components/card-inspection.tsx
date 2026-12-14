@@ -11,6 +11,15 @@ const STOCK_Z = Array.from({ length: Math.round(DEPTH / STOCK_STEP) + 1 }, (_, i
   Number((-DEPTH / 2 + i * STOCK_STEP).toFixed(2)),
 ).filter((z) => Math.abs(z) <= DEPTH / 2 - 0.6);
 
+function plyColor(z: number) {
+  const coat = Math.abs(z) / (DEPTH / 2);
+  const core = [210, 190, 164];
+  const face = [238, 226, 208];
+  const mix = 0.62 + coat * 0.38;
+  const rgb = core.map((channel, index) => Math.round(channel + (face[index] - channel) * mix));
+  return `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]})`;
+}
+
 export function useCardInspection(enabled: boolean) {
   const [spin, setSpin] = useState(0);
   const [yaw, setYaw] = useState(REST_YAW);
@@ -115,14 +124,22 @@ export function CardInspection({
       <div aria-hidden className="card-hold-shadow" />
       <div className="card-turn">
         <div className="card-slab">
-          {STOCK_Z.map((z) => (
+          {STOCK_Z.map((z, index) => (
             <div
               key={z}
               aria-hidden
               className="card-slab-stock"
-              style={{ transform: `translateZ(${z}px)` }}
+              style={{
+                transform: `translateZ(${z}px)`,
+                backgroundColor: plyColor(z),
+                backgroundPosition: `${(index * 11) % 64}px ${(index * 17) % 64}px`,
+              }}
             />
           ))}
+          <div aria-hidden className="card-slab-sheen card-slab-sheen-top" />
+          <div aria-hidden className="card-slab-sheen card-slab-sheen-bottom" />
+          <div aria-hidden className="card-slab-sheen card-slab-sheen-left" />
+          <div aria-hidden className="card-slab-sheen card-slab-sheen-right" />
           <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2 + 0.35}px)` }}>
             <div className="card-slab-raster">
               {children}

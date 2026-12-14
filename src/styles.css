@@ -1487,13 +1487,65 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transition: none;
 }
 
-/* Solid paper between the faces. One rounded sheet at each depth, so the edge follows the deck radius and nothing is open in the middle. */
+/* Solid paper between the faces. The fiber is shifted on each sheet so the side reads as pulp, not a flat coat. */
 .card-slab-stock {
   position: absolute;
   inset: 0;
   border-radius: var(--slab-radius, 12px);
-  background: #efe4d4;
+  background-color: #e6d4bc;
+  background-image: url(/card-edge-fiber.png);
+  background-repeat: repeat;
+  background-size: 64px 64px;
   pointer-events: none;
+}
+
+/* The near cut edge catches the theme lamp. One plane per side, so the stock itself never repaints while the card turns. */
+.card-slab-sheen {
+  position: absolute;
+  pointer-events: none;
+  background-color: rgb(var(--lamp) / 0.42);
+  background-image: url(/card-edge-fiber.png);
+  background-repeat: repeat;
+  background-size: 40px 40px;
+  background-blend-mode: soft-light;
+}
+
+.card-slab-sheen-top,
+.card-slab-sheen-bottom {
+  left: calc(var(--slab-radius, 12px) - 1px);
+  right: calc(var(--slab-radius, 12px) - 1px);
+  height: var(--slab-depth);
+}
+
+.card-slab-sheen-top {
+  top: 0;
+  opacity: calc(0.22 + var(--near-top) * 0.78);
+  transform: translateY(calc(var(--slab-depth) * -0.5)) rotateX(90deg);
+}
+
+.card-slab-sheen-bottom {
+  bottom: 0;
+  opacity: calc(0.22 + var(--near-bottom) * 0.78);
+  transform: translateY(calc(var(--slab-depth) * 0.5)) rotateX(90deg);
+}
+
+.card-slab-sheen-left,
+.card-slab-sheen-right {
+  top: calc(var(--slab-radius, 12px) - 1px);
+  bottom: calc(var(--slab-radius, 12px) - 1px);
+  width: var(--slab-depth);
+}
+
+.card-slab-sheen-left {
+  left: 0;
+  opacity: calc(0.22 + var(--near-left) * 0.78);
+  transform: translateX(calc(var(--slab-depth) * -0.5)) rotateY(90deg);
+}
+
+.card-slab-sheen-right {
+  right: 0;
+  opacity: calc(0.22 + var(--near-right) * 0.78);
+  transform: translateX(calc(var(--slab-depth) * 0.5)) rotateY(90deg);
 }
 
 .card-slab .shadow-card,
@@ -1513,11 +1565,34 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 
 /* Flatten the printed card onto the face. Opacity groups the inner perspective so the art stays on this plane when the slab turns. */
 .card-slab-raster {
+  position: relative;
   border-radius: inherit;
   overflow: hidden;
   isolation: isolate;
   opacity: 0.999;
   background: #f4efe6;
+}
+
+.card-slab-raster::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: url(/card-edge-fiber.png);
+  background-size: 48px 48px;
+  mix-blend-mode: multiply;
+  opacity: 0.72;
+  padding: 2px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
 
 /* A soft wash from the nearer side, spread across the face.
