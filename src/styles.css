@@ -1487,14 +1487,12 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transition: none;
 }
 
-/* Continuous paper edge. One rounded ring at each depth, so the corner follows the deck's radius and the sides meet with no gap. */
-.card-slab-ring {
+/* Solid paper between the faces. One rounded sheet at each depth, so the edge follows the deck radius and nothing is open in the middle. */
+.card-slab-stock {
   position: absolute;
   inset: 0;
-  box-sizing: border-box;
   border-radius: var(--slab-radius, 12px);
-  border: 2.5px solid #f1ebe1;
-  background: transparent;
+  background: #efe4d4;
   pointer-events: none;
 }
 
@@ -1506,12 +1504,20 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 
 .card-slab-face {
   position: relative;
-  z-index: 1;
   border-radius: var(--slab-radius, 12px);
-  background: #f1ebe1;
-  overflow: hidden;
+  transform-style: flat;
+  -webkit-transform-style: flat;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+}
+
+/* Flatten the printed card onto the face. Opacity groups the inner perspective so the art stays on this plane when the slab turns. */
+.card-slab-raster {
+  border-radius: inherit;
+  overflow: hidden;
+  isolation: isolate;
+  opacity: 0.999;
+  background: #f4efe6;
 }
 
 /* A soft wash from the nearer side, spread across the face.
@@ -1624,6 +1630,11 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   position: absolute;
   inset: 0;
   background: #f4efe6;
+}
+
+.card-slab-back .card-slab-raster {
+  position: absolute;
+  inset: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

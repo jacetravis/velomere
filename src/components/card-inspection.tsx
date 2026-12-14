@@ -5,12 +5,11 @@ import { facingFromSpin, flickIntent, tiltFromDrag, type Sample } from "@/lib/ca
 
 const REST_YAW = 0;
 const REST_PITCH = 0;
-const DEPTH = 22;
-const RING_STEP = 0.3;
-const RING_Z = Array.from(
-  { length: Math.ceil(DEPTH / RING_STEP) + 1 },
-  (_, i) => Number((-DEPTH / 2 + i * RING_STEP).toFixed(2)),
-);
+const DEPTH = 18;
+const STOCK_STEP = 0.5;
+const STOCK_Z = Array.from({ length: Math.round(DEPTH / STOCK_STEP) + 1 }, (_, i) =>
+  Number((-DEPTH / 2 + i * STOCK_STEP).toFixed(2)),
+).filter((z) => Math.abs(z) <= DEPTH / 2 - 0.6);
 
 export function useCardInspection(enabled: boolean) {
   const [spin, setSpin] = useState(0);
@@ -116,29 +115,33 @@ export function CardInspection({
       <div aria-hidden className="card-hold-shadow" />
       <div className="card-turn">
         <div className="card-slab">
-          {RING_Z.map((z) => (
+          {STOCK_Z.map((z) => (
             <div
               key={z}
               aria-hidden
-              className="card-slab-ring"
+              className="card-slab-stock"
               style={{ transform: `translateZ(${z}px)` }}
             />
           ))}
-          <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2 + 0.4}px)` }}>
-            {children}
-            <div aria-hidden className="card-slab-dof">
-              {focusCopy(children)}
+          <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2 + 0.35}px)` }}>
+            <div className="card-slab-raster">
+              {children}
+              <div aria-hidden className="card-slab-dof">
+                {focusCopy(children)}
+              </div>
+              <div aria-hidden className="card-slab-light" />
             </div>
-            <div aria-hidden className="card-slab-light" />
           </div>
-          <div className="card-slab-face card-slab-back" style={{ transform: `rotateY(180deg) translateZ(${DEPTH / 2 + 0.4}px)` }}>
-            {backSrc ? (
-              <img src={backSrc} alt="" draggable={false} className="h-full w-full object-cover" style={backStyle} />
-            ) : null}
-            {backSrc ? (
-              <img src={backSrc} alt="" draggable={false} aria-hidden className="card-slab-dof h-full w-full object-cover" style={backStyle} />
-            ) : null}
-            <div aria-hidden className="card-slab-light" />
+          <div className="card-slab-face card-slab-back" style={{ transform: `rotateY(180deg) translateZ(${DEPTH / 2 + 0.35}px)` }}>
+            <div className="card-slab-raster">
+              {backSrc ? (
+                <img src={backSrc} alt="" draggable={false} className="h-full w-full object-cover" style={backStyle} />
+              ) : null}
+              {backSrc ? (
+                <img src={backSrc} alt="" draggable={false} aria-hidden className="card-slab-dof h-full w-full object-cover" style={backStyle} />
+              ) : null}
+              <div aria-hidden className="card-slab-light" />
+            </div>
           </div>
         </div>
       </div>
