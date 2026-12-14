@@ -1487,22 +1487,23 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transition: none;
 }
 
-/* One solid card. The stock is the same rounded sheet as the face, so the edge turns the corner with no gap and no second layer. */
-.card-slab-slice {
+/* One card. A single paper rim, the same round as the face.
+   The middle stays empty, so nothing can flash white over the art while the card moves. */
+.card-slab-core {
   position: absolute;
   inset: 0;
+  z-index: 0;
+  box-sizing: border-box;
   border-radius: var(--slab-radius, 12px);
+  border: 3px solid #efe6d6;
+  background: transparent;
   pointer-events: none;
-  background:
-    linear-gradient(90deg,
-      rgb(var(--lamp) / calc(var(--near-left) * 0.42)) 0%,
-      transparent 22% 78%,
-      rgb(var(--lamp) / calc(var(--near-right) * 0.42)) 100%),
-    linear-gradient(180deg,
-      rgb(var(--lamp) / calc(var(--near-top) * 0.36)) 0%,
-      transparent 22% 78%,
-      rgb(var(--lamp) / calc(var(--near-bottom) * 0.36)) 100%),
-    #f4efe6;
+  transform: translateZ(0);
+  box-shadow:
+    inset 3px 0 0 rgb(var(--lamp) / calc(var(--near-left) * 0.55)),
+    inset -3px 0 0 rgb(var(--lamp) / calc(var(--near-right) * 0.55)),
+    inset 0 3px 0 rgb(var(--lamp) / calc(var(--near-top) * 0.5)),
+    inset 0 -3px 0 rgb(var(--lamp) / calc(var(--near-bottom) * 0.5));
 }
 
 .card-slab .shadow-card,
@@ -1513,6 +1514,7 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 
 .card-slab-face {
   position: relative;
+  z-index: 1;
   border-radius: var(--slab-radius, 12px);
   overflow: hidden;
   backface-visibility: hidden;

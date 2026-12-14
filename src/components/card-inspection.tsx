@@ -5,11 +5,7 @@ import { facingFromSpin, flickIntent, tiltFromDrag, type Sample } from "@/lib/ca
 
 const REST_YAW = 0;
 const REST_PITCH = 0;
-const DEPTH = 8;
-const STOCK_COUNT = 54;
-const STOCK_Z = Array.from({ length: STOCK_COUNT }, (_, index) =>
-  Number((-DEPTH / 2 + (index * DEPTH) / (STOCK_COUNT - 1)).toFixed(3)),
-);
+const DEPTH = 4;
 
 export function useCardInspection(enabled: boolean) {
   const [spin, setSpin] = useState(0);
@@ -115,17 +111,15 @@ export function CardInspection({
       <div aria-hidden className="card-hold-shadow" />
       <div className="card-turn">
         <div className="card-slab">
-          {STOCK_Z.map((z) => (
-            <div key={z} aria-hidden className="card-slab-slice" style={{ transform: `translateZ(${z}px)` }} />
-          ))}
-          <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2 + 0.08}px)` }}>
+          <div aria-hidden className="card-slab-core" />
+          <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2}px)` }}>
             {children}
             <div aria-hidden className="card-slab-dof">
               {focusCopy(children)}
             </div>
             <div aria-hidden className="card-slab-light" />
           </div>
-          <div className="card-slab-face card-slab-back" style={{ transform: `rotateY(180deg) translateZ(${DEPTH / 2 + 0.08}px)` }}>
+          <div className="card-slab-face card-slab-back" style={{ transform: `rotateY(180deg) translateZ(${DEPTH / 2}px)` }}>
             {backSrc ? (
               <img src={backSrc} alt="" draggable={false} className="h-full w-full object-cover" style={backStyle} />
             ) : null}
