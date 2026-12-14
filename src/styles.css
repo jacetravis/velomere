@@ -1487,23 +1487,20 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transition: none;
 }
 
-/* One card. A single paper rim, the same round as the face.
-   The middle stays empty, so nothing can flash white over the art while the card moves. */
+/* One card, cut thick. Hollow rings only, so the stock never covers the picture and the corner stays round. */
 .card-slab-core {
   position: absolute;
   inset: 0;
   z-index: 0;
   box-sizing: border-box;
   border-radius: var(--slab-radius, 12px);
-  border: 3px solid #efe6d6;
-  background: transparent;
+  border: 3px solid #e6d9c4;
+  border-left-color: color-mix(in srgb, #e6d9c4, rgb(var(--lamp)) calc(var(--near-left) * 55%));
+  border-right-color: color-mix(in srgb, #e6d9c4, rgb(var(--lamp)) calc(var(--near-right) * 55%));
+  border-top-color: color-mix(in srgb, #e6d9c4, rgb(var(--lamp)) calc(var(--near-top) * 48%));
+  border-bottom-color: color-mix(in srgb, #e6d9c4, rgb(var(--lamp)) calc(var(--near-bottom) * 48%));
+  background: none;
   pointer-events: none;
-  transform: translateZ(0);
-  box-shadow:
-    inset 3px 0 0 rgb(var(--lamp) / calc(var(--near-left) * 0.55)),
-    inset -3px 0 0 rgb(var(--lamp) / calc(var(--near-right) * 0.55)),
-    inset 0 3px 0 rgb(var(--lamp) / calc(var(--near-top) * 0.5)),
-    inset 0 -3px 0 rgb(var(--lamp) / calc(var(--near-bottom) * 0.5));
 }
 
 .card-slab .shadow-card,
