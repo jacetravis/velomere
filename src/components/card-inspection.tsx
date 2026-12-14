@@ -5,7 +5,7 @@ import { facingFromSpin, flickIntent, tiltFromDrag, type Sample } from "@/lib/ca
 
 const REST_YAW = 0;
 const REST_PITCH = 0;
-const DEPTH = 72;
+const DEPTH = 10;
 
 export function useCardInspection(enabled: boolean) {
   const [spin, setSpin] = useState(0);
