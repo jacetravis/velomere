@@ -1518,21 +1518,21 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 .card-slab-edge-right {
   top: calc(var(--slab-radius, 12px) * 0.72);
   bottom: calc(var(--slab-radius, 12px) * 0.72);
-  width: var(--slab-depth, 16px);
+  width: var(--slab-depth, 44px);
 }
 
 .card-slab-edge-left {
   --edge-near: var(--near-left);
   --edge-far: var(--far-left);
   left: 0;
-  transform: translateX(calc(var(--slab-depth, 16px) * -0.5)) rotateY(90deg);
+  transform: translateX(calc(var(--slab-depth, 44px) * -0.5)) rotateY(90deg);
 }
 
 .card-slab-edge-right {
   --edge-near: var(--near-right);
   --edge-far: var(--far-right);
   right: 0;
-  transform: translateX(calc(var(--slab-depth, 16px) * 0.5)) rotateY(90deg);
+  transform: translateX(calc(var(--slab-depth, 44px) * 0.5)) rotateY(90deg);
 }
 
 .card-slab-edge-top,
@@ -1540,21 +1540,21 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   --edge-turn: 180deg;
   left: calc(var(--slab-radius, 12px) * 0.72);
   right: calc(var(--slab-radius, 12px) * 0.72);
-  height: var(--slab-depth, 16px);
+  height: var(--slab-depth, 44px);
 }
 
 .card-slab-edge-top {
   --edge-near: var(--near-top);
   --edge-far: var(--far-top);
   top: 0;
-  transform: translateY(calc(var(--slab-depth, 16px) * -0.5)) rotateX(90deg);
+  transform: translateY(calc(var(--slab-depth, 44px) * -0.5)) rotateX(90deg);
 }
 
 .card-slab-edge-bottom {
   --edge-near: var(--near-bottom);
   --edge-far: var(--far-bottom);
   bottom: 0;
-  transform: translateY(calc(var(--slab-depth, 16px) * 0.5)) rotateX(90deg);
+  transform: translateY(calc(var(--slab-depth, 44px) * 0.5)) rotateX(90deg);
 }
 
 .card-slab-face {
