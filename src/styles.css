@@ -1487,45 +1487,15 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transition: none;
 }
 
-/* One solid side. Walls run to the tangent, and the corner sits on the card's own curve so nothing sticks out or opens a gap. */
-.card-slab-stock {
+/* Continuous paper edge. One rounded ring at each depth, so the corner follows the deck's radius and the sides meet with no gap. */
+.card-slab-ring {
   position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-radius: var(--slab-radius, 12px);
+  border: 2.5px solid #f1ebe1;
+  background: transparent;
   pointer-events: none;
-  background: #f1ebe1;
-}
-
-.card-slab-stock-left,
-.card-slab-stock-right {
-  top: calc(var(--slab-radius, 12px) - 0.6px);
-  bottom: calc(var(--slab-radius, 12px) - 0.6px);
-  width: var(--slab-depth, 22px);
-}
-
-.card-slab-stock-left {
-  left: 0;
-  transform: translateX(calc(var(--slab-depth, 22px) * -0.5)) rotateY(90deg);
-}
-
-.card-slab-stock-right {
-  right: 0;
-  transform: translateX(calc(var(--slab-depth, 22px) * 0.5)) rotateY(90deg);
-}
-
-.card-slab-stock-top,
-.card-slab-stock-bottom {
-  left: calc(var(--slab-radius, 12px) - 0.6px);
-  right: calc(var(--slab-radius, 12px) - 0.6px);
-  height: var(--slab-depth, 22px);
-}
-
-.card-slab-stock-top {
-  top: 0;
-  transform: translateY(calc(var(--slab-depth, 22px) * -0.5)) rotateX(90deg);
-}
-
-.card-slab-stock-bottom {
-  bottom: 0;
-  transform: translateY(calc(var(--slab-depth, 22px) * 0.5)) rotateX(90deg);
 }
 
 .card-slab .shadow-card,
@@ -1538,6 +1508,7 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   position: relative;
   z-index: 1;
   border-radius: var(--slab-radius, 12px);
+  background: #f1ebe1;
   overflow: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;

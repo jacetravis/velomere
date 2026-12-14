@@ -6,30 +6,11 @@ import { facingFromSpin, flickIntent, tiltFromDrag, type Sample } from "@/lib/ca
 const REST_YAW = 0;
 const REST_PITCH = 0;
 const DEPTH = 22;
-
-function stockCorners(radius: number) {
-  if (radius < 2) return [];
-  const step = 5;
-  const pieces: { key: string; style: CSSProperties }[] = [];
-  for (let start = 0; start < 90; start += step) {
-    const end = Math.min(90, start + step);
-    const mid = (start + end) / 2;
-    const half = ((end - start) / 2) * (Math.PI / 180);
-    const midRad = mid * (Math.PI / 180);
-    const reach = radius * Math.cos(half);
-    const chord = 2 * radius * Math.sin(half) + 2.2;
-    const across = radius - reach * Math.sin(midRad) - chord / 2;
-    const along = radius - reach * Math.cos(midRad) - DEPTH / 2;
-    const size: CSSProperties = { width: chord, height: DEPTH };
-    pieces.push(
-      { key: `br-${start}`, style: { ...size, right: across, bottom: along, transform: `rotateZ(${-mid}deg) rotateX(90deg)` } },
-      { key: `bl-${start}`, style: { ...size, left: across, bottom: along, transform: `rotateZ(${mid}deg) rotateX(90deg)` } },
-      { key: `tr-${start}`, style: { ...size, right: across, top: along, transform: `rotateZ(${180 + mid}deg) rotateX(90deg)` } },
-      { key: `tl-${start}`, style: { ...size, left: across, top: along, transform: `rotateZ(${180 - mid}deg) rotateX(90deg)` } },
-    );
-  }
-  return pieces;
-}
+const RING_STEP = 0.3;
+const RING_Z = Array.from(
+  { length: Math.ceil(DEPTH / RING_STEP) + 1 },
+  (_, i) => Number((-DEPTH / 2 + i * RING_STEP).toFixed(2)),
+);
 
 export function useCardInspection(enabled: boolean) {
   const [spin, setSpin] = useState(0);
@@ -135,12 +116,13 @@ export function CardInspection({
       <div aria-hidden className="card-hold-shadow" />
       <div className="card-turn">
         <div className="card-slab">
-          <div aria-hidden className="card-slab-stock card-slab-stock-left" />
-          <div aria-hidden className="card-slab-stock card-slab-stock-right" />
-          <div aria-hidden className="card-slab-stock card-slab-stock-top" />
-          <div aria-hidden className="card-slab-stock card-slab-stock-bottom" />
-          {stockCorners(radius).map((piece) => (
-            <div key={piece.key} aria-hidden className="card-slab-stock" style={piece.style} />
+          {RING_Z.map((z) => (
+            <div
+              key={z}
+              aria-hidden
+              className="card-slab-ring"
+              style={{ transform: `translateZ(${z}px)` }}
+            />
           ))}
           <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2 + 0.4}px)` }}>
             {children}
