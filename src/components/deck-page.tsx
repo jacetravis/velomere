@@ -237,7 +237,6 @@ export function DeckPage({ deckId, focusCardId }: any) {
   const [fitting, setFitting] = useState(false);
   const [fitMeasures, setFitMeasures] = useState<any[]>([]);
   const [exampleId, setExampleId] = useState<number | null>(null);
-  const [border, setBorder] = useState(100);
   const seenBack = useRef<string | null>(null);
   const fitToken = useRef(0);
   useEffect(() => {
@@ -541,25 +540,33 @@ export function DeckPage({ deckId, focusCardId }: any) {
       setFitMeasures(ready);
       const openId = previewCard?.id;
       setExampleId(ready.some((item) => item.id === openId) ? openId : ready[0].id);
-      setBorder(100);
     } finally {
       if (fitToken.current === token) setFitting(false);
     }
   };
-  const applyFit = async (frame: { widthCrop: number; heightCrop: number; panX: number; panY: number; radius: number; matchBack: boolean }) => {
+  const commitFit = async (payload: {
+    frames: { id: number; widthCrop: number; heightCrop: number; panX: number; panY: number; border: number }[];
+    radius: number;
+    matchBack: boolean;
+    exampleId: number;
+  }) => {
     const current = sessionRef.current;
-    const example = fitMeasures.find((item) => item.id === exampleId) ?? fitMeasures[0];
-    if (!current || current.id !== deckId || !example || fitting || locked) return;
-    const token = fitToken.current;
+    const example = fitMeasures.find((item) => item.id === payload.exampleId) ?? fitMeasures[0];
+    if (!current || current.id !== deckId || !example?.picture || fitting || locked || saving) return;
     const byId = new Map(fitMeasures.map((item) => [item.id, item.picture]));
-    const margins = artMargins(frame.widthCrop, frame.heightCrop, border);
+    const chosen = new Map(payload.frames.map((frame) => [frame.id, frame]));
+    const exampleFrame = chosen.get(example.id);
+    const margins = exampleFrame
+      ? artMargins(exampleFrame.widthCrop, exampleFrame.heightCrop, exampleFrame.border)
+      : artMargins(50, 50, 100);
     const wanted = paddedAspect(example.picture.imageAspect, margins.marginX, margins.marginY);
-    const dims = frame.matchBack ? dimsForAspect(cardTemplate ?? "tarot", wanted, cardWidth ?? 100) : null;
+    const dims = payload.matchBack ? dimsForAspect(cardTemplate ?? "tarot", wanted, cardWidth ?? 100) : null;
     const frameAspect = dims?.aspect ?? cardFrame(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55).aspect;
     const nextCards = current.cards.map((card: any) => {
+      const frame = chosen.get(card.id);
       const picture = byId.get(card.id);
-      if (!picture) return card;
-      const place = cropPlace(frame.widthCrop, frame.heightCrop, frame.panX, frame.panY, frameAspect, picture.imageAspect, border);
+      if (!frame || !picture) return card;
+      const place = cropPlace(frame.widthCrop, frame.heightCrop, frame.panX, frame.panY, frameAspect, picture.imageAspect, frame.border);
       return {
         ...card,
         imageScale: place.imageScale,
@@ -568,34 +575,29 @@ export function DeckPage({ deckId, focusCardId }: any) {
         imageY: place.imageY,
       };
     });
-    const backMeasured = frame.matchBack ? await measurePicture(current.look?.cardBack || plainBack) : null;
+    const backMeasured = payload.matchBack ? await measurePicture(current.look?.cardBack || plainBack) : null;
     const backPlace = backMeasured ? fitPicture("cover", frameAspect, backMeasured) : null;
-    setFitting(true);
+    const next = {
+      ...current,
+      cards: nextCards,
+      look: {
+        ...current.look,
+        cardRadius: payload.radius,
+        ...(dims
+          ? { cardWidth: dims.cardWidth, cardLength: dims.cardLength, cardLocked: false }
+          : null),
+        ...(backPlace
+          ? { backScale: backPlace.imageScale, backX: backPlace.imageX, backY: backPlace.imageY }
+          : null),
+      },
+    };
+    sessionRef.current = next;
+    setSession(next);
     try {
-      if (fitToken.current !== token) return;
-      setSession((session: any) => {
-        if (!session || session.id !== deckId) return session;
-        const next = {
-          ...session,
-          cards: nextCards,
-          look: {
-            ...session.look,
-            cardRadius: frame.radius,
-            ...(dims
-              ? { cardWidth: dims.cardWidth, cardLength: dims.cardLength, cardLocked: false }
-              : null),
-            ...(backPlace
-              ? { backScale: backPlace.imageScale, backX: backPlace.imageX, backY: backPlace.imageY }
-              : null),
-          },
-        };
-        sessionRef.current = next;
-        return next;
-      });
+      await persist();
       setFitOpen(false);
-      toast(frame.matchBack ? "Faces fitted, and the card back matches that size. Save to keep it." : "Card art fitted. Save to keep it.");
-    } finally {
-      if (fitToken.current === token) setFitting(false);
+    } catch {
+      /* persist already explains the failure */
     }
   };
   const resetDeck = () =>
@@ -1747,14 +1749,12 @@ export function DeckPage({ deckId, focusCardId }: any) {
       <FitDeckDialog
         open={fitOpen}
         fitting={fitting}
+        saving={saving}
         measures={fitMeasures}
         exampleId={exampleId}
-        border={border}
-        template={cardTemplate ?? "tarot"}
-        aspect={cardFrame(cardTemplate ?? "tarot", cardWidth ?? 55, cardLength ?? 55).aspect}
+        initialRadius={cardRadius ?? 5}
         onExample={setExampleId}
-        onBorder={setBorder}
-        onApply={(frame: { widthCrop: number; heightCrop: number; panX: number; panY: number; radius: number; matchBack: boolean }) => void applyFit(frame)}
+        onSave={(payload: { frames: { id: number; widthCrop: number; heightCrop: number; panX: number; panY: number; border: number }[]; radius: number; matchBack: boolean; exampleId: number }) => void commitFit(payload)}
         onOpenChange={setFitOpen}
       />
     </AppShell>
@@ -2479,13 +2479,12 @@ function LengthRail({ value, min, max, onChange }: { value: number; min: number;
 function FitDeckDialog({
   open,
   fitting,
+  saving,
   measures,
   exampleId,
-  border,
-  aspect,
+  initialRadius,
   onExample,
-  onBorder,
-  onApply,
+  onSave,
   onOpenChange,
 }: any) {
   const example = measures.find((item: any) => item.id === exampleId) ?? measures[0] ?? null;
@@ -2495,27 +2494,45 @@ function FitDeckDialog({
   const [panX, setPanX] = useState(0);
   const [panY, setPanY] = useState(0);
   const [radius, setRadius] = useState(0);
+  const [border, setBorder] = useState(100);
   const [matchBack, setMatchBack] = useState(false);
-  const seeded = useRef(false);
+  const [note, setNote] = useState("");
+  const [staged, setStaged] = useState(0);
+  const drafts = useRef<Map<number, { widthCrop: number; heightCrop: number; panX: number; panY: number; border: number }>>(new Map());
+  const opened = useRef(false);
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const currentFrame = () => ({ widthCrop, heightCrop, panX, panY, border });
   useEffect(() => {
     if (!open) {
-      seeded.current = false;
+      opened.current = false;
+      drafts.current = new Map();
+      setStaged(0);
+      setNote("");
       return;
     }
-    if (seeded.current) return;
+    if (opened.current) return;
+    opened.current = true;
     setWidthCrop(50);
     setHeightCrop(50);
     setPanX(0);
     setPanY(0);
-    setRadius(0);
+    setRadius(typeof initialRadius === "number" ? initialRadius : 5);
+    setBorder(100);
     setMatchBack(false);
-    seeded.current = true;
-  }, [open]);
-  const frameAspect = typeof aspect === "number" && aspect > 0 ? aspect : 0.58;
-  const imageAspect = example?.picture?.imageAspect || frameAspect;
+  }, [open, initialRadius]);
+  useEffect(() => {
+    if (!open || exampleId == null) return;
+    const frame = drafts.current.get(exampleId);
+    setWidthCrop(frame?.widthCrop ?? 50);
+    setHeightCrop(frame?.heightCrop ?? 50);
+    setPanX(frame?.panX ?? 0);
+    setPanY(frame?.panY ?? 0);
+    setBorder(frame?.border ?? 100);
+  }, [open, exampleId]);
+  const busy = fitting || saving || !example;
+  const imageAspect = example?.picture?.imageAspect > 0 ? example.picture.imageAspect : 0.58;
   const artHeight = 176;
-  const artWidth = Math.max(48, Math.round(artHeight * (imageAspect > 0 ? imageAspect : frameAspect)));
+  const artWidth = Math.max(48, Math.round(artHeight * imageAspect));
   const { marginX, marginY } = artMargins(widthCrop, heightCrop, border);
   const previewWidth = Math.max(36, Math.round(artWidth * (1 + 2 * marginX)));
   const previewHeight = Math.max(36, Math.round(artHeight * (1 + 2 * marginY)));
@@ -2524,7 +2541,7 @@ function FitDeckDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Fit the deck</DialogTitle>
-          <DialogDescription>The picture keeps its shape. Height changes the space above and below. Width changes the sides. Above 50 crops into the picture to cut off extra space. Drag to place it.</DialogDescription>
+          <DialogDescription>The picture keeps its shape. Update single card sets only this card. Sync deck sets every card. Neither is kept until you save. After a sync, you can still change one card.</DialogDescription>
         </DialogHeader>
         {fitting && measures.length === 0 ? (
           <p className="text-sm text-subtle">Reading the cards…</p>
@@ -2540,7 +2557,10 @@ function FitDeckDialog({
               >
                 <ChevronLeft className="size-5" />
               </button>
-              <p className="min-w-0 truncate text-center text-sm text-fg">{example.name}</p>
+              <p className="min-w-0 truncate text-center text-sm text-fg">
+                {example.name}
+                {staged > 0 && drafts.current.has(example.id) ? " · updated" : ""}
+              </p>
               <button
                 type="button"
                 className="flex size-9 items-center justify-center text-subtle disabled:opacity-25"
@@ -2594,13 +2614,14 @@ function FitDeckDialog({
               <LengthRail value={heightCrop} min={0} max={100} onChange={setHeightCrop} />
             </div>
             <FitSlider label="Width" value={widthCrop} min={0} max={100} onChange={setWidthCrop} />
-            <FitSlider label="Border" value={border} min={0} max={100} onChange={onBorder} />
+            <FitSlider label="Border" value={border} min={0} max={100} onChange={setBorder} />
             <div className="mt-2 flex justify-between text-[10px] tracking-[0.14em] text-subtle uppercase">
               <span>At the art</span>
               <span>Full card</span>
             </div>
             <FitSlider label="Corners" value={radius} min={0} max={40} onChange={setRadius} />
             <p className="mt-3 text-xs text-subtle">50 shows the whole picture. Lower adds a white border. Higher crops into the picture and removes extra space. The picture is not stretched.</p>
+            {note ? <p className="mt-3 text-xs text-subtle">{note}</p> : null}
             <label className="mt-4 flex items-start gap-3 text-sm text-fg">
               <input
                 type="checkbox"
@@ -2617,16 +2638,55 @@ function FitDeckDialog({
         ) : (
           <p className="text-sm text-subtle">This deck has no card art yet.</p>
         )}
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+        <DialogFooter className="flex-col sm:flex-col">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => {
+              if (!example) return;
+              drafts.current.set(example.id, currentFrame());
+              setStaged(drafts.current.size);
+              setNote("This card is updated. It is not saved yet.");
+            }}
+          >
+            Update single card
           </Button>
           <Button
             type="button"
-            disabled={fitting || !example}
-            onClick={() => onApply({ widthCrop, heightCrop, panX, panY, radius, matchBack })}
+            variant="secondary"
+            disabled={busy}
+            onClick={() => {
+              if (!example) return;
+              const frame = currentFrame();
+              for (const item of measures) drafts.current.set(item.id, { ...frame });
+              setStaged(drafts.current.size);
+              setNote("Every card uses this size. You can still adjust one card, then save.");
+            }}
           >
-            {fitting ? "Fitting…" : "Fit the deck"}
+            Sync deck
+          </Button>
+          <Button
+            type="button"
+            disabled={busy || staged === 0}
+            onClick={() => {
+              if (!example || drafts.current.size === 0) {
+                setNote("Update a card or sync the deck first.");
+                return;
+              }
+              if (drafts.current.has(example.id)) drafts.current.set(example.id, currentFrame());
+              onSave({
+                frames: [...drafts.current.entries()].map(([id, value]) => ({ id, ...value })),
+                radius,
+                matchBack,
+                exampleId: example.id,
+              });
+            }}
+          >
+            {saving ? "Saving…" : "Save"}
+          </Button>
+          <Button type="button" variant="ghost" disabled={saving} onClick={() => onOpenChange(false)}>
+            Cancel
           </Button>
         </DialogFooter>
       </DialogContent>
