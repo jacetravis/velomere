@@ -1487,17 +1487,17 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transition: none;
 }
 
-/* One solid side. The straight run is a single wall. The corner is the same stock, bent to the card's radius. */
+/* One solid side. Walls run to the tangent, and the corner sits on the card's own curve so nothing sticks out or opens a gap. */
 .card-slab-stock {
   position: absolute;
   pointer-events: none;
-  background: linear-gradient(#f7f3ec, #f1ebe1 28%, #f1ebe1 72%, #f7f3ec);
+  background: #f1ebe1;
 }
 
 .card-slab-stock-left,
 .card-slab-stock-right {
-  top: calc(max(0px, var(--slab-radius, 12px) - 3px));
-  bottom: calc(max(0px, var(--slab-radius, 12px) - 3px));
+  top: calc(var(--slab-radius, 12px) - 0.6px);
+  bottom: calc(var(--slab-radius, 12px) - 0.6px);
   width: var(--slab-depth, 22px);
 }
 
@@ -1513,8 +1513,8 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 
 .card-slab-stock-top,
 .card-slab-stock-bottom {
-  left: calc(max(0px, var(--slab-radius, 12px) - 3px));
-  right: calc(max(0px, var(--slab-radius, 12px) - 3px));
+  left: calc(var(--slab-radius, 12px) - 0.6px);
+  right: calc(var(--slab-radius, 12px) - 0.6px);
   height: var(--slab-depth, 22px);
 }
 

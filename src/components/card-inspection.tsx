@@ -7,38 +7,28 @@ const REST_YAW = 0;
 const REST_PITCH = 0;
 const DEPTH = 22;
 
-function stockFacets(radius: number) {
+function stockCorners(radius: number) {
   if (radius < 2) return [];
-  const chord = Math.max(4, radius * 0.62);
-  const steps: number[] = [];
-  for (let deg = 4; deg <= 86; deg += 8) steps.push(deg);
-  const corners = ["br", "bl", "tr", "tl"] as const;
-  return corners.flatMap((corner) =>
-    steps.map((theta) => {
-      const t = (theta * Math.PI) / 180;
-      const across = radius - Math.sin(t) * radius - chord / 2;
-      const along = radius - Math.cos(t) * radius - DEPTH / 2;
-      const style: CSSProperties = { width: chord, height: DEPTH };
-      if (corner === "br") {
-        style.right = across;
-        style.bottom = along;
-        style.transform = `rotateZ(${-theta}deg) rotateX(90deg)`;
-      } else if (corner === "bl") {
-        style.left = across;
-        style.bottom = along;
-        style.transform = `rotateZ(${theta}deg) rotateX(90deg)`;
-      } else if (corner === "tr") {
-        style.right = across;
-        style.top = along;
-        style.transform = `rotateZ(${180 + theta}deg) rotateX(90deg)`;
-      } else {
-        style.left = across;
-        style.top = along;
-        style.transform = `rotateZ(${180 - theta}deg) rotateX(90deg)`;
-      }
-      return { key: `${corner}-${theta}`, style };
-    }),
-  );
+  const step = 5;
+  const pieces: { key: string; style: CSSProperties }[] = [];
+  for (let start = 0; start < 90; start += step) {
+    const end = Math.min(90, start + step);
+    const mid = (start + end) / 2;
+    const half = ((end - start) / 2) * (Math.PI / 180);
+    const midRad = mid * (Math.PI / 180);
+    const reach = radius * Math.cos(half);
+    const chord = 2 * radius * Math.sin(half) + 2.2;
+    const across = radius - reach * Math.sin(midRad) - chord / 2;
+    const along = radius - reach * Math.cos(midRad) - DEPTH / 2;
+    const size: CSSProperties = { width: chord, height: DEPTH };
+    pieces.push(
+      { key: `br-${start}`, style: { ...size, right: across, bottom: along, transform: `rotateZ(${-mid}deg) rotateX(90deg)` } },
+      { key: `bl-${start}`, style: { ...size, left: across, bottom: along, transform: `rotateZ(${mid}deg) rotateX(90deg)` } },
+      { key: `tr-${start}`, style: { ...size, right: across, top: along, transform: `rotateZ(${180 + mid}deg) rotateX(90deg)` } },
+      { key: `tl-${start}`, style: { ...size, left: across, top: along, transform: `rotateZ(${180 - mid}deg) rotateX(90deg)` } },
+    );
+  }
+  return pieces;
 }
 
 export function useCardInspection(enabled: boolean) {
@@ -149,8 +139,8 @@ export function CardInspection({
           <div aria-hidden className="card-slab-stock card-slab-stock-right" />
           <div aria-hidden className="card-slab-stock card-slab-stock-top" />
           <div aria-hidden className="card-slab-stock card-slab-stock-bottom" />
-          {stockFacets(radius).map((facet) => (
-            <div key={facet.key} aria-hidden className="card-slab-stock card-slab-facet" style={facet.style} />
+          {stockCorners(radius).map((piece) => (
+            <div key={piece.key} aria-hidden className="card-slab-stock" style={piece.style} />
           ))}
           <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2 + 0.4}px)` }}>
             {children}
