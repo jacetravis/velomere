@@ -6,10 +6,35 @@ import { facingFromSpin, flickIntent, tiltFromDrag, type Sample } from "@/lib/ca
 const REST_YAW = 0;
 const REST_PITCH = 0;
 const DEPTH = 22;
-const STOCK_COUNT = 45;
-const STOCK_Z = Array.from({ length: STOCK_COUNT }, (_, index) =>
-  Number((-DEPTH / 2 + (index * DEPTH) / (STOCK_COUNT - 1)).toFixed(2)),
-);
+const FACET_STEPS = [14, 32, 50, 68];
+
+function stockFacets(radius: number) {
+  const chord = Math.max(6, Math.round(radius * 0.85));
+  const corners = [
+    { id: "br", x: "right", y: "bottom", from: 0 },
+    { id: "bl", x: "left", y: "bottom", from: 90 },
+    { id: "tl", x: "left", y: "top", from: 180 },
+    { id: "tr", x: "right", y: "top", from: 270 },
+  ] as const;
+  return corners.flatMap((corner) =>
+    FACET_STEPS.map((step) => {
+      const beta = corner.from + step;
+      const rad = (beta * Math.PI) / 180;
+      const alongX = radius - radius * Math.cos(rad) - chord / 2;
+      const alongY = radius - radius * Math.sin(rad) - DEPTH / 2;
+      const style: CSSProperties = {
+        width: chord,
+        height: DEPTH,
+        transform: `rotateZ(${beta - 90}deg) rotateX(90deg)`,
+      };
+      if (corner.x === "right") style.right = alongX;
+      else style.left = radius + radius * Math.cos(rad) - chord / 2;
+      if (corner.y === "bottom") style.bottom = alongY;
+      else style.top = radius + radius * Math.sin(rad) - DEPTH / 2;
+      return { key: `${corner.id}-${step}`, style };
+    }),
+  );
+}
 
 export function useCardInspection(enabled: boolean) {
   const [spin, setSpin] = useState(0);
@@ -115,17 +140,21 @@ export function CardInspection({
       <div aria-hidden className="card-hold-shadow" />
       <div className="card-turn">
         <div className="card-slab">
-          {STOCK_Z.map((z) => (
-            <div key={z} aria-hidden className="card-slab-core" style={{ transform: `translateZ(${z}px)` }} />
+          <div aria-hidden className="card-slab-stock card-slab-stock-left" />
+          <div aria-hidden className="card-slab-stock card-slab-stock-right" />
+          <div aria-hidden className="card-slab-stock card-slab-stock-top" />
+          <div aria-hidden className="card-slab-stock card-slab-stock-bottom" />
+          {stockFacets(radius).map((facet) => (
+            <div key={facet.key} aria-hidden className="card-slab-stock card-slab-facet" style={facet.style} />
           ))}
-          <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2 + 0.25}px)` }}>
+          <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2 + 0.4}px)` }}>
             {children}
             <div aria-hidden className="card-slab-dof">
               {focusCopy(children)}
             </div>
             <div aria-hidden className="card-slab-light" />
           </div>
-          <div className="card-slab-face card-slab-back" style={{ transform: `rotateY(180deg) translateZ(${DEPTH / 2 + 0.25}px)` }}>
+          <div className="card-slab-face card-slab-back" style={{ transform: `rotateY(180deg) translateZ(${DEPTH / 2 + 0.4}px)` }}>
             {backSrc ? (
               <img src={backSrc} alt="" draggable={false} className="h-full w-full object-cover" style={backStyle} />
             ) : null}

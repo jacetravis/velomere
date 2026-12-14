@@ -1487,20 +1487,49 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transition: none;
 }
 
-/* One card, cut thick. Hollow rings only, so the stock never covers the picture and the corner stays round. */
-.card-slab-core {
+/* One solid side. Four walls and the corner, painted once, so tilting the card is a single move. */
+.card-slab-stock {
   position: absolute;
-  inset: 0;
-  z-index: 0;
-  box-sizing: border-box;
-  border-radius: var(--slab-radius, 12px);
-  border: 3px solid #e6d9c4;
-  border-left-color: color-mix(in srgb, #e6d9c4, rgb(var(--lamp)) calc(var(--near-left) * 55%));
-  border-right-color: color-mix(in srgb, #e6d9c4, rgb(var(--lamp)) calc(var(--near-right) * 55%));
-  border-top-color: color-mix(in srgb, #e6d9c4, rgb(var(--lamp)) calc(var(--near-top) * 48%));
-  border-bottom-color: color-mix(in srgb, #e6d9c4, rgb(var(--lamp)) calc(var(--near-bottom) * 48%));
-  background: none;
   pointer-events: none;
+  background: linear-gradient(#f6f1e8, #e4dccf 42%, #d5cdc0 58%, #f3eee6);
+}
+
+.card-slab-stock-left,
+.card-slab-stock-right {
+  top: calc(var(--slab-radius, 12px) - 2px);
+  bottom: calc(var(--slab-radius, 12px) - 2px);
+  width: var(--slab-depth, 22px);
+}
+
+.card-slab-stock-left {
+  left: 0;
+  transform: translateX(calc(var(--slab-depth, 22px) * -0.5)) rotateY(90deg);
+}
+
+.card-slab-stock-right {
+  right: 0;
+  transform: translateX(calc(var(--slab-depth, 22px) * 0.5)) rotateY(90deg);
+}
+
+.card-slab-stock-top,
+.card-slab-stock-bottom {
+  left: calc(var(--slab-radius, 12px) - 2px);
+  right: calc(var(--slab-radius, 12px) - 2px);
+  height: var(--slab-depth, 22px);
+}
+
+.card-slab-stock-top {
+  top: 0;
+  transform: translateY(calc(var(--slab-depth, 22px) * -0.5)) rotateX(90deg);
+}
+
+.card-slab-stock-bottom {
+  bottom: 0;
+  transform: translateY(calc(var(--slab-depth, 22px) * 0.5)) rotateX(90deg);
+}
+
+.card-slab-facet {
+  border-radius: 1px;
 }
 
 .card-slab .shadow-card,
