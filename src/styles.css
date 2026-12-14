@@ -1535,8 +1535,8 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
       transparent 90%);
 }
 
-/* The far side of a tilted card falls softer than the center and the near side,
-   so the edge moving away from the hand reads as farther away. */
+/* The far side of a tilted card is a little softer than the center and the near side.
+   Enough to show which edge is farther, without a heavy blur. */
 .card-slab-dof {
   position: absolute;
   inset: 0;
@@ -1544,49 +1544,49 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   border-radius: inherit;
   overflow: hidden;
   pointer-events: none;
-  filter: blur(calc(1.15px + var(--hold-tilt) * 3.1px));
+  filter: blur(calc(0.65px + var(--hold-tilt) * 1.25px));
   -webkit-mask-image:
     linear-gradient(to right,
-      rgb(255 255 255 / calc(var(--far-left) * 0.96)) 0%,
-      rgb(255 255 255 / calc(var(--far-left) * 0.7)) 20%,
-      rgb(255 255 255 / calc(var(--far-left) * 0.28)) 40%,
-      transparent 54%),
+      rgb(255 255 255 / calc(var(--far-left) * 0.68)) 0%,
+      rgb(255 255 255 / calc(var(--far-left) * 0.28)) 16%,
+      rgb(255 255 255 / calc(var(--far-left) * 0.08)) 32%,
+      transparent 44%),
     linear-gradient(to left,
-      rgb(255 255 255 / calc(var(--far-right) * 0.96)) 0%,
-      rgb(255 255 255 / calc(var(--far-right) * 0.7)) 20%,
-      rgb(255 255 255 / calc(var(--far-right) * 0.28)) 40%,
-      transparent 54%),
+      rgb(255 255 255 / calc(var(--far-right) * 0.68)) 0%,
+      rgb(255 255 255 / calc(var(--far-right) * 0.28)) 16%,
+      rgb(255 255 255 / calc(var(--far-right) * 0.08)) 32%,
+      transparent 44%),
     linear-gradient(to bottom,
-      rgb(255 255 255 / calc(var(--far-top) * 0.96)) 0%,
-      rgb(255 255 255 / calc(var(--far-top) * 0.7)) 20%,
-      rgb(255 255 255 / calc(var(--far-top) * 0.28)) 42%,
-      transparent 56%),
+      rgb(255 255 255 / calc(var(--far-top) * 0.68)) 0%,
+      rgb(255 255 255 / calc(var(--far-top) * 0.28)) 16%,
+      rgb(255 255 255 / calc(var(--far-top) * 0.08)) 34%,
+      transparent 46%),
     linear-gradient(to top,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.96)) 0%,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.7)) 20%,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.28)) 42%,
-      transparent 56%);
+      rgb(255 255 255 / calc(var(--far-bottom) * 0.68)) 0%,
+      rgb(255 255 255 / calc(var(--far-bottom) * 0.28)) 16%,
+      rgb(255 255 255 / calc(var(--far-bottom) * 0.08)) 34%,
+      transparent 46%);
   mask-image:
     linear-gradient(to right,
-      rgb(255 255 255 / calc(var(--far-left) * 0.96)) 0%,
-      rgb(255 255 255 / calc(var(--far-left) * 0.7)) 20%,
-      rgb(255 255 255 / calc(var(--far-left) * 0.28)) 40%,
-      transparent 54%),
+      rgb(255 255 255 / calc(var(--far-left) * 0.68)) 0%,
+      rgb(255 255 255 / calc(var(--far-left) * 0.28)) 16%,
+      rgb(255 255 255 / calc(var(--far-left) * 0.08)) 32%,
+      transparent 44%),
     linear-gradient(to left,
-      rgb(255 255 255 / calc(var(--far-right) * 0.96)) 0%,
-      rgb(255 255 255 / calc(var(--far-right) * 0.7)) 20%,
-      rgb(255 255 255 / calc(var(--far-right) * 0.28)) 40%,
-      transparent 54%),
+      rgb(255 255 255 / calc(var(--far-right) * 0.68)) 0%,
+      rgb(255 255 255 / calc(var(--far-right) * 0.28)) 16%,
+      rgb(255 255 255 / calc(var(--far-right) * 0.08)) 32%,
+      transparent 44%),
     linear-gradient(to bottom,
-      rgb(255 255 255 / calc(var(--far-top) * 0.96)) 0%,
-      rgb(255 255 255 / calc(var(--far-top) * 0.7)) 20%,
-      rgb(255 255 255 / calc(var(--far-top) * 0.28)) 42%,
-      transparent 56%),
+      rgb(255 255 255 / calc(var(--far-top) * 0.68)) 0%,
+      rgb(255 255 255 / calc(var(--far-top) * 0.28)) 16%,
+      rgb(255 255 255 / calc(var(--far-top) * 0.08)) 34%,
+      transparent 46%),
     linear-gradient(to top,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.96)) 0%,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.7)) 20%,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.28)) 42%,
-      transparent 56%);
+      rgb(255 255 255 / calc(var(--far-bottom) * 0.68)) 0%,
+      rgb(255 255 255 / calc(var(--far-bottom) * 0.28)) 16%,
+      rgb(255 255 255 / calc(var(--far-bottom) * 0.08)) 34%,
+      transparent 46%);
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   -webkit-mask-composite: source-over;
