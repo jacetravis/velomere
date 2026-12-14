@@ -1487,87 +1487,28 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transition: none;
 }
 
-.card-slab-core {
+/* One solid card. The stock is the same rounded sheet as the face, so the edge turns the corner with no gap and no second layer. */
+.card-slab-slice {
   position: absolute;
   inset: 0;
   border-radius: var(--slab-radius, 12px);
-  background: #f4efe6;
-  box-shadow: inset 0 0 0 1px rgb(186 168 146 / 0.45);
-}
-
-/* One card, not a deck. A thin cut edge: the ink lip, the paper, and a single highlight where the near side catches the room. */
-.card-slab-edge {
-  --edge-near: 0;
-  --edge-far: 0;
-  --edge-turn: 90deg;
-  position: absolute;
   pointer-events: none;
-  border-radius: 1px;
-  background-color: #e6d9c4;
-  background-image:
-    linear-gradient(var(--edge-turn),
-      rgb(48 34 20 / 0.72) 0%,
-      rgb(48 34 20 / 0.72) 11%,
-      transparent 12%),
-    linear-gradient(var(--edge-turn),
-      transparent 0%,
-      rgb(255 250 240 / calc(0.2 + var(--edge-near) * 0.75)) 28%,
-      transparent 62%),
-    linear-gradient(var(--edge-turn),
-      rgb(var(--lamp) / calc(var(--edge-near) * 0.62)) 0%,
-      rgb(var(--lamp) / calc(var(--edge-near) * 0.2)) 46%,
-      rgb(28 18 12 / calc(var(--edge-far) * 0.45)) 100%),
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.22'/></svg>"),
-    linear-gradient(var(--edge-turn),
-      #b9a88e 0%,
-      #f4ebdc 16%,
-      #f8f3e8 48%,
-      #eadcc6 78%,
-      #cbb89a 100%);
-  background-size: auto, auto, auto, 32px 32px, auto;
+  background:
+    linear-gradient(90deg,
+      rgb(var(--lamp) / calc(var(--near-left) * 0.42)) 0%,
+      transparent 22% 78%,
+      rgb(var(--lamp) / calc(var(--near-right) * 0.42)) 100%),
+    linear-gradient(180deg,
+      rgb(var(--lamp) / calc(var(--near-top) * 0.36)) 0%,
+      transparent 22% 78%,
+      rgb(var(--lamp) / calc(var(--near-bottom) * 0.36)) 100%),
+    #f4efe6;
 }
 
-.card-slab-edge-left,
-.card-slab-edge-right {
-  top: calc(var(--slab-radius, 12px) * 0.55);
-  bottom: calc(var(--slab-radius, 12px) * 0.55);
-  width: var(--slab-depth, 10px);
-}
-
-.card-slab-edge-left {
-  --edge-near: var(--near-left);
-  --edge-far: var(--far-left);
-  left: 0;
-  transform: translateX(calc(var(--slab-depth, 10px) * -0.5)) rotateY(90deg);
-}
-
-.card-slab-edge-right {
-  --edge-near: var(--near-right);
-  --edge-far: var(--far-right);
-  right: 0;
-  transform: translateX(calc(var(--slab-depth, 10px) * 0.5)) rotateY(90deg);
-}
-
-.card-slab-edge-top,
-.card-slab-edge-bottom {
-  --edge-turn: 180deg;
-  left: calc(var(--slab-radius, 12px) * 0.55);
-  right: calc(var(--slab-radius, 12px) * 0.55);
-  height: var(--slab-depth, 10px);
-}
-
-.card-slab-edge-top {
-  --edge-near: var(--near-top);
-  --edge-far: var(--far-top);
-  top: 0;
-  transform: translateY(calc(var(--slab-depth, 10px) * -0.5)) rotateX(90deg);
-}
-
-.card-slab-edge-bottom {
-  --edge-near: var(--near-bottom);
-  --edge-far: var(--far-bottom);
-  bottom: 0;
-  transform: translateY(calc(var(--slab-depth, 10px) * 0.5)) rotateX(90deg);
+.card-slab .shadow-card,
+.card-slab .table-lit.shadow-card {
+  box-shadow: none;
+  animation: none;
 }
 
 .card-slab-face {
