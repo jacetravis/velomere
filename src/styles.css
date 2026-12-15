@@ -1521,9 +1521,9 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   --lamp-z: calc(var(--xa) * sin(var(--edge-yaw)) + var(--zb) * cos(var(--edge-yaw)));
   --spec-x: clamp(-8%, calc((var(--lamp-x) + 1) * 50%), 108%);
   --spec-y: clamp(-8%, calc((var(--lamp-y) + 1) * 50%), 108%);
-  /* Glint along each rim. Yaw moves it (lamp-z); pitch moves it (lamp-y). Not pinned to a corner. */
-  --spec-side: clamp(8%, calc(50% + (var(--lamp-y) * 0.72 + var(--lamp-z) * 0.55) * 46%), 92%);
-  --spec-end: clamp(8%, calc(50% + (var(--lamp-x) * 0.62 + var(--lamp-z) * 0.28) * 42%), 92%);
+  /* Glint along each rim. Gain is set so a normal tilt runs most of the edge, not a short band in the middle. */
+  --spec-side: clamp(2%, calc(78% + (var(--lamp-y) * 0.72 + var(--lamp-z) * 0.55) * 94%), 98%);
+  --spec-end: clamp(2%, calc(-2% + (var(--lamp-x) * 0.85 + var(--lamp-z) * 0.55) * 102%), 98%);
   --lit-top: clamp(0, calc(sin(var(--edge-pitch)) * sin(var(--edge-lay)) * var(--lx) * -1 - cos(var(--edge-pitch)) * var(--ly) - sin(var(--edge-pitch)) * cos(var(--edge-lay)) * var(--lz)), 1);
   --lit-bottom: clamp(0, calc(sin(var(--edge-pitch)) * sin(var(--edge-lay)) * var(--lx) + cos(var(--edge-pitch)) * var(--ly) + sin(var(--edge-pitch)) * cos(var(--edge-lay)) * var(--lz)), 1);
   --lit-left: clamp(0, calc((sin(var(--edge-yaw)) * cos(var(--edge-pitch)) * sin(var(--edge-lay)) - cos(var(--edge-yaw)) * cos(var(--edge-lay))) * var(--lx) - sin(var(--edge-yaw)) * sin(var(--edge-pitch)) * var(--ly) + (sin(var(--edge-yaw)) * cos(var(--edge-pitch)) * cos(var(--edge-lay)) + cos(var(--edge-yaw)) * sin(var(--edge-lay))) * var(--lz)), 1);
@@ -1671,16 +1671,16 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   background-image:
     linear-gradient(
       to bottom,
-      transparent calc(var(--spec-side) - 36%),
-      rgb(255 244 214 / min(1, var(--edge-lit) * 0.7)) calc(var(--spec-side) - 20%),
-      rgb(255 255 255 / min(1, var(--edge-lit) * 1.85)) calc(var(--spec-side) - 9%),
-      rgb(255 255 255 / min(1, var(--edge-lit) * 1.85)) calc(var(--spec-side) + 9%),
-      rgb(255 244 214 / min(1, var(--edge-lit) * 0.7)) calc(var(--spec-side) + 20%),
-      transparent calc(var(--spec-side) + 36%)
+      transparent calc(var(--spec-side) - 32%),
+      rgb(255 252 236 / min(1, var(--edge-lit) * 1.5)) calc(var(--spec-side) - 16%),
+      rgb(255 255 255 / min(1, var(--edge-lit) * 2.8)) calc(var(--spec-side) - 7%),
+      rgb(255 255 255 / min(1, var(--edge-lit) * 2.8)) calc(var(--spec-side) + 7%),
+      rgb(255 252 236 / min(1, var(--edge-lit) * 1.5)) calc(var(--spec-side) + 16%),
+      transparent calc(var(--spec-side) + 32%)
     ),
     linear-gradient(
-      rgb(232 196 140 / min(1, var(--edge-lit) * 0.9)),
-      rgb(150 118 72 / min(1, var(--edge-lit) * 0.55))
+      rgb(255 228 168 / min(1, var(--edge-lit) * 1.35)),
+      rgb(214 156 78 / min(1, var(--edge-lit) * 1))
     );
 }
 
@@ -1689,23 +1689,23 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   background-image:
     linear-gradient(
       to right,
-      transparent calc(var(--spec-end) - 36%),
-      rgb(255 244 214 / min(1, var(--edge-lit) * 0.7)) calc(var(--spec-end) - 20%),
-      rgb(255 255 255 / min(1, var(--edge-lit) * 1.85)) calc(var(--spec-end) - 9%),
-      rgb(255 255 255 / min(1, var(--edge-lit) * 1.85)) calc(var(--spec-end) + 9%),
-      rgb(255 244 214 / min(1, var(--edge-lit) * 0.7)) calc(var(--spec-end) + 20%),
-      transparent calc(var(--spec-end) + 36%)
+      transparent calc(var(--spec-end) - 32%),
+      rgb(255 252 236 / min(1, var(--edge-lit) * 1.5)) calc(var(--spec-end) - 16%),
+      rgb(255 255 255 / min(1, var(--edge-lit) * 2.8)) calc(var(--spec-end) - 7%),
+      rgb(255 255 255 / min(1, var(--edge-lit) * 2.8)) calc(var(--spec-end) + 7%),
+      rgb(255 252 236 / min(1, var(--edge-lit) * 1.5)) calc(var(--spec-end) + 16%),
+      transparent calc(var(--spec-end) + 32%)
     ),
     linear-gradient(
-      rgb(232 196 140 / min(1, var(--edge-lit) * 0.9)),
-      rgb(150 118 72 / min(1, var(--edge-lit) * 0.55))
+      rgb(255 228 168 / min(1, var(--edge-lit) * 1.35)),
+      rgb(214 156 78 / min(1, var(--edge-lit) * 1))
     );
 }
 
 .card-inspect[data-finish="Metallic"] .card-slab-facet {
   background-image: linear-gradient(
-    rgb(255 255 255 / min(1, var(--edge-lit) * 1.7)),
-    rgb(255 230 186 / min(1, var(--edge-lit) * 1.15))
+    rgb(255 255 255 / min(1, var(--edge-lit) * 2.4)),
+    rgb(255 214 150 / min(1, var(--edge-lit) * 1.6))
   );
 }
 
