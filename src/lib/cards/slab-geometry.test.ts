@@ -2,22 +2,34 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   FACETS_PER_CORNER,
+  REAL_CARD_THICKNESS_IN,
+  REAL_CARD_WIDTH_IN,
   STOCK_DEPTH,
   cornerFacets,
   facePlanes,
   spinForOutward,
+  stockDepth,
   straightWallInset,
   wallSeam,
 } from "./slab-geometry.ts";
 
-test("the drawn card keeps the diagnostic thickness and matching faces", () => {
+test("a drawn card is as thin as real stock, and a thick sample still matches", () => {
+  const ratio = REAL_CARD_THICKNESS_IN / REAL_CARD_WIDTH_IN;
+  assert.ok(Math.abs(STOCK_DEPTH - 200 * ratio) < 1e-9);
+  assert.ok(STOCK_DEPTH < 1);
   const planes = facePlanes();
   assert.equal(planes.depth, STOCK_DEPTH);
-  assert.equal(STOCK_DEPTH, 18);
-  assert.ok(Math.abs(planes.frontZ - 9.35) < 1e-9);
-  assert.ok(Math.abs(planes.backZ + 9.35) < 1e-9);
-  assert.ok(Math.abs(planes.faceGap - 18.7) < 1e-9);
-  assert.ok(Math.abs(planes.frontZ + planes.backZ) < 1e-9);
+  const proud = Math.min(0.35, planes.depth * 0.12);
+  assert.ok(Math.abs(planes.frontZ - (planes.depth / 2 + proud)) < 1e-9);
+  assert.ok(Math.abs(planes.backZ + planes.frontZ) < 1e-9);
+  assert.ok(Math.abs(planes.faceGap - planes.frontZ * 2) < 1e-9);
+  assert.ok(Math.abs(stockDepth(198) - 198 * ratio) < 1e-9);
+  assert.equal(stockDepth(0), STOCK_DEPTH);
+  assert.equal(stockDepth(Number.NaN), STOCK_DEPTH);
+  const thick = facePlanes(18);
+  assert.equal(thick.depth, 18);
+  assert.ok(Math.abs(thick.frontZ - 9.35) < 1e-9);
+  assert.ok(Math.abs(thick.faceGap - 18.7) < 1e-9);
 });
 
 test("spin aims the outward normal after the edge is stood up", () => {

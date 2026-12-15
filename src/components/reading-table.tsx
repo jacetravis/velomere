@@ -1564,6 +1564,9 @@ export function ReadingTable() {
   const fitCap = slabBox.w > 80 && slabBox.h > 80
     ? Math.max(96, Math.min(slabBox.w - 96, (slabBox.h - 96) * (sized.aspect > 0 ? sized.aspect : 0.58)))
     : null;
+  const rootPx = faceBox.root > 0 ? faceBox.root : 16;
+  const framePx = fitCap != null ? Math.min(facePx, fitCap) : facePx;
+  const drawnFacePx = Math.max(0, framePx - 1.8 * rootPx);
   const frame = {
     ...sized,
     aspect: sized.aspect,
@@ -2278,6 +2281,7 @@ export function ReadingTable() {
                       backSrc={backSrc}
                       backStyle={backStyle}
                       radius={cardRadius ?? 5}
+                      facePx={drawnFacePx}
                       edge={edge ?? 100}
                       edgeColor={edgeColor ?? 0}
                       edgeSat={edgeSat ?? 0}

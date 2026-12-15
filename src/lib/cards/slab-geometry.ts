@@ -1,6 +1,9 @@
-/** Closed rounded extrusion for one drawn card. Diagnostic depth stays thick on purpose. */
+/** One drawn card. Thickness matches real stock: a 2.75 in card is about 0.012 in thick. */
 
-export const STOCK_DEPTH = 18;
+export const REAL_CARD_WIDTH_IN = 2.75;
+export const REAL_CARD_THICKNESS_IN = 0.012;
+/** Fallback before a face width is known. A usual drawn face is about 200px. */
+export const STOCK_DEPTH = (200 * REAL_CARD_THICKNESS_IN) / REAL_CARD_WIDTH_IN;
 export const FACE_PROUD = 0.35;
 export const FACETS_PER_CORNER = 10;
 
@@ -19,9 +22,17 @@ export type CornerFacet = {
   ny: number;
 };
 
+/** Stock thickness in CSS px for a face of `facePx` width. Same ratio as a real card. */
+export function stockDepth(facePx: number) {
+  if (!Number.isFinite(facePx) || facePx <= 0) return STOCK_DEPTH;
+  return (facePx * REAL_CARD_THICKNESS_IN) / REAL_CARD_WIDTH_IN;
+}
+
 export function facePlanes(depth = STOCK_DEPTH) {
   const stock = Number.isFinite(depth) ? Math.max(0, depth) : STOCK_DEPTH;
-  const frontZ = stock / 2 + FACE_PROUD;
+  // A thick sample keeps the old 0.35px lift. A real card cannot spare that much, or the edge opens.
+  const proud = Math.min(FACE_PROUD, stock * 0.12);
+  const frontZ = stock / 2 + proud;
   return { depth: stock, frontZ, backZ: -frontZ, faceGap: frontZ * 2 };
 }
 

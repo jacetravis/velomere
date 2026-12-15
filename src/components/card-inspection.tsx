@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { facingFromSpin, releaseTurn, tiltFromDrag, type Sample } from "@/lib/cards/inspection";
 import { edgeLook } from "@/lib/cards/edge";
-import { STOCK_DEPTH, cornerFacets, facePlanes, straightWallInset, wallSeam, type CornerFacet } from "@/lib/cards/slab-geometry";
+import { cornerFacets, facePlanes, stockDepth, straightWallInset, wallSeam, type CornerFacet } from "@/lib/cards/slab-geometry";
 
 const REST_YAW = 0;
 const REST_PITCH = 0;
@@ -112,6 +112,7 @@ export function CardInspection({
   edgeColor = 0,
   edgeSat = 0,
   edgeLight = 26,
+  facePx,
   diagnostic,
   children,
 }: {
@@ -125,11 +126,13 @@ export function CardInspection({
   edgeColor?: number;
   edgeSat?: number;
   edgeLight?: number;
+  /** Width of the drawn face, in CSS px. The edge is the same fraction of this as a real card. */
+  facePx?: number;
   diagnostic?: CardDiagnostic;
   children: ReactNode;
 }) {
   if (!enabled) return <>{children}</>;
-  const depth = diagnostic?.depth ?? STOCK_DEPTH;
+  const depth = diagnostic?.depth ?? stockDepth(facePx ?? 0);
   const planes = facePlanes(depth);
   const look = edgeLook(edge, edgeColor, edgeSat, edgeLight);
   const facets = cornerFacets(radius);

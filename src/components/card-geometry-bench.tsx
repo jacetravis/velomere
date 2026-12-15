@@ -5,7 +5,7 @@ import { AppShell } from "@/components/app-shell";
 import { CardInspection, useCardInspection, type CardDiagnostic } from "@/components/card-inspection";
 import { edgeLook } from "@/lib/cards/edge";
 import { facingFromSpin } from "@/lib/cards/inspection";
-import { FACETS_PER_CORNER, STOCK_DEPTH, cornerFacets, facePlanes } from "@/lib/cards/slab-geometry";
+import { FACETS_PER_CORNER, cornerFacets, facePlanes, stockDepth } from "@/lib/cards/slab-geometry";
 
 const PRESETS = [0, -45, 45, -89, 89, 90, 91, 135, 180, 269, 270, 271, 360];
 
@@ -52,7 +52,7 @@ export function CardGeometryBench() {
   const [pitch, setPitch] = useState(-12);
   const [spin, setSpin] = useState(0);
   const [radius, setRadius] = useState(8);
-  const [depth, setDepth] = useState(STOCK_DEPTH);
+  const [depth, setDepth] = useState(() => stockDepth(220));
   const [scale, setScale] = useState(220);
   const [scrub, setScrub] = useState(100);
   const [grain, setGrain] = useState(true);
@@ -144,7 +144,7 @@ export function CardGeometryBench() {
             <Field label="Spin" value={spin} min={-360} max={360} step={1} onChange={setSpin} />
             <Field label="Draw progress" value={scrub} min={0} max={100} step={1} onChange={setScrub} />
             <Field label="Radius" value={radius} min={0} max={28} step={1} onChange={setRadius} />
-            <Field label="Thickness" value={depth} min={8} max={36} step={1} onChange={setDepth} />
+            <Field label="Thickness" value={depth} min={0.4} max={36} step={0.1} onChange={setDepth} />
             <Field label="Scale" value={scale} min={140} max={320} step={2} onChange={setScale} />
           </div>
           <div className="flex flex-wrap gap-4 text-sm">
@@ -160,7 +160,7 @@ export function CardGeometryBench() {
                 setPitch(0);
                 setSpin(0);
                 setRadius(8);
-                setDepth(STOCK_DEPTH);
+                setDepth(stockDepth(220));
                 setScale(220);
                 setScrub(100);
                 setGrain(true);
@@ -173,7 +173,7 @@ export function CardGeometryBench() {
             </button>
           </div>
           <p className="text-xs text-subtle">
-            Draw progress scrubs the lift turn only. Production thickness stays at {STOCK_DEPTH}px until you choose otherwise.
+            Draw progress scrubs the lift turn only. The table uses a real card's thickness. This slider does not change it.
           </p>
         </div>
       </div>
