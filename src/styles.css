@@ -1703,7 +1703,7 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   background-repeat: no-repeat, no-repeat;
   background-size: 100% 100%, 100% 100%;
   /* A few pixels of bloom, on the metal. It scales with the card and cannot leave the edge. */
-  box-shadow: 0 0 calc(var(--card-span, 200px) * 0.045) rgb(255 252 236 / min(1, var(--edge-lit) * var(--finish-gleam) * 2.2)), 0 0 calc(var(--card-span, 200px) * 0.018) rgb(255 255 255 / min(1, var(--edge-lit) * var(--finish-gleam) * 1.8));
+  box-shadow: 0 0 calc(var(--card-span, 200px) * 0.045) rgb(var(--lamp, 255 252 236) / min(1, var(--edge-lit) * var(--finish-gleam) * 2.2)), 0 0 calc(var(--card-span, 200px) * 0.018) rgb(255 255 255 / min(1, var(--edge-lit) * var(--finish-gleam) * 1.8));
 }
 
 .card-inspect[data-catch="on"] .card-slab-wall-left,
@@ -1712,15 +1712,15 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
     linear-gradient(
       to bottom,
       transparent calc(var(--spec-side) - 32%),
-      rgb(255 252 236 / min(1, var(--edge-lit) * var(--finish-gleam) * 1.8)) calc(var(--spec-side) - 22%),
+      rgb(var(--lamp, 255 252 236) / min(1, var(--edge-lit) * var(--finish-gleam) * 1.8)) calc(var(--spec-side) - 22%),
       rgb(255 255 255 / min(1, var(--edge-lit) * var(--finish-gleam) * 2.8)) calc(var(--spec-side) - 12%),
       rgb(255 255 255 / min(1, var(--edge-lit) * var(--finish-gleam) * 2.8)) calc(var(--spec-side) + 12%),
-      rgb(255 252 236 / min(1, var(--edge-lit) * var(--finish-gleam) * 1.8)) calc(var(--spec-side) + 22%),
+      rgb(var(--lamp, 255 252 236) / min(1, var(--edge-lit) * var(--finish-gleam) * 1.8)) calc(var(--spec-side) + 22%),
       transparent calc(var(--spec-side) + 32%)
     ),
     linear-gradient(
-      rgb(255 228 168 / min(1, var(--edge-lit) * var(--finish-gleam) * 1.35)),
-      rgb(214 156 78 / min(1, var(--edge-lit) * var(--finish-gleam) * 1))
+      rgb(var(--lamp, 255 228 168) / min(1, var(--edge-lit) * var(--finish-gleam) * 1.35)),
+      rgb(var(--lamp-cast, 214 156 78) / min(1, var(--edge-lit) * var(--finish-gleam) * 1))
     );
 }
 
@@ -1730,15 +1730,15 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
     linear-gradient(
       to right,
       transparent calc(var(--spec-end) - 32%),
-      rgb(255 252 236 / min(1, var(--edge-lit) * var(--finish-gleam) * 1.8)) calc(var(--spec-end) - 22%),
+      rgb(var(--lamp, 255 252 236) / min(1, var(--edge-lit) * var(--finish-gleam) * 1.8)) calc(var(--spec-end) - 22%),
       rgb(255 255 255 / min(1, var(--edge-lit) * var(--finish-gleam) * 2.8)) calc(var(--spec-end) - 12%),
       rgb(255 255 255 / min(1, var(--edge-lit) * var(--finish-gleam) * 2.8)) calc(var(--spec-end) + 12%),
-      rgb(255 252 236 / min(1, var(--edge-lit) * var(--finish-gleam) * 1.8)) calc(var(--spec-end) + 22%),
+      rgb(var(--lamp, 255 252 236) / min(1, var(--edge-lit) * var(--finish-gleam) * 1.8)) calc(var(--spec-end) + 22%),
       transparent calc(var(--spec-end) + 32%)
     ),
     linear-gradient(
-      rgb(255 228 168 / min(1, var(--edge-lit) * var(--finish-gleam) * 1.35)),
-      rgb(214 156 78 / min(1, var(--edge-lit) * var(--finish-gleam) * 1))
+      rgb(var(--lamp, 255 228 168) / min(1, var(--edge-lit) * var(--finish-gleam) * 1.35)),
+      rgb(var(--lamp-cast, 214 156 78) / min(1, var(--edge-lit) * var(--finish-gleam) * 1))
     );
 }
 
