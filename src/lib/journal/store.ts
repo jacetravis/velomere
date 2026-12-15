@@ -137,6 +137,7 @@ export type DeckLook = {
   shuffleStyle?: string;
   cutStyleId?: string;
   deckHistory?: boolean;
+  defaultSpreadId?: string;
 };
 
 export type Reading = {
@@ -291,7 +292,7 @@ function lookFrom(state: DeckLook): DeckLook {
   };
 }
 
-const READING_PREF_KEYS = ["readingHand", "deckIncludeReversals", "shuffleStyle", "cutStyleId", "deckHistory"] as const;
+const READING_PREF_KEYS = ["readingHand", "deckIncludeReversals", "shuffleStyle", "cutStyleId", "deckHistory", "defaultSpreadId"] as const;
 function looksEqual(a: DeckLook, b: DeckLook) {
   return LOOK_KEYS.every((key) => a[key] === b[key]) && a.stockBack === b.stockBack && READING_PREF_KEYS.every((key) => a[key] === b[key]);
 }

@@ -93,7 +93,7 @@ const EMPTY = {
   imageRadius: 2,
   learnUrl: "",
 };
-const READING_PREF_KEYS = ["readingHand", "deckIncludeReversals", "shuffleStyle", "cutStyleId", "deckHistory"];
+const READING_PREF_KEYS = ["readingHand", "deckIncludeReversals", "shuffleStyle", "cutStyleId", "deckHistory", "defaultSpreadId"];
 function sameLook(a: any, b: any) {
   return [...Object.keys(DEFAULT_LOOK), ...READING_PREF_KEYS].every((key: any) => a[key] === b[key]);
 }
@@ -1135,7 +1135,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
         </button>
         {readingTable ? (
           <div className="border-t border-border px-4 py-4">
-            <p className="mb-4 text-sm text-subtle">Hand, reversals, shuffle, cut, and deck history. A change here is the default this deck uses on the table.</p>
+            <p className="mb-4 text-sm text-subtle">Hand, reversals, shuffle, cut, deck history, and the default spread. A change here is the default this deck uses on the table.</p>
             <ReadingTableSettings
               deck={{
                 deckId,

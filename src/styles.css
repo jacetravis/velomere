@@ -2390,6 +2390,8 @@ html[data-theme="numen"] .marble-slab {
   bottom: 16px;
   z-index: 2;
   width: min(22rem, calc(100% - 5.75rem));
+  max-height: min(46dvh, 22rem);
+  overflow-y: auto;
   pointer-events: none;
   transform: translateX(-50%);
   border-radius: 18px;

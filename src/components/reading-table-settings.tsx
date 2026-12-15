@@ -12,6 +12,7 @@ import type { CutStyleId } from "@/lib/cut-style";
 import type { TableHand } from "@/lib/table-hands";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { useSpreads } from "@/lib/spreads/store";
 
 export function deckHistoryKey(userId: string | null | undefined) {
   return `solace-deck-history:${userId ?? "local"}`;
@@ -31,6 +32,9 @@ export function applyDeckTablePrefs(look: Partial<DeckLook> | null | undefined, 
       /* This visit keeps the choice. */
     }
     window.dispatchEvent(new Event("solace-deck-history"));
+  }
+  if (typeof look.defaultSpreadId === "string" && look.defaultSpreadId && useSpreads.getState().effective(look.defaultSpreadId)) {
+    useSpreads.getState().setActive(look.defaultSpreadId);
   }
 }
 
@@ -62,6 +66,11 @@ export function ReadingTableSettings({ deck }: { deck?: DeckScope } = {}) {
   const shuffle = typeof deck?.look.shuffleStyle === "string" ? deck.look.shuffleStyle : liveShuffle;
   const cut = typeof deck?.look.cutStyleId === "string" && isCutStyle(deck.look.cutStyleId) ? deck.look.cutStyleId : liveCut;
   const history = typeof deck?.look.deckHistory === "boolean" ? deck.look.deckHistory : liveHistory;
+  const liveSpread = useSpreads((s) => s.activeSpreadId);
+  const spreads = useSpreads((s) => {
+    const { standard, mine } = s.list();
+    return [...standard, ...mine];
+  });
   const id = (name: string) => (deck ? `deck-${deck.deckId}-${name}` : `settings-${name}`);
   const write = (patch: Partial<DeckLook>) => {
     if (deck) deck.onChange(patch);
@@ -136,6 +145,20 @@ export function ReadingTableSettings({ deck }: { deck?: DeckScope } = {}) {
           onCheckedChange={(on) => write({ deckHistory: on })}
         />
       </div>
+      <label className="grid gap-1 text-sm" htmlFor={id("default-spread")}>
+        Default spread
+        <select
+          id={id("default-spread")}
+          className="h-11 rounded-xl border border-border bg-bg px-3"
+          value={deck?.look.defaultSpreadId ?? liveSpread}
+          onChange={(event) => write({ defaultSpreadId: event.target.value })}
+        >
+          {spreads.map((spread) => (
+            <option key={spread.id} value={spread.id}>{spread.name}</option>
+          ))}
+        </select>
+        <span className="text-xs text-subtle">Saved with this deck. The table dropdown can still change it for one sitting.</span>
+      </label>
     </div>
   );
 }

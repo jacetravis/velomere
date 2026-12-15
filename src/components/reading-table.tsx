@@ -2270,6 +2270,35 @@ export function ReadingTable() {
                     >
                       View current description
                     </button>
+                    <div className="mt-3 grid w-full gap-2 border-t border-white/15 pt-3">
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/8 px-3 py-2.5 text-sm text-[#f6f1e8]"
+                        onClick={() => setPanel("journal")}
+                      >
+                        <PenLine className="size-4" />
+                        Add Journal Entry
+                      </button>
+                      <button
+                        type="button"
+                        className="w-full rounded-xl border border-white/20 bg-white/8 px-3 py-2.5 text-sm text-[#f6f1e8]"
+                        onClick={() =>
+                          void navigate({
+                            to: "/journal",
+                            search: {
+                              ...(active?.id || activeDeckId ? { deck: (active?.id ?? activeDeckId) as number } : {}),
+                              ...(drawn.card.id > 0 ? { card: drawn.card.id } : {}),
+                            },
+                          })
+                        }
+                      >
+                        Past entries
+                      </button>
+                      <ChatWithSolace
+                        className="mt-0 !bg-white/8 !text-[#f6f1e8] !shadow-none border border-white/20 rounded-xl hover:!bg-white/12"
+                        sitting={liftedShare(drawn, { id: active?.id ?? activeDeckId ?? null, name: active?.name })}
+                      />
+                    </div>
                   </>
                 }
                 onLanded={() => {
