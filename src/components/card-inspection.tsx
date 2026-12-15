@@ -126,7 +126,7 @@ export function CardInspection({
   edgeColor?: number;
   edgeSat?: number;
   edgeLight?: number;
-  /** Width of the drawn face, in CSS px. The edge is 2.8125× the fraction of a real card. */
+  /** Width of the drawn face, in CSS px. The edge is 2.25× the fraction of a real card. */
   facePx?: number;
   diagnostic?: CardDiagnostic;
   children: ReactNode;
