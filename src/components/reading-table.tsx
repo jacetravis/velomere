@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { BookOpen, ChevronDown, Lock, LockOpen, PenLine } from "lucide-react";
+import { BookOpen, ChevronDown, Layers, Lock, LockOpen, PenLine, RefreshCw } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AppShell } from "@/components/app-shell";
@@ -21,7 +21,7 @@ import { captionRevealDelay, laySpinForBack } from "@/lib/cards/inspection";
 import { StudyActivity } from "@/components/study-activity";
 import { applyDeckTablePrefs, deckHistoryKey } from "@/components/reading-table-settings";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { classifyCardText } from "@/lib/cards/detail-provenance";
 import { cardFacePx, cardFrame } from "@/lib/cards/shape";
 import { listCards, listDecks, updateCardMeaning } from "@/lib/cards/server";
@@ -364,6 +364,7 @@ export function ReadingTable() {
   };
   const addReading = useJournal((s) => s.addReading);
   const [question, setQuestion] = useState("");
+  const [reasonOpen, setReasonOpen] = useState(false);
   const [pullLabels, setPullLabels] = useState<string[]>([]);
   const [descOpen, setDescOpen] = useState(false);
   const [descEdit, setDescEdit] = useState(false);
@@ -1915,6 +1916,13 @@ export function ReadingTable() {
   }, []);
 
   useEffect(() => {
+    const reason = question.trim();
+    setDrawn((current) => (current && current.question !== reason ? { ...current, question: reason } : current));
+    const live = useSpreads.getState().session;
+    if (live && reason && live.pullReason !== reason) useSpreads.getState().remember(reason);
+  }, [question]);
+
+  useEffect(() => {
     const settled = spreadLaid || phase === "drawn";
     if (settled && !viewFramed.current) {
       viewDrag.current = null;
@@ -2041,21 +2049,14 @@ export function ReadingTable() {
               </option>
             ))}
           </select>
-          <Button type="button" variant="ghost" className="h-11 shrink-0 px-3" onClick={clearTable}>
-            {CLEAR_READING.label}
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-11 shrink-0 px-3"
+            onClick={() => setReasonOpen(true)}
+          >
+            Reason for pull
           </Button>
-          {spreadSize > 1 ? (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={spreadGuides}
-              aria-label={spreadGuides ? "Hide the spread overlay" : "Show the spread overlay"}
-              className="flex h-11 shrink-0 items-center rounded-xl border border-border bg-surface px-3 text-sm"
-              onClick={() => setSpreadGuides((on) => !on)}
-            >
-              Overlay
-            </button>
-          ) : null}
         </div>
         <div
           ref={tableBand}
@@ -2076,6 +2077,29 @@ export function ReadingTable() {
             }}
           />
           <div className="table-overhead pointer-events-none absolute inset-0 z-[1]" aria-hidden />
+          <button
+            type="button"
+            className="absolute top-3 left-3 z-30 flex size-11 items-center justify-center rounded-full border border-white/35 bg-black/45 text-white shadow-sm backdrop-blur-sm"
+            aria-label={CLEAR_READING.label}
+            onClick={clearTable}
+          >
+            <RefreshCw className="size-5" />
+          </button>
+          {spreadSize > 1 ? (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={spreadGuides}
+              aria-label={spreadGuides ? "Hide the spread overlay" : "Show the spread overlay"}
+              className={cn(
+                "absolute bottom-3 left-3 z-30 flex size-11 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm",
+                spreadGuides ? "border-white/70 bg-white/85 text-stone-900" : "border-white/35 bg-black/45 text-white",
+              )}
+              onClick={() => setSpreadGuides((on) => !on)}
+            >
+              <Layers className="size-5" />
+            </button>
+          ) : null}
           <p className="sr-only" role="status" aria-live="polite">{motionStatus}</p>
           <div
             className="pointer-events-none absolute inset-0 z-10"
@@ -2657,6 +2681,51 @@ export function ReadingTable() {
         <StudyActivity deckId={(active?.id ?? activeDeckId) ?? null} />
       </div>
 
+      <Dialog open={reasonOpen} onOpenChange={setReasonOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reason for pull</DialogTitle>
+            <DialogDescription>What this reading is for. It stays with the journal entry.</DialogDescription>
+          </DialogHeader>
+          <label htmlFor="pull-reason" className="sr-only">Reason for pull</label>
+          <textarea
+            id="pull-reason"
+            ref={reasonField}
+            rows={4}
+            value={question}
+            maxLength={2000}
+            placeholder="A feeling, a question, the reason for this pull."
+            className="min-h-28 w-full resize-none rounded-xl border border-border bg-bg px-3 py-3 text-sm leading-6 text-fg placeholder:text-fg/30 focus:outline-none"
+            onChange={(event) => setQuestion(event.target.value)}
+          />
+          {labels.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              {labels.map((label) => {
+                const on = pullLabels.includes(label.id);
+                return (
+                  <label key={label.id} className="flex items-center gap-2 text-sm text-fg">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-fg"
+                      checked={on}
+                      onChange={() =>
+                        setPullLabels((current) =>
+                          on ? current.filter((id) => id !== label.id) : [...current, label.id],
+                        )
+                      }
+                    />
+                    <span className="size-2.5 rounded-full" style={{ backgroundColor: label.color }} />
+                    {label.name}
+                  </label>
+                );
+              })}
+            </div>
+          ) : null}
+          <div className="flex justify-end">
+            <Button type="button" onClick={() => setReasonOpen(false)}>Done</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={previewSpread != null} onOpenChange={(open) => { if (!open) setPreviewSpread(null); }}>
         <DialogContent>
           <DialogHeader>
@@ -2897,40 +2966,6 @@ export function ReadingTable() {
               >
                 Hold, then draw the card it meets
               </Button>
-            ) : null}
-            <label htmlFor="draw-question" className="sr-only">Reading notes</label>
-            <textarea
-              id="draw-question"
-              ref={reasonField}
-              rows={2}
-              value={question}
-              maxLength={2000}
-              placeholder="Reading notes"
-              className="mt-4 min-h-16 w-full resize-none rounded-xl border border-border bg-transparent px-3 py-2 text-sm leading-6 text-fg placeholder:text-fg/30 focus:outline-none"
-              onChange={(event) => setQuestion(event.target.value)}
-            />
-            {labels.length > 0 ? (
-              <div className="mt-3 flex w-full flex-col gap-2 text-left">
-                {labels.map((label) => {
-                  const on = pullLabels.includes(label.id);
-                  return (
-                    <label key={label.id} className="flex items-center gap-2 text-sm text-fg">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-fg"
-                        checked={on}
-                        onChange={() =>
-                          setPullLabels((current) =>
-                            on ? current.filter((id) => id !== label.id) : [...current, label.id],
-                          )
-                        }
-                      />
-                      <span className="size-2.5 rounded-full" style={{ backgroundColor: label.color }} />
-                      {label.name}
-                    </label>
-                  );
-                })}
-              </div>
             ) : null}
             </div>
           </div>
