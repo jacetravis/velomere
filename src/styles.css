@@ -1703,7 +1703,7 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   background-repeat: no-repeat, no-repeat;
   background-size: 100% 100%, 100% 100%;
   /* A few pixels of bloom, on the metal. It scales with the card and cannot leave the edge. */
-  box-shadow: 0 0 calc(var(--card-span, 200px) * 0.012) rgb(255 252 236 / min(0.9, var(--edge-lit) * var(--finish-gleam) * 1.3));
+  box-shadow: 0 0 calc(var(--card-span, 200px) * 0.045) rgb(255 252 236 / min(1, var(--edge-lit) * var(--finish-gleam) * 2.2)), 0 0 calc(var(--card-span, 200px) * 0.018) rgb(255 255 255 / min(1, var(--edge-lit) * var(--finish-gleam) * 1.8));
 }
 
 .card-inspect[data-catch="on"] .card-slab-wall-left,

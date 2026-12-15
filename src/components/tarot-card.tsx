@@ -124,7 +124,7 @@ export function TarotCardBack({
   style?: CSSProperties;
 }) {
   return (
-    <img
+    <img loading="eager"
       src={src}
       alt="Dendrite, the shared card back. Two separate influences, an open interval, and an unfinished return. It does not show which card is face down, and it does not tell upright from reversed."
       style={style}
@@ -154,7 +154,7 @@ export function MiniCard({
     >
       {card.imageUrl ? (
         <>
-          <img
+          <img loading="eager"
             src={cardImageSrc(card.imageUrl)}
             alt=""
             className="absolute inset-0 h-full w-full object-cover"
@@ -254,10 +254,10 @@ export function PhysicalCard({
         <div className="card-face card-face-front" style={{ ...faceRadius, ...(full ? { background: "transparent" } : null) }}>
           {full && card ? (
             <div
-              className="relative h-full w-full overflow-hidden"
+              className="relative h-full w-full overflow-hidden bg-[#f7f3ea]"
               style={{ borderRadius: frame?.radius ?? undefined }}
             >
-              <img
+              <img loading="eager"
                 ref={imageRef}
                 src={cardImageSrc(card.imageUrl ?? "")}
                 alt=""

@@ -15,7 +15,7 @@ import { SpreadLay, SpreadReadingBar } from "@/components/spread-table";
 import { SpreadPreviewBody } from "@/components/spread-diagram";
 import { SourceProvenanceNote } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
-import { PhysicalCard, savedArtFrame } from "@/components/tarot-card";
+import { PhysicalCard, savedArtFrame, cardImageSrc } from "@/components/tarot-card";
 import { CardInspection, useCardInspection } from "@/components/card-inspection";
 import { captionRevealDelay, laySpinForBack } from "@/lib/cards/inspection";
 import { StudyActivity } from "@/components/study-activity";
@@ -651,6 +651,12 @@ export function ReadingTable() {
     };
   }, [slip]);
   orderRef.current = order;
+  useEffect(() => {
+    const top = order[0];
+    if (!top?.imageUrl) return;
+    const preload = new Image();
+    preload.src = cardImageSrc(top.imageUrl);
+  }, [order]);
   deckRef.current = deck;
   phaseRef.current = phase;
 
