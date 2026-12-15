@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { CUT_STYLES, cutStyle, isCutStyle, setCutStyle, subscribeCutStyle } from "@/lib/cut-style";
 import { deckHistoryOn } from "@/lib/physical-deck/catalog-order";
@@ -67,10 +67,14 @@ export function ReadingTableSettings({ deck }: { deck?: DeckScope } = {}) {
   const cut = typeof deck?.look.cutStyleId === "string" && isCutStyle(deck.look.cutStyleId) ? deck.look.cutStyleId : liveCut;
   const history = typeof deck?.look.deckHistory === "boolean" ? deck.look.deckHistory : liveHistory;
   const liveSpread = useSpreads((s) => s.activeSpreadId);
-  const spreads = useSpreads((s) => {
-    const { standard, mine } = s.list();
+  const standardOrder = useSpreads((s) => s.standardOrder);
+  const customOrder = useSpreads((s) => s.customOrder);
+  const customSpreads = useSpreads((s) => s.custom);
+  const overlays = useSpreads((s) => s.overlays);
+  const spreads = useMemo(() => {
+    const { standard, mine } = useSpreads.getState().list();
     return [...standard, ...mine];
-  });
+  }, [standardOrder, customOrder, customSpreads, overlays]);
   const id = (name: string) => (deck ? `deck-${deck.deckId}-${name}` : `settings-${name}`);
   const write = (patch: Partial<DeckLook>) => {
     if (deck) deck.onChange(patch);
