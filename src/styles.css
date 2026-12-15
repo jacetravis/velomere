@@ -1598,6 +1598,7 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 .card-slab {
   position: relative;
   z-index: 1;
+  overflow: visible;
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
   will-change: transform;
@@ -1756,29 +1757,30 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   width: 220px;
   height: 220px;
   pointer-events: none;
-  opacity: clamp(0, calc(var(--edge-lit) * var(--finish-gleam) * 1.25), 0.92);
+  opacity: clamp(0, calc(var(--edge-lit) * var(--finish-gleam) * 1.55), 1);
   background-repeat: no-repeat;
   backface-visibility: visible;
   -webkit-backface-visibility: visible;
+  filter: drop-shadow(0 0 6px rgb(var(--lamp) / 0.85));
   background:
-    radial-gradient(ellipse 210px 22px at center, rgb(255 255 255 / 0.34) 0%, rgb(var(--lamp) / 0.12) 42%, transparent 80%),
-    radial-gradient(ellipse 16px 64px at center, rgb(255 255 255 / 0.12) 0%, transparent 72%),
-    radial-gradient(circle at center, rgb(255 255 255 / 0.85) 0%, rgb(255 252 240 / 0.22) 8%, rgb(var(--lamp) / 0.1) 20%, transparent 38%),
-    radial-gradient(circle at center, rgb(var(--lamp) / 0.3) 0%, rgb(var(--lamp) / 0.1) 26%, rgb(var(--lamp) / 0.03) 52%, transparent 84%);
+    radial-gradient(ellipse 16px 64px at center, rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0.55) 28%, transparent 72%),
+    radial-gradient(ellipse 168px 14px at center, rgb(255 255 255 / 0.7) 0%, rgb(var(--lamp) / 0.28) 36%, transparent 74%),
+    radial-gradient(circle at center, rgb(255 255 255 / 1) 0%, rgb(255 252 240 / 0.55) 7%, rgb(var(--lamp) / 0.2) 18%, transparent 34%),
+    radial-gradient(circle at center, rgb(var(--lamp) / 0.55) 0%, rgb(var(--lamp) / 0.16) 24%, transparent 68%);
 }
 
 .card-inspect[data-catch="on"] .card-slab-wall-left::after,
 .card-inspect[data-catch="on"] .card-slab-wall-right::after {
   left: 50%;
   top: var(--spec-side);
-  transform: translate(-50%, -50%) rotateY(-90deg) rotateY(calc((var(--hold-spin, 0) + var(--hold-yaw, 0)) * -1deg)) rotateX(calc(var(--hold-pitch, 0) * -1deg)) rotateY(calc(var(--lay-spin, 0) * -1deg));
+  transform: translateZ(8px) translate(-50%, -50%) rotateY(-90deg) rotateY(calc((var(--hold-spin, 0) + var(--hold-yaw, 0)) * -1deg)) rotateX(calc(var(--hold-pitch, 0) * -1deg)) rotateY(calc(var(--lay-spin, 0) * -1deg));
 }
 
 .card-inspect[data-catch="on"] .card-slab-wall-top::after,
 .card-inspect[data-catch="on"] .card-slab-wall-bottom::after {
   left: var(--spec-end);
   top: 50%;
-  transform: translate(-50%, -50%) rotateY(calc(var(--lay-spin, 0) * -1deg)) rotateX(calc(var(--hold-pitch, 0) * -1deg)) rotateY(calc((var(--hold-spin, 0) + var(--hold-yaw, 0)) * -1deg)) rotateX(-90deg);
+  transform: translateZ(8px) translate(-50%, -50%) rotateY(calc(var(--lay-spin, 0) * -1deg)) rotateX(calc(var(--hold-pitch, 0) * -1deg)) rotateY(calc((var(--hold-spin, 0) + var(--hold-yaw, 0)) * -1deg)) rotateX(-90deg);
 }
 
 .card-slab-wall-left::after,
@@ -1852,13 +1854,13 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 
 .card-slab-wall-left {
   --nx: -1;
-  left: calc(var(--slab-depth, 1.77px) / -2);
+  left: calc(var(--slab-depth, 1.77px) / -2 - 1px);
   transform: rotateY(90deg);
 }
 
 .card-slab-wall-right {
   --nx: 1;
-  right: calc(var(--slab-depth, 1.77px) / -2);
+  right: calc(var(--slab-depth, 1.77px) / -2 - 1px);
   transform: rotateY(90deg);
 }
 
@@ -1871,13 +1873,13 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 
 .card-slab-wall-top {
   --ny: -1;
-  top: calc(var(--slab-depth, 1.77px) / -2);
+  top: calc(var(--slab-depth, 1.77px) / -2 - 1px);
   transform: rotateX(90deg);
 }
 
 .card-slab-wall-bottom {
   --ny: 1;
-  bottom: calc(var(--slab-depth, 1.77px) / -2);
+  bottom: calc(var(--slab-depth, 1.77px) / -2 - 1px);
   transform: rotateX(90deg);
 }
 
