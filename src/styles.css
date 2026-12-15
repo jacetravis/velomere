@@ -1731,18 +1731,24 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   pointer-events: none;
   opacity: clamp(0, calc(var(--edge-lit) * 1.7), 1);
   background-repeat: no-repeat;
+  -webkit-mask-image: radial-gradient(circle at center, #000 10%, transparent 74%);
+  mask-image: radial-gradient(circle at center, #000 10%, transparent 74%);
 }
 
 .card-inspect[data-finish="Metallic"] .card-slab-wall-left::after,
 .card-inspect[data-finish="Metallic"] .card-slab-wall-right::after {
   left: 50%;
   top: var(--spec-side);
-  width: 96px;
-  height: 64px;
+  width: 104px;
+  height: 88px;
   transform: translate(-50%, -50%);
   background:
-    radial-gradient(ellipse 96px 8px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.8) 22%, rgb(255 244 210 / 0.4) 52%, transparent 78%),
-    radial-gradient(ellipse 7px 58px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.45) 40%, transparent 76%),
+    radial-gradient(ellipse 104px 7px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.82) 24%, rgb(255 244 210 / 0.35) 55%, transparent 80%),
+    radial-gradient(ellipse 5px 80px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.5) 42%, transparent 78%),
+    linear-gradient(42deg, transparent 46%, rgb(255 255 255 / 0.9) 50%, transparent 54%),
+    linear-gradient(-42deg, transparent 46%, rgb(255 255 255 / 0.9) 50%, transparent 54%),
+    linear-gradient(18deg, transparent 47.5%, rgb(255 255 255 / 0.7) 50%, transparent 52.5%),
+    linear-gradient(-18deg, transparent 47.5%, rgb(255 255 255 / 0.7) 50%, transparent 52.5%),
     radial-gradient(circle at center, rgb(255 255 255 / 1) 0 3px, rgb(255 248 220 / 0.9) 8px, rgb(255 214 150 / 0.4) 18px, transparent 32px);
   background-repeat: no-repeat;
 }
@@ -1751,12 +1757,16 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 .card-inspect[data-finish="Metallic"] .card-slab-wall-bottom::after {
   left: var(--spec-end);
   top: 50%;
-  width: 64px;
-  height: 52px;
+  width: 88px;
+  height: 64px;
   transform: translate(-50%, -50%);
   background:
-    radial-gradient(ellipse 8px 52px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.8) 22%, rgb(255 244 210 / 0.4) 52%, transparent 78%),
-    radial-gradient(ellipse 58px 7px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.45) 40%, transparent 76%),
+    radial-gradient(ellipse 5px 64px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.82) 24%, rgb(255 244 210 / 0.35) 55%, transparent 80%),
+    radial-gradient(ellipse 80px 5px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.5) 42%, transparent 78%),
+    linear-gradient(48deg, transparent 46%, rgb(255 255 255 / 0.9) 50%, transparent 54%),
+    linear-gradient(-48deg, transparent 46%, rgb(255 255 255 / 0.9) 50%, transparent 54%),
+    linear-gradient(72deg, transparent 47.5%, rgb(255 255 255 / 0.7) 50%, transparent 52.5%),
+    linear-gradient(108deg, transparent 47.5%, rgb(255 255 255 / 0.7) 50%, transparent 52.5%),
     radial-gradient(circle at center, rgb(255 255 255 / 1) 0 3px, rgb(255 248 220 / 0.9) 8px, rgb(255 214 150 / 0.4) 18px, transparent 32px);
   background-repeat: no-repeat;
 }
