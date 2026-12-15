@@ -159,6 +159,7 @@ export function CardInspection({
         ["--hold-spin" as string]: inspection.spin,
         ["--slab-radius" as string]: `${radius}px`,
         ["--slab-depth" as string]: `${planes.depth}px`,
+        ["--card-span" as string]: `${Math.max(120, facePx || 200)}px`,
         ["--slab-edge" as string]: look.background,
         ["--slab-seam" as string]: `${seam}px`,
         ["--slab-inset" as string]: `${straightWallInset(radius)}px`,
