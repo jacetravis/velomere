@@ -1747,7 +1747,8 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   );
 }
 
-/* Light leaving the catch. A soft bloom in the theme color, not a drawn star. It faces the camera so it spills off the edge. */
+/* Light leaving the catch. It faces the camera, but only the half outside the card is drawn.
+   The inward half is masked off, so the bloom cannot cross the face and stop in a hard line. */
 .card-inspect[data-catch="on"] .card-slab-wall-left::after,
 .card-inspect[data-catch="on"] .card-slab-wall-right::after,
 .card-inspect[data-catch="on"] .card-slab-wall-top::after,
@@ -1761,25 +1762,52 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   background-repeat: no-repeat;
   backface-visibility: visible;
   -webkit-backface-visibility: visible;
-  filter: drop-shadow(0 0 6px rgb(var(--lamp) / 0.85));
+  --flare-x: 50%;
+  --flare-y: 50%;
   background:
-    radial-gradient(ellipse 16px 64px at center, rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0.55) 28%, transparent 72%),
-    radial-gradient(ellipse 168px 14px at center, rgb(255 255 255 / 0.7) 0%, rgb(var(--lamp) / 0.28) 36%, transparent 74%),
-    radial-gradient(circle at center, rgb(255 255 255 / 1) 0%, rgb(255 252 240 / 0.55) 7%, rgb(var(--lamp) / 0.2) 18%, transparent 34%),
-    radial-gradient(circle at center, rgb(var(--lamp) / 0.55) 0%, rgb(var(--lamp) / 0.16) 24%, transparent 68%);
+    radial-gradient(ellipse 18px 70px at var(--flare-x) var(--flare-y), rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0.4) 32%, transparent 74%),
+    radial-gradient(ellipse 150px 16px at var(--flare-x) var(--flare-y), rgb(255 255 255 / 0.72) 0%, rgb(var(--lamp) / 0.22) 40%, transparent 78%),
+    radial-gradient(circle at var(--flare-x) var(--flare-y), rgb(255 255 255 / 1) 0%, rgb(255 252 240 / 0.4) 8%, rgb(var(--lamp) / 0.14) 22%, transparent 42%),
+    radial-gradient(circle at var(--flare-x) var(--flare-y), rgb(var(--lamp) / 0.4) 0%, rgb(var(--lamp) / 0.1) 28%, transparent 72%);
 }
 
-.card-inspect[data-catch="on"] .card-slab-wall-left::after,
 .card-inspect[data-catch="on"] .card-slab-wall-right::after {
   left: 50%;
   top: var(--spec-side);
+  --flare-x: 56%;
+  --flare-y: 50%;
+  -webkit-mask-image: linear-gradient(to right, transparent 0 50%, #000 56%);
+  mask-image: linear-gradient(to right, transparent 0 50%, #000 56%);
   transform: translateZ(8px) translate(-50%, -50%) rotateY(-90deg) rotateY(calc((var(--hold-spin, 0) + var(--hold-yaw, 0)) * -1deg)) rotateX(calc(var(--hold-pitch, 0) * -1deg)) rotateY(calc(var(--lay-spin, 0) * -1deg));
 }
 
-.card-inspect[data-catch="on"] .card-slab-wall-top::after,
+.card-inspect[data-catch="on"] .card-slab-wall-left::after {
+  left: 50%;
+  top: var(--spec-side);
+  --flare-x: 44%;
+  --flare-y: 50%;
+  -webkit-mask-image: linear-gradient(to left, transparent 0 50%, #000 56%);
+  mask-image: linear-gradient(to left, transparent 0 50%, #000 56%);
+  transform: translateZ(8px) translate(-50%, -50%) rotateY(-90deg) rotateY(calc((var(--hold-spin, 0) + var(--hold-yaw, 0)) * -1deg)) rotateX(calc(var(--hold-pitch, 0) * -1deg)) rotateY(calc(var(--lay-spin, 0) * -1deg));
+}
+
+.card-inspect[data-catch="on"] .card-slab-wall-top::after {
+  left: var(--spec-end);
+  top: 50%;
+  --flare-x: 50%;
+  --flare-y: 44%;
+  -webkit-mask-image: linear-gradient(to top, transparent 0 50%, #000 56%);
+  mask-image: linear-gradient(to top, transparent 0 50%, #000 56%);
+  transform: translateZ(8px) translate(-50%, -50%) rotateY(calc(var(--lay-spin, 0) * -1deg)) rotateX(calc(var(--hold-pitch, 0) * -1deg)) rotateY(calc((var(--hold-spin, 0) + var(--hold-yaw, 0)) * -1deg)) rotateX(-90deg);
+}
+
 .card-inspect[data-catch="on"] .card-slab-wall-bottom::after {
   left: var(--spec-end);
   top: 50%;
+  --flare-x: 50%;
+  --flare-y: 56%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0 50%, #000 56%);
+  mask-image: linear-gradient(to bottom, transparent 0 50%, #000 56%);
   transform: translateZ(8px) translate(-50%, -50%) rotateY(calc(var(--lay-spin, 0) * -1deg)) rotateX(calc(var(--hold-pitch, 0) * -1deg)) rotateY(calc((var(--hold-spin, 0) + var(--hold-yaw, 0)) * -1deg)) rotateX(-90deg);
 }
 
