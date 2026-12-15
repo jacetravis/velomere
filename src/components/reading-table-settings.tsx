@@ -6,7 +6,10 @@ import { CUT_STYLES, cutStyle, isCutStyle, setCutStyle, subscribeCutStyle } from
 import { deckHistoryOn } from "@/lib/physical-deck/catalog-order";
 import { setShuffleAnimation, shuffleAnimation, subscribeShuffleAnimation } from "@/lib/shuffle-animation";
 import { readingHand, setReadingHand, subscribeHands } from "@/lib/table-hands";
-import { useJournal } from "@/lib/journal/store";
+import { useJournal, type DeckLook } from "@/lib/journal/store";
+import type { ShuffleAnimationId } from "@/lib/shuffle-animation";
+import type { CutStyleId } from "@/lib/cut-style";
+import type { TableHand } from "@/lib/table-hands";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 
@@ -14,46 +17,88 @@ export function deckHistoryKey(userId: string | null | undefined) {
   return `solace-deck-history:${userId ?? "local"}`;
 }
 
-export function ReadingTableSettings() {
+
+export function applyDeckTablePrefs(look: Partial<DeckLook> | null | undefined, userId?: string | null) {
+  if (!look) return;
+  if (look.readingHand === "left" || look.readingHand === "right") setReadingHand(look.readingHand);
+  if (typeof look.deckIncludeReversals === "boolean") useJournal.getState().setIncludeReversals(look.deckIncludeReversals);
+  if (typeof look.shuffleStyle === "string") setShuffleAnimation(look.shuffleStyle as ShuffleAnimationId);
+  if (typeof look.cutStyleId === "string" && isCutStyle(look.cutStyleId)) setCutStyle(look.cutStyleId);
+  if (typeof look.deckHistory === "boolean") {
+    try {
+      window.localStorage.setItem(deckHistoryKey(userId), look.deckHistory ? "on" : "off");
+    } catch {
+      /* This visit keeps the choice. */
+    }
+    window.dispatchEvent(new Event("solace-deck-history"));
+  }
+}
+
+type DeckScope = {
+  deckId: number;
+  look: Partial<DeckLook>;
+  active: boolean;
+  onChange: (patch: Partial<DeckLook>) => void;
+};
+
+export function ReadingTableSettings({ deck }: { deck?: DeckScope } = {}) {
   const { user } = useCurrentUserState();
-  const hand = useSyncExternalStore(subscribeHands, readingHand, () => "right" as const);
-  const cut = useSyncExternalStore(subscribeCutStyle, cutStyle, () => cutStyle());
-  const shuffle = useSyncExternalStore(subscribeShuffleAnimation, shuffleAnimation, () => shuffleAnimation());
-  const includeReversals = useJournal((state) => state.includeReversals);
+  const liveHand = useSyncExternalStore(subscribeHands, readingHand, () => "right" as const);
+  const liveCut = useSyncExternalStore(subscribeCutStyle, cutStyle, () => cutStyle());
+  const liveShuffle = useSyncExternalStore(subscribeShuffleAnimation, shuffleAnimation, () => shuffleAnimation());
+  const liveReversals = useJournal((state) => state.includeReversals);
   const setIncludeReversals = useJournal((state) => state.setIncludeReversals);
-  const [history, setHistory] = useState(true);
+  const [liveHistory, setLiveHistory] = useState(true);
   useEffect(() => {
     try {
-      setHistory(deckHistoryOn(window.localStorage.getItem(deckHistoryKey(user?.id))));
+      setLiveHistory(deckHistoryOn(window.localStorage.getItem(deckHistoryKey(user?.id))));
     } catch {
-      setHistory(true);
+      setLiveHistory(true);
     }
   }, [user?.id]);
+  const scoped = Boolean(deck);
+  const hand: TableHand = deck?.look.readingHand === "left" || deck?.look.readingHand === "right" ? deck.look.readingHand : liveHand;
+  const includeReversals = typeof deck?.look.deckIncludeReversals === "boolean" ? deck.look.deckIncludeReversals : liveReversals;
+  const shuffle = typeof deck?.look.shuffleStyle === "string" ? deck.look.shuffleStyle : liveShuffle;
+  const cut = typeof deck?.look.cutStyleId === "string" && isCutStyle(deck.look.cutStyleId) ? deck.look.cutStyleId : liveCut;
+  const history = typeof deck?.look.deckHistory === "boolean" ? deck.look.deckHistory : liveHistory;
+  const id = (name: string) => (deck ? `deck-${deck.deckId}-${name}` : `settings-${name}`);
+  const write = (patch: Partial<DeckLook>) => {
+    if (deck) deck.onChange(patch);
+    if (!deck || deck.active) applyDeckTablePrefs(patch, user?.id);
+  };
   return (
     <div className="grid gap-4">
       <div className="flex items-center justify-between gap-3">
-        <Label htmlFor="settings-reading-hand">Shuffle hand</Label>
+        <Label htmlFor={id("reading-hand")}>Shuffle hand</Label>
         <Switch
-          id="settings-reading-hand"
+          id={id("reading-hand")}
           checked={hand === "left"}
-          onCheckedChange={(on) => setReadingHand(on ? "left" : "right")}
+          onCheckedChange={(on) => write({ readingHand: on ? "left" : "right" })}
           aria-label="Shuffle hand"
         />
       </div>
       <div className="flex items-center justify-between gap-3">
-        <Label htmlFor="settings-reversals">Allow reversed cards</Label>
-        <Switch id="settings-reversals" checked={includeReversals} onCheckedChange={setIncludeReversals} />
+        <Label htmlFor={id("reversals")}>Allow reversed cards</Label>
+        <Switch
+          id={id("reversals")}
+          checked={includeReversals}
+          onCheckedChange={(on) => {
+            if (!scoped) setIncludeReversals(on);
+            write({ deckIncludeReversals: on });
+          }}
+        />
       </div>
-      <label className="grid gap-1 text-sm" htmlFor="settings-shuffle-style">
+      <label className="grid gap-1 text-sm" htmlFor={id("shuffle-style")}>
         Shuffle style
         <select
-          id="settings-shuffle-style"
+          id={id("shuffle-style")}
           className="h-11 rounded-xl border border-border bg-bg px-3"
           value={shuffle}
           onChange={(event) => {
             const next = event.target.value;
             if (next === "original" || next === "overhand" || next === "riffle_bridge" || next === "hindu" || next === "table_wash" || next === "three_packet_cut") {
-              setShuffleAnimation(next);
+              write({ shuffleStyle: next });
             }
           }}
         >
@@ -65,14 +110,14 @@ export function ReadingTableSettings() {
           <option value="three_packet_cut">Three-Packet Cut</option>
         </select>
       </label>
-      <label className="grid gap-1 text-sm" htmlFor="settings-cut-style">
+      <label className="grid gap-1 text-sm" htmlFor={id("cut-style")}>
         Cut style
         <select
-          id="settings-cut-style"
+          id={id("cut-style")}
           className="h-11 rounded-xl border border-border bg-bg px-3"
           value={cut}
           onChange={(event) => {
-            if (isCutStyle(event.target.value)) setCutStyle(event.target.value);
+            if (isCutStyle(event.target.value)) write({ cutStyleId: event.target.value });
           }}
         >
           {CUT_STYLES.map((item) => (
@@ -82,21 +127,13 @@ export function ReadingTableSettings() {
       </label>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <Label htmlFor="settings-deck-history">Deck history</Label>
+          <Label htmlFor={id("deck-history")}>Deck history</Label>
           <p className="text-xs text-subtle">On starts from the order you left. Off sorts to card order first.</p>
         </div>
         <Switch
-          id="settings-deck-history"
+          id={id("deck-history")}
           checked={history}
-          onCheckedChange={(on) => {
-            setHistory(on);
-            try {
-              window.localStorage.setItem(deckHistoryKey(user?.id), on ? "on" : "off");
-            } catch {
-              /* This visit keeps the choice. */
-            }
-            window.dispatchEvent(new Event("solace-deck-history"));
-          }}
+          onCheckedChange={(on) => write({ deckHistory: on })}
         />
       </div>
     </div>

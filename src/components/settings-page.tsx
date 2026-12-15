@@ -72,7 +72,6 @@ import { AiSettings } from "@/components/setup-flow";
 import { SettingsPortability } from "@/components/settings-portability";
 import { useAiEnabled } from "@/lib/ai/client";
 import { atmospherePrefs, rememberAtmosphere, sameAtmosphere, type AtmospherePrefs } from "@/lib/solace/atmosphere";
-import { ReadingTableSettings } from "@/components/reading-table-settings";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import {
@@ -1594,17 +1593,11 @@ function SettingsBody() {
           {showBuiltTools ? (
             <Section
               title="Table Preferences"
-              summary="The Velomere Table keeps its own hand. Shuffle hand, reversals, and deck history for the reading table are in Reading table below."
+              summary="The Velomere Table keeps its own hand. Reading table choices for the main table are set on each deck."
             >
               <TablePreferences />
             </Section>
           ) : null}
-          <Section
-            title="Reading table"
-            summary="Hand, reversals, shuffle, cut, and deck history. A change here is the same choice the table uses."
-          >
-            <ReadingTableSettings />
-          </Section>
           <Section
             title="Solace"
             summary="How a message is sent, how long she listens, how tall the chat window is, and which journals Solace may read."

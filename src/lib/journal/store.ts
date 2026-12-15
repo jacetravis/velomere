@@ -131,6 +131,12 @@ export type DeckLook = {
   tableContrast: number;
   tableVignette: number;
   deckScale: number;
+  /** Per-deck reading table defaults. Absent means the current table choice. */
+  readingHand?: "left" | "right";
+  deckIncludeReversals?: boolean;
+  shuffleStyle?: string;
+  cutStyleId?: string;
+  deckHistory?: boolean;
 };
 
 export type Reading = {
@@ -285,8 +291,9 @@ function lookFrom(state: DeckLook): DeckLook {
   };
 }
 
+const READING_PREF_KEYS = ["readingHand", "deckIncludeReversals", "shuffleStyle", "cutStyleId", "deckHistory"] as const;
 function looksEqual(a: DeckLook, b: DeckLook) {
-  return LOOK_KEYS.every((key) => a[key] === b[key]) && a.stockBack === b.stockBack;
+  return LOOK_KEYS.every((key) => a[key] === b[key]) && a.stockBack === b.stockBack && READING_PREF_KEYS.every((key) => a[key] === b[key]);
 }
 
 function nowIso() {
@@ -989,14 +996,6 @@ export function applyStarterDecks(decks: { id: number; name: string; locked?: bo
     // A saved look is the reader's choice. Only a deck with no look yet receives the official appearance.
     if (!current) touchLook(deck.id, next);
     else if (
-      spec.slug === "this-might-hurt" &&
-      current.cardTemplate === next.cardTemplate &&
-      current.cardWidth === current.cardLength &&
-      current.cardWidth < next.cardWidth
-    ) {
-      // The first official size was the slider minimum. Raise it unless a side was set on its own.
-      touchLook(deck.id, { ...completeLook(current), cardWidth: next.cardWidth, cardLength: next.cardLength, cardLocked: true });
-    } else if (
       current.cardTemplate === next.cardTemplate &&
       previousLibrarySize(spec.slug, current.cardWidth, current.cardLength)
     ) {

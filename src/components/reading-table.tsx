@@ -19,7 +19,7 @@ import { PhysicalCard, savedArtFrame, cardImageSrc } from "@/components/tarot-ca
 import { CardInspection, useCardInspection } from "@/components/card-inspection";
 import { captionRevealDelay, laySpinForBack } from "@/lib/cards/inspection";
 import { StudyActivity } from "@/components/study-activity";
-import { deckHistoryKey } from "@/components/reading-table-settings";
+import { applyDeckTablePrefs, deckHistoryKey } from "@/components/reading-table-settings";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { classifyCardText } from "@/lib/cards/detail-provenance";
@@ -430,6 +430,12 @@ export function ReadingTable() {
   const returnAt = useRef(0);
   const [meetWith, setMeetWith] = useState<{ number: number; name: string } | null>(null);
   const hand = useSyncExternalStore(subscribeHands, readingHand, () => "right" as const);
+  const deckLooks = useJournal((s) => s.deckLooks);
+  useEffect(() => {
+    const id = active?.id ?? activeDeckId;
+    if (id == null) return;
+    applyDeckTablePrefs(deckLooks[String(id)], user?.id);
+  }, [active?.id, activeDeckId, deckLooks, user?.id]);
   const [shufflingTimes, setShufflingTimes] = useState(1);
   const [, setShuffleStep] = useState(0);
   const [flipped, setFlipped] = useState(false);

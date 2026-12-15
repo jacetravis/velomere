@@ -69,6 +69,7 @@ import { unzipSync } from "fflate";
 import { CARDS_CSV_TEMPLATE, DeckImportError, importDeckFile, readSpreadsheet, shownImportError, writeDeckZip } from "@/lib/cards/zip";
 import { DECK_ZIP_EXPORT_COPY } from "@/lib/export-labels";
 import { cleanTablePrefs } from "@/lib/table-prefs-data";
+import { applyDeckTablePrefs, ReadingTableSettings } from "@/components/reading-table-settings";
 import { DEFAULT_LOOK, applyStarterDecks, completeLook, useJournal, type Orientation } from "@/lib/journal/store";
 import { cardSitting } from "@/lib/solace/sitting";
 import { isDeveloperEmail } from "@/lib/auth/developer";
@@ -92,8 +93,9 @@ const EMPTY = {
   imageRadius: 2,
   learnUrl: "",
 };
+const READING_PREF_KEYS = ["readingHand", "deckIncludeReversals", "shuffleStyle", "cutStyleId", "deckHistory"];
 function sameLook(a: any, b: any) {
-  return Object.keys(DEFAULT_LOOK).every((key: any) => a[key] === b[key]);
+  return [...Object.keys(DEFAULT_LOOK), ...READING_PREF_KEYS].every((key: any) => a[key] === b[key]);
 }
 function cardText(card: any) {
   return [
@@ -215,6 +217,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
   const tempId = useRef(-1);
   const [saving, setSaving] = useState(false);
   const [customize, setCustomize] = useState(false);
+  const [readingTable, setReadingTable] = useState(false);
   const [section, setSection] = useState<any>(null);
   const previewRef = useRef<any>(null);
   const [editing, setEditing] = useState<any>(null);
@@ -993,6 +996,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
       }),
     onSuccess: () => {
       setActiveDeckId(deckId);
+      applyDeckTablePrefs(sessionRef.current?.look, user?.id);
       queryClient.invalidateQueries({
         queryKey: ["decks"],
       });
@@ -1083,11 +1087,11 @@ export function DeckPage({ deckId, focusCardId }: any) {
               )}
             </div>
           )}
-          <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted">
-            {locked
-              ? `${deck?.name ?? "This deck"} is locked. You can look through it, and you can make it the active deck.`
-              : "Changes stay here until you save. Leaving this page discards them."}
-          </p>
+          {locked ? (
+            <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted">
+              {`${deck?.name ?? "This deck"} is locked. You can look through it, and you can make it the active deck.`}
+            </p>
+          ) : null}
         </div>
         {locked ? null : (
         <div className="flex flex-wrap gap-2">
@@ -1119,6 +1123,35 @@ export function DeckPage({ deckId, focusCardId }: any) {
           onChange={() => makeDefault.mutate()}
         />
       </label>
+      <div className="mt-3 rounded-xl bg-surface shadow-border">
+        <button
+          type="button"
+          className="flex w-full items-center justify-between gap-4 p-4 text-left"
+          aria-expanded={readingTable}
+          onClick={() => setReadingTable((open: boolean) => !open)}
+        >
+          <span className="text-sm text-fg">Reading table</span>
+          <ChevronDown className={cn("size-4 text-muted transition-transform", readingTable && "rotate-180")} />
+        </button>
+        {readingTable ? (
+          <div className="border-t border-border px-4 py-4">
+            <p className="mb-4 text-sm text-subtle">Hand, reversals, shuffle, cut, and deck history. A change here is the default this deck uses on the table.</p>
+            <ReadingTableSettings
+              deck={{
+                deckId,
+                look,
+                active: Boolean(deck?.active),
+                onChange: (patch) => {
+                  const current = sessionRef.current;
+                  if (!current || current.id !== deckId) return;
+                  const next = { ...current.look, ...patch };
+                  setSession({ ...current, look: next });
+                },
+              }}
+            />
+          </div>
+        ) : null}
+      </div>
       <div className="mt-3 rounded-xl bg-surface shadow-border">
         <button
           type="button"
