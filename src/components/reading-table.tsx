@@ -2255,50 +2255,50 @@ export function ReadingTable() {
                 behind={panel !== null}
                 caption={
                   <>
-                    <p className="text-[0.65rem] tracking-[0.18em] uppercase">
-                      {drawn.orientation === "reversed" ? "Reversed" : "Upright"} · {suitLabel(drawn.card.suit)}
-                    </p>
-                    <p className="mt-1 font-display text-2xl leading-tight break-words">{drawn.card.name}</p>
-                    {drawn.card.keywords ? <p className="mt-1 text-sm leading-snug">{drawn.card.keywords}</p> : null}
+                    <div className="card-held-panel">
+                      <p className="text-[0.62rem] leading-none tracking-[0.16em] uppercase">
+                        {drawn.orientation === "reversed" ? "Reversed" : "Upright"} · {suitLabel(drawn.card.suit)}
+                      </p>
+                      <p className="mt-1 font-display text-xl leading-tight break-words">{drawn.card.name}</p>
+                      {drawn.card.keywords ? <p className="mt-0.5 text-sm leading-snug">{drawn.card.keywords}</p> : null}
+                      <button
+                        type="button"
+                        className="mt-1 text-sm underline decoration-white/40 underline-offset-4"
+                        onClick={() => {
+                          setDescOpen(true);
+                          setPanel("meaning");
+                        }}
+                      >
+                        View current description
+                      </button>
+                    </div>
                     <button
                       type="button"
-                      className="mt-2 text-sm underline decoration-white/40 underline-offset-4"
-                      onClick={() => {
-                        setDescOpen(true);
-                        setPanel("meaning");
-                      }}
+                      className="card-held-panel flex w-full items-center justify-center gap-2 text-sm"
+                      onClick={() => setPanel("journal")}
                     >
-                      View current description
+                      <PenLine className="size-4" />
+                      Add Journal Entry
                     </button>
-                    <div className="mt-3 grid w-full gap-2 border-t border-white/15 pt-3">
-                      <button
-                        type="button"
-                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/8 px-3 py-2.5 text-sm text-[#f6f1e8]"
-                        onClick={() => setPanel("journal")}
-                      >
-                        <PenLine className="size-4" />
-                        Add Journal Entry
-                      </button>
-                      <button
-                        type="button"
-                        className="w-full rounded-xl border border-white/20 bg-white/8 px-3 py-2.5 text-sm text-[#f6f1e8]"
-                        onClick={() =>
-                          void navigate({
-                            to: "/journal",
-                            search: {
-                              ...(active?.id || activeDeckId ? { deck: (active?.id ?? activeDeckId) as number } : {}),
-                              ...(drawn.card.id > 0 ? { card: drawn.card.id } : {}),
-                            },
-                          })
-                        }
-                      >
-                        Past entries
-                      </button>
-                      <ChatWithSolace
-                        className="mt-0 !bg-white/8 !text-[#f6f1e8] !shadow-none border border-white/20 rounded-xl hover:!bg-white/12"
-                        sitting={liftedShare(drawn, { id: active?.id ?? activeDeckId ?? null, name: active?.name })}
-                      />
-                    </div>
+                    <button
+                      type="button"
+                      className="card-held-panel w-full text-sm"
+                      onClick={() =>
+                        void navigate({
+                          to: "/journal",
+                          search: {
+                            ...(active?.id || activeDeckId ? { deck: (active?.id ?? activeDeckId) as number } : {}),
+                            ...(drawn.card.id > 0 ? { card: drawn.card.id } : {}),
+                          },
+                        })
+                      }
+                    >
+                      Past entries
+                    </button>
+                    <ChatWithSolace
+                      className="card-held-panel mt-0 !h-auto !bg-[rgb(22_16_12/0.48)] !text-[#f6f1e8] !shadow-none hover:!bg-[rgb(22_16_12/0.6)]"
+                      sitting={liftedShare(drawn, { id: active?.id ?? activeDeckId ?? null, name: active?.name })}
+                    />
                   </>
                 }
                 onLanded={() => {

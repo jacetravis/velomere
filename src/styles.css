@@ -2387,20 +2387,38 @@ html[data-theme="numen"] .marble-slab {
 .card-held-caption {
   position: absolute;
   left: 50%;
-  bottom: 16px;
+  bottom: 10px;
   z-index: 2;
-  width: min(22rem, calc(100% - 5.75rem));
-  max-height: min(46dvh, 22rem);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(22rem, calc(100% - 2.25rem));
+  max-height: min(40dvh, 17rem);
   overflow-y: auto;
   pointer-events: none;
   transform: translateX(-50%);
-  border-radius: 18px;
-  padding: 12px 16px 14px;
+  padding: 0;
   text-align: center;
   color: #f6f1e8;
-  background: rgb(22 16 12 / 0.42);
+  background: transparent;
   opacity: 0;
   transition: opacity 320ms var(--ease-smooth-out);
+}
+
+.card-held-panel {
+  border-radius: 16px;
+  padding: 7px 12px 8px;
+  background: rgb(22 16 12 / 0.48);
+  color: #f6f1e8;
+}
+
+button.card-held-panel {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 8px 12px;
+  border-radius: 16px;
+  box-shadow: none;
 }
 
 .card-held-caption.is-shown {
