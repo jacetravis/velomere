@@ -2278,6 +2278,10 @@ export function ReadingTable() {
                       backSrc={backSrc}
                       backStyle={backStyle}
                       radius={cardRadius ?? 7}
+                      edge={edge ?? 100}
+                      edgeColor={edgeColor ?? 0}
+                      edgeSat={edgeSat ?? 0}
+                      edgeLight={edgeLight ?? 26}
                     >
                       <PhysicalCard
                         art

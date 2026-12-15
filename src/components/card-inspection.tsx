@@ -2,6 +2,7 @@
 
 import { cloneElement, isValidElement, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { facingFromSpin, flickIntent, tiltFromDrag, type Sample } from "@/lib/cards/inspection";
+import { edgeLook, paperTone } from "@/lib/cards/edge";
 
 const REST_YAW = 0;
 const REST_PITCH = 0;
@@ -10,15 +11,6 @@ const STOCK_STEP = 0.5;
 const STOCK_Z = Array.from({ length: Math.round(DEPTH / STOCK_STEP) + 1 }, (_, i) =>
   Number((-DEPTH / 2 + i * STOCK_STEP).toFixed(2)),
 ).filter((z) => Math.abs(z) <= DEPTH / 2 - 0.6);
-
-function plyColor(z: number) {
-  const coat = Math.abs(z) / (DEPTH / 2);
-  const core = [210, 190, 164];
-  const face = [238, 226, 208];
-  const mix = 0.62 + coat * 0.38;
-  const rgb = core.map((channel, index) => Math.round(channel + (face[index] - channel) * mix));
-  return `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]})`;
-}
 
 export function useCardInspection(enabled: boolean) {
   const [spin, setSpin] = useState(0);
@@ -94,6 +86,10 @@ export function CardInspection({
   backSrc,
   backStyle,
   radius = 12,
+  edge = 100,
+  edgeColor = 0,
+  edgeSat = 0,
+  edgeLight = 26,
   children,
 }: {
   enabled: boolean;
@@ -102,9 +98,14 @@ export function CardInspection({
   backSrc?: string;
   backStyle?: CSSProperties;
   radius?: number;
+  edge?: number;
+  edgeColor?: number;
+  edgeSat?: number;
+  edgeLight?: number;
   children: ReactNode;
 }) {
   if (!enabled) return <>{children}</>;
+  const stock = edgeLook(edge, edgeColor, edgeSat, edgeLight).color;
   return (
     <div
       className={`card-well card-inspect${inspection.owned && !quiet ? " is-owned" : ""}`}
@@ -131,15 +132,11 @@ export function CardInspection({
               className="card-slab-stock"
               style={{
                 transform: `translateZ(${z}px)`,
-                backgroundColor: plyColor(z),
-                backgroundPosition: `${(index * 11) % 64}px ${(index * 17) % 64}px`,
+                backgroundColor: paperTone(stock, index),
+                backgroundPosition: `${(index * 5) % 14}px ${(index * 7) % 16}px`,
               }}
             />
           ))}
-          <div aria-hidden className="card-slab-sheen card-slab-sheen-top" />
-          <div aria-hidden className="card-slab-sheen card-slab-sheen-bottom" />
-          <div aria-hidden className="card-slab-sheen card-slab-sheen-left" />
-          <div aria-hidden className="card-slab-sheen card-slab-sheen-right" />
           <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2 + 0.35}px)` }}>
             <div className="card-slab-raster">
               {children}
