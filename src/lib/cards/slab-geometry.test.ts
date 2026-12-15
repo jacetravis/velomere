@@ -14,11 +14,11 @@ import {
   wallSeam,
 } from "./slab-geometry.ts";
 
-test("a drawn card is 1.25 times the last stock, and a thick sample still matches", () => {
+test("a drawn card is 1.5 times the last stock, and a thick sample still matches", () => {
   const ratio = (REAL_CARD_THICKNESS_IN * STOCK_SCALE) / REAL_CARD_WIDTH_IN;
-  assert.equal(STOCK_SCALE, 1.875);
+  assert.equal(STOCK_SCALE, 2.8125);
   assert.ok(Math.abs(STOCK_DEPTH - 200 * ratio) < 1e-9);
-  assert.ok(STOCK_DEPTH < 2);
+  assert.ok(STOCK_DEPTH < 3);
   const planes = facePlanes();
   assert.equal(planes.depth, STOCK_DEPTH);
   const proud = Math.min(0.35, planes.depth * 0.12);

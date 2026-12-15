@@ -1,8 +1,8 @@
-/** One drawn card. Real stock is 0.012 in on a 2.75 in card. The drawn edge is 1.5× that. */
+/** One drawn card. Real stock is 0.012 in on a 2.75 in card. The drawn edge is 2.8125× that (1.5× the last thickness). */
 
 export const REAL_CARD_WIDTH_IN = 2.75;
 export const REAL_CARD_THICKNESS_IN = 0.012;
-export const STOCK_SCALE = 1.875;
+export const STOCK_SCALE = 2.8125;
 /** Fallback before a face width is known. A usual drawn face is about 200px. */
 export const STOCK_DEPTH = (200 * REAL_CARD_THICKNESS_IN * STOCK_SCALE) / REAL_CARD_WIDTH_IN;
 export const FACE_PROUD = 0.35;
@@ -23,7 +23,7 @@ export type CornerFacet = {
   ny: number;
 };
 
-/** Stock thickness in CSS px for a face of `facePx` width. 1.875× a real card. */
+/** Stock thickness in CSS px for a face of `facePx` width. 2.8125× a real card. */
 export function stockDepth(facePx: number) {
   if (!Number.isFinite(facePx) || facePx <= 0) return STOCK_DEPTH;
   return (facePx * REAL_CARD_THICKNESS_IN * STOCK_SCALE) / REAL_CARD_WIDTH_IN;
