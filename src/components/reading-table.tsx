@@ -31,7 +31,6 @@ import { CLEAR_READING } from "@/lib/clear-reading";
 import { clearFaceUpReading, publishFaceUpReading } from "@/lib/solace/reading-surface";
 import type { SpreadFace } from "@/lib/solace/reading-context";
 import { project } from "@/lib/spreads/engine";
-import { ZoneCue } from "@/components/zone-cue";
 import { PhysicalShuffleMotion, type PicturedScene } from "@/components/physical-shuffle-motion";
 import { zoneCue } from "@/lib/physical-deck/zone-cues";
 import { clampCamera, emptyTableGesture } from "@/lib/table/camera-gesture";
@@ -2407,11 +2406,6 @@ export function ReadingTable() {
                   </div>
                 ))}
               </div>
-              {waitingShown > 0 ? (
-                <span className="zone-cue-wait">
-                  <ZoneCue kind="waiting-stack" count={waitingShown} />
-                </span>
-              ) : null}
             </button>
           ) : null}
           {flight > 0 && spreadSize > 1 && !spreadLaid ? (

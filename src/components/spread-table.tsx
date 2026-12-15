@@ -22,7 +22,6 @@ import { expandedPositions, fittedSpread, projectFrame, unprojectFrame } from "@
 import { facingLabel } from "@/lib/spreads/facing-label";
 import { clampStack, clearReadingStack, displayPositionLabel, gestureKind, positionRole, rawStackFromVisual, readReadingStack, visualStack, waitingStackOf, writeReadingStack } from "@/lib/spreads/stack";
 import { PhysicalCard } from "@/components/tarot-card";
-import { ZoneCue } from "@/components/zone-cue";
 import { zoneCue } from "@/lib/physical-deck/zone-cues";
 import { CLEAR_READING } from "@/lib/clear-reading";
 import { useSpreads } from "@/lib/spreads/store";
@@ -1730,9 +1729,6 @@ export function SpreadLay({
           <span className={`relative block shadow-card ${stackGlow ? "card-beckon" : ""}`} style={pileStyle} data-stack-face="">
             <img src={backSrc} alt="" className="absolute inset-0 h-full w-full object-cover" style={backStyle} />
             <span className="sr-only">{view.waitingStackRemaining}</span>
-          </span>
-          <span className="zone-cue-wait" style={{ pointerEvents: "auto", padding: "12px 16px" }}>
-            <ZoneCue kind="waiting-stack" count={view.waitingStackRemaining} />
           </span>
         </button>
       ) : null}
