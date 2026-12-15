@@ -1642,53 +1642,53 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
     linear-gradient(rgb(0 0 0 / clamp(0, calc(var(--edge-away) * 1.4), 1)), rgb(0 0 0 / clamp(0, calc(var(--edge-away) * 1.4), 1)));
 }
 
-/* A short catch on the rim nearest the lamp. It slides along the edge as the card turns.
-   It stays on the card. It does not fill a side, and it does not float into the page. */
+/* The catch is the metal side itself. Nothing is painted on the face.
+   The whole side that faces the lamp is lit, and it fades a long way
+   rather than cutting off like a tube. */
 .card-inspect[data-finish="Metallic"] .card-slab-face::after {
-  content: "";
-  position: absolute;
-  inset: -8px;
-  padding: 20px;
-  border-radius: calc(var(--slab-radius, 12px) + 8px);
-  pointer-events: none;
-  background: radial-gradient(
-    34% 13% at var(--spec-x) var(--spec-y),
-    rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 1.8), 1)) 0%,
-    rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 1.2), 1)) 34%,
-    transparent 72%
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
+  content: none;
 }
 
 .card-inspect[data-finish="Metallic"] .card-slab-wall-left::after,
 .card-inspect[data-finish="Metallic"] .card-slab-wall-right::after {
-  background: linear-gradient(
-    to bottom,
-    transparent calc(var(--spec-y) - 24%),
-    rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 0.75), 0.75)) calc(var(--spec-y) - 10%),
-    rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 2.2), 1)) var(--spec-y),
-    rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 0.75), 0.75)) calc(var(--spec-y) + 10%),
-    transparent calc(var(--spec-y) + 24%)
-  );
+  background:
+    linear-gradient(
+      to bottom,
+      transparent calc(var(--spec-y) - 72%),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 0.85), 0.7)) calc(var(--spec-y) - 38%),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 2.8), 1)) var(--spec-y),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 0.85), 0.7)) calc(var(--spec-y) + 38%),
+      transparent calc(var(--spec-y) + 72%)
+    ),
+    linear-gradient(
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 1)),
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 1))
+    );
 }
 
 .card-inspect[data-finish="Metallic"] .card-slab-wall-top::after,
 .card-inspect[data-finish="Metallic"] .card-slab-wall-bottom::after {
-  background: linear-gradient(
-    to right,
-    transparent calc(var(--spec-x) - 24%),
-    rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 0.75), 0.75)) calc(var(--spec-x) - 10%),
-    rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 2.2), 1)) var(--spec-x),
-    rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 0.75), 0.75)) calc(var(--spec-x) + 10%),
-    transparent calc(var(--spec-x) + 24%)
-  );
+  background:
+    linear-gradient(
+      to right,
+      transparent calc(var(--spec-x) - 72%),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 0.85), 0.7)) calc(var(--spec-x) - 38%),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 2.8), 1)) var(--spec-x),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 0.85), 0.7)) calc(var(--spec-x) + 38%),
+      transparent calc(var(--spec-x) + 72%)
+    ),
+    linear-gradient(
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 1)),
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 1))
+    );
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-facet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 1));
 }
 
 .card-slab-wall-left::after,
