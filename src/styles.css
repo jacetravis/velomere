@@ -1684,10 +1684,10 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
     linear-gradient(
       to bottom,
       transparent calc(var(--spec-side) - 32%),
-      rgb(255 252 236 / min(1, var(--edge-lit) * 1.5)) calc(var(--spec-side) - 16%),
-      rgb(255 255 255 / min(1, var(--edge-lit) * 2.8)) calc(var(--spec-side) - 7%),
-      rgb(255 255 255 / min(1, var(--edge-lit) * 2.8)) calc(var(--spec-side) + 7%),
-      rgb(255 252 236 / min(1, var(--edge-lit) * 1.5)) calc(var(--spec-side) + 16%),
+      rgb(255 252 236 / min(1, var(--edge-lit) * 1.8)) calc(var(--spec-side) - 22%),
+      rgb(255 255 255 / min(1, var(--edge-lit) * 2.8)) calc(var(--spec-side) - 12%),
+      rgb(255 255 255 / min(1, var(--edge-lit) * 2.8)) calc(var(--spec-side) + 12%),
+      rgb(255 252 236 / min(1, var(--edge-lit) * 1.8)) calc(var(--spec-side) + 22%),
       transparent calc(var(--spec-side) + 32%)
     ),
     linear-gradient(
@@ -1702,10 +1702,10 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
     linear-gradient(
       to right,
       transparent calc(var(--spec-end) - 32%),
-      rgb(255 252 236 / min(1, var(--edge-lit) * 1.5)) calc(var(--spec-end) - 16%),
-      rgb(255 255 255 / min(1, var(--edge-lit) * 2.8)) calc(var(--spec-end) - 7%),
-      rgb(255 255 255 / min(1, var(--edge-lit) * 2.8)) calc(var(--spec-end) + 7%),
-      rgb(255 252 236 / min(1, var(--edge-lit) * 1.5)) calc(var(--spec-end) + 16%),
+      rgb(255 252 236 / min(1, var(--edge-lit) * 1.8)) calc(var(--spec-end) - 22%),
+      rgb(255 255 255 / min(1, var(--edge-lit) * 2.8)) calc(var(--spec-end) - 12%),
+      rgb(255 255 255 / min(1, var(--edge-lit) * 2.8)) calc(var(--spec-end) + 12%),
+      rgb(255 252 236 / min(1, var(--edge-lit) * 1.8)) calc(var(--spec-end) + 22%),
       transparent calc(var(--spec-end) + 32%)
     ),
     linear-gradient(
@@ -1729,7 +1729,7 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   content: "";
   position: absolute;
   pointer-events: none;
-  opacity: clamp(0, calc(var(--edge-lit) * 1.2), 1);
+  opacity: clamp(0, calc(var(--edge-lit) * 1.7), 1);
   background-repeat: no-repeat;
 }
 
@@ -1737,13 +1737,13 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 .card-inspect[data-finish="Metallic"] .card-slab-wall-right::after {
   left: 50%;
   top: var(--spec-side);
-  width: 46px;
-  height: 28px;
+  width: 96px;
+  height: 64px;
   transform: translate(-50%, -50%);
   background:
-    radial-gradient(ellipse 46px 2.5px at center, rgb(255 255 255 / 0.95) 0%, rgb(255 248 220 / 0.28) 48%, transparent 74%),
-    radial-gradient(ellipse 2.5px 24px at center, rgb(255 255 255 / 0.75) 0%, transparent 72%),
-    radial-gradient(circle at center, rgb(255 255 255 / 1) 0 1px, rgb(255 232 180 / 0.5) 3.5px, transparent 12px);
+    radial-gradient(ellipse 96px 8px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.8) 22%, rgb(255 244 210 / 0.4) 52%, transparent 78%),
+    radial-gradient(ellipse 7px 58px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.45) 40%, transparent 76%),
+    radial-gradient(circle at center, rgb(255 255 255 / 1) 0 3px, rgb(255 248 220 / 0.9) 8px, rgb(255 214 150 / 0.4) 18px, transparent 32px);
   background-repeat: no-repeat;
 }
 
@@ -1751,13 +1751,13 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 .card-inspect[data-finish="Metallic"] .card-slab-wall-bottom::after {
   left: var(--spec-end);
   top: 50%;
-  width: 28px;
-  height: 46px;
+  width: 64px;
+  height: 52px;
   transform: translate(-50%, -50%);
   background:
-    radial-gradient(ellipse 2.5px 46px at center, rgb(255 255 255 / 0.95) 0%, rgb(255 248 220 / 0.28) 48%, transparent 74%),
-    radial-gradient(ellipse 24px 2.5px at center, rgb(255 255 255 / 0.75) 0%, transparent 72%),
-    radial-gradient(circle at center, rgb(255 255 255 / 1) 0 1px, rgb(255 232 180 / 0.5) 3.5px, transparent 12px);
+    radial-gradient(ellipse 8px 52px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.8) 22%, rgb(255 244 210 / 0.4) 52%, transparent 78%),
+    radial-gradient(ellipse 58px 7px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.45) 40%, transparent 76%),
+    radial-gradient(circle at center, rgb(255 255 255 / 1) 0 3px, rgb(255 248 220 / 0.9) 8px, rgb(255 214 150 / 0.4) 18px, transparent 32px);
   background-repeat: no-repeat;
 }
 
