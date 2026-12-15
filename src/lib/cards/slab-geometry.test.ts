@@ -5,6 +5,7 @@ import {
   REAL_CARD_THICKNESS_IN,
   REAL_CARD_WIDTH_IN,
   STOCK_DEPTH,
+  STOCK_SCALE,
   cornerFacets,
   facePlanes,
   spinForOutward,
@@ -13,10 +14,11 @@ import {
   wallSeam,
 } from "./slab-geometry.ts";
 
-test("a drawn card is as thin as real stock, and a thick sample still matches", () => {
-  const ratio = REAL_CARD_THICKNESS_IN / REAL_CARD_WIDTH_IN;
+test("a drawn card is one and a half times real stock, and a thick sample still matches", () => {
+  const ratio = (REAL_CARD_THICKNESS_IN * STOCK_SCALE) / REAL_CARD_WIDTH_IN;
+  assert.equal(STOCK_SCALE, 1.5);
   assert.ok(Math.abs(STOCK_DEPTH - 200 * ratio) < 1e-9);
-  assert.ok(STOCK_DEPTH < 1);
+  assert.ok(STOCK_DEPTH < 2);
   const planes = facePlanes();
   assert.equal(planes.depth, STOCK_DEPTH);
   const proud = Math.min(0.35, planes.depth * 0.12);
