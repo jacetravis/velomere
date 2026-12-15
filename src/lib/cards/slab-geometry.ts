@@ -1,7 +1,7 @@
 /** One drawn card. Real stock is 0.012 in on a 2.75 in card.
- *  The drawn edge is 8× that so a tilted side has enough pixels for a metallic catch.
+ *  The drawn edge is 4× that so a tilted side still has pixels for the metallic catch.
  *  Face-on it is still a thin line. */
-export const STOCK_SCALE = 8;
+export const STOCK_SCALE = 4;
 export const REAL_CARD_WIDTH_IN = 2.75;
 export const REAL_CARD_THICKNESS_IN = 0.012;
 /** Fallback before a face width is known. A usual drawn face is about 200px. */
@@ -24,7 +24,7 @@ export type CornerFacet = {
   ny: number;
 };
 
-/** Stock thickness in CSS px for a face of `facePx` width. 8× a real card, so the side can catch light. */
+/** Stock thickness in CSS px for a face of `facePx` width. 4× a real card, so the side can catch light. */
 export function stockDepth(facePx: number) {
   if (!Number.isFinite(facePx) || facePx <= 0) return STOCK_DEPTH;
   return (facePx * REAL_CARD_THICKNESS_IN * STOCK_SCALE) / REAL_CARD_WIDTH_IN;
