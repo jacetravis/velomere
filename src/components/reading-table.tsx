@@ -2272,18 +2272,18 @@ export function ReadingTable() {
                         View current description
                       </button>
                     </div>
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <button
                         type="button"
-                        className="card-held-panel flex items-center justify-center gap-1 px-2 text-xs leading-tight"
+                        className="card-held-panel flex items-center justify-center gap-1.5 text-sm"
                         onClick={() => setPanel("journal")}
                       >
-                        <PenLine className="size-3.5 shrink-0" />
+                        <PenLine className="size-4 shrink-0" />
                         Add Journal Entry
                       </button>
                       <button
                         type="button"
-                        className="card-held-panel px-2 text-xs leading-tight"
+                        className="card-held-panel text-sm"
                         onClick={() =>
                           void navigate({
                             to: "/journal",
@@ -3504,8 +3504,8 @@ function HeldCard({ children, caption, lifted, spin, behind, onLanded }: { child
       const card = lift.current?.getBoundingClientRect();
       if (card && card.width > 2 && card.height > 2) {
         const size = 44;
-        const x = Math.min(window.innerWidth - size - 8, Math.max(8, card.right + 10));
-        const y = Math.min(window.innerHeight - size - 8, Math.max(8, card.top + card.height * 0.22));
+        const x = Math.min(window.innerWidth - size - 14, Math.max(8, card.right + 12));
+        const y = Math.min(window.innerHeight - size - 12, Math.max(8, card.bottom - size * 0.92));
         window.dispatchEvent(new CustomEvent("solace-card-seat", { detail: { x, y } }));
       }
       frame = requestAnimationFrame(place);
