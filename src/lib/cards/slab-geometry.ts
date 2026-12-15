@@ -6,7 +6,7 @@ export const REAL_CARD_WIDTH_IN = 2.75;
 export const REAL_CARD_THICKNESS_IN = 0.012;
 /** Fallback before a face width is known. A usual drawn face is about 200px. */
 export const STOCK_DEPTH = (200 * REAL_CARD_THICKNESS_IN * STOCK_SCALE) / REAL_CARD_WIDTH_IN;
-export const FACE_PROUD = 0.35;
+export const FACE_PROUD = 0.08;
 export const FACETS_PER_CORNER = 10;
 
 export type CornerName = "tl" | "tr" | "bl" | "br";
@@ -64,7 +64,7 @@ export function cornerFacets(radius: number, count = FACETS_PER_CORNER): CornerF
   const n = Math.max(1, Math.round(Number.isFinite(count) ? count : FACETS_PER_CORNER));
   const delta = Math.PI / 2 / n;
   const chord = 2 * r * Math.tan(delta / 2);
-  const overlap = Math.max(1.15, chord * 0.12);
+  const overlap = Math.max(1.6, chord * 0.18);
   const span = chord + overlap;
   const corners: CornerName[] = ["tl", "tr", "bl", "br"];
   const pieces: CornerFacet[] = [];

@@ -1815,18 +1815,18 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 .card-slab-wall-right {
   top: var(--slab-inset, 0px);
   height: calc(100% - 2 * var(--slab-inset, 0px));
-  width: var(--slab-depth, 1.77px);
+  width: calc(var(--slab-depth, 1.77px) + 0.4px);
 }
 
 .card-slab-wall-left {
   --nx: -1;
-  left: calc(var(--slab-depth, 1.77px) / -2 - 1px);
+  left: calc(var(--slab-depth, 1.77px) / -2 - 0.2px);
   transform: rotateY(90deg);
 }
 
 .card-slab-wall-right {
   --nx: 1;
-  right: calc(var(--slab-depth, 1.77px) / -2 - 1px);
+  right: calc(var(--slab-depth, 1.77px) / -2 - 0.2px);
   transform: rotateY(90deg);
 }
 
@@ -1834,18 +1834,18 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 .card-slab-wall-bottom {
   left: var(--slab-inset, 0px);
   width: calc(100% - 2 * var(--slab-inset, 0px));
-  height: var(--slab-depth, 1.77px);
+  height: calc(var(--slab-depth, 1.77px) + 0.4px);
 }
 
 .card-slab-wall-top {
   --ny: -1;
-  top: calc(var(--slab-depth, 1.77px) / -2 - 1px);
+  top: calc(var(--slab-depth, 1.77px) / -2 - 0.2px);
   transform: rotateX(90deg);
 }
 
 .card-slab-wall-bottom {
   --ny: 1;
-  bottom: calc(var(--slab-depth, 1.77px) / -2 - 1px);
+  bottom: calc(var(--slab-depth, 1.77px) / -2 - 0.2px);
   transform: rotateX(90deg);
 }
 

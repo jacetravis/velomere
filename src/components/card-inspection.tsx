@@ -85,7 +85,7 @@ export function useCardInspection(enabled: boolean) {
 
 function facetBox(facet: CornerFacet, depth: number): CSSProperties {
   const x = facet.alongX - facet.span / 2;
-  const y = facet.alongY - depth / 2;
+  const y = facet.alongY - (depth + 0.4) / 2;
   const place =
     facet.corner === "tl"
       ? { left: x, top: y }
@@ -96,7 +96,7 @@ function facetBox(facet: CornerFacet, depth: number): CSSProperties {
           : { right: x, bottom: y };
   return {
     width: facet.span,
-    height: depth,
+    height: depth + 0.4,
     ...place,
     transform: `rotateZ(${facet.spin}deg) rotateX(90deg)`,
     ["--nx" as string]: facet.nx,

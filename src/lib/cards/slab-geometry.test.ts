@@ -21,7 +21,7 @@ test("a drawn card is thick enough for a side to catch light, and a thick sample
   assert.ok(STOCK_DEPTH > 4 && STOCK_DEPTH < 4.5);
   const planes = facePlanes();
   assert.equal(planes.depth, STOCK_DEPTH);
-  const proud = Math.min(0.35, planes.depth * 0.12);
+  const proud = Math.min(0.08, planes.depth * 0.12);
   assert.ok(Math.abs(planes.frontZ - (planes.depth / 2 + proud)) < 1e-9);
   assert.ok(Math.abs(planes.backZ + planes.frontZ) < 1e-9);
   assert.ok(Math.abs(planes.faceGap - planes.frontZ * 2) < 1e-9);
@@ -30,8 +30,8 @@ test("a drawn card is thick enough for a side to catch light, and a thick sample
   assert.equal(stockDepth(Number.NaN), STOCK_DEPTH);
   const thick = facePlanes(18);
   assert.equal(thick.depth, 18);
-  assert.ok(Math.abs(thick.frontZ - 9.35) < 1e-9);
-  assert.ok(Math.abs(thick.faceGap - 18.7) < 1e-9);
+  assert.ok(Math.abs(thick.frontZ - 9.08) < 1e-9);
+  assert.ok(Math.abs(thick.faceGap - 18.16) < 1e-9);
 });
 
 test("spin aims the outward normal after the edge is stood up", () => {
