@@ -1424,6 +1424,30 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   initial-value: 0;
 }
 
+@property --lit-top {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --lit-bottom {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --lit-left {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --lit-right {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 @property --edge-away {
   syntax: "<number>";
   inherits: true;
@@ -1476,6 +1500,10 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   --zb: calc(var(--za) * cos(var(--edge-pitch)) - var(--ly) * sin(var(--edge-pitch)));
   --lamp-x: calc(var(--xa) * cos(var(--edge-yaw)) - var(--zb) * sin(var(--edge-yaw)));
   --lamp-y: var(--yb);
+  --lit-top: clamp(0, calc(cos(var(--edge-pitch)) * 0.75 - sin(var(--edge-pitch)) * cos(var(--edge-lay)) * 0.66), 1);
+  --lit-bottom: clamp(0, calc(cos(var(--edge-pitch)) * -0.75 + sin(var(--edge-pitch)) * cos(var(--edge-lay)) * 0.66), 1);
+  --lit-left: clamp(0, calc(sin(var(--edge-yaw)) * sin(var(--edge-pitch)) * 0.75 + (sin(var(--edge-yaw)) * cos(var(--edge-pitch)) * cos(var(--edge-lay)) + cos(var(--edge-yaw)) * sin(var(--edge-lay))) * 0.66), 1);
+  --lit-right: clamp(0, calc(sin(var(--edge-yaw)) * sin(var(--edge-pitch)) * -0.75 - (sin(var(--edge-yaw)) * cos(var(--edge-pitch)) * cos(var(--edge-lay)) + cos(var(--edge-yaw)) * sin(var(--edge-lay))) * 0.66), 1);
   color-scheme: only light;
   forced-color-adjust: none;
   position: relative;
@@ -1600,58 +1628,20 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
     linear-gradient(rgb(0 0 0 / clamp(0, calc(var(--edge-away) * 1.4), 1)), rgb(0 0 0 / clamp(0, calc(var(--edge-away) * 1.4), 1)));
 }
 
-.card-inspect[data-finish="Metallic"] .card-slab-wall-left,
-.card-inspect[data-finish="Metallic"] .card-slab-wall-right,
-.card-inspect[data-finish="Metallic"] .card-slab-wall-top,
-.card-inspect[data-finish="Metallic"] .card-slab-wall-bottom {
+/* One catch for each side, the same from corner to corner. Facets do not add a second glow. */
+.card-inspect[data-finish="Metallic"] .card-slab-face {
   box-shadow:
-    0 0 0 5px rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3), 1)),
-    0 0 28px 14px rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.6), 1)),
-    0 0 56px 22px rgb(255 250 240 / clamp(0, calc(var(--edge-lit) * 1.8), 1));
-}
-
-.card-inspect[data-finish="Metallic"] .card-slab-facet {
-  box-shadow: 0 0 22px 8px rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3), 1));
+    0 -22px 36px -8px rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--lit-top) * 2.4), 1)),
+    0 22px 36px -8px rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--lit-bottom) * 2.4), 1)),
+    -22px 0 36px -8px rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--lit-left) * 2.4), 1)),
+    22px 0 36px -8px rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--lit-right) * 2.4), 1));
 }
 
 .card-inspect[data-finish="Metallic"] .card-slab-wall-left::after,
-.card-inspect[data-finish="Metallic"] .card-slab-wall-right::after {
-  background:
-    linear-gradient(
-      to bottom,
-      transparent calc((var(--lamp-y) + 1) / 2 * 100% - 46%),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 3), 1)) calc((var(--lamp-y) + 1) / 2 * 100% - 20%),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 3), 1)) calc((var(--lamp-y) + 1) / 2 * 100% + 20%),
-      transparent calc((var(--lamp-y) + 1) / 2 * 100% + 46%)
-    ),
-    linear-gradient(
-      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3), 1)),
-      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3), 1))
-    );
-}
-
+.card-inspect[data-finish="Metallic"] .card-slab-wall-right::after,
 .card-inspect[data-finish="Metallic"] .card-slab-wall-top::after,
 .card-inspect[data-finish="Metallic"] .card-slab-wall-bottom::after {
-  background:
-    linear-gradient(
-      to right,
-      transparent calc((var(--lamp-x) + 1) / 2 * 100% - 46%),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 3), 1)) calc((var(--lamp-x) + 1) / 2 * 100% - 20%),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 3), 1)) calc((var(--lamp-x) + 1) / 2 * 100% + 20%),
-      transparent calc((var(--lamp-x) + 1) / 2 * 100% + 46%)
-    ),
-    linear-gradient(
-      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3), 1)),
-      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3), 1))
-    );
-}
-
-.card-inspect[data-finish="Metallic"] .card-slab-facet::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3), 1));
+  background: rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 1));
 }
 
 .card-slab-wall-left::after,
@@ -1693,7 +1683,9 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 }
 
 .card-inspect[data-light="off"] .card-slab-edge,
-.card-inspect[data-wire="on"] .card-slab-edge {
+.card-inspect[data-wire="on"] .card-slab-edge,
+.card-inspect[data-light="off"] .card-slab-face,
+.card-inspect[data-wire="on"] .card-slab-face {
   box-shadow: none;
 }
 
