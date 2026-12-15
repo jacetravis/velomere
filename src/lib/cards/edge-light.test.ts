@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { edgeLightDot, finishLight } from "./edge-light.ts";
+import { edgeLightDot, finishLight, localLamp } from "./edge-light.ts";
 
 const top = { x: 0, y: -1, z: 0 };
 const bottom = { x: 0, y: 1, z: 0 };
@@ -26,13 +26,23 @@ test("turning the card moves the catch to the edge that faces the lamp", () => {
   assert.ok(edgeLightDot(top, 0, 0, 180) > 0.7);
 });
 
-test("matte, shine, and metallic stay subtle and step up in that order", () => {
+test("the highlight travels toward the edge that faces the lamp", () => {
+  const rest = localLamp(0, 0, 0);
+  assert.ok(Math.abs(rest.x) < 1e-9);
+  assert.ok(rest.y < -0.7);
+  const turned = localLamp(40, 0, 0);
+  assert.ok(turned.x < rest.x);
+  const pitched = localLamp(0, 28, 0);
+  assert.ok(pitched.y > rest.y);
+});
+
+test("matte has no glint, and metallic keeps a narrower one than shine", () => {
   const matte = finishLight("Matte");
   const shine = finishLight("Shine");
   const metal = finishLight("Metallic");
-  assert.ok(matte.gleam < shine.gleam);
+  assert.equal(matte.gleam, 0);
   assert.ok(shine.gleam < metal.gleam);
-  assert.ok(metal.gleam <= 0.3);
+  assert.ok(metal.gleam <= 0.85);
+  assert.ok(metal.span < shine.span);
   assert.ok(matte.shade < metal.shade);
-  assert.ok(metal.shade <= 0.3);
 });

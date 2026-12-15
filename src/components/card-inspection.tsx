@@ -162,6 +162,7 @@ export function CardInspection({
         ["--slab-inset" as string]: `${straightWallInset(radius)}px`,
         ["--finish-shade" as string]: finish.shade,
         ["--finish-gleam" as string]: finish.gleam,
+        ["--spec-span" as string]: `${finish.span}%`,
       }}
       onPointerDown={quiet ? undefined : inspection.pointerDown}
       onPointerMove={quiet ? undefined : inspection.pointerMove}

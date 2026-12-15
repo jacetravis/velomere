@@ -1430,6 +1430,18 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   initial-value: 0;
 }
 
+@property --lamp-x {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --lamp-y {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 @property --held-pose {
   syntax: "<number>";
   inherits: true;
@@ -1453,7 +1465,17 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   --edge-pitch: calc(var(--hold-pitch, 0) * 1deg);
   --edge-lay: calc(var(--lay-spin, 0) * 1deg);
   --finish-shade: 0.14;
-  --finish-gleam: 0.06;
+  --finish-gleam: 0;
+  --spec-span: 0%;
+  --lx: 0;
+  --ly: -0.75;
+  --lz: 0.66;
+  --xa: calc(var(--lx) * cos(var(--edge-lay)) - var(--lz) * sin(var(--edge-lay)));
+  --za: calc(var(--lx) * sin(var(--edge-lay)) + var(--lz) * cos(var(--edge-lay)));
+  --yb: calc(var(--ly) * cos(var(--edge-pitch)) + var(--za) * sin(var(--edge-pitch)));
+  --zb: calc(var(--za) * cos(var(--edge-pitch)) - var(--ly) * sin(var(--edge-pitch)));
+  --lamp-x: calc(var(--xa) * cos(var(--edge-yaw)) - var(--zb) * sin(var(--edge-yaw)));
+  --lamp-y: var(--yb);
   position: relative;
   perspective: 2800px;
   perspective-origin: 50% 50%;
@@ -1465,13 +1487,15 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 }
 
 .card-inspect[data-finish="Shine"] {
-  --finish-shade: 0.18;
-  --finish-gleam: 0.14;
+  --finish-shade: 0.2;
+  --finish-gleam: 0.36;
+  --spec-span: 32%;
 }
 
 .card-inspect[data-finish="Metallic"] {
-  --finish-shade: 0.26;
-  --finish-gleam: 0.28;
+  --finish-shade: 0.36;
+  --finish-gleam: 0.82;
+  --spec-span: 16%;
 }
 
 .card-inspect.is-owned {
@@ -1559,20 +1583,62 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   --edge-away: clamp(0, calc(var(--edge-dot) * -1), 1);
 }
 
-/* The same lamp, caught by this side. No blend mode. Matte barely moves; metal takes a small theme-colored glint. */
-.card-slab-edge::after {
+/* The same lamp. Corners do not stack a highlight. A streak travels only along the straight side that faces the lamp. */
+.card-slab-edge::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
+  background: rgb(18 12 8 / calc(var(--edge-away) * var(--finish-shade)));
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-edge::before {
   background:
-    linear-gradient(rgb(var(--lamp, 255 236 208) / calc(var(--edge-lit) * var(--finish-gleam))), rgb(var(--lamp, 255 236 208) / calc(var(--edge-lit) * var(--finish-gleam)))),
+    linear-gradient(rgb(12 8 6 / 0.22), rgb(12 8 6 / 0.22)),
     linear-gradient(rgb(18 12 8 / calc(var(--edge-away) * var(--finish-shade))), rgb(18 12 8 / calc(var(--edge-away) * var(--finish-shade))));
 }
 
-.card-inspect[data-light="off"] .card-slab-edge::after,
-.card-inspect[data-wire="on"] .card-slab-edge::after {
+.card-slab-wall-left::after,
+.card-slab-wall-right::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent calc((var(--lamp-y) + 1) / 2 * 100% - var(--spec-span)),
+    rgb(var(--lamp, 255 236 208) / calc(var(--finish-gleam) * var(--edge-lit))) calc((var(--lamp-y) + 1) / 2 * 100%),
+    transparent calc((var(--lamp-y) + 1) / 2 * 100% + var(--spec-span))
+  );
+}
+
+.card-slab-wall-top::after,
+.card-slab-wall-bottom::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    transparent calc((var(--lamp-x) + 1) / 2 * 100% - var(--spec-span)),
+    rgb(var(--lamp, 255 236 208) / calc(var(--finish-gleam) * var(--edge-lit))) calc((var(--lamp-x) + 1) / 2 * 100%),
+    transparent calc((var(--lamp-x) + 1) / 2 * 100% + var(--spec-span))
+  );
+}
+
+.card-inspect[data-finish="Matte"] .card-slab-wall::after,
+.card-inspect[data-light="off"] .card-slab-edge::before,
+.card-inspect[data-light="off"] .card-slab-wall::after,
+.card-inspect[data-wire="on"] .card-slab-edge::before,
+.card-inspect[data-wire="on"] .card-slab-wall::after {
   content: none;
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-edge {
+  background-image:
+    radial-gradient(circle at 30% 42%, rgb(0 0 0 / 0.16) 0.35px, transparent 0.9px),
+    radial-gradient(circle at 68% 64%, rgb(255 255 255 / 0.035) 0.3px, transparent 0.75px);
+  background-size: 8px 7px, 11px 9px;
 }
 
 .card-inspect[data-grain="off"] .card-slab-edge {
