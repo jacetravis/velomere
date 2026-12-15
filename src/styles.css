@@ -1484,6 +1484,18 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   initial-value: 50%;
 }
 
+@property --spec-side {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
+@property --spec-end {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
 @property --held-pose {
   syntax: "<number>";
   inherits: true;
@@ -1707,6 +1719,46 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
     rgb(255 255 255 / min(1, var(--edge-lit) * 2.4)),
     rgb(255 214 150 / min(1, var(--edge-lit) * 1.6))
   );
+}
+
+/* A short flare on the catch. It stays in the wall plane, so it rides the hotspot instead of floating off the card. */
+.card-inspect[data-finish="Metallic"] .card-slab-wall-left::after,
+.card-inspect[data-finish="Metallic"] .card-slab-wall-right::after,
+.card-inspect[data-finish="Metallic"] .card-slab-wall-top::after,
+.card-inspect[data-finish="Metallic"] .card-slab-wall-bottom::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  opacity: clamp(0, calc(var(--edge-lit) * 1.2), 1);
+  background-repeat: no-repeat;
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-wall-left::after,
+.card-inspect[data-finish="Metallic"] .card-slab-wall-right::after {
+  left: 50%;
+  top: var(--spec-side);
+  width: 46px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  background:
+    radial-gradient(ellipse 46px 2.5px at center, rgb(255 255 255 / 0.95) 0%, rgb(255 248 220 / 0.28) 48%, transparent 74%),
+    radial-gradient(ellipse 2.5px 24px at center, rgb(255 255 255 / 0.75) 0%, transparent 72%),
+    radial-gradient(circle at center, rgb(255 255 255 / 1) 0 1px, rgb(255 232 180 / 0.5) 3.5px, transparent 12px);
+  background-repeat: no-repeat;
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-wall-top::after,
+.card-inspect[data-finish="Metallic"] .card-slab-wall-bottom::after {
+  left: var(--spec-end);
+  top: 50%;
+  width: 28px;
+  height: 46px;
+  transform: translate(-50%, -50%);
+  background:
+    radial-gradient(ellipse 2.5px 46px at center, rgb(255 255 255 / 0.95) 0%, rgb(255 248 220 / 0.28) 48%, transparent 74%),
+    radial-gradient(ellipse 24px 2.5px at center, rgb(255 255 255 / 0.75) 0%, transparent 72%),
+    radial-gradient(circle at center, rgb(255 255 255 / 1) 0 1px, rgb(255 232 180 / 0.5) 3.5px, transparent 12px);
+  background-repeat: no-repeat;
 }
 
 .card-slab-wall-left::after,
