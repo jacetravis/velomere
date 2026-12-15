@@ -14,6 +14,19 @@ export function finishLight(finish: EdgeFinish) {
   return { shade: 0.14, gleam: 0, span: 0 };
 }
 
+/**
+ * How much of the lamp the active deck should catch.
+ * 0 through the matte stops, a third at shine, full once the edge is metallic.
+ * Linear between those stops, so the slider is the level, not a switch.
+ */
+export function finishResponse(value: number) {
+  const at = Math.min(100, Math.max(0, Number.isFinite(value) ? value : 0));
+  if (at <= 36) return 0;
+  if (at >= 68) return 1;
+  if (at <= 52) return ((at - 36) / 16) * 0.36;
+  return 0.36 + ((at - 52) / 16) * 0.64;
+}
+
 /** The lamp, in the card's own axes, so a highlight can travel along an edge. */
 export function localLamp(yawDeg: number, pitchDeg: number, layDeg: number) {
   const yaw = (yawDeg * Math.PI) / 180;

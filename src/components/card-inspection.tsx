@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { facingFromSpin, releaseTurn, tiltFromDrag, type Sample } from "@/lib/cards/inspection";
 import { edgeLook } from "@/lib/cards/edge";
-import { finishLight } from "@/lib/cards/edge-light";
+import { finishLight, finishResponse } from "@/lib/cards/edge-light";
 import { cornerFacets, facePlanes, stockDepth, straightWallInset, wallSeam, type CornerFacet } from "@/lib/cards/slab-geometry";
 
 const REST_YAW = 0;
@@ -140,6 +140,7 @@ export function CardInspection({
   const planes = facePlanes(depth);
   const look = edgeLook(edge, edgeColor, edgeSat, edgeLight);
   const finish = finishLight(look.finish);
+  const response = finishResponse(edge);
   const facets = cornerFacets(radius);
   const seam = wallSeam(radius);
   return (
@@ -147,6 +148,7 @@ export function CardInspection({
       className={`card-well card-inspect${inspection.owned && !quiet ? " is-owned" : ""}`}
       data-inspection-face={inspection.face}
       data-finish={look.finish}
+      data-catch={response > 0 ? "on" : "off"}
       data-grain={diagnostic?.grain === false ? "off" : "on"}
       data-light={diagnostic?.light === false ? "off" : "on"}
       data-shade={diagnostic?.shade === false ? "off" : "on"}
@@ -161,7 +163,7 @@ export function CardInspection({
         ["--slab-seam" as string]: `${seam}px`,
         ["--slab-inset" as string]: `${straightWallInset(radius)}px`,
         ["--finish-shade" as string]: finish.shade,
-        ["--finish-gleam" as string]: finish.gleam,
+        ["--finish-gleam" as string]: response,
         ["--spec-span" as string]: `${finish.span}%`,
       }}
       onPointerDown={quiet ? undefined : inspection.pointerDown}

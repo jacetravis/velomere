@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { edgeLightDot, finishLight, localLamp } from "./edge-light.ts";
+import { edgeLightDot, finishLight, finishResponse, localLamp } from "./edge-light.ts";
 
 const top = { x: 0, y: -1, z: 0 };
 const bottom = { x: 0, y: 1, z: 0 };
@@ -41,6 +41,16 @@ test("the highlight sits in the upper right and travels as the card turns", () =
   assert.ok(turned.x > 0.3);
   const pitched = localLamp(0, 28, 0);
   assert.ok(pitched.y > rest.y);
+});
+
+test("the catch follows the deck slider from matte through shine to metallic", () => {
+  assert.equal(finishResponse(0), 0);
+  assert.equal(finishResponse(36), 0);
+  assert.ok(Math.abs(finishResponse(52) - 0.36) < 0.001);
+  assert.ok(finishResponse(60) > finishResponse(52));
+  assert.ok(finishResponse(60) < 1);
+  assert.equal(finishResponse(68), 1);
+  assert.equal(finishResponse(100), 1);
 });
 
 test("matte has no glint, and metallic is exaggerated so the catch can be seen", () => {
