@@ -46,6 +46,11 @@ export const Route = createRootRoute({
             <Outlet />
           </AppProviders>
         </AuthProvider>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "(function(){var start=Date.now();function line(text,size,gap){var p=document.createElement('p');p.textContent=text;p.style.margin='0 0 '+gap+'px';p.style.fontSize=size+'px';return p;}function check(){var mark=document.querySelector('[data-startup-emblem]');if(!mark)return;if(document.querySelector('[data-app-shell]'))return;if(Date.now()-start<15000){setTimeout(check,1000);return;}var hold=document.createElement('div');hold.style.cssText='min-height:100dvh;display:grid;place-items:center;background:#070605;color:#f6f1e8;text-align:center;padding:24px;font-family:system-ui';var box=document.createElement('div');var title=line('This table is still opening.',22,8);var detail=line('Nothing was reset.',14,16);detail.style.opacity='.72';var button=document.createElement('button');button.type='button';button.textContent='Reload';button.style.cssText='height:44px;padding:0 16px;border:0;border-radius:12px;background:#f6f1e8;color:#070605';button.addEventListener('click',function(){location.reload();});box.append(title,detail,button);hold.append(box);mark.replaceWith(hold);}setTimeout(check,15000);})();",
+          }}
+        />
         <Scripts />
       </body>
     </html>

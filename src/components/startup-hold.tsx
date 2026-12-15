@@ -5,23 +5,31 @@ import { STARTUP_WAIT_MS } from "@/lib/startup-recovery";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Button } from "@/components/ui/button";
 
-export function useBoundedWait(active: boolean, resetKey: number) {
+const waitStarted = new Map<string, number>();
+
+/** The wait keeps its start across remounts, so a re-render cannot hold the emblem up. */
+export function useBoundedWait(active: boolean, resetKey: number, key = "startup") {
   const [due, setDue] = useState(false);
   useEffect(() => {
+    const stamp = `${key}:${resetKey}`;
     if (!active) {
+      waitStarted.delete(stamp);
       setDue(false);
       return;
     }
-    setDue(false);
-    const id = window.setTimeout(() => setDue(true), STARTUP_WAIT_MS);
+    const started = waitStarted.get(stamp) ?? Date.now();
+    waitStarted.set(stamp, started);
+    const remain = Math.max(0, STARTUP_WAIT_MS - (Date.now() - started));
+    setDue(remain === 0);
+    const id = window.setTimeout(() => setDue(true), remain);
     return () => window.clearTimeout(id);
-  }, [active, resetKey]);
+  }, [active, resetKey, key]);
   return active && due;
 }
 
 export function StartupEmblem() {
   return (
-    <div className="grid min-h-dvh place-items-center bg-bg">
+    <div className="grid min-h-dvh place-items-center bg-bg" data-startup-emblem="">
       <div role="status" aria-live="polite" aria-busy="true">
         <img src="/emblem.jpg" alt="" className="size-12 rounded-full opacity-80" />
         <span className="sr-only">Opening the table.</span>
@@ -61,7 +69,7 @@ export function StartupRecover({
 export function OpeningHold() {
   const { startupKind, startupPhase, retryStartup } = useCurrentUserState();
   const [sessionTry, setSessionTry] = useState(0);
-  const sessionStalled = useBoundedWait(startupKind === "session", sessionTry);
+  const sessionStalled = useBoundedWait(startupKind === "session", sessionTry, "session");
   const claimed = useRef("");
   if (!sessionStalled) return <StartupEmblem />;
   return (

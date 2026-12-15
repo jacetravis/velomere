@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { adoptDeviceOwner } from "@/lib/auth/guest-vault";
@@ -20,6 +21,17 @@ import { disconnectDrive } from "@/lib/backup/drive";
 import type { UploadConsent } from "@/lib/consent";
 
 const CLAIM_KEY = "lumen-library-claimed";
+let libraryFaultNoted = false;
+
+function reportLibraryFault() {
+  if (libraryFaultNoted) return;
+  libraryFaultNoted = true;
+  try {
+    toast("The saved library could not be read. Nothing was reset.");
+  } catch {
+    /* The table still opens. */
+  }
+}
 
 type LibraryData = {
   readings: Reading[];
@@ -323,45 +335,54 @@ function applyLibrary(data: Partial<LibraryData>) {
   const layout = cleanCollectionLayout(data.collectionSections, data.collectionSectionOrder);
   useJournal.setState({
     readings: Array.isArray(data.readings)
-      ? data.readings.map((reading) => ({
-          ...reading,
-          question: typeof reading.question === "string" ? reading.question : "",
-          deckName: typeof reading.deckName === "string" ? reading.deckName : "",
-          cardName: typeof reading.cardName === "string" ? reading.cardName : "",
-          manual: reading.manual === true,
-          image: typeof reading.image === "string" ? reading.image : null,
-          labelIds: keptIds(reading.labelIds),
-          websiteUrl: cleanWebsite(typeof reading.websiteUrl === "string" ? reading.websiteUrl : "") || undefined,
-          videoUrl: cleanYoutube(typeof reading.videoUrl === "string" ? reading.videoUrl : "") || undefined,
-          consent: consentFrom(reading.consent) || undefined,
-        }))
+      ? data.readings.flatMap((reading) => {
+          if (!reading || typeof reading !== "object") return [];
+          return [{
+            ...reading,
+            question: typeof reading.question === "string" ? reading.question : "",
+            deckName: typeof reading.deckName === "string" ? reading.deckName : "",
+            cardName: typeof reading.cardName === "string" ? reading.cardName : "",
+            manual: reading.manual === true,
+            image: typeof reading.image === "string" ? reading.image : null,
+            labelIds: keptIds(reading.labelIds),
+            websiteUrl: cleanWebsite(typeof reading.websiteUrl === "string" ? reading.websiteUrl : "") || undefined,
+            videoUrl: cleanYoutube(typeof reading.videoUrl === "string" ? reading.videoUrl : "") || undefined,
+            consent: consentFrom(reading.consent) || undefined,
+          }];
+        })
       : [],
     dreams: Array.isArray(data.dreams)
-      ? data.dreams.map((dream) => ({
-          ...dream,
-          labelIds: keptIds(dream.labelIds),
-          dreamedTime: clockTime(dream.dreamedTime) || undefined,
-          websiteUrl: cleanWebsite(typeof dream.websiteUrl === "string" ? dream.websiteUrl : "") || undefined,
-          videoUrl: cleanYoutube(typeof dream.videoUrl === "string" ? dream.videoUrl : "") || undefined,
-          consent: consentFrom(dream.consent) || undefined,
-        }))
+      ? data.dreams.flatMap((dream) => {
+          if (!dream || typeof dream !== "object") return [];
+          return [{
+            ...dream,
+            labelIds: keptIds(dream.labelIds),
+            dreamedTime: clockTime(dream.dreamedTime) || undefined,
+            websiteUrl: cleanWebsite(typeof dream.websiteUrl === "string" ? dream.websiteUrl : "") || undefined,
+            videoUrl: cleanYoutube(typeof dream.videoUrl === "string" ? dream.videoUrl : "") || undefined,
+            consent: consentFrom(dream.consent) || undefined,
+          }];
+        })
       : [],
     ...(Array.isArray(data.rituals)
       ? {
-          rituals: data.rituals.map((ritual) => ({
-            ...ritual,
-            labelIds: keptIds(ritual.labelIds),
-            heldTime: clockTime(ritual.heldTime) || undefined,
-            websiteUrl: cleanWebsite(typeof ritual.websiteUrl === "string" ? ritual.websiteUrl : "") || undefined,
-            videoUrl: cleanYoutube(typeof ritual.videoUrl === "string" ? ritual.videoUrl : "") || undefined,
-            consent: consentFrom(ritual.consent) || undefined,
-            image:
-              typeof ritual.image === "string" &&
-              ritual.image.startsWith("data:image/") &&
-              ritual.image.length <= 1_500_000
-                ? ritual.image
-                : null,
-          })),
+          rituals: data.rituals.flatMap((ritual) => {
+            if (!ritual || typeof ritual !== "object") return [];
+            return [{
+              ...ritual,
+              labelIds: keptIds(ritual.labelIds),
+              heldTime: clockTime(ritual.heldTime) || undefined,
+              websiteUrl: cleanWebsite(typeof ritual.websiteUrl === "string" ? ritual.websiteUrl : "") || undefined,
+              videoUrl: cleanYoutube(typeof ritual.videoUrl === "string" ? ritual.videoUrl : "") || undefined,
+              consent: consentFrom(ritual.consent) || undefined,
+              image:
+                typeof ritual.image === "string" &&
+                ritual.image.startsWith("data:image/") &&
+                ritual.image.length <= 1_500_000
+                  ? ritual.image
+                  : null,
+            }];
+          }),
         }
       : {}),
     ...(Array.isArray(data.conversations)
@@ -422,19 +443,40 @@ function applyLibrary(data: Partial<LibraryData>) {
     ...(typeof data.tableVignette === "number" ? { tableVignette: data.tableVignette } : null),
     ...(typeof data.deckScale === "number" ? { deckScale: data.deckScale } : null),
   });
-  if (data.readingHand === "left" || data.readingHand === "right") setReadingHand(data.readingHand);
-  if (data.velomereHand === "left" || data.velomereHand === "right") setVelomereHand(data.velomereHand);
-  if (data.enterSends === true || (data.enterSends === false && window.localStorage.getItem("solace-enter-default-v2") === "on")) rememberEnterSend(data.enterSends);
-  applyJournalAccess(data.journalAccess);
+  try {
+    if (data.readingHand === "left" || data.readingHand === "right") setReadingHand(data.readingHand);
+    if (data.velomereHand === "left" || data.velomereHand === "right") setVelomereHand(data.velomereHand);
+    if (data.enterSends === true || (data.enterSends === false && window.localStorage.getItem("solace-enter-default-v2") === "on")) rememberEnterSend(data.enterSends);
+    applyJournalAccess(data.journalAccess);
+  } catch {
+    /* A full device store keeps the library open in this sitting. */
+  }
 }
 
 function waitForHydration() {
   if (useJournal.persist.hasHydrated()) return Promise.resolve();
   return new Promise<void>((resolve) => {
+    const timer = window.setTimeout(resolve, 4000);
     const unsub = useJournal.persist.onFinishHydration(() => {
+      window.clearTimeout(timer);
       unsub();
       resolve();
     });
+  });
+}
+
+function readLibraryWithLimit() {
+  return new Promise<{ data: ReturnType<typeof asLibrary>; timedOut: boolean }>((resolve) => {
+    const timer = window.setTimeout(() => resolve({ data: null, timedOut: true }), 8000);
+    void getLibrary()
+      .then((data) => {
+        window.clearTimeout(timer);
+        resolve({ data: asLibrary(data), timedOut: false });
+      })
+      .catch(() => {
+        window.clearTimeout(timer);
+        resolve({ data: null, timedOut: false });
+      });
   });
 }
 
@@ -443,6 +485,7 @@ export function LibrarySync() {
   const userId = user?.id ?? null;
   const queryClient = useQueryClient();
   const ready = useRef<string | null>(null);
+  const canPush = useRef(false);
   const attempt = useSyncExternalStore(subscribeLibraryReady, libraryAttempt, () => 0);
 
   useEffect(() => {
@@ -458,62 +501,115 @@ export function LibrarySync() {
     }
     let cancel = false;
     ready.current = null;
+    canPush.current = false;
     syncAccount = null;
     prepareJournalAccount(null);
     setLibraryPhase("loading");
     void (async () => {
       await waitForHydration();
       if (cancel) return;
-      if (adoptDeviceOwner(window.localStorage, userId)) {
-        const [
-          { reloadTutorialProgress },
-          { announceTheme },
-          { reloadDeviceSpreads },
-          { reloadSolaceIdentity },
-          { announceShuffleAnimation },
-          { announceCutStyle },
-          { announceHands },
-        ] = await Promise.all([
-          import("@/lib/tutorials/progress"),
-          import("@/lib/themes"),
-          import("@/lib/spreads/store"),
-          import("@/lib/solace/store"),
-          import("@/lib/shuffle-animation"),
-          import("@/lib/cut-style"),
-          import("@/lib/table-hands"),
-        ]);
-        if (cancel) return;
-        reloadTutorialProgress();
-        announceTheme();
-        announceShuffleAnimation();
-        announceCutStyle();
-        announceHands();
-        window.dispatchEvent(new Event("solace-atmosphere"));
-        window.dispatchEvent(new Event("solace-device-owner"));
-        await reloadDeviceSpreads();
-        if (cancel) return;
-        await reloadSolaceIdentity();
+      let adopted = false;
+      try {
+        adopted = adoptDeviceOwner(window.localStorage, userId);
+      } catch {
+        adopted = false;
+      }
+      if (adopted) {
+        try {
+          const [
+            { reloadTutorialProgress },
+            { announceTheme },
+            { reloadDeviceSpreads },
+            { reloadSolaceIdentity },
+            { announceShuffleAnimation },
+            { announceCutStyle },
+            { announceHands },
+          ] = await Promise.all([
+            import("@/lib/tutorials/progress"),
+            import("@/lib/themes"),
+            import("@/lib/spreads/store"),
+            import("@/lib/solace/store"),
+            import("@/lib/shuffle-animation"),
+            import("@/lib/cut-style"),
+            import("@/lib/table-hands"),
+          ]);
+          if (cancel) return;
+          reloadTutorialProgress();
+          announceTheme();
+          announceShuffleAnimation();
+          announceCutStyle();
+          announceHands();
+          window.dispatchEvent(new Event("solace-atmosphere"));
+          window.dispatchEvent(new Event("solace-device-owner"));
+          await reloadDeviceSpreads();
+          if (cancel) return;
+          await reloadSolaceIdentity();
+        } catch {
+          /* A device vault miss does not lock the library. */
+        }
       }
       if (cancel) return;
-      const saved = asLibrary(await getLibrary());
+      const loaded = await readLibraryWithLimit();
       if (cancel) return;
+      if (loaded.timedOut) {
+        try {
+          prepareJournalAccount(userId);
+          confirmJournalAccount(userId);
+        } catch {
+          /* A full device store keeps the library open in this sitting. */
+        }
+        ready.current = userId;
+        syncAccount = userId;
+        canPush.current = false;
+        setLibraryReady(userId);
+        reportLibraryFault();
+        return;
+      }
+      const saved = loaded.data;
       prepareJournalAccount(userId);
-      const claim = window.localStorage.getItem(CLAIM_KEY);
-      if (saved) {
-        const next = currentDarkLooks(saved);
-        const upgraded = saved.shuffleVersion === 1 ? next : { ...next, shuffleLocked: true };
-        applyLibrary(upgraded);
-        if (saved.lookVersion !== 1 || saved.shuffleVersion !== 1) await pushLibrary(snapshot());
-      } else if (!claim) {
-        window.localStorage.setItem(CLAIM_KEY, userId);
-        await pushLibrary(snapshot());
-      } else if (claim !== userId) {
-        const blank = blankLibrary();
-        applyLibrary(blank);
-        await pushLibrary(blank);
+      let claim: string | null = null;
+      try {
+        claim = window.localStorage.getItem(CLAIM_KEY);
+      } catch {
+        claim = null;
+      }
+      const keep = async (data: LibraryData) => {
+        try {
+          await pushLibrary(data);
+        } catch {
+          /* The open copy stays. A failed save does not lock the table. */
+        }
+      };
+      let applied = false;
+      try {
+        if (saved) {
+          const next = currentDarkLooks(saved);
+          const upgraded = saved.shuffleVersion === 1 ? next : { ...next, shuffleLocked: true };
+          applyLibrary(upgraded);
+          if (saved.lookVersion !== 1 || saved.shuffleVersion !== 1) await keep(snapshot());
+        } else if (!claim) {
+          try {
+            window.localStorage.setItem(CLAIM_KEY, userId);
+          } catch {
+            /* The claim can be written later. This sitting still opens. */
+          }
+          await keep(snapshot());
+        } else if (claim !== userId) {
+          const blank = blankLibrary();
+          applyLibrary(blank);
+          await keep(blank);
+        }
+        applied = true;
+      } catch {
+        /* The server copy was read. A local write must not lock the table. */
       }
       if (cancel) return;
-      confirmJournalAccount(userId);
+      canPush.current = applied;
+      try {
+        confirmJournalAccount(userId);
+      } catch {
+        /* A full device store keeps the library open in this sitting. */
+      }
       ready.current = userId;
       syncAccount = userId;
       setLibraryReady(userId);
@@ -521,18 +617,34 @@ export function LibrarySync() {
       void queryClient.invalidateQueries({ queryKey: ["cards"] });
     })().catch(() => {
       if (cancel) return;
-      const claim = window.localStorage.getItem(CLAIM_KEY);
-      if (claim && claim !== userId) {
-        applyLibrary(blankLibrary());
-        prepareJournalAccount(userId);
-        confirmJournalAccount(userId);
-        ready.current = userId;
-        syncAccount = userId;
-        setLibraryReady(userId);
-        return;
+      let held: string | null = null;
+      try {
+        held = window.localStorage.getItem(CLAIM_KEY);
+      } catch {
+        held = null;
       }
-      prepareJournalAccount(null);
-      setLibraryPhase("failed");
+      if (held && held !== userId) {
+        try {
+          applyLibrary(blankLibrary());
+        } catch {
+          /* The empty sitting is already in memory if the write could not land. */
+        }
+      }
+      try {
+        prepareJournalAccount(userId);
+      } catch {
+        /* A full device store keeps the library open in this sitting. */
+      }
+      try {
+        confirmJournalAccount(userId);
+      } catch {
+        /* A full device store keeps the library open in this sitting. */
+      }
+      ready.current = userId;
+      syncAccount = userId;
+      canPush.current = false;
+      setLibraryReady(userId);
+      reportLibraryFault();
     });
     return () => {
       cancel = true;
@@ -548,10 +660,10 @@ export function LibrarySync() {
     if (!userId) return;
     let timer = 0;
     const unsub = useJournal.subscribe(() => {
-      if (ready.current !== userId) return;
+      if (!canPush.current || ready.current !== userId) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        if (ready.current !== userId) return;
+        if (!canPush.current || ready.current !== userId) return;
         void pushLibrary(snapshot()).catch(() => undefined);
       }, 800);
     });

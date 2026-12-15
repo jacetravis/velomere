@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { authEnabled, GROK_PROVIDERS, signIn, signOut } from "@/lib/auth/client";
 import { isGuestEmail } from "@/lib/auth/guest";
+import { isDeveloperEmail } from "@/lib/auth/developer";
 import { hasGateSessionMarker } from "@/lib/auth/gate-session-marker";
 import { SignInGate } from "@/lib/auth/gates";
 import { useCurrentUser, useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -58,7 +59,7 @@ function PrivateShell({ children }: { children: ReactNode }) {
   const ready = useLibraryReady(user?.id ?? null);
   const phase = useLibraryPhase();
   const attempt = useLibraryAttempt();
-  const stalled = useBoundedWait(!ready && phase !== "failed", attempt);
+  const stalled = useBoundedWait(!ready && phase !== "failed", attempt, "library");
   const claimed = useRef(-1);
   const retryLibrary = () => {
     if (claimed.current === attempt) return;
@@ -67,7 +68,11 @@ function PrivateShell({ children }: { children: ReactNode }) {
   };
   const ai = useAiEnabled();
   const consent = useAiConsent();
-  const nav = ai ? NAV : NAV.filter((item) => item.to !== "/solace");
+  const consentHold = isGuestEmail(user?.primaryEmail) && consent.status === "waiting";
+  const consentStalled = useBoundedWait(consentHold, attempt, "consent");
+  const developer = isDeveloperEmail(user?.primaryEmail);
+  const nav = (ai ? NAV : NAV.filter((item) => item.to !== "/solace")).filter((item) => developer || item.to !== "/encounters");
+  const navCols = nav.length >= 5 ? "grid-cols-5" : nav.length === 4 ? "grid-cols-4" : "grid-cols-3";
   if (phase === "failed") {
     return (
       <div className="grid min-h-dvh place-items-center bg-bg px-6 text-center">
@@ -89,9 +94,9 @@ function PrivateShell({ children }: { children: ReactNode }) {
     );
   }
   if (!ready) return <StartupEmblem />;
-  if (isGuestEmail(user?.primaryEmail) && consent.status === "waiting") return <StartupEmblem />;
+  if (consentHold && !consentStalled) return <StartupEmblem />;
   return (
-    <div className="min-h-dvh bg-bg text-fg">
+    <div className="min-h-dvh bg-bg text-fg" data-app-shell="">
       <UploadConsentHost />
       <FlipSaveHost />
       <NoteConflictHost />
@@ -116,7 +121,7 @@ function PrivateShell({ children }: { children: ReactNode }) {
           </Link>
           <AccountMark />
         </div>
-        <nav className={cn("mx-auto grid max-w-3xl px-1 pb-2", ai ? "grid-cols-5" : "grid-cols-4")}>
+        <nav className={cn("mx-auto grid max-w-3xl px-1 pb-2", navCols)}>
           {nav.map((item) => (
             <Link
               key={item.to}
