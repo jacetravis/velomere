@@ -376,6 +376,10 @@ html[data-theme="numen"] body {
   transition: none;
 }
 
+.solace-launcher[data-card-seat="true"] {
+  z-index: 80;
+}
+
 .solace-launcher[data-locked="ease"] {
   transition: transform 560ms var(--ease-keyboard-in);
 }

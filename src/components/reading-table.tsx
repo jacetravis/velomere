@@ -2272,33 +2272,31 @@ export function ReadingTable() {
                         View current description
                       </button>
                     </div>
-                    <button
-                      type="button"
-                      className="card-held-panel flex w-full items-center justify-center gap-2 text-sm"
-                      onClick={() => setPanel("journal")}
-                    >
-                      <PenLine className="size-4" />
-                      Add Journal Entry
-                    </button>
-                    <button
-                      type="button"
-                      className="card-held-panel w-full text-sm"
-                      onClick={() =>
-                        void navigate({
-                          to: "/journal",
-                          search: {
-                            ...(active?.id || activeDeckId ? { deck: (active?.id ?? activeDeckId) as number } : {}),
-                            ...(drawn.card.id > 0 ? { card: drawn.card.id } : {}),
-                          },
-                        })
-                      }
-                    >
-                      Past entries
-                    </button>
-                    <ChatWithSolace
-                      className="card-held-panel mt-0 !h-auto !bg-[rgb(22_16_12/0.48)] !text-[#f6f1e8] !shadow-none hover:!bg-[rgb(22_16_12/0.6)]"
-                      sitting={liftedShare(drawn, { id: active?.id ?? activeDeckId ?? null, name: active?.name })}
-                    />
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        className="card-held-panel flex items-center justify-center gap-1 px-2 text-xs leading-tight"
+                        onClick={() => setPanel("journal")}
+                      >
+                        <PenLine className="size-3.5 shrink-0" />
+                        Add Journal Entry
+                      </button>
+                      <button
+                        type="button"
+                        className="card-held-panel px-2 text-xs leading-tight"
+                        onClick={() =>
+                          void navigate({
+                            to: "/journal",
+                            search: {
+                              ...(active?.id || activeDeckId ? { deck: (active?.id ?? activeDeckId) as number } : {}),
+                              ...(drawn.card.id > 0 ? { card: drawn.card.id } : {}),
+                            },
+                          })
+                        }
+                      >
+                        Past entries
+                      </button>
+                    </div>
                   </>
                 }
                 onLanded={() => {
@@ -3496,6 +3494,28 @@ function HeldCard({ children, caption, lifted, spin, behind, onLanded }: { child
     const id = window.setTimeout(() => setNamed(true), delay);
     return () => window.clearTimeout(id);
   }, [risen]);
+  useEffect(() => {
+    if (!named) {
+      window.dispatchEvent(new CustomEvent("solace-card-seat", { detail: null }));
+      return;
+    }
+    let frame = 0;
+    const place = () => {
+      const card = lift.current?.getBoundingClientRect();
+      if (card && card.width > 2 && card.height > 2) {
+        const size = 44;
+        const x = Math.min(window.innerWidth - size - 8, Math.max(8, card.right + 10));
+        const y = Math.min(window.innerHeight - size - 8, Math.max(8, card.top + card.height * 0.22));
+        window.dispatchEvent(new CustomEvent("solace-card-seat", { detail: { x, y } }));
+      }
+      frame = requestAnimationFrame(place);
+    };
+    place();
+    return () => {
+      cancelAnimationFrame(frame);
+      window.dispatchEvent(new CustomEvent("solace-card-seat", { detail: null }));
+    };
+  }, [named]);
   return (
     <>
       <div ref={anchor} className="pointer-events-none absolute inset-0" aria-hidden />

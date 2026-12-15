@@ -167,6 +167,8 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const [fullWidth, setFullWidth] = useState(false);
   const [handsFree, setHandsFree] = useState(false);
   const [dragPoint, setDragPoint] = useState<{ x: number; y: number } | null>(null);
+  const [cardSeat, setCardSeat] = useState<{ x: number; y: number } | null>(null);
+  const cardSeatRef = useRef(cardSeat);
   const [dragging, setDragging] = useState(false);
   const [dimmed, setDimmed] = useState(false);
   const [focusMode, setFocusMode] = useState<"table" | "chat">("table");
@@ -197,6 +199,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const voicingRef = useRef(false);
   const anchorPrefRef = useRef(anchorPref);
   anchorPrefRef.current = anchorPref;
+  cardSeatRef.current = cardSeat;
   voicingRef.current = voicing;
   const undoRef = useRef<SolaceTurn[] | null>(null);
   const undoOwner = useRef<{ accountId: string | null; conversationId: string } | null>(null);
@@ -1311,6 +1314,19 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const onSeat = (event: Event) => {
+      const detail = (event as CustomEvent<{ x: number; y: number } | null>).detail;
+      setCardSeat((current) => {
+        if (!detail || typeof detail.x !== "number" || typeof detail.y !== "number") return current ? null : current;
+        if (current && Math.abs(current.x - detail.x) < 0.5 && Math.abs(current.y - detail.y) < 0.5) return current;
+        return { x: detail.x, y: detail.y };
+      });
+    };
+    window.addEventListener("solace-card-seat", onSeat);
+    return () => window.removeEventListener("solace-card-seat", onSeat);
+  }, []);
+
+  useEffect(() => {
     if (!panel) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -1328,11 +1344,12 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const presence: PresenceMode = presenceFault ? "error" : sending ? "considering" : voicing ? "speaking" : hearing ? "listening" : earStatus === "Paused" ? "paused" : "idle";
   const showLauncher = Boolean(seated && user && ready && ai && !setup && !onSolace);
   const dockOpen = showLauncher && (panel || bridge.current === "compact");
-  const shownBubble = !dockOpen
+  const homeBubble = !dockOpen
     ? anchorAt
     : floatPlace
       ? renderedLensBox({ panel: wide ?? floatedOpen, edge: liveEdge, anchor: anchorSize })
       : panelAt.bubble;
+  const shownBubble = !dockOpen && !dragPoint && cardSeat ? cardSeat : homeBubble;
   const socketRim = socketOnScreen({ x: shownBubble.x, y: shownBubble.y, size: anchorSize.width });
   const unsaved = threadNeedsSave(messages, journalId);
 
@@ -1424,6 +1441,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           className="solace-launcher"
           data-presence={presence}
           data-dragging={dragging ? "true" : "false"}
+          data-card-seat={!dockOpen && !dragPoint && cardSeat ? "true" : "false"}
           data-locked={typing ? (keyboardShown ? "true" : "ease") : "false"}
           data-housing={instrument}
           data-lens={dockOpen && instrument !== "obsidian" ? "room" : undefined}
@@ -1438,7 +1456,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
               return;
             }
             const next = nudgeAnchor(anchorPrefRef.current, event.key);
-            if (!next || typing || positionLocked) return;
+            if (!next || typing || positionLocked || cardSeatRef.current) return;
             event.preventDefault();
             event.stopPropagation();
             rememberAnchor(next);
@@ -1516,7 +1534,10 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             justDragged.current = true;
             window.setTimeout(() => { justDragged.current = false; }, 700);
             setBubbleMenu(false);
-            if (positionLocked) return;
+            if (positionLocked || cardSeatRef.current) {
+              setDragPoint(null);
+              return;
+            }
             const point = drag.point ?? { x: drag.ox, y: drag.oy };
             rememberAnchor({
               ...preferenceFromPoint({
