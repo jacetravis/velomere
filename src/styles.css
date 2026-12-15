@@ -1503,9 +1503,9 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   --finish-shade: 0.14;
   --finish-gleam: 0;
   --spec-span: 0%;
-  --lx: 0;
-  --ly: -0.75;
-  --lz: 0.66;
+  --lx: 0.78;
+  --ly: -0.56;
+  --lz: 0.28;
   --xa: calc(var(--lx) * cos(var(--edge-lay)) - var(--lz) * sin(var(--edge-lay)));
   --za: calc(var(--lx) * sin(var(--edge-lay)) + var(--lz) * cos(var(--edge-lay)));
   --yb: calc(var(--ly) * cos(var(--edge-pitch)) + var(--za) * sin(var(--edge-pitch)));
@@ -1514,10 +1514,10 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   --lamp-y: var(--yb);
   --spec-x: clamp(-8%, calc((var(--lamp-x) * 1.65 + 1) * 50%), 108%);
   --spec-y: clamp(-8%, calc((var(--lamp-y) * 1.65 + 1) * 50%), 108%);
-  --lit-top: clamp(0, calc(cos(var(--edge-pitch)) * 0.75 - sin(var(--edge-pitch)) * cos(var(--edge-lay)) * 0.66), 1);
-  --lit-bottom: clamp(0, calc(cos(var(--edge-pitch)) * -0.75 + sin(var(--edge-pitch)) * cos(var(--edge-lay)) * 0.66), 1);
-  --lit-left: clamp(0, calc(sin(var(--edge-yaw)) * sin(var(--edge-pitch)) * 0.75 + (sin(var(--edge-yaw)) * cos(var(--edge-pitch)) * cos(var(--edge-lay)) + cos(var(--edge-yaw)) * sin(var(--edge-lay))) * 0.66), 1);
-  --lit-right: clamp(0, calc(sin(var(--edge-yaw)) * sin(var(--edge-pitch)) * -0.75 - (sin(var(--edge-yaw)) * cos(var(--edge-pitch)) * cos(var(--edge-lay)) + cos(var(--edge-yaw)) * sin(var(--edge-lay))) * 0.66), 1);
+  --lit-top: clamp(0, calc(sin(var(--edge-pitch)) * sin(var(--edge-lay)) * var(--lx) * -1 - cos(var(--edge-pitch)) * var(--ly) - sin(var(--edge-pitch)) * cos(var(--edge-lay)) * var(--lz)), 1);
+  --lit-bottom: clamp(0, calc(sin(var(--edge-pitch)) * sin(var(--edge-lay)) * var(--lx) + cos(var(--edge-pitch)) * var(--ly) + sin(var(--edge-pitch)) * cos(var(--edge-lay)) * var(--lz)), 1);
+  --lit-left: clamp(0, calc((sin(var(--edge-yaw)) * cos(var(--edge-pitch)) * sin(var(--edge-lay)) - cos(var(--edge-yaw)) * cos(var(--edge-lay))) * var(--lx) - sin(var(--edge-yaw)) * sin(var(--edge-pitch)) * var(--ly) + (sin(var(--edge-yaw)) * cos(var(--edge-pitch)) * cos(var(--edge-lay)) + cos(var(--edge-yaw)) * sin(var(--edge-lay))) * var(--lz)), 1);
+  --lit-right: clamp(0, calc((cos(var(--edge-yaw)) * cos(var(--edge-lay)) - sin(var(--edge-yaw)) * cos(var(--edge-pitch)) * sin(var(--edge-lay))) * var(--lx) + sin(var(--edge-yaw)) * sin(var(--edge-pitch)) * var(--ly) - (sin(var(--edge-yaw)) * cos(var(--edge-pitch)) * cos(var(--edge-lay)) + cos(var(--edge-yaw)) * sin(var(--edge-lay))) * var(--lz)), 1);
   color-scheme: only light;
   forced-color-adjust: none;
   position: relative;
@@ -1622,7 +1622,8 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   --y2: calc(var(--ny) * cos(var(--edge-pitch)) - var(--z1) * sin(var(--edge-pitch)));
   --z2: calc(var(--ny) * sin(var(--edge-pitch)) + var(--z1) * cos(var(--edge-pitch)));
   --z3: calc(var(--z2) * cos(var(--edge-lay)) - var(--x1) * sin(var(--edge-lay)));
-  --edge-dot: calc(var(--y2) * -0.75 + var(--z3) * 0.66);
+  --x3: calc(var(--x1) * cos(var(--edge-lay)) + var(--z2) * sin(var(--edge-lay)));
+  --edge-dot: calc(var(--x3) * var(--lx) + var(--y2) * var(--ly) + var(--z3) * var(--lz));
   --edge-lit: clamp(0, var(--edge-dot), 1);
   --edge-away: clamp(0, calc(var(--edge-dot) * -1), 1);
 }
@@ -1655,14 +1656,14 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
     linear-gradient(
       to bottom,
       transparent calc(var(--spec-y) - 72%),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 0.85), 0.7)) calc(var(--spec-y) - 38%),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 2.8), 1)) var(--spec-y),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 0.85), 0.7)) calc(var(--spec-y) + 38%),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 1.5), 0.95)) calc(var(--spec-y) - 38%),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 3.6), 1)) var(--spec-y),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 1.5), 0.95)) calc(var(--spec-y) + 38%),
       transparent calc(var(--spec-y) + 72%)
     ),
     linear-gradient(
-      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 1)),
-      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 1))
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3.4), 1)),
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3.4), 1))
     );
 }
 
@@ -1672,14 +1673,14 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
     linear-gradient(
       to right,
       transparent calc(var(--spec-x) - 72%),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 0.85), 0.7)) calc(var(--spec-x) - 38%),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 2.8), 1)) var(--spec-x),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 0.85), 0.7)) calc(var(--spec-x) + 38%),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 1.5), 0.95)) calc(var(--spec-x) - 38%),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 3.6), 1)) var(--spec-x),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 1.5), 0.95)) calc(var(--spec-x) + 38%),
       transparent calc(var(--spec-x) + 72%)
     ),
     linear-gradient(
-      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 1)),
-      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 1))
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3.4), 1)),
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3.4), 1))
     );
 }
 
@@ -1688,7 +1689,7 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 1));
+  background: rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3.4), 1));
 }
 
 .card-slab-wall-left::after,
@@ -1822,7 +1823,8 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   --y2: calc(var(--ny) * cos(var(--edge-pitch)) - var(--z1) * sin(var(--edge-pitch)));
   --z2: calc(var(--ny) * sin(var(--edge-pitch)) + var(--z1) * cos(var(--edge-pitch)));
   --z3: calc(var(--z2) * cos(var(--edge-lay)) - var(--x1) * sin(var(--edge-lay)));
-  --edge-dot: calc(var(--y2) * -0.75 + var(--z3) * 0.66);
+  --x3: calc(var(--x1) * cos(var(--edge-lay)) + var(--z2) * sin(var(--edge-lay)));
+  --edge-dot: calc(var(--x3) * var(--lx) + var(--y2) * var(--ly) + var(--z3) * var(--lz));
   --edge-lit: clamp(0, var(--edge-dot), 1);
 }
 

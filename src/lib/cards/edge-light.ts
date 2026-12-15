@@ -1,7 +1,8 @@
 import type { EdgeFinish } from "./edge.ts";
 
-/** A lamp above the table, a little toward the reader. It does not move with the card. */
-export const LAMP = { x: 0, y: -0.75, z: 0.66 };
+/** A lamp over the reader's right shoulder: the upper third of the right side of the screen.
+ *  It stays in the room. It does not move with the card. */
+export const LAMP = { x: 0.78, y: -0.56, z: 0.28 };
 
 /**
  * How the deck's own finish catches that lamp.
@@ -58,8 +59,9 @@ export function edgeLightDot(
   const z1 = normal.z * cy - normal.x * sy;
   const y2 = y1 * cp - z1 * sp;
   const z2 = y1 * sp + z1 * cp;
+  const x3 = x1 * cl + z2 * sl;
   const z3 = z2 * cl - x1 * sl;
-  const dot = y2 * LAMP.y + z3 * LAMP.z;
+  const dot = x3 * LAMP.x + y2 * LAMP.y + z3 * LAMP.z;
   if (!Number.isFinite(dot)) return 0;
   return Math.min(1, Math.max(-1, dot));
 }
