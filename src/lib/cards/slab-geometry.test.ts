@@ -16,9 +16,9 @@ import {
 
 test("a drawn card is thick enough for a side to catch light, and a thick sample still matches", () => {
   const ratio = (REAL_CARD_THICKNESS_IN * STOCK_SCALE) / REAL_CARD_WIDTH_IN;
-  assert.equal(STOCK_SCALE, 4.8);
+  assert.equal(STOCK_SCALE, 3.84);
   assert.ok(Math.abs(STOCK_DEPTH - 200 * ratio) < 1e-9);
-  assert.ok(STOCK_DEPTH > 4 && STOCK_DEPTH < 4.5);
+  assert.ok(STOCK_DEPTH > 3.3 && STOCK_DEPTH < 3.5);
   const planes = facePlanes();
   assert.equal(planes.depth, STOCK_DEPTH);
   const proud = Math.min(0.08, planes.depth * 0.12);
