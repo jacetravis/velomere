@@ -1721,54 +1721,45 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   );
 }
 
-/* A short flare on the catch. It stays in the wall plane, so it rides the hotspot instead of floating off the card. */
+/* Light leaving the catch. The star faces the camera, so the glow blooms off the edge instead of sitting flat on the metal. */
 .card-inspect[data-finish="Metallic"] .card-slab-wall-left::after,
 .card-inspect[data-finish="Metallic"] .card-slab-wall-right::after,
 .card-inspect[data-finish="Metallic"] .card-slab-wall-top::after,
 .card-inspect[data-finish="Metallic"] .card-slab-wall-bottom::after {
   content: "";
   position: absolute;
+  width: 168px;
+  height: 168px;
   pointer-events: none;
   opacity: clamp(0, calc(var(--edge-lit) * 1.7), 1);
   background-repeat: no-repeat;
-  -webkit-mask-image: radial-gradient(circle at center, #000 10%, transparent 74%);
-  mask-image: radial-gradient(circle at center, #000 10%, transparent 74%);
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+  -webkit-mask-image: radial-gradient(circle at center, #000 0%, #000 22%, transparent 100%);
+  mask-image: radial-gradient(circle at center, #000 0%, #000 22%, transparent 100%);
+  background:
+    radial-gradient(ellipse 150px 5px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.75) 28%, transparent 72%),
+    radial-gradient(ellipse 5px 132px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.55) 36%, transparent 74%),
+    linear-gradient(42deg, transparent 47%, rgb(255 255 255 / 0.9) 50%, transparent 53%),
+    linear-gradient(-42deg, transparent 47%, rgb(255 255 255 / 0.9) 50%, transparent 53%),
+    linear-gradient(18deg, transparent 48%, rgb(255 255 255 / 0.65) 50%, transparent 52%),
+    linear-gradient(-18deg, transparent 48%, rgb(255 255 255 / 0.65) 50%, transparent 52%),
+    radial-gradient(circle at center, rgb(255 255 255 / 1) 0 2px, rgb(255 248 220 / 0.95) 6px, rgb(255 220 160 / 0.45) 16px, transparent 28px),
+    radial-gradient(circle at center, rgb(255 252 236 / 0.72) 0%, rgb(255 236 196 / 0.34) 16%, rgb(255 214 150 / 0.12) 38%, transparent 68%);
 }
 
 .card-inspect[data-finish="Metallic"] .card-slab-wall-left::after,
 .card-inspect[data-finish="Metallic"] .card-slab-wall-right::after {
   left: 50%;
   top: var(--spec-side);
-  width: 104px;
-  height: 88px;
-  transform: translate(-50%, -50%);
-  background:
-    radial-gradient(ellipse 104px 7px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.82) 24%, rgb(255 244 210 / 0.35) 55%, transparent 80%),
-    radial-gradient(ellipse 5px 80px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.5) 42%, transparent 78%),
-    linear-gradient(42deg, transparent 46%, rgb(255 255 255 / 0.9) 50%, transparent 54%),
-    linear-gradient(-42deg, transparent 46%, rgb(255 255 255 / 0.9) 50%, transparent 54%),
-    linear-gradient(18deg, transparent 47.5%, rgb(255 255 255 / 0.7) 50%, transparent 52.5%),
-    linear-gradient(-18deg, transparent 47.5%, rgb(255 255 255 / 0.7) 50%, transparent 52.5%),
-    radial-gradient(circle at center, rgb(255 255 255 / 1) 0 3px, rgb(255 248 220 / 0.9) 8px, rgb(255 214 150 / 0.4) 18px, transparent 32px);
-  background-repeat: no-repeat;
+  transform: translate(-50%, -50%) rotateY(-90deg) rotateY(calc((var(--hold-spin, 0) + var(--hold-yaw, 0)) * -1deg)) rotateX(calc(var(--hold-pitch, 0) * -1deg)) rotateY(calc(var(--lay-spin, 0) * -1deg));
 }
 
 .card-inspect[data-finish="Metallic"] .card-slab-wall-top::after,
 .card-inspect[data-finish="Metallic"] .card-slab-wall-bottom::after {
   left: var(--spec-end);
   top: 50%;
-  width: 88px;
-  height: 64px;
-  transform: translate(-50%, -50%);
-  background:
-    radial-gradient(ellipse 5px 64px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.82) 24%, rgb(255 244 210 / 0.35) 55%, transparent 80%),
-    radial-gradient(ellipse 80px 5px at center, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.5) 42%, transparent 78%),
-    linear-gradient(48deg, transparent 46%, rgb(255 255 255 / 0.9) 50%, transparent 54%),
-    linear-gradient(-48deg, transparent 46%, rgb(255 255 255 / 0.9) 50%, transparent 54%),
-    linear-gradient(72deg, transparent 47.5%, rgb(255 255 255 / 0.7) 50%, transparent 52.5%),
-    linear-gradient(108deg, transparent 47.5%, rgb(255 255 255 / 0.7) 50%, transparent 52.5%),
-    radial-gradient(circle at center, rgb(255 255 255 / 1) 0 3px, rgb(255 248 220 / 0.9) 8px, rgb(255 214 150 / 0.4) 18px, transparent 32px);
-  background-repeat: no-repeat;
+  transform: translate(-50%, -50%) rotateY(calc(var(--lay-spin, 0) * -1deg)) rotateX(calc(var(--hold-pitch, 0) * -1deg)) rotateY(calc((var(--hold-spin, 0) + var(--hold-yaw, 0)) * -1deg)) rotateX(-90deg);
 }
 
 .card-slab-wall-left::after,
