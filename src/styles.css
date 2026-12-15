@@ -1663,6 +1663,32 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   background: rgb(0 0 0 / clamp(0, calc(var(--edge-away) * 1.6), 0.92));
 }
 
+/* A hard turn toward the right still leaves a little light on the far left corner.
+   Aiming the face up still leaves a little light on the bottom edge. */
+.card-inspect[data-finish="Metallic"] .card-slab-wall-left {
+  --edge-lit: clamp(0, calc(var(--edge-dot) + var(--near-left) * 0.62), 1);
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-wall-bottom {
+  --edge-lit: clamp(0, calc(var(--edge-dot) + var(--near-bottom) * 0.55), 1);
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-facet {
+  --edge-lit: clamp(0, max(var(--edge-dot), max(0, var(--nx) * -1) * var(--near-left) * 0.4 + max(0, var(--ny)) * var(--near-bottom) * 0.32), 1);
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-wall-left::before {
+  background: rgb(0 0 0 / clamp(0, calc((var(--edge-away) - var(--near-left)) * 1.6), 0.92));
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-wall-bottom::before {
+  background: rgb(0 0 0 / clamp(0, calc((var(--edge-away) - var(--near-bottom)) * 1.6), 0.92));
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-facet::before {
+  background: rgb(0 0 0 / clamp(0, calc((var(--edge-away) - max(0, var(--nx) * -1) * var(--near-left) - max(0, var(--ny)) * var(--near-bottom)) * 1.6), 0.92));
+}
+
 /* The catch is painted on the wall itself. A pseudo on a 3D edge was not showing.
    The whole facing side brightens. A white band rides that side and moves with yaw and pitch. */
 .card-inspect[data-finish="Metallic"] .card-slab-face::after,
