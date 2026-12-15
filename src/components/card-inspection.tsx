@@ -1,16 +1,20 @@
 "use client";
 
-import { cloneElement, isValidElement, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { facingFromSpin, flickIntent, tiltFromDrag, type Sample } from "@/lib/cards/inspection";
-import { edgeLook, paperTone } from "@/lib/cards/edge";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { facingFromSpin, releaseTurn, tiltFromDrag, type Sample } from "@/lib/cards/inspection";
+import { edgeLook } from "@/lib/cards/edge";
+import { STOCK_DEPTH, cornerFacets, facePlanes, straightWallInset, wallSeam, type CornerFacet } from "@/lib/cards/slab-geometry";
 
 const REST_YAW = 0;
 const REST_PITCH = 0;
-const DEPTH = 18;
-const STOCK_STEP = 0.5;
-const STOCK_Z = Array.from({ length: Math.round(DEPTH / STOCK_STEP) + 1 }, (_, i) =>
-  Number((-DEPTH / 2 + i * STOCK_STEP).toFixed(2)),
-).filter((z) => Math.abs(z) <= DEPTH / 2 - 0.6);
+
+export type CardDiagnostic = {
+  depth?: number;
+  grain?: boolean;
+  light?: boolean;
+  shade?: boolean;
+  wire?: boolean;
+};
 
 export function useCardInspection(enabled: boolean) {
   const [spin, setSpin] = useState(0);
@@ -60,7 +64,7 @@ export function useCardInspection(enabled: boolean) {
   };
   const pointerUp = (event: ReactPointerEvent<HTMLElement>) => {
     if (!enabled) return;
-    const flick = owned ? flickIntent(samples.current, event.timeStamp) : null;
+    const flick = releaseTurn("up", owned, samples.current, event.timeStamp);
     samples.current = [];
     setOwned(false);
     setYaw(REST_YAW);
@@ -68,15 +72,33 @@ export function useCardInspection(enabled: boolean) {
     if (flick === "right") setSpin((current) => current + 180);
     else if (flick === "left") setSpin((current) => current - 180);
   };
-  return { face: facingFromSpin(spin), yaw, pitch, spin, owned, reset, pointerDown, pointerMove, pointerUp };
+  const pointerCancel = () => {
+    if (!enabled) return;
+    samples.current = [];
+    setOwned(false);
+    setYaw(REST_YAW);
+    setPitch(REST_PITCH);
+  };
+  return { face: facingFromSpin(spin), yaw, pitch, spin, owned, reset, pointerDown, pointerMove, pointerUp, pointerCancel };
 }
 
-function focusCopy(node: ReactNode) {
-  if (!isValidElement<{ className?: string }>(node)) return null;
-  const current = node.props.className;
-  return cloneElement(node, {
-    className: current ? `${current} card-focus-copy` : "card-focus-copy",
-  });
+function facetBox(facet: CornerFacet, depth: number): CSSProperties {
+  const x = facet.alongX - facet.span / 2;
+  const y = facet.alongY - depth / 2;
+  const place =
+    facet.corner === "tl"
+      ? { left: x, top: y }
+      : facet.corner === "tr"
+        ? { right: x, top: y }
+        : facet.corner === "bl"
+          ? { left: x, bottom: y }
+          : { right: x, bottom: y };
+  return {
+    width: facet.span,
+    height: depth,
+    ...place,
+    transform: `rotateZ(${facet.spin}deg) rotateX(90deg)`,
+  };
 }
 
 export function CardInspection({
@@ -90,6 +112,7 @@ export function CardInspection({
   edgeColor = 0,
   edgeSat = 0,
   edgeLight = 26,
+  diagnostic,
   children,
 }: {
   enabled: boolean;
@@ -102,58 +125,61 @@ export function CardInspection({
   edgeColor?: number;
   edgeSat?: number;
   edgeLight?: number;
+  diagnostic?: CardDiagnostic;
   children: ReactNode;
 }) {
   if (!enabled) return <>{children}</>;
-  const stock = edgeLook(edge, edgeColor, edgeSat, edgeLight).color;
+  const depth = diagnostic?.depth ?? STOCK_DEPTH;
+  const planes = facePlanes(depth);
+  const look = edgeLook(edge, edgeColor, edgeSat, edgeLight);
+  const facets = cornerFacets(radius);
+  const seam = wallSeam(radius);
   return (
     <div
       className={`card-well card-inspect${inspection.owned && !quiet ? " is-owned" : ""}`}
       data-inspection-face={inspection.face}
+      data-finish={look.finish}
+      data-grain={diagnostic?.grain === false ? "off" : "on"}
+      data-light={diagnostic?.light === false ? "off" : "on"}
+      data-shade={diagnostic?.shade === false ? "off" : "on"}
+      data-wire={diagnostic?.wire ? "on" : "off"}
       style={{
         ["--hold-yaw" as string]: quiet ? 0 : inspection.yaw,
         ["--hold-pitch" as string]: quiet ? 0 : inspection.pitch,
         ["--hold-spin" as string]: inspection.spin,
         ["--slab-radius" as string]: `${radius}px`,
-        ["--slab-depth" as string]: `${DEPTH}px`,
+        ["--slab-depth" as string]: `${planes.depth}px`,
+        ["--slab-edge" as string]: look.background,
+        ["--slab-seam" as string]: `${seam}px`,
+        ["--slab-inset" as string]: `${straightWallInset(radius)}px`,
       }}
       onPointerDown={quiet ? undefined : inspection.pointerDown}
       onPointerMove={quiet ? undefined : inspection.pointerMove}
       onPointerUp={quiet ? undefined : inspection.pointerUp}
-      onPointerCancel={quiet ? undefined : inspection.pointerUp}
+      onPointerCancel={quiet ? undefined : inspection.pointerCancel}
     >
       <div aria-hidden className="card-hold-shadow" />
       <div className="card-turn">
         <div className="card-slab">
-          {STOCK_Z.map((z, index) => (
-            <div
-              key={z}
-              aria-hidden
-              className="card-slab-stock"
-              style={{
-                transform: `translateZ(${z}px)`,
-                backgroundColor: paperTone(stock, index),
-                backgroundPosition: `${(index * 5) % 14}px ${(index * 7) % 16}px`,
-              }}
-            />
+          {(["left", "right", "top", "bottom"] as const).map((side) => (
+            <div key={side} aria-hidden className={`card-slab-edge card-slab-wall card-slab-wall-${side}`} />
           ))}
-          <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${DEPTH / 2 + 0.35}px)` }}>
+          {facets.map((facet) => (
+            <div key={facet.id} aria-hidden className="card-slab-edge card-slab-facet" style={facetBox(facet, planes.depth)} />
+          ))}
+          <div className="card-slab-face card-slab-front" style={{ transform: `translateZ(${planes.frontZ}px)` }}>
             <div className="card-slab-raster">
               {children}
-              <div aria-hidden className="card-slab-dof">
-                {focusCopy(children)}
-              </div>
+              <div aria-hidden className="card-slab-shade" />
               <div aria-hidden className="card-slab-light" />
             </div>
           </div>
-          <div className="card-slab-face card-slab-back" style={{ transform: `rotateY(180deg) translateZ(${DEPTH / 2 + 0.35}px)` }}>
+          <div className="card-slab-face card-slab-back" style={{ transform: `rotateY(180deg) translateZ(${planes.frontZ}px)` }}>
             <div className="card-slab-raster">
               {backSrc ? (
                 <img src={backSrc} alt="" draggable={false} className="h-full w-full object-cover" style={backStyle} />
               ) : null}
-              {backSrc ? (
-                <img src={backSrc} alt="" draggable={false} aria-hidden className="card-slab-dof h-full w-full object-cover" style={backStyle} />
-              ) : null}
+              <div aria-hidden className="card-slab-shade" />
               <div aria-hidden className="card-slab-light" />
             </div>
           </div>

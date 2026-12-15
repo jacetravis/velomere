@@ -1487,22 +1487,72 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   transition: none;
 }
 
-/* The same edge color as the deck, with a little tooth. No blend mode: that was flashing the table white. */
-.card-slab-stock {
+/* One closed edge in the deck's color. Walls and corner facets, not a stack of sheets.
+   No blend mode: that was flashing the table white. */
+.card-slab-edge {
   position: absolute;
-  inset: 0;
-  border-radius: var(--slab-radius, 12px);
-  background-color: #6a4a86;
-  background-image:
-    repeating-linear-gradient(96deg, transparent 0 1px, rgb(255 255 255 / 0.2) 1px 2px, transparent 2px 5px),
-    repeating-linear-gradient(-12deg, transparent 0 2px, rgb(0 0 0 / 0.18) 2px 3px, transparent 3px 7px),
-    radial-gradient(circle at 30% 40%, rgb(255 255 255 / 0.28) 0.45px, transparent 1px),
-    radial-gradient(circle at 70% 65%, rgb(0 0 0 / 0.22) 0.4px, transparent 0.9px);
-  background-size: 9px 13px, 12px 8px, 14px 16px, 11px 13px;
-  background-repeat: repeat;
   pointer-events: none;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  background-color: var(--slab-edge, #8d877e);
+  background-image:
+    radial-gradient(circle at 22% 38%, rgb(255 255 255 / 0.09) 0.35px, transparent 0.95px),
+    radial-gradient(circle at 68% 62%, rgb(0 0 0 / 0.1) 0.35px, transparent 0.9px),
+    radial-gradient(circle at 44% 18%, rgb(255 255 255 / 0.05) 0.3px, transparent 0.8px);
+  background-size: 7px 9px, 11px 8px, 9px 13px;
+  background-repeat: repeat;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+}
+
+.card-inspect[data-grain="off"] .card-slab-edge {
+  background-image: none;
+}
+
+.card-inspect[data-wire="on"] .card-slab-edge {
+  background-color: transparent;
+  background-image: none;
+  outline: 1px solid rgb(232 196 120 / 0.9);
+}
+
+.card-slab-wall {
+  transform-origin: center center;
+}
+
+.card-slab-wall-left,
+.card-slab-wall-right {
+  top: var(--slab-inset, 0px);
+  height: calc(100% - 2 * var(--slab-inset, 0px));
+  width: var(--slab-depth, 18px);
+}
+
+.card-slab-wall-left {
+  left: calc(var(--slab-depth, 18px) / -2);
+  transform: rotateY(90deg);
+}
+
+.card-slab-wall-right {
+  right: calc(var(--slab-depth, 18px) / -2);
+  transform: rotateY(90deg);
+}
+
+.card-slab-wall-top,
+.card-slab-wall-bottom {
+  left: var(--slab-inset, 0px);
+  width: calc(100% - 2 * var(--slab-inset, 0px));
+  height: var(--slab-depth, 18px);
+}
+
+.card-slab-wall-top {
+  top: calc(var(--slab-depth, 18px) / -2);
+  transform: rotateX(90deg);
+}
+
+.card-slab-wall-bottom {
+  bottom: calc(var(--slab-depth, 18px) / -2);
+  transform: rotateX(90deg);
+}
+
+.card-slab-facet {
+  transform-origin: center center;
 }
 
 .card-slab .shadow-card,
@@ -1520,14 +1570,38 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   -webkit-backface-visibility: hidden;
 }
 
-/* Flatten the printed card onto the face. Opacity groups the inner perspective so the art stays on this plane when the slab turns. */
+/* The printed face sits flat on the slab. The inner card flip is turned off here,
+   so a turn of the slab cannot cull the art back to bare paper. */
 .card-slab-raster {
   position: relative;
   border-radius: inherit;
   overflow: hidden;
-  isolation: isolate;
-  opacity: 0.999;
-  background: #f4efe6;
+  background: transparent;
+}
+
+.card-slab-front .card-scene {
+  perspective: none;
+  transform-style: flat;
+  -webkit-transform-style: flat;
+}
+
+.card-slab-front .card-flip,
+.card-slab-front .card-flip.is-flipped {
+  transform: none;
+  transform-style: flat;
+  -webkit-transform-style: flat;
+  transition: none;
+}
+
+.card-slab-front .card-face-back {
+  visibility: hidden;
+}
+
+.card-slab-front .card-face-front {
+  transform: none;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+  background: transparent;
 }
 
 /* A soft wash from the nearer side, spread across the face.
@@ -1540,95 +1614,47 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   pointer-events: none;
   background:
     linear-gradient(90deg,
-      rgb(var(--lamp) / calc(var(--near-left) * 0.34)) 0%,
-      rgb(var(--lamp) / calc(var(--near-left) * 0.18)) 32%,
-      rgb(var(--lamp) / calc(var(--near-left) * 0.06)) 62%,
+      rgb(var(--lamp) / calc(var(--near-left) * 0.16)) 0%,
+      rgb(var(--lamp) / calc(var(--near-left) * 0.07)) 32%,
+      rgb(var(--lamp) / calc(var(--near-left) * 0.02)) 62%,
       transparent 88%),
     linear-gradient(270deg,
-      rgb(var(--lamp) / calc(var(--near-right) * 0.34)) 0%,
-      rgb(var(--lamp) / calc(var(--near-right) * 0.18)) 32%,
-      rgb(var(--lamp) / calc(var(--near-right) * 0.06)) 62%,
+      rgb(var(--lamp) / calc(var(--near-right) * 0.16)) 0%,
+      rgb(var(--lamp) / calc(var(--near-right) * 0.07)) 32%,
+      rgb(var(--lamp) / calc(var(--near-right) * 0.02)) 62%,
       transparent 88%),
     linear-gradient(180deg,
-      rgb(var(--lamp) / calc(var(--near-top) * 0.3)) 0%,
-      rgb(var(--lamp) / calc(var(--near-top) * 0.16)) 34%,
-      rgb(var(--lamp) / calc(var(--near-top) * 0.05)) 64%,
+      rgb(var(--lamp) / calc(var(--near-top) * 0.14)) 0%,
+      rgb(var(--lamp) / calc(var(--near-top) * 0.06)) 34%,
+      rgb(var(--lamp) / calc(var(--near-top) * 0.02)) 64%,
       transparent 90%),
     linear-gradient(0deg,
-      rgb(var(--lamp) / calc(var(--near-bottom) * 0.28)) 0%,
-      rgb(var(--lamp) / calc(var(--near-bottom) * 0.14)) 34%,
-      rgb(var(--lamp) / calc(var(--near-bottom) * 0.05)) 64%,
+      rgb(var(--lamp) / calc(var(--near-bottom) * 0.14)) 0%,
+      rgb(var(--lamp) / calc(var(--near-bottom) * 0.06)) 34%,
+      rgb(var(--lamp) / calc(var(--near-bottom) * 0.02)) 64%,
       transparent 90%);
 }
 
-/* The far side of a tilted card is a little softer than the center and the near side.
-   Enough to show which edge is farther, without a heavy blur. */
-.card-slab-dof {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  border-radius: inherit;
-  overflow: hidden;
-  pointer-events: none;
-  filter: blur(calc(0.65px + var(--hold-tilt) * 1.25px));
-  -webkit-mask-image:
-    linear-gradient(to right,
-      rgb(255 255 255 / calc(var(--far-left) * 0.68)) 0%,
-      rgb(255 255 255 / calc(var(--far-left) * 0.28)) 16%,
-      rgb(255 255 255 / calc(var(--far-left) * 0.08)) 32%,
-      transparent 44%),
-    linear-gradient(to left,
-      rgb(255 255 255 / calc(var(--far-right) * 0.68)) 0%,
-      rgb(255 255 255 / calc(var(--far-right) * 0.28)) 16%,
-      rgb(255 255 255 / calc(var(--far-right) * 0.08)) 32%,
-      transparent 44%),
-    linear-gradient(to bottom,
-      rgb(255 255 255 / calc(var(--far-top) * 0.68)) 0%,
-      rgb(255 255 255 / calc(var(--far-top) * 0.28)) 16%,
-      rgb(255 255 255 / calc(var(--far-top) * 0.08)) 34%,
-      transparent 46%),
-    linear-gradient(to top,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.68)) 0%,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.28)) 16%,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.08)) 34%,
-      transparent 46%);
-  mask-image:
-    linear-gradient(to right,
-      rgb(255 255 255 / calc(var(--far-left) * 0.68)) 0%,
-      rgb(255 255 255 / calc(var(--far-left) * 0.28)) 16%,
-      rgb(255 255 255 / calc(var(--far-left) * 0.08)) 32%,
-      transparent 44%),
-    linear-gradient(to left,
-      rgb(255 255 255 / calc(var(--far-right) * 0.68)) 0%,
-      rgb(255 255 255 / calc(var(--far-right) * 0.28)) 16%,
-      rgb(255 255 255 / calc(var(--far-right) * 0.08)) 32%,
-      transparent 44%),
-    linear-gradient(to bottom,
-      rgb(255 255 255 / calc(var(--far-top) * 0.68)) 0%,
-      rgb(255 255 255 / calc(var(--far-top) * 0.28)) 16%,
-      rgb(255 255 255 / calc(var(--far-top) * 0.08)) 34%,
-      transparent 46%),
-    linear-gradient(to top,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.68)) 0%,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.28)) 16%,
-      rgb(255 255 255 / calc(var(--far-bottom) * 0.08)) 34%,
-      transparent 46%);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-composite: source-over;
-  mask-composite: add;
-  mask-mode: alpha;
+.card-inspect[data-light="off"] .card-slab-light {
+  display: none;
 }
 
-.card-slab-dof .card-scene,
-.card-slab-dof .table-lit.shadow-card {
-  width: 100%;
-  max-width: none;
-  height: 100%;
-  aspect-ratio: auto;
-  box-shadow: none;
-  animation: none;
+/* The farther side of a tilt goes a little darker. No second copy of the art, and no blur filter. */
+.card-slab-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
   pointer-events: none;
+  background:
+    linear-gradient(to right, rgb(20 14 10 / calc(var(--far-left) * 0.18)) 0%, transparent 42%),
+    linear-gradient(to left, rgb(20 14 10 / calc(var(--far-right) * 0.18)) 0%, transparent 42%),
+    linear-gradient(to bottom, rgb(20 14 10 / calc(var(--far-top) * 0.16)) 0%, transparent 42%),
+    linear-gradient(to top, rgb(20 14 10 / calc(var(--far-bottom) * 0.16)) 0%, transparent 42%);
+}
+
+.card-inspect[data-shade="off"] .card-slab-shade {
+  display: none;
 }
 
 .card-inspect .card-face::after {
@@ -1638,7 +1664,9 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 .card-slab-back {
   position: absolute;
   inset: 0;
-  background: #f4efe6;
+  background: var(--slab-edge, #8d877e);
+  --near-left: clamp(0, calc(var(--hold-yaw) / -48), 1);
+  --near-right: clamp(0, var(--hold-yaw) / 48, 1);
 }
 
 .card-slab-back .card-slab-raster {
@@ -1651,11 +1679,6 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   .card-turn,
   .card-held-lift.is-seated .card-turn {
     transition: none;
-  }
-
-  .card-slab-dof {
-    filter: none;
-    opacity: 0;
   }
 }
 

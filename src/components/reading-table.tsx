@@ -17,7 +17,7 @@ import { SourceProvenanceNote } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
 import { PhysicalCard, savedArtFrame } from "@/components/tarot-card";
 import { CardInspection, useCardInspection } from "@/components/card-inspection";
-import { laySpinForBack } from "@/lib/cards/inspection";
+import { captionRevealDelay, laySpinForBack } from "@/lib/cards/inspection";
 import { StudyActivity } from "@/components/study-activity";
 import { deckHistoryKey } from "@/components/reading-table-settings";
 import { Button } from "@/components/ui/button";
@@ -2277,7 +2277,7 @@ export function ReadingTable() {
                       inspection={inspection}
                       backSrc={backSrc}
                       backStyle={backStyle}
-                      radius={cardRadius ?? 7}
+                      radius={cardRadius ?? 5}
                       edge={edge ?? 100}
                       edgeColor={edgeColor ?? 0}
                       edgeSat={edgeSat ?? 0}
@@ -2292,7 +2292,7 @@ export function ReadingTable() {
                         style={drawnStyle}
                         frame={{
                           ...savedArtFrame(drawn.card),
-                          radius: cardRadius ?? 7,
+                          radius: cardRadius ?? 5,
                         }}
                         fitAspect={frame.aspect}
                         backSrc={backSrc}
@@ -3377,6 +3377,7 @@ function HeldCard({ children, caption, lifted, spin, behind, onLanded }: { child
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [seat, setSeat] = useState<{ x: number; y: number; scale: number; yaw: number; roll: number; heldY: number } | null>(null);
   const [risen, setRisen] = useState(false);
+  const [named, setNamed] = useState(false);
   useLayoutEffect(() => {
     const node = anchor.current;
     if (!node) return;
@@ -3437,6 +3438,20 @@ function HeldCard({ children, caption, lifted, spin, behind, onLanded }: { child
     const id = requestAnimationFrame(() => setRisen(true));
     return () => cancelAnimationFrame(id);
   }, [lifted, seat]);
+  useEffect(() => {
+    if (!risen) {
+      setNamed(false);
+      return;
+    }
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const delay = captionRevealDelay(reduce);
+    if (delay === 0) {
+      setNamed(true);
+      return;
+    }
+    const id = window.setTimeout(() => setNamed(true), delay);
+    return () => window.clearTimeout(id);
+  }, [risen]);
   return (
     <>
       <div ref={anchor} className="pointer-events-none absolute inset-0" aria-hidden />
@@ -3466,7 +3481,7 @@ function HeldCard({ children, caption, lifted, spin, behind, onLanded }: { child
                 {children}
               </div>
               {caption ? (
-                <div className={cn("card-held-caption", risen && "is-shown")}>
+                <div className={cn("card-held-caption", named && "is-shown")} aria-hidden={named ? undefined : true}>
                   {caption}
                 </div>
               ) : null}

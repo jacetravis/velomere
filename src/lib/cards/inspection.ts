@@ -54,3 +54,21 @@ export function facingFromSpin(spin: number): InspectionFace {
   const half = Math.round(spin / 180);
   return ((half % 2) + 2) % 2 === 0 ? "front" : "back";
 }
+
+/** The name waits until the lift has turned the face toward the reader. */
+export const CAPTION_AFTER_LIFT_MS = 520;
+
+export function captionRevealDelay(reducedMotion: boolean) {
+  return reducedMotion ? 0 : CAPTION_AFTER_LIFT_MS;
+}
+
+/** A cancelled gesture never flips the card. Only a completed flick does. */
+export function releaseTurn(
+  kind: "up" | "cancel",
+  owned: boolean,
+  samples: readonly Sample[],
+  now: number,
+) {
+  if (kind === "cancel" || !owned) return null;
+  return flickIntent(samples, now);
+}

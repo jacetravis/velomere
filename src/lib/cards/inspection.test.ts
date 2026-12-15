@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { facingFromSpin, flickIntent, laySpinForBack, nearerSide, otherFace, tiltFromDrag } from "./inspection.ts";
+import { captionRevealDelay, facingFromSpin, flickIntent, laySpinForBack, nearerSide, otherFace, releaseTurn, tiltFromDrag } from "./inspection.ts";
 
 test("a slow drag stays bounded and does not flip", () => {
   const tilt = tiltFromDrag(800, 40, 200);
@@ -58,4 +58,16 @@ test("a card put back onto the deck turns onto its back", () => {
   assert.equal(laySpinForBack(90), 90);
   assert.equal(laySpinForBack(270), -90);
   assert.equal(laySpinForBack(Number.NaN), 180);
+});
+
+test("the caption waits for the first face, and a cancel does not flip", () => {
+  assert.equal(captionRevealDelay(false), 520);
+  assert.equal(captionRevealDelay(true), 0);
+  const flick = [
+    { t: 0, x: 0, y: 0 },
+    { t: 40, x: 70, y: 6 },
+  ];
+  assert.equal(releaseTurn("up", true, flick, 40), "right");
+  assert.equal(releaseTurn("cancel", true, flick, 40), null);
+  assert.equal(releaseTurn("up", false, flick, 40), null);
 });

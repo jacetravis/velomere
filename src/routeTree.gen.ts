@@ -22,6 +22,7 @@ import { Route as AuthPopupRouteImport } from './routes/auth/popup'
 import { Route as DeckIndexRouteImport } from './routes/deck.index'
 import { Route as DeckDeckIdRouteImport } from './routes/deck.$deckId'
 import { Route as DeckBenchRouteImport } from './routes/deck.bench'
+import { Route as DeckCardBenchRouteImport } from './routes/deck.card-bench'
 import { Route as EncountersIndexRouteImport } from './routes/encounters.index'
 import { Route as EncountersPersonalRouteImport } from './routes/encounters.personal'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -98,6 +99,11 @@ const DeckBenchRoute = DeckBenchRouteImport.update({
   path: '/bench',
   getParentRoute: () => DeckRoute,
 } as any)
+const DeckCardBenchRoute = DeckCardBenchRouteImport.update({
+  id: '/card-bench',
+  path: '/card-bench',
+  getParentRoute: () => DeckRoute,
+} as any)
 const EncountersIndexRoute = EncountersIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -163,6 +169,7 @@ export interface FileRoutesByFullPath {
   '/auth/popup': typeof AuthPopupRoute
   '/deck/$deckId': typeof DeckDeckIdRoute
   '/deck/bench': typeof DeckBenchRoute
+  '/deck/card-bench': typeof DeckCardBenchRoute
   '/encounters/personal': typeof EncountersPersonalRoute
   '/deck/': typeof DeckIndexRoute
   '/encounters/': typeof EncountersIndexRoute
@@ -186,6 +193,7 @@ export interface FileRoutesByTo {
   '/auth/popup': typeof AuthPopupRoute
   '/deck/$deckId': typeof DeckDeckIdRoute
   '/deck/bench': typeof DeckBenchRoute
+  '/deck/card-bench': typeof DeckCardBenchRoute
   '/encounters/personal': typeof EncountersPersonalRoute
   '/deck': typeof DeckIndexRoute
   '/encounters': typeof EncountersIndexRoute
@@ -211,6 +219,7 @@ export interface FileRoutesById {
   '/auth/popup': typeof AuthPopupRoute
   '/deck/$deckId': typeof DeckDeckIdRoute
   '/deck/bench': typeof DeckBenchRoute
+  '/deck/card-bench': typeof DeckCardBenchRoute
   '/encounters/personal': typeof EncountersPersonalRoute
   '/deck/': typeof DeckIndexRoute
   '/encounters/': typeof EncountersIndexRoute
@@ -238,6 +247,7 @@ export interface FileRouteTypes {
     | '/auth/popup'
     | '/deck/$deckId'
     | '/deck/bench'
+    | '/deck/card-bench'
     | '/encounters/personal'
     | '/deck/'
     | '/encounters/'
@@ -261,6 +271,7 @@ export interface FileRouteTypes {
     | '/auth/popup'
     | '/deck/$deckId'
     | '/deck/bench'
+    | '/deck/card-bench'
     | '/encounters/personal'
     | '/deck'
     | '/encounters'
@@ -285,6 +296,7 @@ export interface FileRouteTypes {
     | '/auth/popup'
     | '/deck/$deckId'
     | '/deck/bench'
+    | '/deck/card-bench'
     | '/encounters/personal'
     | '/deck/'
     | '/encounters/'
@@ -406,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeckBenchRouteImport
       parentRoute: typeof DeckRoute
     }
+    '/deck/card-bench': {
+      id: '/deck/card-bench'
+      path: '/card-bench'
+      fullPath: '/deck/card-bench'
+      preLoaderRoute: typeof DeckCardBenchRouteImport
+      parentRoute: typeof DeckRoute
+    }
     '/encounters/': {
       id: '/encounters/'
       path: '/'
@@ -495,6 +514,7 @@ const DeckSpreadsSpreadIdRouteWithChildren =
 interface DeckRouteChildren {
   DeckDeckIdRoute: typeof DeckDeckIdRoute
   DeckBenchRoute: typeof DeckBenchRoute
+  DeckCardBenchRoute: typeof DeckCardBenchRoute
   DeckIndexRoute: typeof DeckIndexRoute
   DeckSpreadsSpreadIdRoute: typeof DeckSpreadsSpreadIdRouteWithChildren
   DeckSpreadsIndexRoute: typeof DeckSpreadsIndexRoute
@@ -503,6 +523,7 @@ interface DeckRouteChildren {
 const DeckRouteChildren: DeckRouteChildren = {
   DeckDeckIdRoute: DeckDeckIdRoute,
   DeckBenchRoute: DeckBenchRoute,
+  DeckCardBenchRoute: DeckCardBenchRoute,
   DeckIndexRoute: DeckIndexRoute,
   DeckSpreadsSpreadIdRoute: DeckSpreadsSpreadIdRouteWithChildren,
   DeckSpreadsIndexRoute: DeckSpreadsIndexRoute,
