@@ -173,7 +173,7 @@ export function CardGeometryBench() {
             </button>
           </div>
           <p className="text-xs text-subtle">
-            Draw progress scrubs the lift turn only. The table uses one and a half times a real card's thickness. This slider does not change it.
+            Draw progress scrubs the lift turn only. The table uses 1.25× the previous thickness. This slider does not change it.
           </p>
         </div>
       </div>
