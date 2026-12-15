@@ -1400,6 +1400,36 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   initial-value: 0;
 }
 
+@property --edge-yaw {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@property --edge-pitch {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@property --edge-lay {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@property --edge-lit {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --edge-away {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 @property --held-pose {
   syntax: "<number>";
   inherits: true;
@@ -1419,6 +1449,11 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   --far-right: var(--near-left);
   --far-top: var(--near-bottom);
   --far-bottom: var(--near-top);
+  --edge-yaw: calc((var(--hold-spin, 0) + var(--hold-yaw, 0)) * 1deg);
+  --edge-pitch: calc(var(--hold-pitch, 0) * 1deg);
+  --edge-lay: calc(var(--lay-spin, 0) * 1deg);
+  --finish-shade: 0.14;
+  --finish-gleam: 0.06;
   position: relative;
   perspective: 2800px;
   perspective-origin: 50% 50%;
@@ -1427,6 +1462,16 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
     --hold-yaw 620ms cubic-bezier(0.22, 0.8, 0.24, 1),
     --hold-pitch 620ms cubic-bezier(0.22, 0.8, 0.24, 1),
     --hold-spin 620ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.card-inspect[data-finish="Shine"] {
+  --finish-shade: 0.18;
+  --finish-gleam: 0.14;
+}
+
+.card-inspect[data-finish="Metallic"] {
+  --finish-shade: 0.26;
+  --finish-gleam: 0.28;
 }
 
 .card-inspect.is-owned {
@@ -1501,6 +1546,33 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   background-repeat: repeat;
   backface-visibility: visible;
   -webkit-backface-visibility: visible;
+  --nx: 0;
+  --ny: 0;
+  --nz: 0;
+  --x1: calc(var(--nx) * cos(var(--edge-yaw)) + var(--nz) * sin(var(--edge-yaw)));
+  --z1: calc(var(--nz) * cos(var(--edge-yaw)) - var(--nx) * sin(var(--edge-yaw)));
+  --y2: calc(var(--ny) * cos(var(--edge-pitch)) - var(--z1) * sin(var(--edge-pitch)));
+  --z2: calc(var(--ny) * sin(var(--edge-pitch)) + var(--z1) * cos(var(--edge-pitch)));
+  --z3: calc(var(--z2) * cos(var(--edge-lay)) - var(--x1) * sin(var(--edge-lay)));
+  --edge-dot: calc(var(--y2) * -0.75 + var(--z3) * 0.66);
+  --edge-lit: clamp(0, var(--edge-dot), 1);
+  --edge-away: clamp(0, calc(var(--edge-dot) * -1), 1);
+}
+
+/* The same lamp, caught by this side. No blend mode. Matte barely moves; metal takes a small theme-colored glint. */
+.card-slab-edge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(rgb(var(--lamp, 255 236 208) / calc(var(--edge-lit) * var(--finish-gleam))), rgb(var(--lamp, 255 236 208) / calc(var(--edge-lit) * var(--finish-gleam)))),
+    linear-gradient(rgb(18 12 8 / calc(var(--edge-away) * var(--finish-shade))), rgb(18 12 8 / calc(var(--edge-away) * var(--finish-shade))));
+}
+
+.card-inspect[data-light="off"] .card-slab-edge::after,
+.card-inspect[data-wire="on"] .card-slab-edge::after {
+  content: none;
 }
 
 .card-inspect[data-grain="off"] .card-slab-edge {
@@ -1525,11 +1597,13 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 }
 
 .card-slab-wall-left {
+  --nx: -1;
   left: calc(var(--slab-depth, 1.77px) / -2);
   transform: rotateY(90deg);
 }
 
 .card-slab-wall-right {
+  --nx: 1;
   right: calc(var(--slab-depth, 1.77px) / -2);
   transform: rotateY(90deg);
 }
@@ -1542,11 +1616,13 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 }
 
 .card-slab-wall-top {
+  --ny: -1;
   top: calc(var(--slab-depth, 1.77px) / -2);
   transform: rotateX(90deg);
 }
 
 .card-slab-wall-bottom {
+  --ny: 1;
   bottom: calc(var(--slab-depth, 1.77px) / -2);
   transform: rotateX(90deg);
 }
@@ -1568,6 +1644,16 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   -webkit-transform-style: flat;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  --nx: 0;
+  --ny: 0;
+  --nz: 1;
+  --x1: calc(var(--nx) * cos(var(--edge-yaw)) + var(--nz) * sin(var(--edge-yaw)));
+  --z1: calc(var(--nz) * cos(var(--edge-yaw)) - var(--nx) * sin(var(--edge-yaw)));
+  --y2: calc(var(--ny) * cos(var(--edge-pitch)) - var(--z1) * sin(var(--edge-pitch)));
+  --z2: calc(var(--ny) * sin(var(--edge-pitch)) + var(--z1) * cos(var(--edge-pitch)));
+  --z3: calc(var(--z2) * cos(var(--edge-lay)) - var(--x1) * sin(var(--edge-lay)));
+  --edge-dot: calc(var(--y2) * -0.75 + var(--z3) * 0.66);
+  --edge-lit: clamp(0, var(--edge-dot), 1);
 }
 
 /* The printed face sits flat on the slab. The inner card flip is turned off here,
@@ -1614,24 +1700,24 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   pointer-events: none;
   background:
     linear-gradient(90deg,
-      rgb(var(--lamp) / calc(var(--near-left) * 0.16)) 0%,
-      rgb(var(--lamp) / calc(var(--near-left) * 0.07)) 32%,
-      rgb(var(--lamp) / calc(var(--near-left) * 0.02)) 62%,
+      rgb(var(--lamp) / calc(var(--near-left) * var(--edge-lit, 1) * 0.14)) 0%,
+      rgb(var(--lamp) / calc(var(--near-left) * var(--edge-lit, 1) * 0.06)) 32%,
+      rgb(var(--lamp) / calc(var(--near-left) * var(--edge-lit, 1) * 0.02)) 62%,
       transparent 88%),
     linear-gradient(270deg,
-      rgb(var(--lamp) / calc(var(--near-right) * 0.16)) 0%,
-      rgb(var(--lamp) / calc(var(--near-right) * 0.07)) 32%,
-      rgb(var(--lamp) / calc(var(--near-right) * 0.02)) 62%,
+      rgb(var(--lamp) / calc(var(--near-right) * var(--edge-lit, 1) * 0.14)) 0%,
+      rgb(var(--lamp) / calc(var(--near-right) * var(--edge-lit, 1) * 0.06)) 32%,
+      rgb(var(--lamp) / calc(var(--near-right) * var(--edge-lit, 1) * 0.02)) 62%,
       transparent 88%),
     linear-gradient(180deg,
-      rgb(var(--lamp) / calc(var(--near-top) * 0.14)) 0%,
-      rgb(var(--lamp) / calc(var(--near-top) * 0.06)) 34%,
-      rgb(var(--lamp) / calc(var(--near-top) * 0.02)) 64%,
+      rgb(var(--lamp) / calc(var(--near-top) * var(--edge-lit, 1) * 0.12)) 0%,
+      rgb(var(--lamp) / calc(var(--near-top) * var(--edge-lit, 1) * 0.05)) 34%,
+      rgb(var(--lamp) / calc(var(--near-top) * var(--edge-lit, 1) * 0.015)) 64%,
       transparent 90%),
     linear-gradient(0deg,
-      rgb(var(--lamp) / calc(var(--near-bottom) * 0.14)) 0%,
-      rgb(var(--lamp) / calc(var(--near-bottom) * 0.06)) 34%,
-      rgb(var(--lamp) / calc(var(--near-bottom) * 0.02)) 64%,
+      rgb(var(--lamp) / calc(var(--near-bottom) * var(--edge-lit, 1) * 0.12)) 0%,
+      rgb(var(--lamp) / calc(var(--near-bottom) * var(--edge-lit, 1) * 0.05)) 34%,
+      rgb(var(--lamp) / calc(var(--near-bottom) * var(--edge-lit, 1) * 0.015)) 64%,
       transparent 90%);
 }
 
@@ -1665,6 +1751,7 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   position: absolute;
   inset: 0;
   background: var(--slab-edge, #8d877e);
+  --nz: -1;
   --near-left: clamp(0, calc(var(--hold-yaw) / -48), 1);
   --near-right: clamp(0, var(--hold-yaw) / 48, 1);
 }

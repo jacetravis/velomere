@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { facingFromSpin, releaseTurn, tiltFromDrag, type Sample } from "@/lib/cards/inspection";
 import { edgeLook } from "@/lib/cards/edge";
+import { finishLight } from "@/lib/cards/edge-light";
 import { cornerFacets, facePlanes, stockDepth, straightWallInset, wallSeam, type CornerFacet } from "@/lib/cards/slab-geometry";
 
 const REST_YAW = 0;
@@ -98,6 +99,9 @@ function facetBox(facet: CornerFacet, depth: number): CSSProperties {
     height: depth,
     ...place,
     transform: `rotateZ(${facet.spin}deg) rotateX(90deg)`,
+    ["--nx" as string]: facet.nx,
+    ["--ny" as string]: facet.ny,
+    ["--nz" as string]: 0,
   };
 }
 
@@ -135,6 +139,7 @@ export function CardInspection({
   const depth = diagnostic?.depth ?? stockDepth(facePx ?? 0);
   const planes = facePlanes(depth);
   const look = edgeLook(edge, edgeColor, edgeSat, edgeLight);
+  const finish = finishLight(look.finish);
   const facets = cornerFacets(radius);
   const seam = wallSeam(radius);
   return (
@@ -155,6 +160,8 @@ export function CardInspection({
         ["--slab-edge" as string]: look.background,
         ["--slab-seam" as string]: `${seam}px`,
         ["--slab-inset" as string]: `${straightWallInset(radius)}px`,
+        ["--finish-shade" as string]: finish.shade,
+        ["--finish-gleam" as string]: finish.gleam,
       }}
       onPointerDown={quiet ? undefined : inspection.pointerDown}
       onPointerMove={quiet ? undefined : inspection.pointerMove}
