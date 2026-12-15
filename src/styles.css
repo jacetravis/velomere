@@ -1493,9 +1493,9 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 }
 
 .card-inspect[data-finish="Metallic"] {
-  --finish-shade: 0.36;
-  --finish-gleam: 0.82;
-  --spec-span: 16%;
+  --finish-shade: 0.85;
+  --finish-gleam: 1;
+  --spec-span: 46%;
 }
 
 .card-inspect.is-owned {
@@ -1594,8 +1594,46 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 
 .card-inspect[data-finish="Metallic"] .card-slab-edge::before {
   background:
-    linear-gradient(rgb(12 8 6 / 0.22), rgb(12 8 6 / 0.22)),
-    linear-gradient(rgb(18 12 8 / calc(var(--edge-away) * var(--finish-shade))), rgb(18 12 8 / calc(var(--edge-away) * var(--finish-shade))));
+    linear-gradient(rgb(8 6 4 / 0.72), rgb(8 6 4 / 0.72)),
+    linear-gradient(rgb(0 0 0 / clamp(0, calc(var(--edge-away) * 1.2), 0.9)), rgb(0 0 0 / clamp(0, calc(var(--edge-away) * 1.2), 0.9)));
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-wall-left::after,
+.card-inspect[data-finish="Metallic"] .card-slab-wall-right::after {
+  background:
+    linear-gradient(
+      to bottom,
+      transparent calc((var(--lamp-y) + 1) / 2 * 100% - 34%),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 3), 1)) calc((var(--lamp-y) + 1) / 2 * 100%),
+      transparent calc((var(--lamp-y) + 1) / 2 * 100% + 34%)
+    ),
+    linear-gradient(
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3), 1)),
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3), 1))
+    );
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-wall-top::after,
+.card-inspect[data-finish="Metallic"] .card-slab-wall-bottom::after {
+  background:
+    linear-gradient(
+      to right,
+      transparent calc((var(--lamp-x) + 1) / 2 * 100% - 34%),
+      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 3), 1)) calc((var(--lamp-x) + 1) / 2 * 100%),
+      transparent calc((var(--lamp-x) + 1) / 2 * 100% + 34%)
+    ),
+    linear-gradient(
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3), 1)),
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3), 1))
+    );
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-facet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 3), 1));
 }
 
 .card-slab-wall-left::after,
@@ -1629,8 +1667,10 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 .card-inspect[data-finish="Matte"] .card-slab-wall::after,
 .card-inspect[data-light="off"] .card-slab-edge::before,
 .card-inspect[data-light="off"] .card-slab-wall::after,
+.card-inspect[data-light="off"] .card-slab-facet::after,
 .card-inspect[data-wire="on"] .card-slab-edge::before,
-.card-inspect[data-wire="on"] .card-slab-wall::after {
+.card-inspect[data-wire="on"] .card-slab-wall::after,
+.card-inspect[data-wire="on"] .card-slab-facet::after {
   content: none;
 }
 

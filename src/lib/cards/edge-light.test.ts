@@ -36,13 +36,13 @@ test("the highlight travels toward the edge that faces the lamp", () => {
   assert.ok(pitched.y > rest.y);
 });
 
-test("matte has no glint, and metallic keeps a narrower one than shine", () => {
+test("matte has no glint, and metallic is exaggerated so the catch can be seen", () => {
   const matte = finishLight("Matte");
   const shine = finishLight("Shine");
   const metal = finishLight("Metallic");
   assert.equal(matte.gleam, 0);
+  assert.equal(metal.gleam, 1);
   assert.ok(shine.gleam < metal.gleam);
-  assert.ok(metal.gleam <= 0.85);
-  assert.ok(metal.span < shine.span);
-  assert.ok(matte.shade < metal.shade);
+  assert.ok(metal.span > shine.span);
+  assert.ok(metal.shade > 0.6);
 });

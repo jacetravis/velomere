@@ -8,7 +8,7 @@ export const LAMP = { x: 0, y: -0.75, z: 0.66 };
  * Matte has no traveling glint. Metallic keeps a narrow theme-colored streak that moves with the card.
  */
 export function finishLight(finish: EdgeFinish) {
-  if (finish === "Metallic") return { shade: 0.36, gleam: 0.82, span: 16 };
+  if (finish === "Metallic") return { shade: 0.85, gleam: 1, span: 46 };
   if (finish === "Shine") return { shade: 0.2, gleam: 0.36, span: 32 };
   return { shade: 0.14, gleam: 0, span: 0 };
 }
