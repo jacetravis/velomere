@@ -1466,6 +1466,12 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   initial-value: 0;
 }
 
+@property --lamp-z {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 @property --spec-x {
   syntax: "<percentage>";
   inherits: true;
@@ -1512,11 +1518,12 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   --zb: calc(var(--za) * cos(var(--edge-pitch)) - var(--ly) * sin(var(--edge-pitch)));
   --lamp-x: calc(var(--xa) * cos(var(--edge-yaw)) - var(--zb) * sin(var(--edge-yaw)));
   --lamp-y: var(--yb);
+  --lamp-z: calc(var(--xa) * sin(var(--edge-yaw)) + var(--zb) * cos(var(--edge-yaw)));
   --spec-x: clamp(-8%, calc((var(--lamp-x) + 1) * 50%), 108%);
   --spec-y: clamp(-8%, calc((var(--lamp-y) + 1) * 50%), 108%);
-  /* Where the lamp sits along each rim. Yaw swings this toward a corner, so the glint runs the edge instead of sitting still. */
-  --spec-side: clamp(4%, calc(50% + (var(--lamp-y) / max(0.15, abs(var(--lamp-x)))) * 62%), 96%);
-  --spec-end: clamp(4%, calc(50% + (var(--lamp-x) / max(0.15, abs(var(--lamp-y)))) * 62%), 96%);
+  /* Glint along each rim. Yaw moves it (lamp-z); pitch moves it (lamp-y). Not pinned to a corner. */
+  --spec-side: clamp(8%, calc(50% + (var(--lamp-y) * 0.72 + var(--lamp-z) * 0.55) * 46%), 92%);
+  --spec-end: clamp(8%, calc(50% + (var(--lamp-x) * 0.62 + var(--lamp-z) * 0.28) * 42%), 92%);
   --lit-top: clamp(0, calc(sin(var(--edge-pitch)) * sin(var(--edge-lay)) * var(--lx) * -1 - cos(var(--edge-pitch)) * var(--ly) - sin(var(--edge-pitch)) * cos(var(--edge-lay)) * var(--lz)), 1);
   --lit-bottom: clamp(0, calc(sin(var(--edge-pitch)) * sin(var(--edge-lay)) * var(--lx) + cos(var(--edge-pitch)) * var(--ly) + sin(var(--edge-pitch)) * cos(var(--edge-lay)) * var(--lz)), 1);
   --lit-left: clamp(0, calc((sin(var(--edge-yaw)) * cos(var(--edge-pitch)) * sin(var(--edge-lay)) - cos(var(--edge-yaw)) * cos(var(--edge-lay))) * var(--lx) - sin(var(--edge-yaw)) * sin(var(--edge-pitch)) * var(--ly) + (sin(var(--edge-yaw)) * cos(var(--edge-pitch)) * cos(var(--edge-lay)) + cos(var(--edge-yaw)) * sin(var(--edge-lay))) * var(--lz)), 1);
@@ -1644,88 +1651,62 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   background: rgb(0 0 0 / clamp(0, calc(var(--edge-away) * 1.6), 0.92));
 }
 
-/* The catch is the metal itself. A short streak sits in the wall's plane,
-   on the stock, and runs toward the corner as the card turns.
-   No billboard, no translateZ: that was the floating ball. */
-.card-inspect[data-finish="Metallic"] .card-slab-face::after {
-  content: none;
-}
-
-.card-inspect[data-finish="Metallic"] .card-slab-wall::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  border-radius: 0;
-  pointer-events: none;
-  transform: none;
-  /* Tight bloom that stays on the metal, not a floating ball. */
-  box-shadow: 0 0 2.5px 0.4px rgb(255 255 255 / clamp(0, calc(var(--edge-lit) * 0.85), 0.9));
-  filter: none;
-}
-
-.card-inspect[data-finish="Metallic"] .card-slab-wall-left::after {
-  opacity: clamp(0, calc(var(--lit-left) * 3.2), 1);
-  background: linear-gradient(
-    to bottom,
-    transparent calc(var(--spec-side) - 18%),
-    rgb(var(--lamp, 255 236 208) / 0.35) calc(var(--spec-side) - 9%),
-    rgb(var(--lamp, 255 236 208) / 0.85) calc(var(--spec-side) - 4%),
-    rgb(255 255 255 / 1) calc(var(--spec-side) - 1.2%),
-    rgb(255 255 255 / 1) calc(var(--spec-side) + 1.2%),
-    rgb(var(--lamp, 255 236 208) / 0.85) calc(var(--spec-side) + 4%),
-    rgb(var(--lamp, 255 236 208) / 0.35) calc(var(--spec-side) + 9%),
-    transparent calc(var(--spec-side) + 18%)
-  );
-}
-
-.card-inspect[data-finish="Metallic"] .card-slab-wall-right::after {
-  opacity: clamp(0, calc(var(--lit-right) * 3.2), 1);
-  background: linear-gradient(
-    to bottom,
-    transparent calc(var(--spec-side) - 18%),
-    rgb(var(--lamp, 255 236 208) / 0.35) calc(var(--spec-side) - 9%),
-    rgb(var(--lamp, 255 236 208) / 0.85) calc(var(--spec-side) - 4%),
-    rgb(255 255 255 / 1) calc(var(--spec-side) - 1.2%),
-    rgb(255 255 255 / 1) calc(var(--spec-side) + 1.2%),
-    rgb(var(--lamp, 255 236 208) / 0.85) calc(var(--spec-side) + 4%),
-    rgb(var(--lamp, 255 236 208) / 0.35) calc(var(--spec-side) + 9%),
-    transparent calc(var(--spec-side) + 18%)
-  );
-}
-
-.card-inspect[data-finish="Metallic"] .card-slab-wall-top::after {
-  opacity: clamp(0, calc(var(--lit-top) * 3.2), 1);
-  background: linear-gradient(
-    to right,
-    transparent calc(var(--spec-end) - 18%),
-    rgb(var(--lamp, 255 236 208) / 0.35) calc(var(--spec-end) - 9%),
-    rgb(var(--lamp, 255 236 208) / 0.85) calc(var(--spec-end) - 4%),
-    rgb(255 255 255 / 1) calc(var(--spec-end) - 1.2%),
-    rgb(255 255 255 / 1) calc(var(--spec-end) + 1.2%),
-    rgb(var(--lamp, 255 236 208) / 0.85) calc(var(--spec-end) + 4%),
-    rgb(var(--lamp, 255 236 208) / 0.35) calc(var(--spec-end) + 9%),
-    transparent calc(var(--spec-end) + 18%)
-  );
-}
-
-.card-inspect[data-finish="Metallic"] .card-slab-wall-bottom::after {
-  opacity: clamp(0, calc(var(--lit-bottom) * 3.2), 1);
-  background: linear-gradient(
-    to right,
-    transparent calc(var(--spec-end) - 18%),
-    rgb(var(--lamp, 255 236 208) / 0.35) calc(var(--spec-end) - 9%),
-    rgb(var(--lamp, 255 236 208) / 0.85) calc(var(--spec-end) - 4%),
-    rgb(255 255 255 / 1) calc(var(--spec-end) - 1.2%),
-    rgb(255 255 255 / 1) calc(var(--spec-end) + 1.2%),
-    rgb(var(--lamp, 255 236 208) / 0.85) calc(var(--spec-end) + 4%),
-    rgb(var(--lamp, 255 236 208) / 0.35) calc(var(--spec-end) + 9%),
-    transparent calc(var(--spec-end) + 18%)
-  );
-}
-
+/* The catch is painted on the wall itself. A pseudo on a 3D edge was not showing.
+   The whole facing side brightens. A white band rides that side and moves with yaw and pitch. */
+.card-inspect[data-finish="Metallic"] .card-slab-face::after,
+.card-inspect[data-finish="Metallic"] .card-slab-wall::after,
 .card-inspect[data-finish="Metallic"] .card-slab-facet::after {
   content: none;
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-wall,
+.card-inspect[data-finish="Metallic"] .card-slab-facet {
+  background-color: rgb(168 148 118);
+  background-repeat: no-repeat, no-repeat;
+  background-size: 100% 100%, 100% 100%;
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-wall-left,
+.card-inspect[data-finish="Metallic"] .card-slab-wall-right {
+  background-image:
+    linear-gradient(
+      to bottom,
+      transparent calc(var(--spec-side) - 36%),
+      rgb(255 244 214 / min(1, var(--edge-lit) * 0.7)) calc(var(--spec-side) - 20%),
+      rgb(255 255 255 / min(1, var(--edge-lit) * 1.85)) calc(var(--spec-side) - 9%),
+      rgb(255 255 255 / min(1, var(--edge-lit) * 1.85)) calc(var(--spec-side) + 9%),
+      rgb(255 244 214 / min(1, var(--edge-lit) * 0.7)) calc(var(--spec-side) + 20%),
+      transparent calc(var(--spec-side) + 36%)
+    ),
+    linear-gradient(
+      rgb(232 196 140 / min(1, var(--edge-lit) * 0.9)),
+      rgb(150 118 72 / min(1, var(--edge-lit) * 0.55))
+    );
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-wall-top,
+.card-inspect[data-finish="Metallic"] .card-slab-wall-bottom {
+  background-image:
+    linear-gradient(
+      to right,
+      transparent calc(var(--spec-end) - 36%),
+      rgb(255 244 214 / min(1, var(--edge-lit) * 0.7)) calc(var(--spec-end) - 20%),
+      rgb(255 255 255 / min(1, var(--edge-lit) * 1.85)) calc(var(--spec-end) - 9%),
+      rgb(255 255 255 / min(1, var(--edge-lit) * 1.85)) calc(var(--spec-end) + 9%),
+      rgb(255 244 214 / min(1, var(--edge-lit) * 0.7)) calc(var(--spec-end) + 20%),
+      transparent calc(var(--spec-end) + 36%)
+    ),
+    linear-gradient(
+      rgb(232 196 140 / min(1, var(--edge-lit) * 0.9)),
+      rgb(150 118 72 / min(1, var(--edge-lit) * 0.55))
+    );
+}
+
+.card-inspect[data-finish="Metallic"] .card-slab-facet {
+  background-image: linear-gradient(
+    rgb(255 255 255 / min(1, var(--edge-lit) * 1.7)),
+    rgb(255 230 186 / min(1, var(--edge-lit) * 1.15))
+  );
 }
 
 .card-slab-wall-left::after,
@@ -1773,14 +1754,6 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 .card-inspect[data-light="off"] .card-slab-face,
 .card-inspect[data-wire="on"] .card-slab-face {
   box-shadow: none;
-}
-
-.card-inspect[data-finish="Metallic"] .card-slab-wall {
-  background-color: rgb(142 132 120);
-  background-image: linear-gradient(
-    rgb(255 248 235 / calc(var(--edge-lit) * 0.45)),
-    rgb(var(--lamp, 255 236 208) / calc(var(--edge-lit) * 0.22))
-  );
 }
 
 .card-inspect[data-grain="off"] .card-slab-edge {
