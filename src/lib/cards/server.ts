@@ -8,7 +8,7 @@ import { SEED_CARDS } from "./seed";
 import { publicGenerateError, velomereScriptPath } from "./script-path.mjs";
 import libraryPacks from "./library-cards.json";
 import { CATALOG_VERSION } from "./catalog-version";
-import { DEFAULT_LIBRARY_SLUG, REPLACED_DEFAULT_SLUG } from "./library";
+import { DEFAULT_LIBRARY_SLUG, LIBRARY, REPLACED_DEFAULT_SLUG, RETIRED_LIBRARY_SLUGS } from "./library";
 import { upgradeStandardDeck } from "./provision";
 import type { CatalogDeck } from "./library-plan";
 import { normalizeSuit, defaultSort, type Card, type CardInput } from "./types";
@@ -228,7 +228,9 @@ async function seedDeck(deckId: number): Promise<void> {
 async function ensureLibraryDecks(userId: string): Promise<void> {
   const packs = libraryPacks as { version?: string; decks: CatalogDeck[] };
   if (packs.version !== CATALOG_VERSION) throw new Error("The standard library catalog is inconsistent.");
+  const standard = new Set(LIBRARY.map((deck) => deck.slug));
   for (const pack of packs.decks) {
+    if (!standard.has(pack.slug) || (RETIRED_LIBRARY_SLUGS as readonly string[]).includes(pack.slug)) continue;
     await withTransaction((sql) => upgradeStandardDeck(sql, userId, pack, CATALOG_VERSION));
   }
 }
@@ -320,7 +322,7 @@ async function ensureUserDecksNow(userId: string): Promise<void> {
   );
   const previousDefault = (name: string, slug: string | null) => {
     const key = name.trim().toLowerCase();
-    return slug === REPLACED_DEFAULT_SLUG || key === "rider-waite-smith" || key === "rider–waite–smith";
+    return slug === REPLACED_DEFAULT_SLUG || key === "this might hurt tarot" || key === "this might hurt";
   };
   const onlyPreviousDefault =
     activeBefore.length > 0 && activeBefore.every((row) => previousDefault(row.name, row.catalog_slug));

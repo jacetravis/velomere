@@ -1206,38 +1206,8 @@ export function DeckPage({ deckId, focusCardId }: any) {
                 />
               </div>
             </Fold>
-            {placedPreview("table")}
-            <Fold
-              title="Table"
-              summary={look.tableImage ? "Custom picture" : "Marble"}
-              open={section === "table"}
-              onToggle={() => setSection((current: any) => (current === "table" ? null : "table"))}
-            >
-              <TableControls
-                deckId={deckId}
-                image={look.tableImage ?? null}
-                x={look.tableX ?? 0}
-                y={look.tableY ?? 0}
-                scale={look.tableScale ?? 100}
-                rotate={look.tableRotate ?? 0}
-                color={look.tableColor ?? 0}
-                saturation={look.tableSat ?? 100}
-                luminous={look.tableLight ?? 100}
-                contrast={look.tableContrast ?? 100}
-                vignette={look.tableVignette ?? 18}
-                onChange={(patch: any) => {
-                  const current = sessionRef.current;
-                  if (!current || current.id !== deckId) return;
-                  const next = { ...DEFAULT_LOOK, ...current.look, ...patch };
-                  setSession(
-                    current && current.id === deckId
-                      ? { ...current, look: next, ...(locked ? { baseLook: next } : null) }
-                      : current,
-                  );
-                  if (locked) useJournal.getState().commitDeckLook(deckId, next);
-                }}
-              />
-            </Fold>
+            {/* Table cloth is fixed to the room theme. Readers cannot upload or reposition it. */}
+
             <div
               className={cn(
                 "border-t border-border px-4 py-4",

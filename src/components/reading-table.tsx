@@ -2062,13 +2062,12 @@ export function ReadingTable() {
           }}
         >
           <img
-            src={table.image || room.table}
+            src={room.table}
             alt=""
             draggable={false}
             className="table-photo pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
             style={{
-              transform: `translate(${table.x}%, ${table.y}%) rotate(${table.rotate}deg) scale(${table.scale / 100})`,
-              filter: `hue-rotate(${table.color}deg) saturate(${table.saturation}%) brightness(${table.luminous}%) contrast(${table.contrast}%) blur(${lifted && drawn && !spreadLaid ? "2.4px" : "0px"})`,
+              filter: `blur(${lifted && drawn && !spreadLaid ? "2.4px" : "0px"})`,
             }}
           />
           <div className="table-overhead pointer-events-none absolute inset-0 z-[1]" aria-hidden />

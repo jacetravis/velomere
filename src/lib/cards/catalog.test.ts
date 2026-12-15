@@ -25,9 +25,7 @@ type CatalogFile = {
 
 const catalog = JSON.parse(readFileSync(new URL("./library-cards.json", import.meta.url), "utf8")) as CatalogFile;
 const OFFICIAL = [
-  ["this-might-hurt", "This Might Hurt Tarot", 78],
   ["rider-waite-smith", "Rider–Waite–Smith", 78],
-  ["thoth", "Thoth", 78],
   ["visconti-sforza", "Visconti–Sforza", 74],
   ["sola-busca", "Sola Busca", 78],
   ["marseille-dodal", "Tarot de Marseille — Jean Dodal", 78],
@@ -40,17 +38,18 @@ const OFFICIAL = [
   ["etteilla-iii-1870", "Grand Etteilla III — 1870", 78],
 ] as const;
 
-test("the official standard catalog is the thirteen-deck 1029-card library", () => {
+test("the official standard catalog is the eleven-deck 873-card library", () => {
   assert.equal(catalog.version, CATALOG_VERSION);
-  assert.match(catalog.version, /^threshold-standard-library-v3-1029-/);
+  assert.match(catalog.version, /^threshold-standard-library-v3-/);
+  const standard = catalog.decks.filter((deck) => !["this-might-hurt", "thoth"].includes(deck.slug));
   assert.deepEqual(
-    catalog.decks.map((deck) => [deck.slug, deck.name, deck.cards.length]),
+    standard.map((deck) => [deck.slug, deck.name, deck.cards.length]),
     OFFICIAL.map((deck) => [...deck]),
   );
-  assert.equal(catalog.decks.reduce((sum, deck) => sum + deck.cards.length, 0), 1029);
+  assert.equal(standard.reduce((sum, deck) => sum + deck.cards.length, 0), 873);
   assert.deepEqual(LIBRARY.map((deck) => deck.slug), OFFICIAL.map((deck) => deck[0]));
   assert.deepEqual(
-    catalog.decks.map((deck) => [deck.slug, deck.name, deck.back, deck.aliases]),
+    standard.map((deck) => [deck.slug, deck.name, deck.back, deck.aliases]),
     LIBRARY.map((deck) => [deck.slug, deck.name, deck.back, [...deck.aliases]]),
   );
 
