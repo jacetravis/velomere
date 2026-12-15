@@ -1655,10 +1655,20 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   background:
     linear-gradient(
       to bottom,
+      transparent calc(var(--spec-y) - 24%),
+      rgb(255 255 255 / 0) calc(var(--spec-y) - 15%),
+      rgb(255 255 255 / clamp(0, calc(var(--edge-lit) * 2.6), 1)) calc(var(--spec-y) - 6%),
+      rgb(255 255 255 / clamp(0, calc(var(--edge-lit) * 4), 1)) var(--spec-y),
+      rgb(255 255 255 / clamp(0, calc(var(--edge-lit) * 2.6), 1)) calc(var(--spec-y) + 6%),
+      rgb(255 255 255 / 0) calc(var(--spec-y) + 15%),
+      transparent calc(var(--spec-y) + 24%)
+    ),
+    linear-gradient(
+      to bottom,
       transparent calc(var(--spec-y) - 72%),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 1.5), 0.95)) calc(var(--spec-y) - 38%),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 3.6), 1)) var(--spec-y),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 1.5), 0.95)) calc(var(--spec-y) + 38%),
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 1.3), 0.62)) calc(var(--spec-y) - 34%),
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 0.82)) var(--spec-y),
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 1.3), 0.62)) calc(var(--spec-y) + 34%),
       transparent calc(var(--spec-y) + 72%)
     ),
     linear-gradient(
@@ -1672,10 +1682,20 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
   background:
     linear-gradient(
       to right,
+      transparent calc(var(--spec-x) - 24%),
+      rgb(255 255 255 / 0) calc(var(--spec-x) - 15%),
+      rgb(255 255 255 / clamp(0, calc(var(--edge-lit) * 2.6), 1)) calc(var(--spec-x) - 6%),
+      rgb(255 255 255 / clamp(0, calc(var(--edge-lit) * 4), 1)) var(--spec-x),
+      rgb(255 255 255 / clamp(0, calc(var(--edge-lit) * 2.6), 1)) calc(var(--spec-x) + 6%),
+      rgb(255 255 255 / 0) calc(var(--spec-x) + 15%),
+      transparent calc(var(--spec-x) + 24%)
+    ),
+    linear-gradient(
+      to right,
       transparent calc(var(--spec-x) - 72%),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 1.5), 0.95)) calc(var(--spec-x) - 38%),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 3.6), 1)) var(--spec-x),
-      rgb(255 252 245 / clamp(0, calc(var(--edge-lit) * 1.5), 0.95)) calc(var(--spec-x) + 38%),
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 1.3), 0.62)) calc(var(--spec-x) - 34%),
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 2.4), 0.82)) var(--spec-x),
+      rgb(var(--lamp, 255 236 208) / clamp(0, calc(var(--edge-lit) * 1.3), 0.62)) calc(var(--spec-x) + 34%),
       transparent calc(var(--spec-x) + 72%)
     ),
     linear-gradient(
