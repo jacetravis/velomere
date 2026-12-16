@@ -13,13 +13,18 @@ import type { TableHand } from "@/lib/table-hands";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useSpreads } from "@/lib/spreads/store";
+import { installDeckSpread } from "@/lib/deck-table-spread";
 
 export function deckHistoryKey(userId: string | null | undefined) {
   return `solace-deck-history:${userId ?? "local"}`;
 }
 
 
-export function applyDeckTablePrefs(look: Partial<DeckLook> | null | undefined, userId?: string | null) {
+export function applyDeckTablePrefs(
+  look: Partial<DeckLook> | null | undefined,
+  userId?: string | null,
+  options?: { forceSpread?: boolean; spread?: boolean },
+) {
   if (!look) return;
   if (look.readingHand === "left" || look.readingHand === "right") setReadingHand(look.readingHand);
   if (typeof look.deckIncludeReversals === "boolean") useJournal.getState().setIncludeReversals(look.deckIncludeReversals);
@@ -33,8 +38,8 @@ export function applyDeckTablePrefs(look: Partial<DeckLook> | null | undefined, 
     }
     window.dispatchEvent(new Event("solace-deck-history"));
   }
-  if (typeof look.defaultSpreadId === "string" && look.defaultSpreadId && useSpreads.getState().effective(look.defaultSpreadId)) {
-    useSpreads.getState().setActive(look.defaultSpreadId);
+  if (options?.spread !== false && typeof look.defaultSpreadId === "string" && look.defaultSpreadId) {
+    installDeckSpread(look.defaultSpreadId, options?.forceSpread === true);
   }
 }
 

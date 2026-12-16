@@ -446,11 +446,27 @@ export function ReadingTable() {
   const [meetWith, setMeetWith] = useState<{ number: number; name: string } | null>(null);
   const hand = useSyncExternalStore(subscribeHands, readingHand, () => "right" as const);
   const deckLooks = useJournal((s) => s.deckLooks);
+  const deckSpreadId = deckLooks[String(active?.id ?? activeDeckId ?? "")]?.defaultSpreadId ?? "";
   useEffect(() => {
     const id = active?.id ?? activeDeckId;
     if (id == null) return;
-    applyDeckTablePrefs(deckLooks[String(id)], user?.id);
+    applyDeckTablePrefs(deckLooks[String(id)], user?.id, { spread: false });
   }, [active?.id, activeDeckId, deckLooks, user?.id]);
+  useEffect(() => {
+    const id = active?.id ?? activeDeckId;
+    if (id == null) return;
+    let cancel = false;
+    const run = () => {
+      if (cancel) return;
+      applyDeckTablePrefs(useJournal.getState().deckLooks[String(id)], user?.id);
+    };
+    const unsub = useSpreads.persist.onFinishHydration(run);
+    run();
+    return () => {
+      cancel = true;
+      unsub();
+    };
+  }, [active?.id, activeDeckId, deckSpreadId, user?.id]);
   const [shufflingTimes, setShufflingTimes] = useState(1);
   const [, setShuffleStep] = useState(0);
   const [flipped, setFlipped] = useState(false);

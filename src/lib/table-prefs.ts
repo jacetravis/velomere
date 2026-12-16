@@ -24,10 +24,13 @@ export function captureTablePrefs(deckScale: number): TablePrefs {
 export function resolveTablePrefs(deckId: number | null, deckScale = 100): TablePrefs {
   const state = useJournal.getState();
   const custom = deckId != null ? cleanTablePrefs(state.deckTablePrefs?.[String(deckId)]) : null;
-  if (custom) return custom;
   const global = cleanTablePrefs(state.tableGlobal);
-  if (global) return global;
-  return captureTablePrefs(deckScale);
+  const base = custom ?? global ?? captureTablePrefs(deckScale);
+  const saved = deckId != null ? state.deckLooks[String(deckId)]?.defaultSpreadId : undefined;
+  if (typeof saved === "string" && saved && useSpreads.getState().effective(saved)) {
+    return { ...base, spreadId: saved };
+  }
+  return base;
 }
 
 export function applyTablePrefs(prefs: TablePrefs) {

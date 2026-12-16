@@ -688,7 +688,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
       commitDeckLook(deckId, look);
       const journal = useJournal.getState();
       if (Boolean(deck?.active) || journal.activeDeckId === deckId) {
-        applyDeckTablePrefs(journal.deckLooks[String(deckId)] ?? look, user?.id);
+        applyDeckTablePrefs(journal.deckLooks[String(deckId)] ?? look, user?.id, { forceSpread: true });
       }
       for (const remap of current.remaps ?? []) {
         useJournal.getState().remapReadings(deckId, remap.fromIds, remap.next);
@@ -1000,7 +1000,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
       }),
     onSuccess: () => {
       setActiveDeckId(deckId);
-      applyDeckTablePrefs(sessionRef.current?.look, user?.id);
+      applyDeckTablePrefs(sessionRef.current?.look, user?.id, { forceSpread: true });
       queryClient.invalidateQueries({
         queryKey: ["decks"],
       });
@@ -1161,7 +1161,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
                     const stored = journal.deckLooks[String(deckId)] ?? current.look;
                     journal.saveDeckLook(deckId, { ...stored, ...patch });
                     if (Boolean(deck?.active) || journal.activeDeckId === deckId) {
-                      applyDeckTablePrefs({ ...stored, ...nextLook }, user?.id);
+                      applyDeckTablePrefs({ ...stored, ...nextLook }, user?.id, { forceSpread: "defaultSpreadId" in patch });
                     }
                     return;
                   }
