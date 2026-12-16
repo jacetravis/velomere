@@ -365,6 +365,8 @@ export function ReadingTable() {
   const addReading = useJournal((s) => s.addReading);
   const [question, setQuestion] = useState("");
   const [reasonOpen, setReasonOpen] = useState(false);
+  const [gatherSeat, setGatherSeat] = useState<{ x: number; y: number } | null>(null);
+  const [gatherReady, setGatherReady] = useState(false);
   const [pullLabels, setPullLabels] = useState<string[]>([]);
   const [descOpen, setDescOpen] = useState(false);
   const [descEdit, setDescEdit] = useState(false);
@@ -379,6 +381,19 @@ export function ReadingTable() {
 
   const deck = useMemo(() => cards ?? [], [cards]);
 
+  useEffect(() => {
+    const onSeat = (event: Event) => {
+      const detail = (event as CustomEvent<{ x: number; y: number } | null>).detail;
+      setGatherSeat((current) => {
+        if (!detail || !Number.isFinite(detail.x) || !Number.isFinite(detail.y)) return null;
+        if (current && current.x === detail.x && current.y === detail.y) return current;
+        return { x: detail.x, y: detail.y };
+      });
+    };
+    window.addEventListener("solace-gather-seat", onSeat);
+    setGatherReady(true);
+    return () => window.removeEventListener("solace-gather-seat", onSeat);
+  }, []);
   const [phase, setPhase] = useState<Phase>("still");
   const [order, setOrder] = useState<Card[]>([]);
   const [origin, setOrigin] = useState(0);
@@ -2077,14 +2092,23 @@ export function ReadingTable() {
             }}
           />
           <div className="table-overhead pointer-events-none absolute inset-0 z-[1]" aria-hidden />
-          <button
-            type="button"
-            className="absolute top-3 left-3 z-30 flex size-11 items-center justify-center rounded-full border border-white/35 bg-black/45 text-white shadow-sm backdrop-blur-sm"
-            aria-label={CLEAR_READING.label}
-            onClick={clearTable}
-          >
-            <RefreshCw className="size-5" />
-          </button>
+          {gatherReady
+            ? createPortal(
+                <button
+                  type="button"
+                  className={cn(
+                    "fixed flex size-11 items-center justify-center rounded-full border border-white/35 bg-black/45 text-white shadow-sm backdrop-blur-sm",
+                    gatherSeat ? "z-[80]" : "z-30",
+                  )}
+                  style={gatherSeat ? { left: gatherSeat.x, top: gatherSeat.y } : { left: 8, bottom: 56 }}
+                  aria-label={CLEAR_READING.label}
+                  onClick={clearTable}
+                >
+                  <RefreshCw className="size-5" />
+                </button>,
+                document.body,
+              )
+            : null}
           {spreadSize > 1 ? (
             <button
               type="button"
@@ -2092,7 +2116,7 @@ export function ReadingTable() {
               aria-checked={spreadGuides}
               aria-label={spreadGuides ? "Hide the spread overlay" : "Show the spread overlay"}
               className={cn(
-                "absolute bottom-3 left-3 z-30 flex size-11 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm",
+                "absolute bottom-28 left-4 z-30 flex size-11 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm",
                 spreadGuides ? "border-white/70 bg-white/85 text-stone-900" : "border-white/35 bg-black/45 text-white",
               )}
               onClick={() => setSpreadGuides((on) => !on)}
@@ -3526,6 +3550,7 @@ function HeldCard({ children, caption, lifted, spin, behind, onLanded }: { child
   useEffect(() => {
     if (!named) {
       window.dispatchEvent(new CustomEvent("solace-card-seat", { detail: null }));
+      window.dispatchEvent(new CustomEvent("solace-gather-seat", { detail: null }));
       return;
     }
     let frame = 0;
@@ -3533,9 +3558,10 @@ function HeldCard({ children, caption, lifted, spin, behind, onLanded }: { child
       const card = lift.current?.getBoundingClientRect();
       if (card && card.width > 2 && card.height > 2) {
         const size = 44;
-        const x = Math.min(window.innerWidth - size - 14, Math.max(8, card.right + 12));
         const y = Math.min(window.innerHeight - size - 12, Math.max(8, card.bottom - size * 0.92));
+        const x = Math.min(window.innerWidth - size - 14, Math.max(8, card.right + 12));
         window.dispatchEvent(new CustomEvent("solace-card-seat", { detail: { x, y } }));
+        window.dispatchEvent(new CustomEvent("solace-gather-seat", { detail: { x: Math.max(8, card.left - 12 - size), y } }));
       }
       frame = requestAnimationFrame(place);
     };
@@ -3543,6 +3569,7 @@ function HeldCard({ children, caption, lifted, spin, behind, onLanded }: { child
     return () => {
       cancelAnimationFrame(frame);
       window.dispatchEvent(new CustomEvent("solace-card-seat", { detail: null }));
+      window.dispatchEvent(new CustomEvent("solace-gather-seat", { detail: null }));
     };
   }, [named]);
   return (
