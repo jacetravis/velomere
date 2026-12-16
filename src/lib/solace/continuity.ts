@@ -138,8 +138,8 @@ export const POPOUT_WIDTH_KEY = "solace-popout-width";
 export const POPOUT_EDGE_LEFT_KEY = "solace-popout-edge-left";
 export const POPOUT_EDGE_RIGHT_KEY = "solace-popout-edge-right";
 export const POPOUT_BAR_KEY = "solace-popout-bar";
-export const POPOUT_EDGE_LEFT_DEFAULT = 14;
-export const POPOUT_EDGE_RIGHT_DEFAULT = 19;
+export const POPOUT_EDGE_LEFT_DEFAULT = 0;
+export const POPOUT_EDGE_RIGHT_DEFAULT = 0;
 export const POPOUT_EDGE_MAX = 160;
 export const POPOUT_PREFS_EVENT = "solace-popout";
 
@@ -215,7 +215,7 @@ export function keyboardDockHeight(openHeight: number, visibleRoom: number) {
   return Math.min(chosen, room);
 }
 
-/** Missing storage is 14px on the left and 19px on the right. */
+/** Missing storage sits flush with the screen. A saved gap is kept. */
 export function parsePopoutEdge(raw: string | null, fallback = POPOUT_EDGE_LEFT_DEFAULT) {
   if (raw == null || raw.trim() === "") return fallback;
   const value = Number(raw);

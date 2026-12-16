@@ -878,7 +878,7 @@ function PopoutShape() {
     <div className="grid gap-3 border-t border-border pt-4">
       <div>
         <p className="text-sm text-fg">Chat window</p>
-        <p className="mt-1 text-xs text-subtle">Height is how tall the conversation is, including while the keyboard is open. It stays inside the space above the keyboard, so a taller setting fills that room and a shorter one leaves the page behind it. Width and height move by 5 px and apply as you move them. When the field is not selected, the window is 20% shorter and 25% narrower. The glass sliders only change the background behind the history. The words stay solid. 0% is a solid background. The border stays 25% less transparent than whichever glass is in effect. The left side starts 14 px from the screen and the right side starts 19 px.</p>
+        <p className="mt-1 text-xs text-subtle">Height is how tall the conversation is, including while the keyboard is open. It stays inside the space above the keyboard, so a taller setting fills that room and a shorter one leaves the page behind it. Width and height move by 5 px and apply as you move them. The default window is the width of the screen, including when the field is not selected. A chosen width is 25% narrower then, and the window is 20% shorter. The glass sliders only change the background behind the history. The words stay solid. 0% is a solid background. The border stays 25% less transparent than whichever glass is in effect. The sides start at the screen. Move them inward for a gap.</p>
       </div>
       <label className="grid gap-1 text-sm" htmlFor="solace-history-transparency">
         While you are using it

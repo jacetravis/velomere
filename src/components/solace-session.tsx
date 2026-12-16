@@ -153,7 +153,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const [legacyOffer, setLegacyOffer] = useState(false);
   const [legacyHasActive, setLegacyHasActive] = useState(false);
   const [dockHeight, setDockHeight] = useState(() => idlePopoutHeight(POPOUT_HEIGHT_DEFAULT, 800));
-  const [dockWidth, setDockWidth] = useState(() => idlePopoutWidth(resolvePopoutWidth(null, 390), 390));
+  const [dockWidth, setDockWidth] = useState(() => resolvePopoutWidth(null, 390));
   const [historyTransparency, setHistoryTransparency] = useState(HISTORY_TRANSPARENCY_DEFAULT);
   const [idleTransparency, setIdleTransparency] = useState(HISTORY_IDLE_TRANSPARENCY_DEFAULT);
   const [popoutWidth, setPopoutWidth] = useState<number | null>(null);
@@ -490,7 +490,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
       const resting = dockSpan !== "voice" && !typing;
       setDockHeight(resting ? idlePopoutHeight(active, visible) : active);
       const activeWidth = resolvePopoutWidth(popoutWidth, room, edgeLeft, edgeRight);
-      setDockWidth(resting ? idlePopoutWidth(activeWidth, room, edgeLeft, edgeRight) : activeWidth);
+      setDockWidth(!resting || popoutWidth == null ? activeWidth : idlePopoutWidth(activeWidth, room, edgeLeft, edgeRight));
       const width = viewport?.width ?? window.innerWidth;
       setMetrics({ width, height: window.innerHeight, keyboard: inset, menu, visualBottom, narrow: width < 560 });
     };
@@ -1171,13 +1171,27 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     left: seatedPanel.left + seatedShift,
     bubble: { ...seatedPanel.bubble, x: seatedPanel.bubble.x + seatedShift },
   };
-  const panelAt = wide
+  const opened = wide
     ? wide
     : floatPlace
       ? floatedOpen
       : typing
         ? seatedOpen
         : placed;
+  const screenWide = popoutWidth == null && !wide;
+  const screenLeft = Math.max(0, edgeLeft);
+  const screenWidth = Math.max(anchorSize.width, metrics.width - screenLeft - Math.max(0, edgeRight));
+  const panelAt = screenWide
+    ? {
+        ...opened,
+        left: screenLeft,
+        width: screenWidth,
+        bubble: {
+          x: liveEdge === "right" ? screenLeft + screenWidth - anchorSize.width : screenLeft,
+          y: opened.bubble.y,
+        },
+      }
+    : opened;
   const liveHeight = wide ? wide.height : floatPlace ? floated.height : fittedHeight;
 
   const seated = conversationReady({
@@ -1347,7 +1361,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const homeBubble = !dockOpen
     ? anchorAt
     : floatPlace
-      ? renderedLensBox({ panel: wide ?? floatedOpen, edge: liveEdge, anchor: anchorSize })
+      ? renderedLensBox({ panel: panelAt, edge: liveEdge, anchor: anchorSize })
       : panelAt.bubble;
   const shownBubble = !dockOpen && !dragPoint && cardSeat ? cardSeat : homeBubble;
   const socketRim = socketOnScreen({ x: shownBubble.x, y: shownBubble.y, size: anchorSize.width });
