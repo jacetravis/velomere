@@ -1144,8 +1144,19 @@ export function DeckPage({ deckId, focusCardId }: any) {
                 onChange: (patch) => {
                   const current = sessionRef.current;
                   if (!current || current.id !== deckId) return;
-                  const next = { ...current.look, ...patch };
-                  setSession({ ...current, look: next });
+                  const nextLook = { ...current.look, ...patch };
+                  const next = {
+                    ...current,
+                    look: nextLook,
+                    baseLook: { ...current.baseLook, ...patch },
+                  };
+                  sessionRef.current = next;
+                  setSession(next);
+                  const journal = useJournal.getState();
+                  const stored = journal.deckLooks[String(deckId)] ?? current.look;
+                  journal.saveDeckLook(deckId, { ...stored, ...patch });
+                  const onTable = Boolean(deck?.active) || journal.activeDeckId === deckId;
+                  if (onTable) applyDeckTablePrefs({ ...stored, ...nextLook }, user?.id);
                 },
               }}
             />
