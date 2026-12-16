@@ -1669,6 +1669,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           data-pose={typing ? "housed" : "float"}
           data-span={wide ? "screen" : undefined}
           data-live="true"
+          data-card-seat={cardSeat ? "true" : "false"}
           data-dragging={dragging ? "true" : "false"}
           data-locked={typing ? (keyboardShown ? "true" : "ease") : "false"}
           data-dim={focusMode === "chat" && dimmed && !typing ? "true" : "false"}

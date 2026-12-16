@@ -380,6 +380,17 @@ html[data-theme="numen"] body {
   z-index: 80;
 }
 
+/* An open chat sits above a lifted card and its caption. The bubble stays above that chat. */
+.solace-dock[data-card-seat="true"] {
+  z-index: 85;
+}
+
+body:has(.solace-dock[data-card-seat="true"]) .solace-launcher,
+body:has(.solace-dock[data-card-seat="true"]) .solace-launcher__stop,
+body:has(.solace-dock[data-card-seat="true"]) .solace-anchor-menu {
+  z-index: 86;
+}
+
 .solace-launcher[data-locked="ease"] {
   transition: transform 560ms var(--ease-keyboard-in);
 }
