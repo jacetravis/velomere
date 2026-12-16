@@ -2165,8 +2165,8 @@ html[data-theme="numen"] .marble-slab {
 
 .table-overhead::before {
   background-image:
-    radial-gradient(ellipse 42% 36% at 92% -6%, rgb(var(--lamp) / 0.92), transparent 70%),
-    radial-gradient(ellipse 68% 46% at 80% 4%, rgb(var(--lamp) / 0.2), transparent 66%);
+    radial-gradient(ellipse 32% 26% at 90% -4%, rgb(var(--lamp) / 0.32), transparent 68%),
+    radial-gradient(ellipse 48% 32% at 78% 8%, rgb(var(--lamp) / 0.08), transparent 64%);
   mix-blend-mode: screen;
 }
 
