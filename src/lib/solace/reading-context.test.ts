@@ -173,3 +173,22 @@ test("a later lifted card replaces the one Solace was shown", () => {
   assert.equal(shownCardNote("A dream\nNo card here"), "");
   assert.doesNotMatch(shownCardNote(next.detail), /The Fool/);
 });
+
+test("a nineteen-card spread still names every position when the meanings are long", () => {
+  const revealed = Array.from({ length: 19 }, (_, index) => ({
+    committed: true as const,
+    visible: true as const,
+    cardKey: `card-${index}`,
+    deckKey: "labyrinth",
+    deckName: "Labyrinth",
+    name: `Card ${index + 1}`,
+    orientation: "upright" as const,
+    position: `Position ${index + 1}`,
+    revealSequence: index,
+    meaning: `Meaning ${index + 1}. ${"detail ".repeat(40)}`,
+  }));
+  const projected = projectReading({ scope: scope(4), spread: "The long spread", revealed }, scope(4), { ai: true, reading: true });
+  const text = formatReadingData(projected);
+  for (let index = 1; index <= 19; index += 1) assert.equal(text.includes(`Position ${index}: Card ${index}`), true);
+  assert.equal(text.includes("solace-reply"), false);
+});

@@ -20,4 +20,10 @@ No transcript, journal, or card text is stored with these timings.
 ## Not in this stage
 
 - Validated incremental speech is not on. Reference checks, disrespect regeneration, and open-the-configuration still require the whole reply before anything is spoken.
-- Model, token limits, history, journal context, and voice rate are unchanged.
+- Model, history, journal context, and voice rate are unchanged. Structured replies for a spread use a higher ceiling so a ten-card or nineteen-card reading is not cut off to fit the envelope. Short replies still stop when they are finished.
+
+## Reply packaging
+
+- A `solace-reply/1` envelope is transport. Chat, speech, copy, and the journal show only the recovered prose.
+- A cut-off envelope keeps the text that was already written, says the reading stopped, and may continue once in ordinary prose. It does not invent the missing positions or a reference chip.
+- Incremental speech holds a chunk until the text field is closed, and it never speaks the schema or the reference metadata.

@@ -8,6 +8,7 @@ import { enforceJournalText, packJournalContext, parseJournalAccess, sourceFromL
 import { currentFaceNote, formatReadingData, modelReadingPermissions, projectReading, readingEnvelope, shownCardNote, type ReadingPermissions, type ReadingScope, type ReadingSnapshot } from "@/lib/solace/reading-context";
 import { acceptedFocus, DOCUMENTED_CATALOG, resonanceEnvelope, retrieveResonance, type LibraryCard } from "@/lib/solace/resonance";
 import { assignEvidence, evidencePrompt, journalEvidenceEntries, journalsCitedIn, mentionFromMessage, REFERENCE_INSTRUCTION, resolveQualified, selectReferenceCards, settleModelReply, type AcceptedReference, type EvidencePacket, type OwnedCard } from "@/lib/solace/reference-card";
+import { continueReply, generationWasCut, presentSolaceReply, REPLY_CHAR_LIMIT, REPLY_GAP, REPLY_INTERRUPTED, replyTokenBudget, readModelCompletion } from "@/lib/solace/reply-envelope";
 import { SOLACE_SYSTEM_PREFIX } from "@/lib/solace/references.mjs";
 import { requireAiEnabled } from "@/lib/ai/api";
 import { runConsented } from "@/lib/ai/dispatch";
@@ -95,11 +96,18 @@ function turns(value: unknown): Turn[] {
   for (const item of value.slice(-THREAD_LIMIT)) {
     if (!item || typeof item !== "object") continue;
     const role = (item as { role?: unknown }).role;
-    const content = String((item as { content?: unknown }).content ?? "").trim().slice(0, NOTE_LIMIT);
+    const content = String((item as { content?: unknown }).content ?? "").trim();
     if ((role !== "user" && role !== "assistant") || !content) continue;
     kept.push({ role, content });
   }
-  return kept;
+  let lastAssistant = -1;
+  for (let index = 0; index < kept.length; index += 1) if (kept[index]?.role === "assistant") lastAssistant = index;
+  return kept.flatMap((turn, index) => {
+    const content = turn.role === "assistant"
+      ? presentSolaceReply(turn.content, { admitGap: false }).text.slice(0, index === lastAssistant ? REPLY_CHAR_LIMIT : 4000)
+      : turn.content.slice(0, NOTE_LIMIT);
+    return content ? [{ role: turn.role, content }] : [];
+  });
 }
 
 const ADOPTION_CONDUCT =
@@ -440,7 +448,7 @@ export const askSolace = createServerFn({ method: "POST" })
       await requireAiEnabled(context.userId);
       return postSolace({
         temperature: 0.8,
-        max_tokens: jsonMode ? 700 : 600,
+        max_tokens: replyTokenBudget(projected?.revealed.length ?? 0, jsonMode),
         ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
         messages,
       });
@@ -458,13 +466,18 @@ export const askSolace = createServerFn({ method: "POST" })
     }
     spans.provider = Math.round(clock() - providerStarted);
     if (!response.ok) throw new Error("Couldn’t answer just now. Try again.");
-    const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-    let text = body.choices?.[0]?.message?.content?.trim() ?? "";
-    if (!text) throw new Error("The reply was quiet. Try again.");
+    const body = (await response.json()) as unknown;
+    const firstCompletion = readModelCompletion(body);
+    const rawText = firstCompletion.text;
+    if (!rawText) throw new Error("The reply was quiet. Try again.");
+    const budget = replyTokenBudget(projected?.revealed.length ?? 0, jsonMode);
+    let stoppedEarly = generationWasCut(rawText, firstCompletion.cut, budget);
     const validateStarted = clock();
     let reference: AcceptedReference | null = null;
-    const firstRead = referenceOn ? settleModelReply({ raw: text, packet }) : null;
-    const visible = firstRead?.text || text;
+    const firstRead = referenceOn ? settleModelReply({ raw: rawText, packet }) : null;
+    let text = firstRead ? (firstRead.text || (presentSolaceReply(rawText, { admitGap: false }).envelope ? "" : rawText)) : rawText;
+    if (firstRead?.incomplete) stoppedEarly = true;
+    const visible = text;
     if (data.solace && demandingDisrespect(data.messages) && gaveHerself(visible)) {
       if (firstRead?.text) text = firstRead.text;
       await requireAiEnabled(context.userId);
@@ -485,16 +498,17 @@ export const askSolace = createServerFn({ method: "POST" })
         ],
       });
       if (again.ok) {
-        const retry = (await again.json()) as { choices?: { message?: { content?: string } }[] };
-        const next = retry.choices?.[0]?.message?.content?.trim() ?? "";
-        if (next && !gaveHerself(next)) text = next;
+        const retry = readModelCompletion(await again.json());
+        const spoken = presentSolaceReply(retry.text, { admitGap: false }).text;
+        if (spoken && spoken !== REPLY_INTERRUPTED && !gaveHerself(spoken)) text = spoken;
         else text = "I'm here. I won't take that name, and I won't become that because you said so. Courtesy, yes. The rest waits for some regard.";
       }
       spans.secondary += Math.round(clock() - secondaryStarted);
       secondaryReason = "disrespect";
     } else if (referenceOn && firstRead) {
-      text = firstRead.text || text;
+      text = firstRead.text || (presentSolaceReply(rawText, { admitGap: false }).envelope ? "" : rawText);
       reference = firstRead.reference;
+      if (firstRead.incomplete) stoppedEarly = true;
       if (!reference && firstRead.propose) {
         try {
           const secondaryStarted = clock();
@@ -503,11 +517,12 @@ export const askSolace = createServerFn({ method: "POST" })
             const grounded = evidencePrompt(second);
             const follow = await complete(thread(grounded), jsonMode);
             if (follow.ok) {
-              const followBody = (await follow.json()) as { choices?: { message?: { content?: string } }[] };
-              const next = followBody.choices?.[0]?.message?.content?.trim() ?? "";
-              if (next) {
-                const settled = settleModelReply({ raw: next, packet: second, groundedProposal: second.cards[0] });
-                if (settled.text) text = settled.text;
+              const followRead = readModelCompletion(await follow.json());
+              if (followRead.text) {
+                const settled = settleModelReply({ raw: followRead.text, packet: second, groundedProposal: second.cards[0] });
+                const presented = presentSolaceReply(settled.text || followRead.text, { admitGap: false, structured: true });
+                if (presented.text && presented.text !== REPLY_INTERRUPTED) text = presented.text;
+                if (settled.incomplete || presented.incomplete || generationWasCut(followRead.text, followRead.cut, budget)) stoppedEarly = true;
                 reference = settled.reference;
               }
             }
@@ -519,12 +534,50 @@ export const askSolace = createServerFn({ method: "POST" })
         }
       }
     }
-    if (referenceOn && text.trim().startsWith("{")) {
-      const recovered = settleModelReply({ raw: text, packet }).text;
-      if (recovered) text = recovered;
-      else if (text.includes("solace-reply/1")) text = "";
+    const surfaced = presentSolaceReply(text, { admitGap: false, structured: referenceOn });
+    if (surfaced.envelope || referenceOn && text.trim().startsWith("{")) {
+      text = surfaced.text === REPLY_INTERRUPTED && !surfaced.envelope ? text : surfaced.text;
+      if (surfaced.incomplete) stoppedEarly = true;
     }
-    if (!text.trim()) throw new Error("The reply was quiet. Try again.");
+    if (stoppedEarly && secondaryReason !== "disrespect" && text.trim() && text !== REPLY_INTERRUPTED) {
+      const secondaryStarted = clock();
+      try {
+        const follow = await complete(
+          [
+            { role: "system", content: system },
+            {
+              role: "system",
+              content: "The previous answer was cut off by length. Continue in ordinary prose. Do not use JSON, a schema, a code block, or an internal envelope. Do not repeat sentences already written. Cover any positions not yet addressed, then a synthesis if one belongs. If nothing remains, stop.",
+            },
+            ...readingTurns,
+            ...resonanceTurns,
+            ...data.messages,
+            { role: "assistant", content: text },
+            { role: "user", content: "Continue from the exact end. Do not start over." },
+          ],
+          false,
+        );
+        if (follow.ok) {
+          const more = readModelCompletion(await follow.json());
+          const presented = presentSolaceReply(more.text, { admitGap: false, structured: more.text.trim().startsWith("{") });
+          if (presented.text && presented.text !== REPLY_INTERRUPTED) {
+            text = continueReply(text, presented.text);
+            stoppedEarly = more.cut || presented.incomplete;
+          }
+        }
+        spans.secondary += Math.round(clock() - secondaryStarted);
+        if (secondaryReason === "none" || secondaryReason === "json-fallback" || secondaryReason === "model-fallback") secondaryReason = "continue";
+      } catch {
+        spans.secondary += Math.round(clock() - secondaryStarted);
+      }
+    }
+    if (stoppedEarly && secondaryReason !== "disrespect" && text.trim() && text !== REPLY_INTERRUPTED && !text.includes(REPLY_GAP)) text = `${text.trim()}\n\n${REPLY_GAP}`;
+    if (!text.trim()) {
+      const recovered = presentSolaceReply(rawText, { admitGap: false, structured: referenceOn });
+      if (recovered.envelope) text = REPLY_INTERRUPTED;
+      else throw new Error("The reply was quiet. Try again.");
+    }
+    if (text.includes("solace-reply/1") || (referenceOn && text.trim().startsWith("{"))) text = REPLY_INTERRUPTED;
     if (data.solace && askedToOpen(data.messages) && (locked.isSolaceCopy(text) || rawDump(text))) {
       text = "That stays closed. I won’t show it or change it.";
       reference = null;
@@ -534,7 +587,7 @@ export const askSolace = createServerFn({ method: "POST" })
     }
     spans.validate = Math.round(clock() - validateStarted);
     return {
-      text: text.slice(0, 4000),
+      text: text.slice(0, REPLY_CHAR_LIMIT),
       reference: referenceOn ? reference : null,
       timing: { ...spans, secondaryReason, delivery: "buffered" as const, traceId: data.traceId },
     };

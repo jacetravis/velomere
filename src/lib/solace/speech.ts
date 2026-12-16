@@ -2,6 +2,7 @@ import { accessChange, parseJournalAccess } from "@/lib/solace/journal-context";
 import { useJournal } from "@/lib/journal/store";
 import { appendTranscript, clampSeconds, decideVoice, endpointHoldMs, reduceHearActivity, speechHasEnded, transcriptText, type HearActivity } from "@/lib/solace/voice-timing";
 import { discardTurn, markLatency, voicePipeline } from "@/lib/solace/latency";
+import { presentSolaceReply } from "@/lib/solace/reply-envelope";
 import { acceptSpokenMark, announceSpokenMark, sentenceAround, splitSpeech, wordAt, type SpokenMark } from "@/lib/solace/speech-marks";
 
 const ENTER_KEY = "solace-enter-send";
@@ -349,7 +350,7 @@ export function speakAloud(
   preview?: { rate?: number; voice?: string },
 ) {
   if (!canSpeakAloud()) return;
-  const line = plainSpeech(text);
+  const line = plainSpeech(presentSolaceReply(text).text);
   const chunks = splitSpeech(line);
   if (!chunks.length) return;
   const generation = ++speakGeneration;

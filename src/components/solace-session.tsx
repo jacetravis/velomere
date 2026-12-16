@@ -18,6 +18,7 @@ import { aiDispatchAllowed, aiGeneration, onAiStopped, useAiEnabled, useSetupReq
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { flushAccountLibrary, librarySyncCurrent, useLibraryReady } from "@/lib/journal/sync";
+import { presentSolaceReply } from "@/lib/solace/reply-envelope";
 import { acceptServerTiming, currentTurn, finishTurn, markLatency, noteServerTiming, noteSync, openTurn, voicePipeline } from "@/lib/solace/latency";
 import { atmospherePrefs, type AtmospherePrefs } from "@/lib/solace/atmosphere";
 import { commitReply, proposeEdit, proposeRegen, validReply } from "@/lib/solace/conversation";
@@ -954,13 +955,14 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
       finishTurn();
       return;
     }
+    const spoken = presentSolaceReply(last.content).text;
     setVoicing(true);
-    setSpokenLine(last.content);
+    setSpokenLine(spoken);
     setSpokenMark(null);
     setEarStatus("Speaking");
     markLatency("speech-prepared", "first");
     speakAloud(
-      last.content,
+      spoken,
       () => {
         setVoicing(false);
         if (!runtime.allowResume(token, voiceGen.current)) {
@@ -2136,8 +2138,9 @@ export function SolaceStage({ variant, voice = false }: { variant: "page" | "doc
         const open = menuId === turn.id;
         const keyboardView = variant === "dock" && typing;
         const showIcons = open && keyboardView;
+        const shown = turn.role === "assistant" ? presentSolaceReply(turn.content).text : turn.content;
         const copyTurn = () => {
-          const value = turn.content.trim();
+          const value = shown.trim();
           if (!value || !navigator.clipboard?.writeText) {
             toast("Couldn’t copy that");
             return;
@@ -2178,7 +2181,7 @@ export function SolaceStage({ variant, voice = false }: { variant: "page" | "doc
                 }}
               >
                 {variant !== "dock" && turn.role === "assistant" ? <p className="mb-1 font-display text-base tracking-tight">Solace</p> : null}
-                {turn.role === "assistant" ? <SolaceMarkdown text={turn.content} /> : turn.content}
+                {turn.role === "assistant" ? <SolaceMarkdown text={shown} /> : turn.content}
                 {turn.state === "interrupted" ? <span className="mt-1 block text-xs opacity-80">Not sent. You can retry it.</span> : null}
               </div>
               {showIcons ? (
@@ -2205,7 +2208,7 @@ export function SolaceStage({ variant, voice = false }: { variant: "page" | "doc
                         event.preventDefault();
                         event.stopPropagation();
                       }}
-                      onClick={() => readAloud(turn.content)}
+                      onClick={() => readAloud(shown)}
                     >
                       <Volume2 className="size-4" />
                     </button>
@@ -2223,7 +2226,7 @@ export function SolaceStage({ variant, voice = false }: { variant: "page" | "doc
                   </>
                 ) : (
                   <>
-                    <button type="button" className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40" disabled={!canSpeakAloud()} onClick={() => readAloud(turn.content)}>Read aloud</button>
+                    <button type="button" className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg disabled:opacity-40" disabled={!canSpeakAloud()} onClick={() => readAloud(shown)}>Read aloud</button>
                     <button type="button" className="rounded-full border border-border px-3 py-1 text-sm text-fg/80 hover:text-fg" onClick={() => askRegen(turn.id)}>Regenerate</button>
                   </>
                 )}

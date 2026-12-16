@@ -1,5 +1,6 @@
 import { cleanLearnUrl } from "@/lib/links";
 import { recordedCitation } from "@/lib/cards/source-provenance";
+import { REPLY_CHAR_LIMIT, SOLACE_REPLY_SCHEMA, unwrapSolaceReply } from "@/lib/solace/reply-envelope";
 
 /** Read-only reference selection. Model metadata is untrusted. Nothing here draws a card or mutates a deck. */
 
@@ -57,7 +58,7 @@ export type AcceptedReference = {
   sources: Array<PublicCardSource | PublicJournalSource>;
 };
 
-const SCHEMA = "solace-reply/1";
+const SCHEMA = SOLACE_REPLY_SCHEMA;
 const CATEGORIES = new Set(["card", "dream", "ritual", "solace"]);
 
 export function referenceRequestAllowed(input: { ai: boolean; lookup: boolean; reference: boolean }) {
@@ -498,13 +499,24 @@ function proposalFrom(value: unknown) {
 
 function textFrom(envelope: Envelope | null, raw: string) {
   const text = envelope && typeof envelope.text === "string" ? envelope.text.trim() : "";
-  if (text) return text.slice(0, 4000);
+  if (text) return text.slice(0, REPLY_CHAR_LIMIT);
   if (envelope) return "";
-  return raw.trim().slice(0, 4000);
+  const recovered = unwrapSolaceReply(raw);
+  if (recovered.envelope) return recovered.text.slice(0, REPLY_CHAR_LIMIT);
+  return raw.trim().slice(0, REPLY_CHAR_LIMIT);
 }
 
 export function parseSolaceReply(raw: string, packet: EvidencePacket) {
-  const envelope = extractEnvelope(raw);
+  const recovered = unwrapSolaceReply(raw);
+  const envelope = extractEnvelope(raw) ?? (recovered.envelope
+    ? {
+        schema: SCHEMA,
+        text: recovered.text,
+        showReference: recovered.showReference,
+        proposeReference: recovered.proposeReference,
+        sourceIds: recovered.sourceIds,
+      }
+    : null);
   const text = textFrom(envelope, raw);
   const cards = new Map(packet.cards.map((card) => [card.evidenceId, card]));
   const journals = new Map(packet.journals.map((entry) => [entry.evidenceId, entry]));
@@ -559,10 +571,12 @@ export function settleModelReply(input: {
   packet: EvidencePacket;
   /** Set only when this raw reply was grounded in a second pass for an exact proposal. */
   groundedProposal?: OwnedCard | null;
-}): { text: string; reference: AcceptedReference | null; propose: { deckName: string; cardName: string } | null } {
+}): { text: string; reference: AcceptedReference | null; propose: { deckName: string; cardName: string } | null; incomplete: boolean } {
   const parsed = parseSolaceReply(input.raw, input.packet);
-  const enveloped = Boolean(extractEnvelope(input.raw));
-  const text = parsed.text || (enveloped ? "" : input.raw.trim().slice(0, 4000));
+  const recovered = unwrapSolaceReply(input.raw);
+  const enveloped = Boolean(extractEnvelope(input.raw)) || recovered.envelope;
+  const text = parsed.text || (enveloped ? "" : input.raw.trim().slice(0, REPLY_CHAR_LIMIT));
+  const incomplete = recovered.envelope && recovered.truncated;
   const sources: AcceptedReference["sources"] = [];
   for (const id of parsed.cited) {
     const journal = parsed.journals.get(id);
@@ -578,18 +592,19 @@ export function settleModelReply(input: {
   }
   if (parsed.show) {
     sources.unshift(cardSource(parsed.show, "provided"));
-    return { text, reference: referenceFrom(parsed.show, "provided", sources.slice(0, 8)), propose: parsed.propose };
+    return { text, reference: referenceFrom(parsed.show, "provided", sources.slice(0, 8)), propose: parsed.propose, incomplete };
   }
   const proposed = input.groundedProposal;
-  const declined = extractEnvelope(input.raw)?.schema === SCHEMA && !parsed.show;
+  const declined = (extractEnvelope(input.raw)?.schema === SCHEMA || recovered.envelope) && !parsed.show;
   if (proposed && !declined && /^\d+$/.test(proposed.deckId) && /^\d+$/.test(proposed.cardId)) {
     return {
       text,
       reference: referenceFrom(proposed, "provided", [cardSource(proposed, "provided"), ...sources].slice(0, 8)),
       propose: null,
+      incomplete,
     };
   }
-  return { text, reference: null, propose: parsed.propose };
+  return { text, reference: null, propose: parsed.propose, incomplete };
 }
 
 export function locatedAfterReference(card: OwnedCard): AcceptedReference | null {

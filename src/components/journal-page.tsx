@@ -32,6 +32,7 @@ import { suitLabel, type Card } from "@/lib/cards/types";
 import { fileToDataUrl } from "@/lib/cards/image";
 import type { UploadConsent } from "@/lib/consent";
 import { cleanWebsite, cleanYoutube, readLinks } from "@/lib/links";
+import { presentSolaceReply } from "@/lib/solace/reply-envelope";
 import {
   conversationFromBackup,
   conversationToBackup,
@@ -1828,7 +1829,7 @@ function ConversationRow({
                 )}
               >
                 {turn.role === "assistant" ? <p className="mb-1 font-display text-base tracking-tight">Solace</p> : null}
-                {turn.content}
+                {turn.role === "assistant" ? presentSolaceReply(turn.content).text : turn.content}
               </div>
             </div>
           ))}

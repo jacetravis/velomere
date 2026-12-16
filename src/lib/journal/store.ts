@@ -7,6 +7,7 @@ import { isSuit, normalizeSuit } from "@/lib/cards/types";
 import type { CardTemplateId } from "@/lib/cards/shape";
 import type { UploadConsent } from "@/lib/consent";
 import { cleanOrigin, type ConversationOrigin } from "@/lib/solace/origin";
+import { presentSolaceReply, REPLY_CHAR_LIMIT } from "@/lib/solace/reply-envelope";
 import type { TablePrefs } from "@/lib/table-prefs-data";
 import { rememberWriteError } from "@/lib/storage-notice";
 
@@ -322,7 +323,8 @@ function picture(value: unknown) {
 export function cleanConversationTurns(messages: { role?: string; content?: string }[]): ConversationTurn[] {
   const turns: ConversationTurn[] = [];
   for (const message of messages.slice(-80)) {
-    const content = typeof message.content === "string" ? message.content.trim().slice(0, 4000) : "";
+    const raw = typeof message.content === "string" ? message.content.trim() : "";
+    const content = message.role === "assistant" ? presentSolaceReply(raw).text.slice(0, REPLY_CHAR_LIMIT) : raw.slice(0, 4000);
     if ((message.role !== "user" && message.role !== "assistant") || !content) continue;
     turns.push({ role: message.role, content });
   }

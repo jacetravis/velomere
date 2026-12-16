@@ -1,6 +1,7 @@
 import { consentFrom } from "../consent.ts";
 import { cleanWebsite, cleanYoutube } from "../links.ts";
 import { cleanOrigin } from "../solace/origin.ts";
+import { presentSolaceReply, REPLY_CHAR_LIMIT } from "../solace/reply-envelope.ts";
 import type { Conversation, Dream, JournalLabel, Reading, Ritual } from "./store";
 
 function keptVow(value: unknown) {
@@ -233,9 +234,9 @@ export function conversationFromBackup(value: unknown, options?: { turnLimit?: n
     if (!turn || typeof turn !== "object") return [];
     const role = turn.role;
     const rawText = typeof turn.content === "string" ? turn.content.trim() : "";
-    const turnLimit = limits?.turnLimit ?? 4000;
+    const turnLimit = limits?.turnLimit ?? REPLY_CHAR_LIMIT;
     if (limits?.strict && rawText.length > turnLimit) throw new Error("A conversation turn is longer than this backup can restore.");
-    const content = rawText.slice(0, turnLimit);
+    const content = role === "assistant" ? presentSolaceReply(rawText).text.slice(0, turnLimit) : rawText.slice(0, turnLimit);
     if ((role !== "user" && role !== "assistant") || !content) return [];
     return [{ role, content }];
   });

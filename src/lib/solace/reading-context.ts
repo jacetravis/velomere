@@ -128,16 +128,29 @@ export function formatReadingData(snapshot: ReturnType<typeof projectReading>) {
   const omitted = snapshot.truncated
     ? `${snapshot.omitted} face-up positions were left out of this packet. Ask about a smaller part of the spread.`
     : "";
-  return [
+  const packet = [
     `Face-up cards only. These are the cards in front of the reader right now. This is a reader-provided snapshot, not a server-verified physical deck. Spread: ${snapshot.spread || "reading"}. Revision ${snapshot.revision}.`,
     question,
     ...lines,
     omitted,
     "A card named earlier in the conversation is not the one shown unless it is listed here.",
-  ]
-    .filter(Boolean)
-    .join("\n")
-    .slice(0, 6000);
+  ].filter(Boolean);
+  return packReadingLines(packet, 16_000);
+}
+
+/** Names stay even when the packet is full. Detail lines are what give way. */
+function packReadingLines(lines: string[], limit: number) {
+  const packed = [...lines];
+  const joined = () => packed.join("\n");
+  if (joined().length <= limit) return joined();
+  for (let index = packed.length - 1; index >= 0 && joined().length > limit; index -= 1) {
+    const line = packed[index] ?? "";
+    if (line.startsWith("Meaning:") || line.startsWith("Keywords:") || line.startsWith("Suit:") || line.startsWith("Reversed meaning:") || line.startsWith("Sideways.") || line.startsWith("Orientation is unknown.")) {
+      packed.splice(index, 1);
+    }
+  }
+  const text = joined();
+  return text.length <= limit ? text : text.slice(0, limit);
 }
 
 /** Names the live face after the conversation, so an earlier card does not stay the one shown. */
