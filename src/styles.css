@@ -2164,14 +2164,16 @@ html[data-theme="numen"] .marble-slab {
 }
 
 .table-overhead::before {
-  background-image:
-    radial-gradient(ellipse 32% 26% at 90% -4%, rgb(var(--lamp) / 0.32), transparent 68%),
-    radial-gradient(ellipse 48% 32% at 78% 8%, rgb(var(--lamp) / 0.08), transparent 64%);
-  mix-blend-mode: screen;
+  background-image: radial-gradient(
+    ellipse 400% 400% at 140% -30%,
+    rgb(from color-mix(in srgb, rgb(var(--lamp)) 64%, white) r g b / 0.2) 0%,
+    transparent 100%
+  );
+  mix-blend-mode: normal;
 }
 
 .table-overhead::after {
-  background-image: linear-gradient(214deg, transparent 58%, rgb(var(--lamp-cast) / 0.34) 100%);
+  background-image: linear-gradient(208deg, transparent 0%, transparent 48%, rgb(var(--lamp-cast) / 0.14) 100%);
   mix-blend-mode: multiply;
 }
 
@@ -2197,7 +2199,7 @@ html[data-theme="numen"] .marble-slab {
   width: 168%;
   height: 54%;
   transform: translate(-50%, -50%);
-  background: radial-gradient(ellipse, rgb(var(--lamp) / 0.22), transparent 68%);
+  background: radial-gradient(ellipse at center, rgb(var(--lamp) / 0.07), transparent 74%);
   pointer-events: none;
 }
 
