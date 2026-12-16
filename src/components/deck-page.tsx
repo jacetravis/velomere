@@ -686,6 +686,10 @@ export function DeckPage({ deckId, focusCardId }: any) {
         );
       }
       commitDeckLook(deckId, look);
+      const journal = useJournal.getState();
+      if (Boolean(deck?.active) || journal.activeDeckId === deckId) {
+        applyDeckTablePrefs(journal.deckLooks[String(deckId)] ?? look, user?.id);
+      }
       for (const remap of current.remaps ?? []) {
         useJournal.getState().remapReadings(deckId, remap.fromIds, remap.next);
       }
@@ -1135,7 +1139,11 @@ export function DeckPage({ deckId, focusCardId }: any) {
         </button>
         {readingTable ? (
           <div className="border-t border-border px-4 py-4">
-            <p className="mb-4 text-sm text-subtle">Hand, reversals, shuffle, cut, deck history, and the default spread. A change here is the default this deck uses on the table.</p>
+            <p className="mb-4 text-sm text-subtle">
+              {locked
+                ? "Hand, reversals, shuffle, cut, deck history, and the default spread. A change here is the default this deck uses on the table."
+                : "Hand, reversals, shuffle, cut, deck history, and the default spread. Save the deck to keep this setup."}
+            </p>
             <ReadingTableSettings
               deck={{
                 deckId,
@@ -1145,18 +1153,21 @@ export function DeckPage({ deckId, focusCardId }: any) {
                   const current = sessionRef.current;
                   if (!current || current.id !== deckId) return;
                   const nextLook = { ...current.look, ...patch };
-                  const next = {
-                    ...current,
-                    look: nextLook,
-                    baseLook: { ...current.baseLook, ...patch },
-                  };
+                  if (locked) {
+                    const next = { ...current, look: nextLook, baseLook: { ...current.baseLook, ...patch } };
+                    sessionRef.current = next;
+                    setSession(next);
+                    const journal = useJournal.getState();
+                    const stored = journal.deckLooks[String(deckId)] ?? current.look;
+                    journal.saveDeckLook(deckId, { ...stored, ...patch });
+                    if (Boolean(deck?.active) || journal.activeDeckId === deckId) {
+                      applyDeckTablePrefs({ ...stored, ...nextLook }, user?.id);
+                    }
+                    return;
+                  }
+                  const next = { ...current, look: nextLook };
                   sessionRef.current = next;
                   setSession(next);
-                  const journal = useJournal.getState();
-                  const stored = journal.deckLooks[String(deckId)] ?? current.look;
-                  journal.saveDeckLook(deckId, { ...stored, ...patch });
-                  const onTable = Boolean(deck?.active) || journal.activeDeckId === deckId;
-                  if (onTable) applyDeckTablePrefs({ ...stored, ...nextLook }, user?.id);
                 },
               }}
             />

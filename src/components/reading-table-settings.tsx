@@ -77,8 +77,11 @@ export function ReadingTableSettings({ deck }: { deck?: DeckScope } = {}) {
   }, [standardOrder, customOrder, customSpreads, overlays]);
   const id = (name: string) => (deck ? `deck-${deck.deckId}-${name}` : `settings-${name}`);
   const write = (patch: Partial<DeckLook>) => {
-    if (deck) deck.onChange(patch);
-    if (!deck || deck.active) applyDeckTablePrefs(patch, user?.id);
+    if (deck) {
+      deck.onChange(patch);
+      return;
+    }
+    applyDeckTablePrefs(patch, user?.id);
   };
   return (
     <div className="grid gap-4">
@@ -161,7 +164,7 @@ export function ReadingTableSettings({ deck }: { deck?: DeckScope } = {}) {
             <option key={spread.id} value={spread.id}>{spread.name}</option>
           ))}
         </select>
-        <span className="text-xs text-subtle">Saved with this deck. The table dropdown can still change it for one sitting.</span>
+        <span className="text-xs text-subtle">The table dropdown can still change it for one sitting.</span>
       </label>
     </div>
   );
