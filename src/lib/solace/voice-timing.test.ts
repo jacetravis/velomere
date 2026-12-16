@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appendTranscript, clampSeconds, decideVoice, mayResume, reduceHearActivity, speechHasEnded, transcriptText } from "./voice-timing.ts";
+import { appendTranscript, clampSeconds, decideVoice, endpointHoldMs, mayResume, reduceHearActivity, speechHasEnded, transcriptText } from "./voice-timing.ts";
 
 const voice = (options: Partial<Parameters<typeof decideVoice>[0]> = {}) => decideVoice({ now: 0, startedAt: 0, ...options });
 
@@ -79,6 +79,21 @@ test("a dropped speech-end can settle only after recognition fails to resume", (
   const missed = reduceHearActivity(still, { type: "resume-missed", now: 600 });
   assert.equal(missed.speechActive, false);
   assert.equal(missed.lastActivityAt, 600);
+});
+
+test("a reliable end does not impose the full silence setting", () => {
+  assert.equal(endpointHoldMs(6000, false), 6000);
+  assert.equal(endpointHoldMs(6000, true), 1320);
+  assert.equal(endpointHoldMs(15000, true), 1800);
+  assert.equal(endpointHoldMs(1000, true), 800);
+  assert.equal(endpointHoldMs(500, true), 500);
+  assert.deepEqual(voice({ now: 2000, startedAt: 0, lastActivityAt: 1000, hasTranscript: true, silenceMs: 6000, clearEnd: true }), { action: "wait", due: 2320 });
+  assert.equal(voice({ now: 2320, startedAt: 0, lastActivityAt: 1000, hasTranscript: true, silenceMs: 6000, clearEnd: true }).action, "send");
+  assert.equal(voice({ now: 2320, startedAt: 0, lastActivityAt: 1000, hasTranscript: true, silenceMs: 6000 }).action, "wait");
+});
+
+test("speech that is still active is not ended early", () => {
+  assert.equal(voice({ now: 9000, startedAt: 0, lastActivityAt: 1000, hasTranscript: true, speechActive: true, clearEnd: true }).action, "wait-for-activity-end");
 });
 
 test("repeated words stay in the transcript", () => {

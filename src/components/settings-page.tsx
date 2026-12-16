@@ -68,6 +68,7 @@ import { listDecks } from "@/lib/cards/server";
 import { JournalBackup } from "@/components/journal-backup";
 import { StorageNotice } from "@/components/storage-notice";
 import { PresenceBench } from "@/components/solace-presence";
+import { SolaceLatencySettings } from "@/components/solace-latency-settings";
 import { AiSettings } from "@/components/setup-flow";
 import { SettingsPortability } from "@/components/settings-portability";
 import { useAiEnabled } from "@/lib/ai/client";
@@ -1483,6 +1484,7 @@ function SettingsBody() {
             startOpen={false}
           >
             {/* New Settings items go at the top of Developer's Workbench. */}
+            <SolaceLatencySettings />
             <Section title="Solace presence" summary="Renderer states, synthetic timing, and reduced motion. This does not call Solace or use the microphone.">
               <PresenceBench />
             </Section>

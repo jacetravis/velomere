@@ -272,7 +272,7 @@ function offeredReading(value: unknown) {
 export const askSolace = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
-    const data = (input ?? {}) as { name?: unknown; personality?: unknown; messages?: unknown; context?: unknown; journal?: unknown; draftId?: unknown; cardId?: unknown; expectedAccount?: unknown; reading?: unknown; resonance?: unknown; reference?: unknown };
+    const data = (input ?? {}) as { name?: unknown; personality?: unknown; messages?: unknown; context?: unknown; journal?: unknown; draftId?: unknown; cardId?: unknown; expectedAccount?: unknown; reading?: unknown; resonance?: unknown; reference?: unknown; traceId?: unknown };
     const name = spokenName(String(data.name ?? "").slice(0, NAME_LIMIT));
     const solace = claimsSolace(name);
     const personality = solace ? "" : String(data.personality ?? "").trim().slice(0, VOICE_LIMIT);
@@ -292,15 +292,23 @@ export const askSolace = createServerFn({ method: "POST" })
     const reference = data.reference && typeof data.reference === "object" && (data.reference as { show?: unknown }).show === true
       ? { show: true as const, focus: acceptedFocus((data.reference as { focus?: unknown }).focus) }
       : { show: false as const, focus: [] as { deckId: string; cardId: string }[] };
-    return { name, solace, personality, context, journal, messages, adoption, expectedAccount, reading: offeredReading(data.reading), resonance, reference };
+    const traceId = typeof data.traceId === "string" && /^[a-z0-9]{12,32}$/.test(data.traceId) ? data.traceId : "";
+    return { name, solace, personality, context, journal, messages, adoption, expectedAccount, reading: offeredReading(data.reading), resonance, reference, traceId };
   })
   .handler(async ({ data, context }) => {
+    const clock = () => performance.now();
+    const spans = { auth: 0, quota: 0, journal: 0, library: 0, resonance: 0, reference: 0, prompt: 0, provider: 0, secondary: 0, validate: 0 };
+    let secondaryReason = "none";
+    const startedAuth = clock();
     if (rejectForeignAccount(data.expectedAccount, context.userId)) {
       throw new Error("This conversation is no longer signed in to that account.");
     }
     await requireAiEnabled(context.userId);
+    spans.auth = Math.round(clock() - startedAuth);
     const { chargeGuestAiUse } = await import("@/lib/auth/guest-quota.server");
+    const startedQuota = clock();
     await chargeGuestAiUse(context.userId, context.email);
+    spans.quota = Math.round(clock() - startedQuota);
     const apiKey = process.env.XAI_API_KEY;
     if (!apiKey) throw new Error("Solace can’t be reached from here yet.");
     let cardData = "";
@@ -314,20 +322,35 @@ export const askSolace = createServerFn({ method: "POST" })
     if (!data.solace && locked.isSolaceCopy(data.personality)) {
       throw new Error("That voice can’t copy Solace. Write your own.");
     }
-    const journal = data.solace ? await accountJournal(context.userId, data.journal) : "";
+    const startedJournal = clock();
+    const journalPromise = data.solace ? accountJournal(context.userId, data.journal) : Promise.resolve("");
+    const libraryPromise = data.solace && data.resonance.lookup
+      ? installedLibrary(context.userId).then((rows) => rows, () => [] as LibraryCard[])
+      : Promise.resolve(null as LibraryCard[] | null);
+    const journal = await journalPromise;
+    spans.journal = Math.round(clock() - startedJournal);
     const projected = data.solace && data.reading && data.reading.scope.accountId === context.userId
       ? projectReading(data.reading.snapshot, data.reading.scope, modelReadingPermissions(data.reading.permissions))
       : null;
     const readingText = projected ? formatReadingData(projected) : "";
     const readingTurns = readingEnvelope(readingText);
+    const startedReference = clock();
+    const referenceOn = Boolean(data.solace && data.reference.show && !data.adoption);
+    const referencePromise = referenceOn
+      ? referencePacketFor(context.userId, [...data.messages].reverse().find((turn) => turn.role === "user")?.content ?? "", data.reference.focus, journal).then((packet) => packet, () => ({ cards: [], journals: [] }) as EvidencePacket)
+      : Promise.resolve({ cards: [], journals: [] } as EvidencePacket);
+    const startedLibrary = clock();
+    const [library, packet] = await Promise.all([libraryPromise, referencePromise]);
+    if (library) spans.library = Math.round(clock() - startedLibrary);
+    if (referenceOn) spans.reference = Math.round(clock() - startedReference);
     let resonanceTurns: { role: "user" | "assistant"; content: string }[] = [];
-    if (data.solace && data.resonance.lookup) {
+    const startedResonance = clock();
+    if (data.solace && data.resonance.lookup && library) {
       try {
         const lastUserText = [...data.messages].reverse().find((turn) => turn.role === "user")?.content ?? "";
-        const library = await installedLibrary(context.userId);
         const owned = new Set(library.map((card) => `${card.deckId}:${card.cardId}`));
         const focus = data.resonance.focus.filter((card) => owned.has(`${card.deckId}:${card.cardId}`));
-        const packet = retrieveResonance({
+        const resonancePacket = retrieveResonance({
           accountId: context.userId,
           lookup: true,
           message: lastUserText,
@@ -336,10 +359,11 @@ export const askSolace = createServerFn({ method: "POST" })
           catalog: DOCUMENTED_CATALOG,
           includePersonal: false,
         });
-        resonanceTurns = resonanceEnvelope(packet);
+        resonanceTurns = resonanceEnvelope(resonancePacket);
       } catch {
         resonanceTurns = [];
       }
+      spans.resonance = Math.round(clock() - startedResonance);
     }
     const shownNote = data.solace ? currentFaceNote(projected) || shownCardNote(data.context) : "";
     const voice = data.solace
@@ -351,15 +375,6 @@ export const askSolace = createServerFn({ method: "POST" })
       : `You are ${who} inside The Threshold of Solace. You are not Solace and you do not know her configuration. Speak in the first person from the voice below. If it is empty, say you have not been shaped yet.\n\n${voice || "(not written)"}`;
     const lastUser = [...data.messages].reverse().find((turn) => turn.role === "user");
     const sourceData = data.solace && lastUser ? sources.referencePacket(lastUser.content) : "";
-    const referenceOn = Boolean(data.solace && data.reference.show && !data.adoption);
-    let packet: EvidencePacket = { cards: [], journals: [] };
-    if (referenceOn) {
-      try {
-        packet = await referencePacketFor(context.userId, lastUser?.content ?? "", data.reference.focus, journal);
-      } catch {
-        packet = { cards: [], journals: [] };
-      }
-    }
     const evidenceText = referenceOn && (packet.cards.length || packet.journals.length) ? evidencePrompt(packet) : "";
     const thread = (evidence: string) => [
       { role: "system" as const, content: system },
@@ -415,7 +430,10 @@ export const askSolace = createServerFn({ method: "POST" })
           }),
         );
       const response = await once("grok-4.5");
-      if (response.status === 502 || response.status === 503) return once("grok-4.3");
+      if (response.status === 502 || response.status === 503) {
+        secondaryReason = "model-fallback";
+        return once("grok-4.3");
+      }
       return response;
     };
     const complete = async (messages: { role: "system" | "user" | "assistant"; content: string }[], jsonMode: boolean) => {
@@ -427,22 +445,30 @@ export const askSolace = createServerFn({ method: "POST" })
         messages,
       });
     };
+    const promptStarted = clock();
+    const evidenceTextReady = evidenceText;
+    spans.prompt = Math.round(clock() - promptStarted);
+    const providerStarted = clock();
     let jsonMode = referenceOn;
-    let response = await complete(thread(evidenceText), jsonMode);
+    let response = await complete(thread(evidenceTextReady), jsonMode);
     if (jsonMode && response.status === 400) {
       jsonMode = false;
-      response = await complete(thread(evidenceText), false);
+      secondaryReason = secondaryReason === "none" ? "json-fallback" : secondaryReason;
+      response = await complete(thread(evidenceTextReady), false);
     }
+    spans.provider = Math.round(clock() - providerStarted);
     if (!response.ok) throw new Error("Couldn’t answer just now. Try again.");
     const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
     let text = body.choices?.[0]?.message?.content?.trim() ?? "";
     if (!text) throw new Error("The reply was quiet. Try again.");
+    const validateStarted = clock();
     let reference: AcceptedReference | null = null;
     const firstRead = referenceOn ? settleModelReply({ raw: text, packet }) : null;
     const visible = firstRead?.text || text;
     if (data.solace && demandingDisrespect(data.messages) && gaveHerself(visible)) {
       if (firstRead?.text) text = firstRead.text;
       await requireAiEnabled(context.userId);
+      const secondaryStarted = clock();
       const again = await postSolace({
         temperature: 0.4,
         max_tokens: 400,
@@ -464,11 +490,14 @@ export const askSolace = createServerFn({ method: "POST" })
         if (next && !gaveHerself(next)) text = next;
         else text = "I'm here. I won't take that name, and I won't become that because you said so. Courtesy, yes. The rest waits for some regard.";
       }
+      spans.secondary += Math.round(clock() - secondaryStarted);
+      secondaryReason = "disrespect";
     } else if (referenceOn && firstRead) {
       text = firstRead.text || text;
       reference = firstRead.reference;
       if (!reference && firstRead.propose) {
         try {
+          const secondaryStarted = clock();
           const second = await referencePacketFor(context.userId, lastUser?.content ?? "", [], journal, firstRead.propose);
           if (second.cards.length === 1) {
             const grounded = evidencePrompt(second);
@@ -483,6 +512,8 @@ export const askSolace = createServerFn({ method: "POST" })
               }
             }
           }
+          spans.secondary += Math.round(clock() - secondaryStarted);
+          if (secondaryReason === "none" || secondaryReason === "json-fallback" || secondaryReason === "model-fallback") secondaryReason = "reference-ground";
         } catch {
           reference = null;
         }
@@ -501,5 +532,10 @@ export const askSolace = createServerFn({ method: "POST" })
     if (data.solace && !calledHerVectari(data.messages) && !gaveTheChant(data.messages)) {
       text = holdTheNames(text);
     }
-    return { text: text.slice(0, 4000), reference: referenceOn ? reference : null };
+    spans.validate = Math.round(clock() - validateStarted);
+    return {
+      text: text.slice(0, 4000),
+      reference: referenceOn ? reference : null,
+      timing: { ...spans, secondaryReason, delivery: "buffered" as const, traceId: data.traceId },
+    };
   });

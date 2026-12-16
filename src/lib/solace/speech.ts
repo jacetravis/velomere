@@ -1,6 +1,7 @@
 import { accessChange, parseJournalAccess } from "@/lib/solace/journal-context";
 import { useJournal } from "@/lib/journal/store";
-import { appendTranscript, clampSeconds, decideVoice, reduceHearActivity, speechHasEnded, transcriptText, type HearActivity } from "@/lib/solace/voice-timing";
+import { appendTranscript, clampSeconds, decideVoice, endpointHoldMs, reduceHearActivity, speechHasEnded, transcriptText, type HearActivity } from "@/lib/solace/voice-timing";
+import { discardTurn, markLatency, voicePipeline } from "@/lib/solace/latency";
 import { acceptSpokenMark, announceSpokenMark, sentenceAround, splitSpeech, wordAt, type SpokenMark } from "@/lib/solace/speech-marks";
 
 const ENTER_KEY = "solace-enter-send";
@@ -295,6 +296,49 @@ let speakTimer = 0;
 let wordTimer = 0;
 let speakKick = 0;
 let speakGeneration = 0;
+let speakerReadyUntil = 0;
+
+function coldSpeakerDevice() {
+  return typeof navigator !== "undefined" && /android|iphone|ipad/i.test(navigator.userAgent);
+}
+
+function speakerIsWarm() {
+  return voicePipeline() !== "baseline" && performance.now() < speakerReadyUntil;
+}
+
+/** Open the phone speaker while Solace is still composing. The lead-in stays muted. */
+export function prepareSpeaker() {
+  if (!canSpeakAloud() || voicePipeline() === "baseline") return;
+  if (speakerIsWarm()) return;
+  const synth = window.speechSynthesis;
+  if (!coldSpeakerDevice()) {
+    speakerReadyUntil = performance.now() + 20000;
+    return;
+  }
+  if (synth.speaking || synth.pending) return;
+  const primer = new SpeechSynthesisUtterance("\u2026");
+  primer.volume = 0;
+  const saved = rememberedVoice();
+  const voice = saved === "eleven" ? deviceVoices().find(isElevenVoice) : deviceVoices().find((item) => voiceKey(item) === saved);
+  if (voice) {
+    primer.voice = voice;
+    primer.lang = (voice.lang || "en-US").replace(/_/g, "-");
+  }
+  primer.rate = spokenRate();
+  let settled = false;
+  const settle = () => {
+    if (settled) return;
+    settled = true;
+    speakerReadyUntil = performance.now() + 20000;
+    markLatency("primer-end", "last");
+  };
+  primer.onstart = () => markLatency("primer-start", "first");
+  primer.onend = settle;
+  primer.onerror = settle;
+  markLatency("primer-start", "first");
+  synth.speak(primer);
+  if (synth.paused) synth.resume();
+}
 
 export type { SpokenMark } from "@/lib/solace/speech-marks";
 
@@ -328,6 +372,7 @@ export function speakAloud(
     if (generation !== speakGeneration) return;
     const chunk = chunks[index];
     if (!chunk) {
+      markLatency("speech-complete", "first");
       releaseScreen();
       onEnd?.();
       return;
@@ -392,6 +437,10 @@ export function speakAloud(
     const begin = () => {
       if (generation !== speakGeneration) return;
       window.clearTimeout(wordTimer);
+      uttered.onstart = () => {
+        if (generation !== speakGeneration) return;
+        markLatency("speech-onstart", "first");
+      };
       synth.speak(uttered);
       if (synth.paused) synth.resume();
       window.clearInterval(speakKick);
@@ -408,8 +457,10 @@ export function speakAloud(
       wordTimer = window.setTimeout(pump, step);
     };
     // Phones open the speaker late, so a muted lead-in takes the clipped onset.
-    const coldSpeaker = /android|iphone|ipad/i.test(navigator.userAgent);
-    if (index === 0 && coldSpeaker) {
+    // A speaker opened while the reply was forming does not pay that lead-in again.
+    const coldSpeaker = coldSpeakerDevice();
+    const warm = index === 0 && speakerIsWarm() && !synth.speaking && !synth.pending;
+    if (index === 0 && coldSpeaker && !warm) {
       const primer = new SpeechSynthesisUtterance("\u2026");
       primer.volume = 0;
       primer.rate = uttered.rate;
@@ -424,12 +475,17 @@ export function speakAloud(
         window.clearTimeout(speakTimer);
         begin();
       };
-      primer.onend = open;
+      primer.onend = () => {
+        markLatency("primer-end", "last");
+        open();
+      };
       primer.onerror = (event) => {
         if (generation !== speakGeneration) return;
         if (event.error === "canceled" || event.error === "interrupted") return;
+        markLatency("primer-end", "last");
         open();
       };
+      markLatency("primer-start", "first");
       synth.speak(primer);
       if (synth.paused) synth.resume();
       speakTimer = window.setTimeout(() => {
@@ -445,13 +501,14 @@ export function speakAloud(
     }
     begin();
   };
+  const warmStart = speakerIsWarm() && !synth.speaking && !synth.pending;
+  if (!warmStart) synth.cancel();
   window.clearTimeout(speakTimer);
   window.clearTimeout(wordTimer);
-  synth.cancel();
   speakTimer = window.setTimeout(() => {
     if (generation !== speakGeneration) return;
     speakChunk(0);
-  }, 120);
+  }, warmStart ? 0 : 120);
 }
 
 export function openVoiceDownload() {
@@ -537,10 +594,12 @@ export function hear(
       /* The browser already closed this session. */
     }
     if (!isLive()) {
+      discardTurn();
       onEnd("closed");
       return;
     }
     if (reason === "sent" && heard) onText(heard, true);
+    else discardTurn();
     onEnd(reason);
   };
 
@@ -552,6 +611,9 @@ export function hear(
       activity = { ...activity, speechActive: false };
     }
     const heard = Boolean(display());
+    const pendingInterim = Boolean(interim.trim());
+    const clearEnd = voicePipeline() !== "baseline" && activity.eventsReliable && !activity.speechActive && !pendingInterim && heard;
+    const hold = endpointHoldMs(silenceMs, clearEnd);
     const decision = decideVoice({
       now,
       startedAt,
@@ -561,18 +623,22 @@ export function hear(
       minimumMs,
       silenceMs,
       active: isLive(),
+      clearEnd,
     });
     if (onPhase) {
       if (!heard) onPhase({ mode: "waiting", remainingMs: Math.max(0, startedAt + minimumMs - now) });
-      else if (activity.speechActive) onPhase({ mode: "hearing", remainingMs: silenceMs });
-      else onPhase({ mode: "silence", remainingMs: Math.max(0, (activity.lastActivityAt ?? now) + silenceMs - now) });
+      else if (activity.speechActive || pendingInterim) onPhase({ mode: "hearing", remainingMs: hold });
+      else onPhase({ mode: "silence", remainingMs: Math.max(0, (activity.lastActivityAt ?? now) + hold - now) });
     }
     if (!isLive() || decision.action === "cancel") {
       finish("closed");
       return;
     }
-    if (decision.action === "send") finish("sent");
-    else if (decision.action === "idle") finish("idle");
+    if (decision.action === "send") {
+      markLatency("endpoint-decision", "last");
+      markLatency("transcript-finalized", "last");
+      finish("sent");
+    } else if (decision.action === "idle") finish("idle");
     else if (decision.action === "wait") timer = window.setTimeout(arm, Math.max(40, decision.due - now));
     else {
       const due = (activity.lastActivityAt ?? now) + silenceMs;
@@ -591,12 +657,14 @@ export function hear(
       if (stopped) return;
       window.clearTimeout(resumeMiss);
       apply({ type: "speech-start", now: performance.now() });
+      markLatency("speech-activity", "last");
       arm();
     };
     recognition.onspeechend = () => {
       if (stopped) return;
       window.clearTimeout(resumeMiss);
       apply({ type: "speech-end", now: performance.now() });
+      markLatency("speech-recognition-end", "last");
       arm();
     };
     recognition.onresult = (event) => {
@@ -614,6 +682,7 @@ export function hear(
       const heard = display();
       quietEnds = 0;
       apply({ type: "transcript", now: performance.now(), changed: heard !== before, interim: Boolean(nextInterim.trim()) });
+      if (!nextInterim.trim() && finals.length) markLatency("transcript-finalized", "last");
       if (heard) onText(heard, false);
       arm();
     };

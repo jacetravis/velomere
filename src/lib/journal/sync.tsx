@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { adoptDeviceOwner } from "@/lib/auth/guest-vault";
+import { createSyncGate } from "@/lib/solace/library-sync-gate";
 import { getLibrary, saveLibrary } from "@/lib/journal/server";
 import { shrinkDataUrl } from "@/lib/cards/image";
 import { consentFrom, keptConsents } from "@/lib/consent";
@@ -238,11 +239,19 @@ async function pushLibrary(data: LibraryData) {
 }
 
 let syncAccount: string | null = null;
+const libraryGate = createSyncGate();
 
-export async function flushAccountLibrary(): Promise<"synced" | "local"> {
+export function librarySyncCurrent() {
+  return Boolean(syncAccount) && libraryGate.current();
+}
+
+export async function flushAccountLibrary(options?: { force?: boolean }): Promise<"synced" | "local"> {
   if (!syncAccount) return "local";
+  if (!options?.force && libraryGate.current()) return "synced";
+  const epoch = libraryGate.capture();
   try {
     await pushLibrary(snapshot());
+    libraryGate.notePushed(epoch);
     return "synced";
   } catch {
     return "local";
@@ -503,6 +512,7 @@ export function LibrarySync() {
     ready.current = null;
     canPush.current = false;
     syncAccount = null;
+    libraryGate.reset();
     prepareJournalAccount(null);
     setLibraryPhase("loading");
     void (async () => {
@@ -581,6 +591,7 @@ export function LibrarySync() {
         }
       };
       let applied = false;
+      const epochAtApply = libraryGate.capture();
       try {
         if (saved) {
           const next = currentDarkLooks(saved);
@@ -605,6 +616,7 @@ export function LibrarySync() {
       }
       if (cancel) return;
       canPush.current = applied;
+      if (applied && libraryGate.capture() === epochAtApply) libraryGate.notePushed(epochAtApply);
       try {
         confirmJournalAccount(userId);
       } catch {
@@ -660,11 +672,13 @@ export function LibrarySync() {
     if (!userId) return;
     let timer = 0;
     const unsub = useJournal.subscribe(() => {
+      libraryGate.noteEdit();
       if (!canPush.current || ready.current !== userId) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         if (!canPush.current || ready.current !== userId) return;
-        void pushLibrary(snapshot()).catch(() => undefined);
+        const epoch = libraryGate.capture();
+        void pushLibrary(snapshot()).then(() => libraryGate.notePushed(epoch)).catch(() => undefined);
       }, 800);
     });
     return () => {

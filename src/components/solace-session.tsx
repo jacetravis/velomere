@@ -17,7 +17,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { aiDispatchAllowed, aiGeneration, onAiStopped, useAiEnabled, useSetupRequired } from "@/lib/ai/client";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { flushAccountLibrary, useLibraryReady } from "@/lib/journal/sync";
+import { flushAccountLibrary, librarySyncCurrent, useLibraryReady } from "@/lib/journal/sync";
+import { acceptServerTiming, currentTurn, finishTurn, markLatency, noteServerTiming, noteSync, openTurn, voicePipeline } from "@/lib/solace/latency";
 import { atmospherePrefs, type AtmospherePrefs } from "@/lib/solace/atmosphere";
 import { commitReply, proposeEdit, proposeRegen, validReply } from "@/lib/solace/conversation";
 import { DEFAULT_ANCHOR, dragExceeded, fullWidthRest, nudgeAnchor, parseAnchor, placeAnchor, placeFromAnchor, placePanel, preferenceFromPoint, type AnchorPreference } from "@/lib/solace/anchor";
@@ -39,6 +40,7 @@ import {
   enterSends,
   handsFreeEnabled,
   hear,
+  prepareSpeaker,
   rememberSpeak,
   speakAloud,
   speakEnabled,
@@ -135,6 +137,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const [sending, setSending] = useState(false);
   const [hearing, setHearing] = useState(false);
   const [voicing, setVoicing] = useState(false);
+  const resumeRef = useRef<(token: number) => void>(() => {});
   const [spokenMark, setSpokenMark] = useState<SpokenMark | null>(null);
   const [spokenLine, setSpokenLine] = useState("");
   const [presenceFault, setPresenceFault] = useState(false);
@@ -424,15 +427,34 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   }, [onSolace, wantDock]);
 
   useEffect(() => {
-    const onHide = () => {
-      if (!document.hidden) return;
-      runtime.noteMic(false);
-      runtime.suspended = true;
-      stopVoice();
-      setEarStatus("Paused");
+    const voicingNow = () => voicingRef.current;
+    let screenPaused = false;
+    const onChange = () => {
+      if (document.hidden) {
+        const handsFreeNow = handsFreeEnabled(accountRef.current) && runtime.voiceOpen() && !runtime.suspended;
+        if (handsFreeNow) {
+          // The screen can sleep while driving. Drop the mic, and do not cancel speech or treat it as a pause.
+          screenPaused = true;
+          ear.current?.abort();
+          ear.current = null;
+          runtime.noteMic(false);
+          setHearing(false);
+          if (!voicingNow()) setEarStatus("Paused");
+          return;
+        }
+        runtime.noteMic(false);
+        runtime.suspended = true;
+        stopVoice();
+        setEarStatus("Paused");
+        return;
+      }
+      if (!screenPaused) return;
+      screenPaused = false;
+      if (runtime.suspended || !runtime.voiceOpen() || runtime.busy || voicingNow()) return;
+      resumeRef.current(voiceGen.current);
     };
-    document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
   }, [runtime]);
 
   useEffect(() => {
@@ -562,8 +584,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const resumeListening = (token: number) => {
     window.clearTimeout(resumeTimer.current);
     resumeTimer.current = window.setTimeout(() => {
-      if (!runtime.allowResume(token, voiceGen.current)) return;
-      if (!mayResume({
+      if (!runtime.allowResume(token, voiceGen.current) || !mayResume({
         enabled: handsFreeEnabled(accountRef.current) && !runtime.suspended,
         token,
         liveToken: voiceGen.current,
@@ -572,10 +593,16 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
         busy: runtime.busy,
         speaking: voicing,
         listening: runtime.hearing,
-      })) return;
+      })) {
+        finishTurn();
+        return;
+      }
       openEar(false);
+      markLatency("listen-resumed", "first");
+      finishTurn();
     }, 300);
   };
+  resumeRef.current = resumeListening;
 
   const openEar = (manual: boolean) => {
     const stillHere = () => runtime.surface !== "none" || (runtime.handsFree && runtime.voiceOpen() && !runtime.suspended);
@@ -674,7 +701,15 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     };
   };
 
-  const refreshAccess = () => Promise.race([flushAccountLibrary(), new Promise((resolve) => window.setTimeout(resolve, 1200))]);
+  const refreshAccess = () => {
+    const force = voicePipeline() === "baseline";
+    noteSync(force ? "flush" : librarySyncCurrent() ? "current" : "flush");
+    markLatency("prepare-start", "first");
+    return Promise.race([
+      flushAccountLibrary({ force }),
+      new Promise<"synced" | "local">((resolve) => window.setTimeout(() => resolve("local"), 1200)),
+    ]).finally(() => markLatency("prepare-end", "first"));
+  };
 
   const liveDispatch = (bound: { accountId: string | null; generation: number; conversationId: string; revision: number; op: number }) => ({
     accountId: accountRef.current,
@@ -740,6 +775,8 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     stopSpeaking();
     setVoicing(false);
     setEarStatus("Sending");
+    if (!currentTurn()) openTurn(spoken ? "voice" : "text");
+    if (speakEnabled()) prepareSpeaker();
     setPresenceFault(false);
     undoRef.current = null;
     undoOwner.current = null;
@@ -773,7 +810,10 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             reading: readingNow,
           });
           if (!prepared) throw new Error("AI is turned off for this account.");
-          const reply = await askSolaceSafe(sitting, focusNow(note), history, bound.accountId, prepared.reading, prepared.resonance, prepared.reference);
+          markLatency("request-dispatched", "first");
+          const reply = await askSolaceSafe(sitting, focusNow(note), history, bound.accountId, prepared.reading, prepared.resonance, prepared.reference, currentTurn()?.id);
+          markLatency("client-received", "first");
+          noteServerTiming(acceptServerTiming(reply.timing));
           replyText = reply.text;
           acceptedReference = acceptClientReference(reply.reference);
         },
@@ -784,6 +824,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           failTurn(prepared.turnId, note, bound.accountId, bound.conversationId);
           if (gate === "sent") toast("The reply was quiet. Nothing was added.");
         }
+        finishTurn();
         return;
       }
       const outcome = runtime.finishSend({
@@ -794,15 +835,22 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
         conversationKey: useSolace.getState().conversationId,
         ok: true,
       });
-      if (outcome !== "commit") return;
+      if (outcome !== "commit") {
+        finishTurn();
+        return;
+      }
       useSolace.getState().pushTurn("assistant", replyText.trim(), "Solace");
       const replyKey = useSolace.getState().messages.at(-1)?.id ?? "";
       publishReference(bound.accountId, bound.conversationId, replyKey, acceptedReference);
     } catch (error) {
       const outcome = settleFailure(ticket, bound);
-      if (outcome !== "failed") return;
+      if (outcome !== "failed") {
+        finishTurn();
+        return;
+      }
       failTurn(prepared.turnId, note, bound.accountId, bound.conversationId);
       setPresenceFault(true);
+      finishTurn();
       toast(error instanceof Error ? error.message : "Couldn’t answer just now.");
     } finally {
       if (ticket.op === runtime.op) setSending(false);
@@ -892,23 +940,32 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     if (!last || last.role !== "assistant") return;
     const effect = runtime.observeReply(last.id);
     setUnreadTick((value) => value + 1);
-    if (effect === "ignore" || effect === "silent") return;
+    if (effect === "ignore") return;
+    if (effect === "silent") {
+      finishTurn();
+      return;
+    }
     if (effect === "resume") {
       resumeListening(voiceGen.current);
       return;
     }
     const token = voiceGen.current;
-    if (!canSpeakAloud()) return;
+    if (!canSpeakAloud()) {
+      finishTurn();
+      return;
+    }
     setVoicing(true);
     setSpokenLine(last.content);
     setSpokenMark(null);
     setEarStatus("Speaking");
+    markLatency("speech-prepared", "first");
     speakAloud(
       last.content,
       () => {
         setVoicing(false);
         if (!runtime.allowResume(token, voiceGen.current)) {
           setEarStatus("Idle");
+          finishTurn();
           return;
         }
         resumeListening(token);
@@ -1869,6 +1926,7 @@ async function askSolaceSafe(
   reading: ReturnType<typeof captureLiveReading>,
   resonance?: ResonanceTurn,
   reference?: { show: true; focus: { deckId: string; cardId: string }[] },
+  traceId?: string,
 ) {
   return askSolace({
     data: {
@@ -1881,6 +1939,7 @@ async function askSolaceSafe(
       reading: reading ?? undefined,
       ...(resonance ? { resonance } : {}),
       ...(reference ? { reference } : {}),
+      ...(traceId ? { traceId } : {}),
     },
   });
 }

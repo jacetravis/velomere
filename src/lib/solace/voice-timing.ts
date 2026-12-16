@@ -11,6 +11,17 @@ export type VoiceDecision =
   | { action: "idle" }
   | { action: "wait"; due: number };
 
+/**
+ * A recognizer that has already ended the utterance does not need the whole silence setting.
+ * The setting still caps the wait, and a missing speech-end keeps the full setting.
+ * 22% of the configured silence, held between 800ms and 1800ms, leaves room for a thought to resume.
+ */
+export function endpointHoldMs(silenceMs: number, clearEnd: boolean) {
+  if (!clearEnd || !Number.isFinite(silenceMs)) return silenceMs;
+  const scaled = Math.min(1800, Math.max(800, Math.round(silenceMs * 0.22)));
+  return Math.min(silenceMs, scaled);
+}
+
 export function decideVoice({
   now,
   startedAt,
@@ -20,6 +31,7 @@ export function decideVoice({
   minimumMs = 10000,
   silenceMs = 3000,
   active = true,
+  clearEnd = false,
 }: {
   now: number;
   startedAt: number;
@@ -29,13 +41,15 @@ export function decideVoice({
   minimumMs?: number;
   silenceMs?: number;
   active?: boolean;
+  /** A reliable speech-end with a settled final transcript. Thinking pauses that resume still cancel this. */
+  clearEnd?: boolean;
 }): VoiceDecision {
   if (!active) return { action: "cancel" };
   const minimumAt = startedAt + minimumMs;
   if (speechActive) return { action: "wait-for-activity-end" };
   if (hasTranscript) {
     if (lastActivityAt == null) return { action: "wait-for-activity-end" };
-    const due = lastActivityAt + silenceMs;
+    const due = lastActivityAt + endpointHoldMs(silenceMs, clearEnd);
     return now >= due ? { action: "send" } : { action: "wait", due };
   }
   const due = Math.max(minimumAt, lastActivityAt == null ? minimumAt : lastActivityAt + silenceMs);
