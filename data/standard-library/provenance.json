@@ -1,11 +1,27 @@
 {
-  "identifier": "threshold-standard-library-v3-1029",
-  "version": "threshold-standard-library-v3-1029-d09701f6811f",
-  "decks": 13,
-  "cards": 1029,
-  "learningUrls": 1029,
+  "identifier": "threshold-standard-library-v3-1067",
+  "version": "threshold-standard-library-v3-1067-9a688cf454e3",
+  "decks": 14,
+  "cards": 1067,
+  "learningUrls": 1067,
   "redistribution": "Private testing only. Redistribution of individual artworks is unresolved.",
   "entries": [
+    {
+      "slug": "ttos-chromatic-calibration",
+      "name": "TToS Chromatic Calibration",
+      "archive": "TToS_Chromatic_Calibration_38.zip",
+      "cards": 38,
+      "edition": null,
+      "imageSource": null,
+      "back": "supplied-unverified",
+      "backNote": "Synthetic chart-inspired sRGB faces and a shared reference back. Not certified ColorChecker measurements.",
+      "notes": "Import without AI study. Card order follows the calibration sequence.",
+      "licensing": "Original synthetic artwork supplied for this app.",
+      "redistribution": "supplied",
+      "imageFormats": [
+        "png"
+      ]
+    },
     {
       "slug": "this-might-hurt",
       "name": "This Might Hurt Tarot",

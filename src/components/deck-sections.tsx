@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { deleteDeck, setActiveDeck, type DeckRecord } from "@/lib/cards/server";
-import { LIBRARY, libraryByName, libraryBySlug } from "@/lib/cards/library";
+import { DEFAULT_LIBRARY_SLUG, LIBRARY, libraryByName, libraryBySlug } from "@/lib/cards/library";
 import { createEncounterCollection, deleteEncounterCollection, listEncounterCollections, listPersonalVelomereDeck } from "@/lib/encounters/server";
 import { FRESH_DECK_BACK } from "@/lib/deck-backs";
 import { BUILTIN_SECTION_TITLES, useJournal, type CollectionSection } from "@/lib/journal/store";
@@ -117,9 +117,12 @@ export function DeckSections({
   const placed = new Set(Object.values(collectionMembers).flat());
   const library = byStored(decks.filter((deck) => deck.locked), libraryOrder, (deck) => String(deck.id)).sort((a, b) => {
     const rank = new Map(libraryOrder.map((id, index) => [id, index]));
-    const ar = rank.has(String(a.id)) ? rank.get(String(a.id))! : 10000 + libraryRank(a);
-    const br = rank.has(String(b.id)) ? rank.get(String(b.id))! : 10000 + libraryRank(b);
-    return ar - br || a.id - b.id;
+    const place = (deck: DeckRecord) => {
+      if (rank.has(String(deck.id))) return rank.get(String(deck.id))!;
+      if (deck.catalogSlug === DEFAULT_LIBRARY_SLUG) return -1;
+      return 10000 + libraryRank(deck);
+    };
+    return place(a) - place(b) || a.id - b.id;
   });
   const yours = decks.filter((deck) => !deck.locked && !backing.has(deck.id) && deck.name.trim().toLowerCase() !== "landing zone" && !placed.has(deck.id));
   const velomere = byStored(

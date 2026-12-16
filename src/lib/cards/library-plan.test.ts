@@ -33,7 +33,7 @@ test("marseille remains the Besançon catalog and Jean Dodal is a separate deck"
   assert.equal(libraryByName("Thoth"), undefined);
   assert.equal(libraryByName("My Thoth notes"), undefined);
   assert.equal(libraryByName("Florentine Minchiate — Baragioli")?.slug, "florentine-minchiate");
-  assert.equal(LIBRARY.length, 11);
+  assert.equal(LIBRARY.length, 12);
 });
 
 test("cards keep their identity when only the historical name changes", () => {

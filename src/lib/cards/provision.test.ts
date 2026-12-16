@@ -206,6 +206,7 @@ test("a new account receives each official deck once", async () => {
   assert.deepEqual(
     rows.map((row) => [row.slug, row.name, row.locked, Number(row.cards)]),
     [
+      ["ttos-chromatic-calibration", "TToS Chromatic Calibration", true, 38],
       ["this-might-hurt", "This Might Hurt Tarot", true, 78],
       ["rider-waite-smith", "Rider–Waite–Smith", true, 78],
       ["thoth", "Thoth", true, 78],

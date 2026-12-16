@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the official thirteen-deck standard catalog from the assembled library.
+"""Build the official fourteen-deck standard catalog from the assembled library.
 
 Images that already match a published catalog file keep that path so older
 journal snapshots still resolve. Changed artwork is written beside the old
@@ -24,8 +24,22 @@ OUT_JSON = ROOT / "src" / "lib" / "cards" / "library-cards.json"
 OUT_VERSION = ROOT / "src" / "lib" / "cards" / "catalog-version.ts"
 PROVENANCE = ROOT / "data" / "standard-library" / "provenance.json"
 SOURCES = ROOT / "data" / "standard-library" / "sources"
+LOCAL_IMPORTS = ROOT / "data" / "standard-library" / "imports"
 
 DECKS = [
+    {
+        "slug": "ttos-chromatic-calibration",
+        "name": "TToS Chromatic Calibration",
+        "aliases": ["Chromatic Calibration", "TToS Chromatic Calibration"],
+        "archive": "TToS_Chromatic_Calibration_38.zip",
+        "archive_root": LOCAL_IMPORTS,
+        "cards": 38,
+        "legacy_query": None,
+        "back_query": None,
+        "back_kind": "supplied-unverified",
+        "back_name": "back/reference.png",
+        "back_file": "back.png",
+    },
     {
         "slug": "this-might-hurt",
         "name": "This Might Hurt Tarot",
@@ -192,8 +206,11 @@ def rows_of(archive: zipfile.ZipFile) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(archive.read("cards.csv").decode("utf-8-sig"))))
 
 
-def back_bytes(archive: zipfile.ZipFile) -> bytes:
+def back_bytes(archive: zipfile.ZipFile, spec: dict) -> bytes:
     names = set(archive.namelist())
+    preferred = spec.get("back_name")
+    if isinstance(preferred, str) and preferred in names:
+        return archive.read(preferred)
     if "back/card-back.jpg" in names:
         return archive.read("back/card-back.jpg")
     if "card-back.jpg" in names:
@@ -217,7 +234,8 @@ def main() -> None:
     provenance = []
     learn_urls: list[str] = []
     for spec in DECKS:
-        path = IMPORTS / spec["archive"]
+        root = spec.get("archive_root", IMPORTS)
+        path = root / spec["archive"]
         if not path.is_file():
             raise SystemExit(f"Missing {path}")
         archive = zipfile.ZipFile(path)
@@ -227,7 +245,7 @@ def main() -> None:
         rows = rows_of(archive)
         if len(rows) != spec["cards"]:
             raise SystemExit(f"{spec['slug']} has {len(rows)} cards, expected {spec['cards']}")
-        back_url = place(spec["slug"], "back.jpg", back_bytes(archive), spec["back_query"])
+        back_url = place(spec["slug"], spec.get("back_file", "back.jpg"), back_bytes(archive, spec), spec["back_query"])
         keys = set()
         cards = []
         formats = Counter()
@@ -328,12 +346,12 @@ def main() -> None:
         )
         print(f"{spec['slug']}: {len(cards)} cards, back {back_url}, formats {dict(formats)}")
 
-    if len(decks) != 13 or sum(len(deck["cards"]) for deck in decks) != 1029:
-        raise SystemExit("The catalog is not 13 decks and 1029 cards")
+    if len(decks) != 14 or sum(len(deck["cards"]) for deck in decks) != 1067:
+        raise SystemExit("The catalog is not 14 decks and 1067 cards")
     payload = {"decks": decks}
     canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
-    version = f"threshold-standard-library-v3-1029-{digest}"
+    version = f"threshold-standard-library-v3-1067-{digest}"
     payload["version"] = version
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     OUT_VERSION.write_text(
@@ -342,10 +360,10 @@ def main() -> None:
         encoding="utf-8",
     )
     record = {
-        "identifier": "threshold-standard-library-v3-1029",
+        "identifier": "threshold-standard-library-v3-1067",
         "version": version,
-        "decks": 13,
-        "cards": 1029,
+        "decks": 14,
+        "cards": 1067,
         "learningUrls": len(learn_urls),
         "redistribution": "Private testing only. Redistribution of individual artworks is unresolved.",
         "entries": provenance,

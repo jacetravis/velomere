@@ -1,11 +1,34 @@
 /** Built-in library decks. Faces live in public/cards/catalog. They stay locked. */
-export const DEFAULT_LIBRARY_SLUG = "rider-waite-smith";
-/** The automatic table deck this one replaced. A reader who already left it is left alone. */
-export const REPLACED_DEFAULT_SLUG = "this-might-hurt";
+export const DEFAULT_LIBRARY_SLUG = "ttos-chromatic-calibration";
+/** The automatic table deck this one replaced. */
+export const REPLACED_DEFAULT_SLUG = "rider-waite-smith";
 /** Decks no longer part of the default standard library. */
 export const RETIRED_LIBRARY_SLUGS = ["this-might-hurt", "thoth"] as const;
 
 export const LIBRARY = [
+  {
+    slug: "ttos-chromatic-calibration",
+    name: "TToS Chromatic Calibration",
+    aliases: ["Chromatic Calibration", "TToS Chromatic Calibration"],
+    back: "/cards/catalog/ttos-chromatic-calibration/back.png",
+    suits: ["reference", "grayscale", "classic color", "vivid color", "near neutral"],
+    look: {
+      edge: 100,
+      edgeColor: 0,
+      edgeSat: 0,
+      edgeLight: 50,
+      cardThickness: 75,
+      cardRadius: 0,
+      cardWidth: 100,
+      cardLength: 100,
+      cardLocked: true,
+      cardTemplate: "long-oracle" as const,
+      backX: 0,
+      backY: 0,
+      backScale: 100,
+      backRotate: 0,
+    },
+  },
   {
     slug: "rider-waite-smith",
     name: "Rider–Waite–Smith",
