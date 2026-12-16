@@ -144,12 +144,11 @@ export function SolaceReferenceLayer() {
           className="pointer-events-none fixed z-20 flex justify-end"
           style={{ top: "calc(env(safe-area-inset-top, 0px) + 6.5rem)", right: "max(0.75rem, env(safe-area-inset-right))" }}
         >
-          <div className="pointer-events-auto w-[7.5rem]">
-            <div className="relative ml-auto w-[4.5rem]">
+          <div className="pointer-events-auto w-[9rem]">
+            <div className="relative ml-auto w-[5.25rem]">
               <button
                 type="button"
-                className="block w-full overflow-hidden rounded-md shadow-card"
-                style={{ opacity: 0.68 }}
+                className="block w-full overflow-hidden rounded-md shadow-card ring-1 ring-white/40"
                 aria-label={`Solace reference, ${shown.cardName}, deck ${shown.deckId} ${shown.deckName}, card ${shown.cardId}. Not drawn. Open the card.`}
                 onClick={open}
               >
@@ -173,11 +172,12 @@ export function SolaceReferenceLayer() {
                 </span>
               </button>
             </div>
-            <div className="mt-1 rounded bg-bg/80 px-1 py-0.5 text-right">
-              <p className="text-[10px] leading-tight text-fg">Solace reference</p>
-              <p className="text-[10px] leading-tight text-fg">{shown.cardName}</p>
-              <p className="text-[10px] leading-tight text-subtle">{shown.deckName}</p>
-              <p className="text-[10px] leading-tight text-subtle">Deck {shown.deckId} · Card {shown.cardId}</p>
+            <div className="mt-2 rounded-2xl border border-white/15 bg-bg/92 px-3 py-2.5 text-center shadow-card backdrop-blur-md">
+              <p className="text-[10px] tracking-[0.18em] text-subtle uppercase">Solace reference</p>
+              <p className="mt-1 font-display text-lg leading-none text-fg">{shown.cardName}</p>
+              <p className="mt-1 text-xs leading-snug text-muted">{shown.deckName}</p>
+              <p className="mt-2 border-t border-white/10 pt-2 text-[11px] leading-snug text-fg">Not drawn</p>
+              <p className="mt-0.5 text-[10px] leading-tight text-subtle">Deck {shown.deckId} · Card {shown.cardId}</p>
             </div>
             <p className="sr-only">Not drawn. This card is not on the table.</p>
           </div>
