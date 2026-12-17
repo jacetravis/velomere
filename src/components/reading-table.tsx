@@ -2049,7 +2049,7 @@ export function ReadingTable() {
   return (
     <AppShell>
       <div className="table-fit fixed inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-3xl flex-col overflow-hidden px-4 pt-3">
-        <div className={cn("table-chrome order-1 mb-0 flex w-full items-center gap-2", lifted && drawn && !spreadLaid && "is-soft")}>
+        <div className={cn("table-chrome order-1 mb-2 flex w-full items-center gap-2", lifted && drawn && !spreadLaid && "is-soft")}>
           <label htmlFor="spread-choice" className="sr-only">Spread</label>
           <select
             id="spread-choice"

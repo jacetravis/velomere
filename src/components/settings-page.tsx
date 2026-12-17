@@ -1477,6 +1477,87 @@ function SettingsBody() {
         <SettingsCommit dirty={dirty} onCommit={save} onDiscard={discard} />
       </div>
       <div className="mt-6 grid gap-3">
+        <SettingsGroup
+          title="User Settings"
+          summary="The room, the table, Solace, and the backups."
+          startOpen={!isPending}
+        >
+          <Section
+            title="Room"
+            summary="The whole app, and the table under the cards. A deck with its own table picture keeps that picture."
+          >
+            <RoomThemes />
+          </Section>
+          <Section
+            title="Table Preferences"
+            summary="The Velomere Table keeps its own hand. Reading table choices for the main table are set on each deck."
+          >
+            <TablePreferences />
+          </Section>
+          <Section
+            title="Solace"
+            summary="How a message is sent, how long she listens, how tall the chat window is, and which journals Solace may read."
+          >
+            {ai ? (
+              <>
+                <EnterToSend />
+                <ListenTimeout />
+                <SilenceTimeout />
+                <HandsFree />
+                <PopoutShape />
+                <ReadingContext />
+                <KeptAside />
+                <AtmosphereSettings />
+                <JournalAccessSettings />
+              </>
+            ) : (
+              <p className="px-1 pb-2 text-sm text-subtle">These controls stay hidden while AI is off. Turn AI features on to bring them back. Nothing already saved is deleted.</p>
+            )}
+          </Section>
+          {ai ? (
+            <Section
+              title="Solace Voice"
+              summary="How Solace sounds when she reads a reply, and how fast she speaks."
+            >
+              <SolaceVoice />
+            </Section>
+          ) : null}
+          <Section
+            title="AI features"
+            summary="Optional. The table, journals, and guide stay available either way. This choice is saved immediately."
+          >
+            <AiSettings />
+          </Section>
+          <Section
+            title="Tutorials"
+            summary="The welcome, and a guide for each page. Resetting them forgets only the guides."
+          >
+            <TutorialSettings />
+          </Section>
+          <InstallApp />
+          <AccountSignOut />
+          <Section
+            title="Settings file"
+            summary="Theme, table, tutorials, and the AI choice. Journals, deck pictures, and sign-in are not included."
+          >
+            <SettingsPortability />
+          </Section>
+          <Section
+            title="Backups"
+            summary="Journal backups stay on this device unless you download them, save them to a folder, or connect Google Drive. A full library archive is still under Import & Export."
+          >
+            <JournalBackup />
+          </Section>
+          <Section
+            title="Import & Export"
+            summary="A deck zip or spreadsheet is imported on that deck’s page, up to 100 MB. A Velomere Archive is a different file. The Reading Table backup is a third file, and it overwrites."
+          >
+            <div className="grid gap-4">
+              <LibraryBackup />
+              <ArchiveSettings embedded />
+            </div>
+          </Section>
+        </SettingsGroup>
         {showBuiltTools ? (
           <SettingsGroup
             title="Developer's Workbench"
@@ -1567,89 +1648,6 @@ function SettingsBody() {
             </Section>
           </SettingsGroup>
         ) : null}
-        <SettingsGroup
-          title="User Settings"
-          summary="The room, the table, Solace, and the backups."
-          startOpen={!showBuiltTools && !isPending}
-        >
-          <InstallApp />
-          <Section
-            title="AI features"
-            summary="Optional. The table, journals, and guide stay available either way. This choice is saved immediately."
-          >
-            <AiSettings />
-          </Section>
-          <Section
-            title="Room"
-            summary="The whole app, and the table under the cards. A deck with its own table picture keeps that picture."
-          >
-            <RoomThemes />
-          </Section>
-          <Section
-            title="Tutorials"
-            summary="The welcome, and a guide for each page. Resetting them forgets only the guides."
-          >
-            <TutorialSettings />
-          </Section>
-          <AccountSignOut />
-          {showBuiltTools ? (
-            <Section
-              title="Table Preferences"
-              summary="The Velomere Table keeps its own hand. Reading table choices for the main table are set on each deck."
-            >
-              <TablePreferences />
-            </Section>
-          ) : null}
-          <Section
-            title="Solace"
-            summary="How a message is sent, how long she listens, how tall the chat window is, and which journals Solace may read."
-          >
-            {ai ? (
-              <>
-                <EnterToSend />
-                <ListenTimeout />
-                <SilenceTimeout />
-                <HandsFree />
-                <PopoutShape />
-                <ReadingContext />
-                <KeptAside />
-                <AtmosphereSettings />
-                <JournalAccessSettings />
-              </>
-            ) : (
-              <p className="px-1 pb-2 text-sm text-subtle">These controls stay hidden while AI is off. The choice above turns them back on. Nothing already saved is deleted.</p>
-            )}
-          </Section>
-          {ai ? (
-            <Section
-              title="Solace Voice"
-              summary="How Solace sounds when she reads a reply, and how fast she speaks."
-            >
-              <SolaceVoice />
-            </Section>
-          ) : null}
-          <Section
-            title="Settings file"
-            summary="Theme, table, tutorials, and the AI choice. Journals, deck pictures, and sign-in are not included."
-          >
-            <SettingsPortability />
-          </Section>
-          <Section
-            title="Backups"
-            summary="Journal backups stay on this device unless you download them, save them to a folder, or connect Google Drive. A full library archive is still under Import & Export."
-          >
-            <JournalBackup />
-          </Section>
-          <Section
-            title="Import & Export"
-            summary="A deck zip or spreadsheet is imported on that deck’s page, up to 100 MB. A Velomere Archive is a different file. The Reading Table backup is a third file, and it overwrites."
-          >
-            <div className="grid gap-4">
-              <LibraryBackup />
-              <ArchiveSettings embedded />
-            </div>
-          </Section>
-        </SettingsGroup>
       </div>
       <div className="mt-6 pb-4">
         <SettingsCommit dirty={dirty} onCommit={save} onDiscard={discard} />

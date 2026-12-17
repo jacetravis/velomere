@@ -42,6 +42,7 @@ export function TableDrawer({
   onOverlay: () => void;
   onGather: () => void;
 }) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const pullRef = useRef(0);
@@ -52,24 +53,28 @@ export function TableDrawer({
   const [open, setOpen] = useState(false);
 
   const paint = (px: number, dragging: boolean) => {
-    const node = sheetRef.current;
+    const root = rootRef.current;
+    const sheet = sheetRef.current;
     pullRef.current = px;
-    if (!node) return;
-    node.dataset.dragging = dragging ? "on" : "off";
-    node.style.setProperty("--drawer-pull", `${px}px`);
+    const state = dragging ? "on" : "off";
+    if (root) {
+      root.dataset.dragging = state;
+      root.style.setProperty("--drawer-pull", `${px}px`);
+    }
+    if (sheet) sheet.dataset.dragging = state;
   };
 
   const animateTo = (px: number) => {
-    const node = sheetRef.current;
+    const root = rootRef.current;
     const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!node || reduced) {
+    if (!root || reduced) {
       paint(px, false);
       return;
     }
-    node.dataset.dragging = "off";
-    void node.offsetHeight;
+    paint(pullRef.current, false);
+    void root.offsetHeight;
     pullRef.current = px;
-    node.style.setProperty("--drawer-pull", `${px}px`);
+    root.style.setProperty("--drawer-pull", `${px}px`);
   };
 
   useLayoutEffect(() => {
@@ -149,14 +154,18 @@ export function TableDrawer({
   };
 
   return (
-    <div className="table-drawer">
+    <div
+      ref={rootRef}
+      className="table-drawer"
+      data-dragging="off"
+      style={{ ["--drawer-pull" as string]: "0px" }}
+    >
       <div
         ref={sheetRef}
         className="table-drawer-sheet"
         data-dragging="off"
         style={{
           ["--drawer-table" as string]: `url("${tableSrc}")`,
-          ["--drawer-pull" as string]: "0px",
         }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

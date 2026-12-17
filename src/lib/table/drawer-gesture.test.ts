@@ -52,4 +52,7 @@ test("table tools move into the drawer and the table lamp is left alone", () => 
   assert.match(drawer, /Save stack here/);
   assert.match(drawer, /Gather/);
   assert.match(drawer, /Overlay/);
+  assert.match(css, /\.table-drawer \{[^}]*clip-path:\s*inset\(0 -48px -48px -48px\)/s);
+  assert.match(drawer, /rootRef/);
+  assert.equal(drawer.includes('["--drawer-pull" as string]: "0px"'), true);
 });
