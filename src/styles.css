@@ -2476,12 +2476,12 @@ button.card-held-panel {
   initial-value: 0px;
 }
 
-/* The tool drawer hangs from the menu slot. Its lamp wash is its own;
-   the cloth overhead and the card edge stay as they are. */
+/* The tool drawer hangs from the menu slot. Flush under the chrome,
+   recessed interior, theme-specific materials and lighting. */
 .table-drawer {
   position: absolute;
   z-index: 46;
-  top: 4px;
+  top: 0;
   left: 0;
   right: 0;
   height: 0;
@@ -2489,23 +2489,26 @@ button.card-held-panel {
 }
 
 .table-drawer-sheet {
-  --drawer-peek: 22px;
+  --drawer-peek: 26px;
+  --drawer-grain: 0.42;
   position: absolute;
   top: 0;
   left: 50%;
-  width: min(calc(100% - 1.75rem), 26rem);
+  width: min(calc(100% - 1.5rem), 27rem);
   pointer-events: auto;
   touch-action: none;
   user-select: none;
-  border-radius: 0 0 16px 16px;
+  border-radius: 0 0 18px 18px;
   color: var(--color-fg);
-  background-color: color-mix(in srgb, var(--color-surface) 76%, rgb(var(--lamp)) 24%);
+  background-color: color-mix(in srgb, var(--color-surface) 68%, rgb(var(--lamp)) 32%);
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 16%, transparent),
-    inset 0 1px 0 rgb(var(--lamp) / 0.5),
-    0 14px 18px -14px rgb(var(--lamp-cast) / 0.5);
+    0 16px 32px -12px rgb(var(--lamp-cast) / 0.6),
+    0 4px 10px -6px rgb(0 0 0 / 0.28),
+    inset 0 1.5px 0 rgb(var(--lamp) / 0.65),
+    inset 0 -3px 6px rgb(var(--lamp-cast) / 0.22),
+    inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 12%, transparent);
   transform: translate3d(-50%, calc(-100% + var(--drawer-peek) + var(--drawer-pull, 0px)), 0);
-  transition: transform 460ms var(--ease-smooth-out);
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .table-drawer-sheet[data-dragging="on"] {
@@ -2525,18 +2528,19 @@ button.card-held-panel {
   background-image: var(--drawer-table);
   background-position: center top;
   background-size: cover;
-  opacity: 0.46;
+  opacity: var(--drawer-grain);
   mix-blend-mode: soft-light;
 }
 
 .table-drawer-sheet::after {
   background-image:
     radial-gradient(
-      ellipse 140% 180% at 120% -20%,
-      rgb(from color-mix(in srgb, rgb(var(--lamp)) 64%, white) r g b / 0.32) 0%,
-      transparent 68%
+      ellipse 120% 80% at 50% -10%,
+      rgb(from color-mix(in srgb, rgb(var(--lamp)) 70%, white) r g b / 0.28) 0%,
+      transparent 55%
     ),
-    linear-gradient(208deg, transparent 0%, transparent 46%, rgb(var(--lamp-cast) / 0.18) 100%);
+    linear-gradient(180deg, rgb(var(--lamp) / 0.08) 0%, transparent 18%, rgb(var(--lamp-cast) / 0.14) 100%);
+  mix-blend-mode: soft-light;
 }
 
 .table-drawer-body,
@@ -2548,8 +2552,15 @@ button.card-held-panel {
 .table-drawer-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 12px 6px;
+  gap: 10px;
+  padding: 14px 14px 8px;
+  background:
+    linear-gradient(180deg, rgb(var(--lamp-cast) / 0.04) 0%, rgb(var(--lamp-cast) / 0.16) 100%);
+  box-shadow:
+    inset 0 8px 14px -8px rgb(var(--lamp-cast) / 0.38),
+    inset 0 -1px 0 rgb(var(--lamp) / 0.12);
+  border-radius: 0 0 14px 14px;
+  margin: 0 3px;
 }
 
 .table-drawer-row {
@@ -2562,20 +2573,33 @@ button.card-held-panel {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 0 12px;
+  min-height: 42px;
+  padding: 0 14px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, rgb(var(--lamp)) 32%, var(--color-border));
-  background: color-mix(in srgb, var(--color-bg) 78%, transparent);
+  border: 1px solid color-mix(in srgb, rgb(var(--lamp)) 28%, var(--color-border));
+  background: color-mix(in srgb, var(--color-bg) 82%, rgb(var(--lamp) / 0.08));
   color: var(--color-fg);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1;
-  box-shadow: inset 0 1px 0 rgb(var(--lamp) / 0.32);
+  box-shadow:
+    0 2px 5px rgb(var(--lamp-cast) / 0.28),
+    inset 0 1px 0 rgb(var(--lamp) / 0.45);
+  transition: background 160ms ease, box-shadow 160ms ease, transform 80ms ease;
+}
+
+.table-drawer-tool:active {
+  transform: translateY(1px);
+  box-shadow:
+    0 1px 2px rgb(var(--lamp-cast) / 0.3),
+    inset 0 1px 2px rgb(var(--lamp-cast) / 0.2);
 }
 
 .table-drawer-tool[aria-pressed="true"] {
-  background: color-mix(in srgb, rgb(var(--lamp)) 24%, var(--color-bg));
-  border-color: color-mix(in srgb, rgb(var(--lamp)) 58%, var(--color-border));
+  background: color-mix(in srgb, rgb(var(--lamp)) 22%, var(--color-bg));
+  border-color: color-mix(in srgb, rgb(var(--lamp)) 55%, var(--color-border));
+  box-shadow:
+    0 1px 3px rgb(var(--lamp-cast) / 0.35),
+    inset 0 1px 0 rgb(var(--lamp) / 0.5);
 }
 
 .table-drawer-pull {
@@ -2587,10 +2611,10 @@ button.card-held-panel {
   margin: 0;
   padding: 0;
   border: 0;
-  background: transparent;
+  background: linear-gradient(180deg, rgb(var(--lamp) / 0.12) 0%, transparent 40%);
   color: inherit;
   cursor: grab;
-  box-shadow: inset 0 1px 0 rgb(var(--lamp) / 0.72);
+  box-shadow: inset 0 1px 0 rgb(var(--lamp) / 0.75);
 }
 
 .table-drawer-sheet[data-dragging="on"] .table-drawer-pull {
@@ -2603,24 +2627,88 @@ button.card-held-panel {
   left: 0;
   right: 0;
   top: 0;
-  height: calc(var(--drawer-peek) + 10px);
+  height: calc(var(--drawer-peek) + 12px);
 }
 
 .table-drawer-groove {
   display: block;
-  width: 2.75rem;
-  height: 4px;
+  width: 3.25rem;
+  height: 5px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color-fg) 32%, transparent);
+  background: color-mix(in srgb, var(--color-fg) 38%, transparent);
   box-shadow:
-    inset 0 1px 1px rgb(var(--lamp-cast) / 0.45),
-    0 1px 0 rgb(var(--lamp) / 0.5);
+    inset 0 1.5px 2px rgb(var(--lamp-cast) / 0.55),
+    0 1px 0 rgb(var(--lamp) / 0.6),
+    0 2px 3px rgb(var(--lamp-cast) / 0.25);
 }
 
 .table-drawer-pull:focus-visible,
 .table-drawer-tool:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* Theme-specific drawer materials */
+html[data-theme="scriptorium"] .table-drawer-sheet {
+  --drawer-grain: 0.72;
+  background-color: color-mix(in srgb, #f6efe2 78%, rgb(var(--lamp)) 22%);
+}
+html[data-theme="scriptorium"] .table-drawer-sheet::before {
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
+
+html[data-theme="atelier"] .table-drawer-sheet {
+  --drawer-grain: 0.68;
+  background-color: color-mix(in srgb, #2a221c 70%, rgb(var(--lamp)) 30%);
+}
+html[data-theme="atelier"] .table-drawer-sheet::before {
+  mix-blend-mode: overlay;
+}
+
+html[data-theme="moonwell"] .table-drawer-sheet {
+  --drawer-grain: 0.38;
+  background-color: color-mix(in srgb, #1a1e28 72%, rgb(var(--lamp)) 28%);
+}
+html[data-theme="moonwell"] .table-drawer-sheet::before {
+  mix-blend-mode: soft-light;
+  opacity: 0.32;
+}
+
+html[data-theme="firmament"] .table-drawer-sheet {
+  --drawer-grain: 0.35;
+  background-color: color-mix(in srgb, #16182e 65%, rgb(var(--lamp)) 35%);
+}
+
+html[data-theme="glasshouse"] .table-drawer-sheet {
+  --drawer-grain: 0.48;
+  background-color: color-mix(in srgb, #f4f8f5 80%, rgb(var(--lamp)) 20%);
+}
+html[data-theme="glasshouse"] .table-drawer-sheet::before {
+  mix-blend-mode: soft-light;
+}
+
+html[data-theme="rite"] .table-drawer-sheet {
+  --drawer-grain: 0.45;
+  background-color: color-mix(in srgb, #1c1512 68%, rgb(var(--lamp)) 32%);
+}
+
+html[data-theme="numen"] .table-drawer-sheet {
+  --drawer-grain: 0.4;
+  background-color: color-mix(in srgb, #f7f5f8 75%, rgb(var(--lamp)) 25%);
+}
+html[data-theme="numen"] .table-drawer-sheet::before {
+  mix-blend-mode: soft-light;
+  opacity: 0.28;
+}
+
+html[data-theme="threshold"] .table-drawer-sheet {
+  --drawer-grain: 0.3;
+  background-color: color-mix(in srgb, #2c2824 70%, rgb(var(--lamp)) 30%);
+}
+html[data-theme="threshold"] .table-drawer-sheet::before {
+  opacity: 0.22;
+  mix-blend-mode: soft-light;
 }
 
 .zone-cue-anchor,
