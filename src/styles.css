@@ -2470,6 +2470,159 @@ button.card-held-panel {
   filter: blur(2.4px);
 }
 
+@property --drawer-pull {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* The tool drawer hangs from the menu slot. Its lamp wash is its own;
+   the cloth overhead and the card edge stay as they are. */
+.table-drawer {
+  position: absolute;
+  z-index: 46;
+  top: 4px;
+  left: 0;
+  right: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.table-drawer-sheet {
+  --drawer-peek: 22px;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(calc(100% - 1.75rem), 26rem);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  border-radius: 0 0 16px 16px;
+  color: var(--color-fg);
+  background-color: color-mix(in srgb, var(--color-surface) 76%, rgb(var(--lamp)) 24%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 16%, transparent),
+    inset 0 1px 0 rgb(var(--lamp) / 0.5),
+    0 14px 18px -14px rgb(var(--lamp-cast) / 0.5);
+  transform: translate3d(-50%, calc(-100% + var(--drawer-peek) + var(--drawer-pull, 0px)), 0);
+  transition: transform 460ms var(--ease-smooth-out);
+}
+
+.table-drawer-sheet[data-dragging="on"] {
+  transition: none;
+}
+
+.table-drawer-sheet::before,
+.table-drawer-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.table-drawer-sheet::before {
+  background-image: var(--drawer-table);
+  background-position: center top;
+  background-size: cover;
+  opacity: 0.46;
+  mix-blend-mode: soft-light;
+}
+
+.table-drawer-sheet::after {
+  background-image:
+    radial-gradient(
+      ellipse 140% 180% at 120% -20%,
+      rgb(from color-mix(in srgb, rgb(var(--lamp)) 64%, white) r g b / 0.32) 0%,
+      transparent 68%
+    ),
+    linear-gradient(208deg, transparent 0%, transparent 46%, rgb(var(--lamp-cast) / 0.18) 100%);
+}
+
+.table-drawer-body,
+.table-drawer-pull {
+  position: relative;
+  z-index: 1;
+}
+
+.table-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 6px;
+}
+
+.table-drawer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.table-drawer-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, rgb(var(--lamp)) 32%, var(--color-border));
+  background: color-mix(in srgb, var(--color-bg) 78%, transparent);
+  color: var(--color-fg);
+  font-size: 12px;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgb(var(--lamp) / 0.32);
+}
+
+.table-drawer-tool[aria-pressed="true"] {
+  background: color-mix(in srgb, rgb(var(--lamp)) 24%, var(--color-bg));
+  border-color: color-mix(in srgb, rgb(var(--lamp)) 58%, var(--color-border));
+}
+
+.table-drawer-pull {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--drawer-peek);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: grab;
+  box-shadow: inset 0 1px 0 rgb(var(--lamp) / 0.72);
+}
+
+.table-drawer-sheet[data-dragging="on"] .table-drawer-pull {
+  cursor: grabbing;
+}
+
+.table-drawer-pull::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(var(--drawer-peek) + 10px);
+}
+
+.table-drawer-groove {
+  display: block;
+  width: 2.75rem;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-fg) 32%, transparent);
+  box-shadow:
+    inset 0 1px 1px rgb(var(--lamp-cast) / 0.45),
+    0 1px 0 rgb(var(--lamp) / 0.5);
+}
+
+.table-drawer-pull:focus-visible,
+.table-drawer-tool:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 .zone-cue-anchor,
 .zone-cue-table,
 .zone-cue-wait {
@@ -2995,6 +3148,7 @@ button.card-held-panel {
 
   .table-photo,
   .table-chrome,
+  .table-drawer-sheet,
   .card-held-lift,
   .card-held-caption,
   .deck-pile {

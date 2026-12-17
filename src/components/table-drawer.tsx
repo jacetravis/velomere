@@ -1,0 +1,210 @@
+"use client";
+
+import { Layers, RefreshCw } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { CLEAR_READING } from "@/lib/clear-reading";
+import { clampDrawerPull, drawerVelocity, settleDrawer } from "@/lib/table/drawer-gesture";
+
+export type TableStackTools = {
+  reset: () => void;
+  save: () => void;
+};
+
+type Drag = {
+  id: number;
+  y: number;
+  origin: number;
+  wander: number;
+  samples: { y: number; t: number }[];
+};
+
+/**
+ * A lip under the table menu. Tap, drag, and flick open the tools that used
+ * to float on the cloth. The face is lit with the room lamp; it does not
+ * repaint the table.
+ */
+export function TableDrawer({
+  tableSrc,
+  stack,
+  onResetStack,
+  onSaveStack,
+  showOverlay,
+  overlayOn,
+  onOverlay,
+  onGather,
+}: {
+  tableSrc: string;
+  stack: boolean;
+  onResetStack: () => void;
+  onSaveStack: () => void;
+  showOverlay: boolean;
+  overlayOn: boolean;
+  onOverlay: () => void;
+  onGather: () => void;
+}) {
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const pullRef = useRef(0);
+  const spanRef = useRef(0);
+  const openRef = useRef(false);
+  const dragRef = useRef<Drag | null>(null);
+  const pointerHandled = useRef(false);
+  const [open, setOpen] = useState(false);
+
+  const paint = (px: number, dragging: boolean) => {
+    const node = sheetRef.current;
+    pullRef.current = px;
+    if (!node) return;
+    node.dataset.dragging = dragging ? "on" : "off";
+    node.style.setProperty("--drawer-pull", `${px}px`);
+  };
+
+  const animateTo = (px: number) => {
+    const node = sheetRef.current;
+    const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!node || reduced) {
+      paint(px, false);
+      return;
+    }
+    node.dataset.dragging = "off";
+    void node.offsetHeight;
+    pullRef.current = px;
+    node.style.setProperty("--drawer-pull", `${px}px`);
+  };
+
+  useLayoutEffect(() => {
+    const node = bodyRef.current;
+    if (!node) return;
+    const measure = () => {
+      const next = node.getBoundingClientRect().height;
+      spanRef.current = Number.isFinite(next) ? next : 0;
+      if (dragRef.current) return;
+      const target = openRef.current ? spanRef.current : 0;
+      if (Math.abs(pullRef.current - target) < 0.5) return;
+      animateTo(target);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [stack, showOverlay, overlayOn]);
+
+  const commitOpen = (next: boolean) => {
+    openRef.current = next;
+    setOpen(next);
+    animateTo(next ? spanRef.current : 0);
+  };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest(".table-drawer-tool")) return;
+    dragRef.current = {
+      id: event.pointerId,
+      y: event.clientY,
+      origin: pullRef.current,
+      wander: 0,
+      samples: [{ y: event.clientY, t: event.timeStamp }],
+    };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* The pointer can end before capture. */
+    }
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dy = event.clientY - drag.y;
+    drag.wander = Math.max(drag.wander, Math.abs(dy));
+    drag.samples.push({ y: event.clientY, t: event.timeStamp });
+    if (drag.samples.length > 8) drag.samples.shift();
+    paint(clampDrawerPull(drag.origin + dy, spanRef.current), true);
+  };
+
+  const finishPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    dragRef.current = null;
+    pointerHandled.current = true;
+    queueMicrotask(() => {
+      pointerHandled.current = false;
+    });
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    drag.samples.push({ y: event.clientY, t: event.timeStamp });
+    const decision = settleDrawer({
+      pull: pullRef.current,
+      span: spanRef.current,
+      wander: Math.max(drag.wander, Math.abs(event.clientY - drag.y)),
+      velocity: drawerVelocity(drag.samples),
+    });
+    const next = decision === "toggle" ? !openRef.current : decision === "open";
+    commitOpen(next);
+  };
+
+  const onPullClick = () => {
+    if (pointerHandled.current) return;
+    commitOpen(!openRef.current);
+  };
+
+  return (
+    <div className="table-drawer">
+      <div
+        ref={sheetRef}
+        className="table-drawer-sheet"
+        data-dragging="off"
+        style={{
+          ["--drawer-table" as string]: `url("${tableSrc}")`,
+          ["--drawer-pull" as string]: "0px",
+        }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={finishPointer}
+        onPointerCancel={finishPointer}
+      >
+        <div
+          ref={bodyRef}
+          id="table-drawer-tools"
+          className="table-drawer-body"
+          inert={open ? undefined : true}
+        >
+          {stack ? (
+            <div className="table-drawer-row">
+              <button type="button" className="table-drawer-tool" onClick={onResetStack}>Reset stack</button>
+              <button type="button" className="table-drawer-tool" onClick={onSaveStack}>Save stack here</button>
+            </div>
+          ) : null}
+          <div className="table-drawer-row">
+            {showOverlay ? (
+              <button
+                type="button"
+                className="table-drawer-tool"
+                aria-pressed={overlayOn}
+                aria-label={overlayOn ? "Hide the spread overlay" : "Show the spread overlay"}
+                onClick={onOverlay}
+              >
+                <Layers className="size-4" />
+                Overlay
+              </button>
+            ) : null}
+            <button type="button" className="table-drawer-tool" aria-label={CLEAR_READING.label} onClick={onGather}>
+              <RefreshCw className="size-4" />
+              Gather
+            </button>
+          </div>
+        </div>
+        <button
+          type="button"
+          className="table-drawer-pull"
+          aria-expanded={open}
+          aria-controls="table-drawer-tools"
+          aria-label={open ? "Close table tools" : "Open table tools"}
+          onClick={onPullClick}
+        >
+          <span className="table-drawer-groove" aria-hidden />
+        </button>
+      </div>
+    </div>
+  );
+}

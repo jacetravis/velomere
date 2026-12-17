@@ -13,7 +13,8 @@ test("a laid spread keeps the deck slot from taking the waiting stack's touches"
   assert.match(slot, /data-deck-rest=\{laid \? "quiet" : "live"\}/);
   assert.equal(table.includes("<DeckRest laid={spreadLaid}>"), true);
   assert.equal(spread.includes("z-[46]"), false);
-  assert.match(spread, /absolute top-2 right-2 z-30 /);
+  assert.equal(spread.includes("absolute top-2 right-2"), false);
+  assert.match(table, /<TableDrawer/);
   assert.match(spread, /className={`spread-key absolute z-40 /);
 });
 

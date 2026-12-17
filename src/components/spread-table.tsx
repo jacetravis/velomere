@@ -1281,6 +1281,7 @@ export function SpreadLay({
   shape,
   guides = true,
   artFor,
+  onStackTools,
 }: {
   session: Session;
   backSrc: string;
@@ -1288,6 +1289,7 @@ export function SpreadLay({
   shape: { width: string; aspect: number; radius: number; px?: number };
   guides?: boolean;
   artFor?: (cardId: number) => { scale: number; scaleX?: number | null; x: number; y: number } | null;
+  onStackTools?: (tools: { reset: () => void; save: () => void } | null) => void;
 }) {
   const view = project(session, session.spread.positions.length);
   const [busy, setBusy] = useState(false);
@@ -1526,6 +1528,20 @@ export function SpreadLay({
     if (live?.id === session.id) store.adopt({ ...live, spread: { ...live.spread, waitingStack: raw } });
     toast("This spread will start the stack here.");
   };
+  const stackApi = useRef<{ reset: () => void; save: () => void }>({ reset: () => {}, save: () => {} });
+  stackApi.current = { reset: resetReadingStack, save: saveStackDefault };
+  useEffect(() => {
+    if (!onStackTools) return;
+    if (view.waitingStackRemaining <= 0) {
+      onStackTools(null);
+      return;
+    }
+    onStackTools({
+      reset: () => stackApi.current.reset(),
+      save: () => stackApi.current.save(),
+    });
+  }, [onStackTools, view.waitingStackRemaining]);
+  useEffect(() => () => onStackTools?.(null), [onStackTools]);
   return (
     <div className="absolute inset-0 z-20">
       <div ref={canvasRef} className="absolute inset-0">
@@ -1731,12 +1747,6 @@ export function SpreadLay({
             <span className="sr-only">{view.waitingStackRemaining}</span>
           </span>
         </button>
-      ) : null}
-      {view.waitingStackRemaining > 0 ? (
-        <div className="pointer-events-none absolute top-2 right-2 z-30 flex flex-col items-end gap-1">
-          <button type="button" className="pointer-events-auto rounded-full border border-border bg-bg/90 px-2 py-1 text-[11px] text-fg" onClick={resetReadingStack}>Reset stack</button>
-          <button type="button" className="pointer-events-auto rounded-full border border-border bg-bg/90 px-2 py-1 text-[11px] text-fg" onClick={saveStackDefault}>Save stack here</button>
-        </div>
       ) : null}
       </div>
       {arriving ? (

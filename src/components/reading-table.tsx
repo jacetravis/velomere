@@ -3,8 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { BookOpen, ChevronDown, Layers, Lock, LockOpen, PenLine, RefreshCw } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { BookOpen, ChevronDown, Lock, LockOpen, PenLine } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AppShell } from "@/components/app-shell";
 import { ArtZoom } from "@/components/art-zoom";
@@ -12,6 +12,7 @@ import { ChatWithSolace, LinkFields } from "@/components/entry-links";
 import { toast } from "sonner";
 import { DendriteEncounter } from "@/components/dendrite-encounter";
 import { SpreadLay, SpreadReadingBar } from "@/components/spread-table";
+import { TableDrawer, type TableStackTools } from "@/components/table-drawer";
 import { SpreadPreviewBody } from "@/components/spread-diagram";
 import { SourceProvenanceNote } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
@@ -27,7 +28,6 @@ import { cardFacePx, cardFrame } from "@/lib/cards/shape";
 import { listCards, listDecks, updateCardMeaning } from "@/lib/cards/server";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { readingContextEnabled } from "@/lib/solace/capabilities";
-import { CLEAR_READING } from "@/lib/clear-reading";
 import { clearFaceUpReading, publishFaceUpReading } from "@/lib/solace/reading-surface";
 import type { SpreadFace } from "@/lib/solace/reading-context";
 import { project } from "@/lib/spreads/engine";
@@ -365,8 +365,6 @@ export function ReadingTable() {
   const addReading = useJournal((s) => s.addReading);
   const [question, setQuestion] = useState("");
   const [reasonOpen, setReasonOpen] = useState(false);
-  const [gatherSeat, setGatherSeat] = useState<{ x: number; y: number } | null>(null);
-  const [gatherReady, setGatherReady] = useState(false);
   const [pullLabels, setPullLabels] = useState<string[]>([]);
   const [descOpen, setDescOpen] = useState(false);
   const [descEdit, setDescEdit] = useState(false);
@@ -381,19 +379,6 @@ export function ReadingTable() {
 
   const deck = useMemo(() => cards ?? [], [cards]);
 
-  useEffect(() => {
-    const onSeat = (event: Event) => {
-      const detail = (event as CustomEvent<{ x: number; y: number } | null>).detail;
-      setGatherSeat((current) => {
-        if (!detail || !Number.isFinite(detail.x) || !Number.isFinite(detail.y)) return null;
-        if (current && current.x === detail.x && current.y === detail.y) return current;
-        return { x: detail.x, y: detail.y };
-      });
-    };
-    window.addEventListener("solace-gather-seat", onSeat);
-    setGatherReady(true);
-    return () => window.removeEventListener("solace-gather-seat", onSeat);
-  }, []);
   const [phase, setPhase] = useState<Phase>("still");
   const [order, setOrder] = useState<Card[]>([]);
   const [origin, setOrigin] = useState(0);
@@ -545,6 +530,12 @@ export function ReadingTable() {
   useEffect(() => {
     window.localStorage.setItem("solace-spread-overlay", spreadGuides ? "on" : "off");
   }, [spreadGuides]);
+  const stackToolsRef = useRef<TableStackTools | null>(null);
+  const [stackToolsOn, setStackToolsOn] = useState(false);
+  const bindStackTools = useCallback((tools: TableStackTools | null) => {
+    stackToolsRef.current = tools;
+    setStackToolsOn((on) => (on === (tools != null) ? on : tools != null));
+  }, []);
   const [deckHistory, setDeckHistory] = useState(true);
   const deckHistoryRef = useRef(true);
   const deckHistoryTouched = useRef(false);
@@ -2108,38 +2099,16 @@ export function ReadingTable() {
             }}
           />
           <div className="table-overhead pointer-events-none absolute inset-0 z-[1]" aria-hidden />
-          {gatherReady
-            ? createPortal(
-                <button
-                  type="button"
-                  className={cn(
-                    "fixed flex size-11 items-center justify-center rounded-full border border-white/35 bg-black/45 text-white shadow-sm backdrop-blur-sm",
-                    gatherSeat ? "z-[80]" : "z-30",
-                  )}
-                  style={gatherSeat ? { left: gatherSeat.x, top: gatherSeat.y } : { left: 8, bottom: 56 }}
-                  aria-label={CLEAR_READING.label}
-                  onClick={clearTable}
-                >
-                  <RefreshCw className="size-5" />
-                </button>,
-                document.body,
-              )
-            : null}
-          {spreadSize > 1 ? (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={spreadGuides}
-              aria-label={spreadGuides ? "Hide the spread overlay" : "Show the spread overlay"}
-              className={cn(
-                "absolute bottom-28 left-4 z-30 flex size-11 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm",
-                spreadGuides ? "border-white/70 bg-white/85 text-stone-900" : "border-white/35 bg-black/45 text-white",
-              )}
-              onClick={() => setSpreadGuides((on) => !on)}
-            >
-              <Layers className="size-5" />
-            </button>
-          ) : null}
+          <TableDrawer
+            tableSrc={room.table}
+            stack={stackToolsOn}
+            onResetStack={() => stackToolsRef.current?.reset()}
+            onSaveStack={() => stackToolsRef.current?.save()}
+            showOverlay={spreadSize > 1}
+            overlayOn={spreadGuides}
+            onOverlay={() => setSpreadGuides((on) => !on)}
+            onGather={clearTable}
+          />
           <p className="sr-only" role="status" aria-live="polite">{motionStatus}</p>
           <div
             className="pointer-events-none absolute inset-0 z-10"
@@ -2249,6 +2218,7 @@ export function ReadingTable() {
               shape={{ width: frame.width, aspect: frame.aspect, radius: cardRadius ?? 5, px: facePx }}
               artFor={(cardId) => savedArtFrame(deck.find((card) => card.id === cardId))}
               guides={spreadGuides}
+              onStackTools={bindStackTools}
             />
           ) : null}
           <DeckRest laid={spreadLaid}>
