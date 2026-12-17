@@ -2177,6 +2177,23 @@ html[data-theme="numen"] .marble-slab {
   mix-blend-mode: multiply;
 }
 
+/* A temporary developer view. The lamp rules above stay as they are. */
+html[data-neutral-light="on"] .table-overhead::before,
+html[data-neutral-light="on"] .table-overhead::after,
+html[data-neutral-light="on"] .marble-slab::before,
+html[data-neutral-light="on"] .marble-slab::after,
+html[data-neutral-light="on"] .deck-table::before,
+html[data-neutral-light="on"] .marble-slab .deck-pile::before,
+html[data-neutral-light="on"] .table-vignette {
+  opacity: 0;
+}
+
+html[data-neutral-light="on"] .card-slip,
+html[data-neutral-light="on"] .pile-flight,
+html[data-neutral-light="on"] .pile-return {
+  filter: none !important;
+}
+
 .marble-slab .deck-pile::before {
   background: rgb(var(--lamp-cast) / 0.2);
   filter: blur(18px);

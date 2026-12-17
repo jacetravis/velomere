@@ -2110,7 +2110,7 @@ export function ReadingTable() {
           />
           <p className="sr-only" role="status" aria-live="polite">{motionStatus}</p>
           <div
-            className="pointer-events-none absolute inset-0 z-10"
+            className="table-vignette pointer-events-none absolute inset-0 z-10"
             style={{
               background: `radial-gradient(ellipse at center, transparent 46%, rgb(var(--lamp-cast) / ${table.vignette / 180}))`,
             }}

@@ -10,6 +10,7 @@ import { SolaceSessionProvider } from "@/components/solace-session";
 import { useJournal } from "@/lib/journal/store";
 import { FRESH_DECK_BACK } from "@/lib/deck-backs";
 import { subscribeTheme, themeById, themeId, DEFAULT_THEME } from "@/lib/themes";
+import { restoreNeutralLight } from "@/lib/table/neutral-light";
 import "@/lib/install-app";
 
 const warmed = new Set<string>();
@@ -37,6 +38,9 @@ function DeckImageWarmup() {
 
 function ThemeRoot() {
   const id = useSyncExternalStore(subscribeTheme, themeId, () => DEFAULT_THEME);
+  useEffect(() => {
+    restoreNeutralLight();
+  }, []);
   if (typeof document !== "undefined") {
     const scheme = themeById(id).scheme === "light" ? "only light" : "only dark";
     document.documentElement.dataset.theme = id;
