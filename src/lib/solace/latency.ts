@@ -264,8 +264,15 @@ export function latencyTraces() {
   return traces;
 }
 
+let reportTraces: TurnTrace[] | null = null;
+let reportCache: { samples: number; warm: number; intervals: LatencyInterval[] } | null = null;
+
+/** Same object until the stored turns change. A fresh object every call makes React loop. */
 export function latencyReport() {
-  return summarizeTraces(traces);
+  if (reportCache && reportTraces === traces) return reportCache;
+  reportTraces = traces;
+  reportCache = summarizeTraces(traces);
+  return reportCache;
 }
 
 export function subscribeLatency(listener: () => void) {

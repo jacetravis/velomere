@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { acceptServerTiming, interval, mintTraceId, percentile, summarizeTraces, type TurnTrace } from "./latency.ts";
+import { acceptServerTiming, clearLatency, finishTurn, interval, latencyReport, mintTraceId, openTurn, percentile, summarizeTraces, type TurnTrace } from "./latency.ts";
 
 test("percentiles use nearest rank and ignore an empty sample", () => {
   assert.equal(percentile([], 50), null);
@@ -36,6 +36,20 @@ test("server timing keeps durations only", () => {
   assert.equal(timing?.journal, 0);
   assert.equal(timing?.prompt, 0);
   assert.equal(acceptServerTiming({ secondaryReason: "the fool means beginning" })?.secondaryReason, "none");
+});
+
+test("the timing report object stays put until a turn is stored", () => {
+  clearLatency();
+  const first = latencyReport();
+  assert.equal(latencyReport(), first);
+  openTurn("text", "abc123abc123abcd");
+  finishTurn();
+  const next = latencyReport();
+  assert.notEqual(next, first);
+  assert.equal(latencyReport(), next);
+  assert.equal(next.samples, 1);
+  clearLatency();
+  assert.notEqual(latencyReport(), next);
 });
 
 test("trace ids carry no caller text", () => {
