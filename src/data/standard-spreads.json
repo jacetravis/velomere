@@ -1577,6 +1577,356 @@
           "meaning": "How to overcome the situation"
         }
       ]
+    },
+    {
+      "id": "std-chromatic-tableau",
+      "categoryId": "standard",
+      "name": "Chromatic Tableau",
+      "shortLabel": "19 cards",
+      "description": "Nineteen places in four rows: five, five, five, then four centered. Pull order runs left to right, top to bottom. The places have no roles. Two passes cover a 38-card deck.",
+      "openingQuestion": "What do the cards show, in order, with no place meanings added?",
+      "editable": true,
+      "sourceKind": "calibration-layout",
+      "layout": {
+        "coordinateSystem": "normalized-center",
+        "canvasAspectRatio": 0.75,
+        "allowIntentionalOverlap": false,
+        "cardAspectRatio": 0.667,
+        "fitPolicy": "contain-all-with-safe-margins"
+      },
+      "positions": [
+        {
+          "id": "chromatic-tableau-1",
+          "order": 1,
+          "name": "1",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.1,
+          "y": 0.12,
+          "rotationDeg": 0,
+          "zIndex": 1,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-2",
+          "order": 2,
+          "name": "2",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.3,
+          "y": 0.12,
+          "rotationDeg": 0,
+          "zIndex": 2,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-3",
+          "order": 3,
+          "name": "3",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.5,
+          "y": 0.12,
+          "rotationDeg": 0,
+          "zIndex": 3,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-4",
+          "order": 4,
+          "name": "4",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.7,
+          "y": 0.12,
+          "rotationDeg": 0,
+          "zIndex": 4,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-5",
+          "order": 5,
+          "name": "5",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.9,
+          "y": 0.12,
+          "rotationDeg": 0,
+          "zIndex": 5,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-6",
+          "order": 6,
+          "name": "6",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.1,
+          "y": 0.36,
+          "rotationDeg": 0,
+          "zIndex": 6,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-7",
+          "order": 7,
+          "name": "7",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.3,
+          "y": 0.36,
+          "rotationDeg": 0,
+          "zIndex": 7,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-8",
+          "order": 8,
+          "name": "8",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.5,
+          "y": 0.36,
+          "rotationDeg": 0,
+          "zIndex": 8,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-9",
+          "order": 9,
+          "name": "9",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.7,
+          "y": 0.36,
+          "rotationDeg": 0,
+          "zIndex": 9,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-10",
+          "order": 10,
+          "name": "10",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.9,
+          "y": 0.36,
+          "rotationDeg": 0,
+          "zIndex": 10,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-11",
+          "order": 11,
+          "name": "11",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.1,
+          "y": 0.6,
+          "rotationDeg": 0,
+          "zIndex": 11,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-12",
+          "order": 12,
+          "name": "12",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.3,
+          "y": 0.6,
+          "rotationDeg": 0,
+          "zIndex": 12,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-13",
+          "order": 13,
+          "name": "13",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.5,
+          "y": 0.6,
+          "rotationDeg": 0,
+          "zIndex": 13,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-14",
+          "order": 14,
+          "name": "14",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.7,
+          "y": 0.6,
+          "rotationDeg": 0,
+          "zIndex": 14,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-15",
+          "order": 15,
+          "name": "15",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.9,
+          "y": 0.6,
+          "rotationDeg": 0,
+          "zIndex": 15,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-16",
+          "order": 16,
+          "name": "16",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.2,
+          "y": 0.84,
+          "rotationDeg": 0,
+          "zIndex": 16,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-17",
+          "order": 17,
+          "name": "17",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.4,
+          "y": 0.84,
+          "rotationDeg": 0,
+          "zIndex": 17,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-18",
+          "order": 18,
+          "name": "18",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.6,
+          "y": 0.84,
+          "rotationDeg": 0,
+          "zIndex": 18,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        },
+        {
+          "id": "chromatic-tableau-19",
+          "order": 19,
+          "name": "19",
+          "question": "The next card in order. This place has no role of its own.",
+          "meaningApplication": "No separate place meaning. Read the card by its own text.",
+          "x": 0.8,
+          "y": 0.84,
+          "rotationDeg": 0,
+          "zIndex": 19,
+          "angleNotes": {
+            "0": "Upright: read the deck’s upright meaning through this position’s question.",
+            "90": "Sideways clockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed.",
+            "180": "Reversed: use the deck’s reversed/shadow meaning if available and interpret it through this position; otherwise indicate that the deck has no separate reverse meaning.",
+            "270": "Sideways counterclockwise: read as a transitional or crosswise relationship only if this position specifies it; do not automatically treat as reversed."
+          }
+        }
+      ],
+      "tileAsset": "visuals/tiles/chromatic-tableau.svg",
+      "sourceTags": [
+        "calibration"
+      ],
+      "waitingStack": {
+        "x": 0.5,
+        "y": 0.97
+      }
     }
   ],
   "readme": "Starter templates are per-account editable; never mutate factory content or overwrite user edits. Names are familiar layout families, not a measured global frequency ranking. Table uses progressive side-stack v2 after all N draws; only first card is staged on Table face-down.",

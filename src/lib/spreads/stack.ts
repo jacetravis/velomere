@@ -102,7 +102,7 @@ export function positionRole(name: string, groupMeaning?: string | null) {
     if (fromGroup) return fromGroup;
   }
   const cleaned = stripPositionName(name);
-  if (!cleaned) return "";
+  if (!cleaned || /^\d+$/.test(cleaned)) return "";
   if (cleaned.length <= 22) return cleaned;
   return roleFromPhrase(cleaned) || cleaned.split(/\s+/).slice(0, 2).join(" ");
 }
