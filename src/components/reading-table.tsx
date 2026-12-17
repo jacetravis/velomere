@@ -19,7 +19,6 @@ import { MeaningText } from "@/components/meaning-text";
 import { PhysicalCard, savedArtFrame, cardImageSrc } from "@/components/tarot-card";
 import { CardInspection, useCardInspection } from "@/components/card-inspection";
 import { captionRevealDelay, laySpinForBack } from "@/lib/cards/inspection";
-import { StudyActivity } from "@/components/study-activity";
 import { applyDeckTablePrefs, deckHistoryKey } from "@/components/reading-table-settings";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -2687,8 +2686,6 @@ export function ReadingTable() {
             </button>
           </div>
         ) : null}
-
-        <StudyActivity deckId={(active?.id ?? activeDeckId) ?? null} />
       </div>
 
       <Dialog open={reasonOpen} onOpenChange={setReasonOpen}>

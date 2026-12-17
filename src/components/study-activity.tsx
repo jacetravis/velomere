@@ -30,7 +30,7 @@ export function StudyActivity({ deckId }: { deckId: number | null }) {
   }, [deckId]);
   if (!line) return null;
   return (
-    <section className="order-4 mt-2 w-full shrink-0 rounded-xl border border-border px-3 py-2" aria-live="polite">
+    <section className="mt-16 w-full rounded-xl border border-border px-3 py-2" aria-live="polite">
       <p className="text-sm">{line}</p>
       <p className="mt-1 text-xs text-subtle">
         Study continues while this page is open. Leaving pauses it until you return. A closed phone cannot keep working from here.

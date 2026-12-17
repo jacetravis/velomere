@@ -35,6 +35,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { requestUploadConsent } from "@/components/upload-consent";
 import { StudyCardButton, StudyDeckControl } from "@/components/study-solace";
+import { StudyActivity } from "@/components/study-activity";
 import { ReferenceLibrary } from "@/components/reference-library";
 import { ScriptoriumEntry } from "@/components/scriptorium-entry";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -1371,6 +1372,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
           </SaveButton>
         </div>
       ) : null}
+      <StudyActivity deckId={typeof deckId === "number" ? deckId : null} />
       <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
         <DialogContent>
           <DialogHeader>
