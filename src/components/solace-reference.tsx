@@ -57,7 +57,7 @@ function InstalledFace({ card }: { card: InstalledCard | null }) {
         src={cardImageSrc(card.imageUrl)}
         alt=""
         draggable={false}
-        className="h-full w-full object-contain"
+        className="absolute inset-0 h-full w-full object-contain"
         style={placedArtStyle(card.imageScale ?? 100, card.imageX ?? 0, card.imageY ?? 0, card.imageScaleX)}
       />
     );
