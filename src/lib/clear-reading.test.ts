@@ -95,7 +95,7 @@ test("the table clear stays a clear, and reset buttons do not mutate before conf
   assert.equal(clearBody.includes("useSpreads.getState().discard()"), true);
   assert.equal(clearBody.includes("resetProgress"), false);
   assert.equal(clearBody.includes("deleteDeck"), false);
-  assert.equal(table.includes("{CLEAR_READING.label}"), true);
+  assert.equal(table.includes("onGather={clearTable}"), true);
   assert.equal(table.includes("{CLEAR_READING.tableNote}"), false);
   assert.equal(table.includes("Turn the card over"), false);
   assert.equal(table.includes(">Reset the view<"), false);

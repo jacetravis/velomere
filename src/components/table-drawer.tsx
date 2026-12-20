@@ -3,7 +3,6 @@
 import { Layers, Palette, RefreshCw } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { TableThemeMenu } from "@/components/table-theme-menu";
-import { CLEAR_READING } from "@/lib/clear-reading";
 import { clampDrawerPull, drawerVelocity, settleDrawer } from "@/lib/table/drawer-gesture";
 
 export type TableStackTools = {
@@ -246,18 +245,12 @@ export function TableDrawer({
 /** A lip on the bottom edge. Upward tap, drag, and flick open the table tools. */
 export function TableFootDrawer({
   tableSrc,
-  stack,
-  onResetStack,
-  onSaveStack,
   showOverlay,
   overlayOn,
   onOverlay,
   onGather,
 }: {
   tableSrc: string;
-  stack: boolean;
-  onResetStack: () => void;
-  onSaveStack: () => void;
   showOverlay: boolean;
   overlayOn: boolean;
   onOverlay: () => void;
@@ -424,16 +417,10 @@ export function TableFootDrawer({
           className="table-drawer-body"
           inert={open ? undefined : true}
         >
-          {stack ? (
-            <div className="table-drawer-row">
-              <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onResetStack)}>Reset stack</button>
-              <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onSaveStack)}>Save stack here</button>
-            </div>
-          ) : null}
           <div className="table-drawer-row">
-            <button type="button" className="table-drawer-tool" aria-label={CLEAR_READING.label} onPointerDown={holdTool} onClick={() => runTool(onGather)}>
+            <button type="button" className="table-drawer-tool" aria-label="Reset" onPointerDown={holdTool} onClick={() => runTool(onGather)}>
               <RefreshCw className="size-4" />
-              Gather
+              Reset
             </button>
             {showOverlay ? (
               <button

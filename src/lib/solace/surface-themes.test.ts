@@ -42,7 +42,7 @@ test("the theme menu saves one Solace theme with the table and will not leave un
   assert.equal(menuBlock.includes(">Speak<"), false);
   assert.match(menuBlock, /Read aloud[\s\S]*Clear the thread[\s\S]*Full width[\s\S]*Lock position[\s\S]*Reset Solace position[\s\S]*\{earStatus\}/);
   const drawer = readFileSync(new URL("../../components/table-drawer.tsx", import.meta.url), "utf8");
-  assert.match(drawer, /Gather[\s\S]*Overlay[\s\S]*Themes/);
+  assert.match(drawer, /Reset[\s\S]*Overlay[\s\S]*Themes/);
   assert.match(session, /pairedSolaceChoice/);
   assert.equal(session.includes("bubbleInstrument"), false);
   assert.equal(session.includes("chatInstrument"), false);

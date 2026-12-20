@@ -49,12 +49,12 @@ test("table tools move into the drawer and the table lamp is left alone", () => 
   assert.equal(spread.includes("Reset stack"), false);
   assert.equal(spread.includes("Save stack here"), false);
   assert.match(table, /<TableDrawer/);
-  assert.match(drawer, /Reset stack/);
-  assert.match(drawer, /Save stack here/);
-  assert.match(drawer, /Gather/);
+  assert.equal(drawer.includes("Reset stack"), false);
+  assert.equal(drawer.includes("Save stack here"), false);
+  assert.match(drawer, />\s*Reset\s*</);
   assert.match(drawer, /const runTool = /);
-  assert.equal((drawer.match(/onClick=\{\(\) => runTool\(/g) ?? []).length, 8);
-  assert.equal((drawer.match(/onPointerDown=\{holdTool\}/g) ?? []).length, 9);
+  assert.equal((drawer.match(/onClick=\{\(\) => runTool\(/g) ?? []).length, 6);
+  assert.equal((drawer.match(/onPointerDown=\{holdTool\}/g) ?? []).length, 7);
   assert.match(drawer, /table-drawer--foot/);
   assert.match(drawer, /Chat with Solace/);
   assert.match(css, /\.table-drawer--foot \{[^}]*bottom:\s*0/s);

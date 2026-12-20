@@ -50,7 +50,7 @@ test("the table keeps the shuffle and leaves the explanation in the guide", () =
   assert.equal(table.includes("operationSequence(spreadSize)"), false);
   assert.equal(table.includes("Hold to Shuffle. Drag to scroll the page. Touch location selects packet size. Release to stop."), true);
   assert.equal(table.includes("Gather cards"), false);
-  assert.equal(table.includes("{CLEAR_READING.label}"), true);
+  assert.equal(table.includes("onGather={clearTable}"), true);
   const catalog = readFileSync(new URL("../tutorials/catalog.ts", import.meta.url), "utf8");
   assert.match(catalog, /Gather cards brings them back onto the deck/);
   assert.match(catalog, /Saved readings, journals, decks, art, and settings stay/);

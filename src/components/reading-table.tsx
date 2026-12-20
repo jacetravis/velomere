@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { BookOpen, ChevronDown, Lock, LockOpen, PenLine } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AppShell } from "@/components/app-shell";
 import { ArtZoom } from "@/components/art-zoom";
@@ -12,7 +12,7 @@ import { ChatWithSolace, LinkFields } from "@/components/entry-links";
 import { toast } from "sonner";
 import { DendriteEncounter } from "@/components/dendrite-encounter";
 import { SpreadLay, useSpreadReadingActions } from "@/components/spread-table";
-import { TableDrawer, TableFootDrawer, type TableStackTools } from "@/components/table-drawer";
+import { TableDrawer, TableFootDrawer } from "@/components/table-drawer";
 import { SpreadPreviewBody } from "@/components/spread-diagram";
 import { SourceProvenanceNote } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
@@ -529,12 +529,6 @@ export function ReadingTable() {
   useEffect(() => {
     window.localStorage.setItem("solace-spread-overlay", spreadGuides ? "on" : "off");
   }, [spreadGuides]);
-  const stackToolsRef = useRef<TableStackTools | null>(null);
-  const [stackToolsOn, setStackToolsOn] = useState(false);
-  const bindStackTools = useCallback((tools: TableStackTools | null) => {
-    stackToolsRef.current = tools;
-    setStackToolsOn((on) => (on === (tools != null) ? on : tools != null));
-  }, []);
   const [deckHistory, setDeckHistory] = useState(true);
   const deckHistoryRef = useRef(true);
   const deckHistoryTouched = useRef(false);
@@ -2092,9 +2086,6 @@ export function ReadingTable() {
           />
           <TableFootDrawer
             tableSrc={room.table}
-            stack={stackToolsOn}
-            onResetStack={() => stackToolsRef.current?.reset()}
-            onSaveStack={() => stackToolsRef.current?.save()}
             showOverlay={spreadSize > 1}
             overlayOn={spreadGuides}
             onOverlay={() => setSpreadGuides((on) => !on)}
@@ -2209,7 +2200,6 @@ export function ReadingTable() {
               shape={{ width: frame.width, aspect: frame.aspect, radius: cardRadius ?? 5, px: facePx }}
               artFor={(cardId) => savedArtFrame(deck.find((card) => card.id === cardId))}
               guides={spreadGuides}
-              onStackTools={bindStackTools}
             />
           ) : null}
           <DeckRest laid={spreadLaid}>
@@ -3489,7 +3479,7 @@ function HeldCard({ children, caption, lifted, spin, behind, onLanded }: { child
     x += targetX - (posed.left + posed.width / 2);
     y += targetY - (posed.top + posed.height / 2);
     node.style.transform = previous;
-    setSeat({ x, y, scale, yaw, roll, heldY: -0.63 * plain.height });
+    setSeat({ x, y, scale, yaw, roll, heldY: -0.4 * plain.height });
   }, [box, seat]);
   useLayoutEffect(() => {
     if (!lifted || !seat) {
