@@ -2711,16 +2711,30 @@ button.card-held-panel {
   height: calc(var(--drawer-peek) + 12px);
 }
 
+.table-drawer::before {
+  content: "";
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: calc((var(--drawer-peek) - 5px) / 2);
+  width: 3.25rem;
+  height: 5px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-fg) 92%, white);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.45),
+    0 1px 2px rgb(0 0 0 / 0.4);
+}
+
 .table-drawer-groove {
   display: block;
   width: 3.25rem;
   height: 5px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color-fg) 38%, transparent);
-  box-shadow:
-    inset 0 1.5px 2px rgb(var(--lamp-cast) / 0.55),
-    0 1px 0 rgb(var(--lamp) / 0.6),
-    0 2px 3px rgb(var(--lamp-cast) / 0.25);
+  background: transparent;
+  box-shadow: none;
 }
 
 /* The foot drawer sits on the bottom edge of the viewport and opens upward. */
@@ -2732,6 +2746,11 @@ button.card-held-panel {
   right: 0;
   height: calc(var(--drawer-peek) + var(--drawer-pull, 0px));
   clip-path: inset(-64px -56px -32px -56px);
+}
+
+.table-drawer--foot::before {
+  bottom: auto;
+  top: calc((var(--drawer-peek) - 5px) / 2);
 }
 
 .table-drawer--foot .table-drawer-sheet {
