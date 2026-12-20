@@ -245,3 +245,185 @@ export function TableDrawer({
     </div>
   );
 }
+
+/** A lip on the bottom edge. Upward tap, drag, and flick open the reading actions. */
+export function TableFootDrawer({
+  tableSrc,
+  journalLabel,
+  onJournal,
+  showChat,
+  onChat,
+}: {
+  tableSrc: string;
+  journalLabel: string;
+  onJournal: () => void;
+  showChat: boolean;
+  onChat: () => void;
+}) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const pullRef = useRef(0);
+  const spanRef = useRef(0);
+  const openRef = useRef(false);
+  const dragRef = useRef<Drag | null>(null);
+  const pointerHandled = useRef(false);
+  const acted = useRef(0);
+  const [open, setOpen] = useState(false);
+
+  const paint = (px: number, dragging: boolean) => {
+    const root = rootRef.current;
+    const sheet = sheetRef.current;
+    pullRef.current = px;
+    const state = dragging ? "on" : "off";
+    if (root) {
+      root.dataset.dragging = state;
+      root.style.setProperty("--drawer-pull", `${px}px`);
+    }
+    if (sheet) sheet.dataset.dragging = state;
+  };
+
+  const animateTo = (px: number) => {
+    const root = rootRef.current;
+    const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!root || reduced) {
+      paint(px, false);
+      return;
+    }
+    paint(pullRef.current, false);
+    void root.offsetHeight;
+    pullRef.current = px;
+    root.style.setProperty("--drawer-pull", `${px}px`);
+  };
+
+  const commitOpen = (next: boolean) => {
+    openRef.current = next;
+    setOpen(next);
+    animateTo(next ? spanRef.current : 0);
+  };
+
+  useLayoutEffect(() => {
+    const node = bodyRef.current;
+    if (!node) return;
+    const measure = () => {
+      const next = node.getBoundingClientRect().height;
+      spanRef.current = Number.isFinite(next) && next > 0 ? next : spanRef.current;
+      if (dragRef.current) return;
+      const target = openRef.current ? spanRef.current : 0;
+      if (Math.abs(pullRef.current - target) < 0.5) return;
+      animateTo(target);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [journalLabel, showChat]);
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest(".table-drawer-tool")) return;
+    dragRef.current = {
+      id: event.pointerId,
+      y: event.clientY,
+      origin: pullRef.current,
+      wander: 0,
+      samples: [{ y: -event.clientY, t: event.timeStamp }],
+    };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* The pointer can end before capture. */
+    }
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dy = drag.y - event.clientY;
+    drag.wander = Math.max(drag.wander, Math.abs(dy));
+    drag.samples.push({ y: -event.clientY, t: event.timeStamp });
+    if (drag.samples.length > 8) drag.samples.shift();
+    paint(clampDrawerPull(drag.origin + dy, spanRef.current), true);
+  };
+
+  const finishPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    dragRef.current = null;
+    pointerHandled.current = true;
+    queueMicrotask(() => {
+      pointerHandled.current = false;
+    });
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    drag.samples.push({ y: -event.clientY, t: event.timeStamp });
+    const decision = settleDrawer({
+      pull: pullRef.current,
+      span: spanRef.current,
+      wander: Math.max(drag.wander, Math.abs(event.clientY - drag.y)),
+      velocity: drawerVelocity(drag.samples),
+    });
+    const next = decision === "toggle" ? !openRef.current : decision === "open";
+    commitOpen(next);
+  };
+
+  const runTool = (action: () => void) => {
+    const now = performance.now();
+    if (now - acted.current < 500) return;
+    acted.current = now;
+    action();
+    requestAnimationFrame(() => commitOpen(false));
+  };
+  const holdTool = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      className="table-drawer table-drawer--foot"
+      data-dragging="off"
+      style={{ ["--drawer-pull" as string]: "0px" }}
+    >
+      <div
+        ref={sheetRef}
+        className="table-drawer-sheet"
+        data-dragging="off"
+        style={{ ["--drawer-table" as string]: `url("${tableSrc}")` }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={finishPointer}
+        onPointerCancel={finishPointer}
+      >
+        <button
+          type="button"
+          className="table-drawer-pull"
+          aria-expanded={open}
+          aria-controls="table-foot-tools"
+          aria-label={open ? "Close reading actions" : "Open reading actions"}
+          onClick={() => {
+            if (pointerHandled.current) return;
+            commitOpen(!openRef.current);
+          }}
+        >
+          <span className="table-drawer-groove" aria-hidden />
+        </button>
+        <div
+          ref={bodyRef}
+          id="table-foot-tools"
+          className="table-drawer-body"
+          inert={open ? undefined : true}
+        >
+          <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onJournal)}>
+            {journalLabel}
+          </button>
+          {showChat ? (
+            <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onChat)}>
+              Chat with Solace
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}

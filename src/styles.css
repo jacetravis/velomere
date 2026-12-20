@@ -2721,6 +2721,35 @@ button.card-held-panel {
     0 2px 3px rgb(var(--lamp-cast) / 0.25);
 }
 
+/* The foot drawer sits on the bottom edge and opens upward. */
+.table-drawer--foot {
+  top: auto;
+  bottom: 0;
+  clip-path: inset(-48px -48px 0 -48px);
+}
+
+.table-drawer--foot .table-drawer-sheet {
+  top: auto;
+  bottom: 0;
+  border-radius: 18px 18px 0 0;
+  transform: translate3d(-50%, calc(100% - var(--drawer-peek) - var(--drawer-pull, 0px)), 0);
+}
+
+.table-drawer--foot .table-drawer-body {
+  border-radius: 0;
+  margin: 0 3px 3px;
+}
+
+.table-drawer--foot .table-drawer-tool {
+  width: 100%;
+  justify-content: center;
+}
+
+.table-drawer--foot .table-drawer-pull::after {
+  top: -12px;
+  height: calc(var(--drawer-peek) + 12px);
+}
+
 .table-drawer-pull:focus-visible,
 .table-drawer-tool:focus-visible {
   outline: 2px solid var(--color-accent);

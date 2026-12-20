@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ChatWithSolace, WhenAi } from "@/components/entry-links";
+import { TableFootDrawer } from "@/components/table-drawer";
+import { useAiEnabled } from "@/lib/ai/client";
 import { CardMeaningBlocks, SourceProvenanceNote, UserNoteField } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
 import { ArtZoom } from "@/components/art-zoom";
@@ -1800,9 +1802,10 @@ export function SpreadLay({
   );
 }
 
-export function SpreadReadingBar({ session }: { session: Session }) {
+export function SpreadReadingBar({ session, tableSrc }: { session: Session; tableSrc: string }) {
   const saved = useJournal((s) => s.readings.find((item) => item.spreadSessionId === session.id));
   const navigate = useNavigate();
+  const ai = useAiEnabled();
   if (session.status !== "complete") return null;
   const journal = () => {
     void (async () => {
@@ -1825,11 +1828,12 @@ export function SpreadReadingBar({ session }: { session: Session }) {
     void navigate({ to: "/solace" });
   };
   return (
-    <div className="mt-4 grid w-full max-w-md gap-2">
-      <Button type="button" variant="secondary" onClick={journal}>{spreadJournalLabel(session, saved)}</Button>
-      <WhenAi>
-        <Button type="button" variant="secondary" onClick={talk}>Chat with Solace</Button>
-      </WhenAi>
-    </div>
+    <TableFootDrawer
+      tableSrc={tableSrc}
+      journalLabel={spreadJournalLabel(session, saved)}
+      onJournal={journal}
+      showChat={ai}
+      onChat={talk}
+    />
   );
 }

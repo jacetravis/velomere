@@ -2108,6 +2108,7 @@ export function ReadingTable() {
             onOverlay={() => setSpreadGuides((on) => !on)}
             onGather={clearTable}
           />
+          {spreadLaid && spreadLive ? <SpreadReadingBar session={spreadLive} tableSrc={room.table} /> : null}
           <p className="sr-only" role="status" aria-live="polite">{motionStatus}</p>
           <div
             className="table-vignette pointer-events-none absolute inset-0 z-10"
@@ -2673,11 +2674,6 @@ export function ReadingTable() {
           </div>
         ) : null}
 
-        {spreadLaid && spreadLive ? (
-          <div className="order-4">
-            <SpreadReadingBar session={spreadLive} />
-          </div>
-        ) : null}
         {meetWith ? (
           <div className="order-4">
             <p className="sr-only">Holding {meetWith.name}.</p>

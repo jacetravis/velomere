@@ -52,8 +52,11 @@ test("table tools move into the drawer and the table lamp is left alone", () => 
   assert.match(drawer, /Save stack here/);
   assert.match(drawer, /Gather/);
   assert.match(drawer, /const runTool = /);
-  assert.equal((drawer.match(/onClick=\{\(\) => runTool\(/g) ?? []).length, 5);
-  assert.equal((drawer.match(/onPointerDown=\{holdTool\}/g) ?? []).length, 5);
+  assert.equal((drawer.match(/onClick=\{\(\) => runTool\(/g) ?? []).length, 7);
+  assert.equal((drawer.match(/onPointerDown=\{holdTool\}/g) ?? []).length, 7);
+  assert.match(drawer, /table-drawer--foot/);
+  assert.match(drawer, /Chat with Solace/);
+  assert.match(css, /\.table-drawer--foot \{[^}]*bottom:\s*0/s);
   assert.match(css, /mask-image: linear-gradient\(to bottom, transparent 0, #000 1\.6rem\)/);
   assert.match(css, /\.table-drawer \{[^}]*clip-path:\s*inset\(0 -48px -48px -48px\)/s);
   assert.match(drawer, /rootRef/);
