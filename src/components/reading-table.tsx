@@ -156,17 +156,17 @@ function healOpenSpread(next: PhysicalState, cards: readonly Card[], deckName: s
 
 const HOLD_ARM_MS = 420;
 
-/** Playback rate across a shuffle. Later passes, and a longer hold, get faster quickly. */
+/** Playback stays quick, but never so fast that a packet teleports. */
 function shufflePlaybackRate(progress: number) {
   const climbed = Math.min(1, Math.max(0, progress));
-  return 1 + 2.1 * climbed ** 0.72;
+  return 1 + 0.45 * climbed ** 0.9;
 }
 
 function holdPlaybackRate(elapsedMs: number, untilFlyMs: number) {
   const base = shufflePlaybackRate(elapsedMs / 7000);
   if (untilFlyMs > 1100) return base;
   const panic = Math.min(1, (1100 - Math.max(0, untilFlyMs)) / 1100);
-  return base + (5.6 - base) * panic ** 0.55;
+  return Math.min(1.55, base + (1.55 - base) * panic ** 0.7);
 }
 
 const PACKET_GROUPS = [
@@ -1219,7 +1219,7 @@ export function ReadingTable() {
     surgeTimer.current = window.setTimeout(() => {
       surgeTimer.current = null;
       if (shuffleRun.current !== token || !holding.current) return;
-      setPlayback((current) => (current ? { ...current, rate: 5.6 } : current));
+      setPlayback((current) => (current ? { ...current, rate: 1.55 } : current));
     }, Math.max(500, delay - 1100));
     flyTimer.current = window.setTimeout(() => {
       flyTimer.current = null;
@@ -1625,10 +1625,14 @@ export function ReadingTable() {
     const slab = tableBand.current;
     const pile = pileRef.current;
     if (!flight || !node || !slab || !pile) return;
-    const from = slab.getBoundingClientRect();
+    const slabBox = slab.getBoundingClientRect();
     const to = pile.getBoundingClientRect();
+    const deck = slab.querySelector("[data-deck]")?.getBoundingClientRect();
+    const from = deck && deck.width > 8 ? deck : slabBox;
     const x = to.left + to.width / 2 - (from.left + from.width / 2);
-    const y = to.top + to.height / 2 - (from.top + from.height * 0.46);
+    const y = to.top + to.height / 2 - (from.top + from.height / 2);
+    node.style.left = `${from.left + from.width / 2 - slabBox.left}px`;
+    node.style.top = `${from.top + from.height / 2 - slabBox.top}px`;
     node.style.setProperty("--fly-x", `${x}px`);
     node.style.setProperty("--fly-y", `${y}px`);
     node.classList.remove("is-flying");

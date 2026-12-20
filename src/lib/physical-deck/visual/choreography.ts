@@ -462,7 +462,7 @@ function packetShow(
       zIndex: upperCut ? 1 : index + 2,
       edges: cutEdges[index],
       edgeGap: path === "manual" ? sheetGap : undefined,
-      ease: path === "manual" ? "linear" : path === "cut" || path === "riffle" || path === "hindu" || path === "three" ? "cubic-bezier(0.37, 0.01, 0.2, 1)" : undefined,
+      ease: "linear",
       frames: frames(points),
     };
   });
