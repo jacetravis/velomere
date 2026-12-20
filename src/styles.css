@@ -2581,6 +2581,7 @@ button.card-held-panel {
   overflow: hidden;
   color: var(--color-fg);
   background-color: color-mix(in srgb, var(--color-surface) 68%, rgb(var(--lamp)) 32%);
+  opacity: calc(0.34 + 0.66 * min(1, var(--drawer-pull, 0px) / 64px));
   box-shadow:
     0 16px 32px -12px rgb(var(--lamp-cast) / 0.6),
     0 4px 10px -6px rgb(0 0 0 / 0.28),
@@ -2722,26 +2723,28 @@ button.card-held-panel {
     0 2px 3px rgb(var(--lamp-cast) / 0.25);
 }
 
-/* The foot drawer sits on the bottom edge and opens upward. */
+/* The foot drawer sits on the bottom edge of the viewport and opens upward. */
 .table-drawer--foot {
+  position: fixed;
   top: auto;
   bottom: 0;
-  height: calc(var(--drawer-peek) + var(--drawer-pull, 0px) + 18px);
-  clip-path: inset(-64px -56px max(0px, 18px - var(--drawer-pull, 0px)) -56px);
+  left: 0;
+  right: 0;
+  height: calc(var(--drawer-peek) + var(--drawer-pull, 0px));
+  clip-path: inset(-64px -56px -32px -56px);
 }
 
 .table-drawer--foot .table-drawer-sheet {
   top: auto;
-  bottom: 18px;
-  border-radius: 22px;
-  overflow: hidden;
+  bottom: 0;
+  border-radius: 22px 22px 0 0;
   transform: translate3d(-50%, calc(100% - var(--drawer-peek) - var(--drawer-pull, 0px)), 0);
 }
 
 .table-drawer--foot .table-drawer-body {
-  border-radius: 0 0 18px 18px;
+  border-radius: 0;
   margin: 0;
-  padding-bottom: 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
 }
 
 .table-drawer--foot .table-drawer-tool {

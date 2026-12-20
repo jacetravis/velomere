@@ -138,9 +138,9 @@ export function TableDrawer({
     if (!drag || drag.id !== event.pointerId) return;
     dragRef.current = null;
     pointerHandled.current = true;
-    queueMicrotask(() => {
+    window.setTimeout(() => {
       pointerHandled.current = false;
-    });
+    }, 400);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     drag.samples.push({ y: event.clientY, t: event.timeStamp });
     const wander = Math.max(drag.wander, Math.abs(event.clientY - drag.y));
@@ -360,9 +360,9 @@ export function TableFootDrawer({
     if (!drag || drag.id !== event.pointerId) return;
     dragRef.current = null;
     pointerHandled.current = true;
-    queueMicrotask(() => {
+    window.setTimeout(() => {
       pointerHandled.current = false;
-    });
+    }, 400);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     drag.samples.push({ y: -event.clientY, t: event.timeStamp });
     const wander = Math.max(drag.wander, Math.abs(event.clientY - drag.y));
