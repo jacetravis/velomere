@@ -5,7 +5,7 @@ import { ChevronUp, Copy, Lock, Mic, Send, Square, Volume2 } from "lucide-react"
 import { ObsidianHousing } from "@/components/obsidian-housing";
 import { InstrumentHousing } from "@/components/instrument-housing";
 import { deviceVars, flushMountedLeft, renderedLensBox, socketOnScreen } from "@/lib/solace/projection";
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { SolaceMarkdown } from "@/components/solace-markdown";
@@ -25,10 +25,11 @@ import { commitReply, proposeEdit, proposeRegen, validReply } from "@/lib/solace
 import { DEFAULT_ANCHOR, dragExceeded, fullWidthRest, nudgeAnchor, parseAnchor, placeAnchor, placeFromAnchor, placePanel, preferenceFromPoint, type AnchorPreference } from "@/lib/solace/anchor";
 import { BAR_STYLE_DEFAULT, borderTransparency, classifySendFailure, conversationReady, HISTORY_IDLE_TRANSPARENCY_DEFAULT, HISTORY_TRANSPARENCY_DEFAULT, historyOpacity, idlePopoutHeight, idlePopoutWidth, initialDockSpan, keyboardDockHeight, markInterrupted, POPOUT_EDGE_LEFT_DEFAULT, POPOUT_EDGE_RIGHT_DEFAULT, POPOUT_HEIGHT_DEFAULT, POPOUT_PREFS_EVENT, prepareOutgoing, readPopoutPrefs, recoverFailedDraft, resolvePopoutHeight, resolvePopoutWidth, runGuardedDispatch, safeReturnPath, sameDispatch, shouldFollowTranscript, type BarStyle, type DockSpan } from "@/lib/solace/continuity";
 import { resolveInstrument, visibleInstrumentChoice, type InstrumentId } from "@/lib/solace/instruments";
+import { EMPTY_SURFACE_THEMES, resolveSurfaceTheme, subscribeSurfaceThemes, surfaceThemesSnapshot } from "@/lib/solace/surface-themes";
 import { ConversationRuntime } from "@/lib/solace/runtime";
 import { DEFAULT_THEME, subscribeTheme, themeId, type ThemeId } from "@/lib/themes";
 import { explicitShareOnly } from "@/lib/solace/awareness";
-import { observationsEnabled, readingContextEnabled, referenceCardsEnabled, rememberReadingContext, resonanceLookupEnabled, suggestionsEnabled } from "@/lib/solace/capabilities";
+import { observationsEnabled, readingContextEnabled, referenceCardsEnabled, resonanceLookupEnabled, suggestionsEnabled } from "@/lib/solace/capabilities";
 import { captureLiveReading, peekFaceUp } from "@/lib/solace/reading-surface";
 import { acceptClientReference, type AcceptedReference } from "@/lib/solace/reference-card";
 import { bindReferenceAccount, bindReferenceConversation, clearReference, offerReference } from "@/lib/solace/reference-surface";
@@ -177,7 +178,6 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   const [dimmed, setDimmed] = useState(false);
   const [focusMode, setFocusMode] = useState<"table" | "chat">("table");
   const [typing, setTyping] = useState(false);
-  const [readingShared, setReadingShared] = useState(false);
   const [bubbleMenu, setBubbleMenu] = useState(false);
   const [metrics, setMetrics] = useState({ width: 390, height: 800, keyboard: 0, menu: 104, visualBottom: 800, narrow: true });
   const [pendingEdit, setPendingEdit] = useState<{ id: string; text: string } | null>(null);
@@ -347,17 +347,6 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     window.addEventListener("storage", sync);
     return () => {
       window.removeEventListener("solace-hands-free", sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, [user?.id]);
-
-  useEffect(() => {
-    const sync = () => setReadingShared(readingContextEnabled(user?.id ?? null));
-    sync();
-    window.addEventListener("solace-reading-context", sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener("solace-reading-context", sync);
       window.removeEventListener("storage", sync);
     };
   }, [user?.id]);
@@ -1168,7 +1157,10 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     insets: anchorInsets,
     anchor: anchorSize,
   });
-  const instrument = resolveInstrument(visibleInstrumentChoice(barStyle, isDeveloperEmail(user?.primaryEmail)), roomTheme);
+  const surfaces = useSyncExternalStore(subscribeSurfaceThemes, surfaceThemesSnapshot, () => EMPTY_SURFACE_THEMES);
+  const fallbackInstrument = resolveInstrument(visibleInstrumentChoice(barStyle, isDeveloperEmail(user?.primaryEmail)), roomTheme);
+  const bubbleInstrument = resolveSurfaceTheme(surfaces.bubble, fallbackInstrument, roomTheme);
+  const chatInstrument = resolveSurfaceTheme(surfaces.chat, fallbackInstrument, roomTheme);
   const keyboardDocked = typing && keyboardShown;
   const floatPlace = !keyboardDocked;
   const panelBottom = typing && keyboardDocked
@@ -1501,7 +1493,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     composerRef,
     boxRef,
     edge: liveEdge,
-    instrument,
+    instrument: chatInstrument,
   };
 
   return (
@@ -1516,8 +1508,8 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           data-dragging={dragging ? "true" : "false"}
           data-card-seat={!dockOpen && !dragPoint && cardSeat ? "true" : "false"}
           data-locked={typing ? (keyboardShown ? "true" : "ease") : "false"}
-          data-housing={instrument}
-          data-lens={dockOpen && instrument !== "obsidian" ? "room" : undefined}
+          data-housing={bubbleInstrument}
+          data-lens={dockOpen && bubbleInstrument !== "obsidian" ? "room" : undefined}
           aria-label={draft.trim() && panel && typing ? "Send" : panel ? "Collapse Solace" : runtime.unread ? "Open Solace. A reply is ready." : "Open Solace"}
           aria-expanded={panel}
           aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home F10"
@@ -1702,24 +1694,15 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             left: Math.max(8, Math.min(shownBubble.x + anchorSize.width - 208, metrics.width - 216)),
           }}
         >
-          <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); listen(); }}>{hearing ? "Pause listening" : "Speak"}</button>
           <label className="flex items-center justify-between gap-3">
             Read aloud
             <Switch checked={speakReplies} disabled={!canSpeakAloud()} aria-label="Read replies aloud" onCheckedChange={setSpeakReplies} />
           </label>
-          <button type="button" role="menuitem" disabled={sending || (messages.length === 0 && !unsaved)} onClick={() => { setBubbleMenu(false); void reportSave(); }}>Save to journal</button>
           <button type="button" role="menuitem" disabled={(messages.length === 0 && !useSolace.getState().shared) || sending} onClick={() => { setBubbleMenu(false); setConfirmClear(true); }}>Clear the thread</button>
-          <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); setFocusMode((mode) => (mode === "table" ? "chat" : "table")); }}>{focusMode === "table" ? "Read the conversation" : "Interact with the Table"}</button>
-          <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); rememberReadingContext(user?.id ?? null, !readingShared); }}>{readingShared ? "Stop sharing the table" : "Share face-up cards"}</button>
-          <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); setDockSpan(dockSpan === "conversation" ? "compact" : "conversation"); }}>{dockSpan === "conversation" ? "Make compact" : "Make taller"}</button>
-          {!typing ? (
-            <label className="flex items-center justify-between gap-3">
-              Full width
-              <Switch checked={fullWidth} aria-label="Full width chat" onCheckedChange={rememberFullWidth} />
-            </label>
-          ) : null}
-          <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); setDockSpan(dockSpan === "voice" ? "compact" : "voice"); }}>{dockSpan === "voice" ? "Show transcript" : "Voice only"}</button>
-          <button type="button" role="menuitem" onClick={() => { setBubbleMenu(false); expand(); }}>Expand</button>
+          <label className="flex items-center justify-between gap-3">
+            Full width
+            <Switch checked={fullWidth} aria-label="Full width chat" onCheckedChange={rememberFullWidth} />
+          </label>
           <label className="flex items-center justify-between gap-3">
             Lock position
             <Switch checked={positionLocked} aria-label="Lock Solace in place" onCheckedChange={rememberLock} />
@@ -1735,8 +1718,8 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           data-size={dockSpan}
           data-placement={panelAt.placement}
           data-edge={liveEdge}
-          data-bar={instrument}
-          data-collection={instrument === "obsidian" ? undefined : "room"}
+          data-bar={chatInstrument}
+          data-collection={chatInstrument === "obsidian" ? undefined : "room"}
           data-focus={focusMode}
           data-typing={typing ? "true" : "false"}
           data-pose={typing ? "housed" : "float"}

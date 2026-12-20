@@ -7,6 +7,8 @@ export const DEVICE_VAULT_KEYS = [
   "solace-spreads",
   "solace-tutorials-v1",
   "solace-theme",
+  "solace-bubble-theme",
+  "solace-chat-theme",
   "solace-chat",
   "solace-atmosphere",
   "solace-shuffle-style",

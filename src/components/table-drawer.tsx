@@ -1,7 +1,8 @@
 "use client";
 
-import { Layers, RefreshCw } from "lucide-react";
+import { Layers, Palette, RefreshCw } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { TableThemeMenu } from "@/components/table-theme-menu";
 import { CLEAR_READING } from "@/lib/clear-reading";
 import { clampDrawerPull, drawerVelocity, settleDrawer } from "@/lib/table/drawer-gesture";
 
@@ -51,6 +52,7 @@ export function TableDrawer({
   const dragRef = useRef<Drag | null>(null);
   const pointerHandled = useRef(false);
   const [open, setOpen] = useState(false);
+  const [themesOpen, setThemesOpen] = useState(false);
 
   const paint = (px: number, dragging: boolean) => {
     const root = rootRef.current;
@@ -185,6 +187,10 @@ export function TableDrawer({
             </div>
           ) : null}
           <div className="table-drawer-row">
+            <button type="button" className="table-drawer-tool" aria-label={CLEAR_READING.label} onClick={onGather}>
+              <RefreshCw className="size-4" />
+              Gather
+            </button>
             {showOverlay ? (
               <button
                 type="button"
@@ -197,9 +203,16 @@ export function TableDrawer({
                 Overlay
               </button>
             ) : null}
-            <button type="button" className="table-drawer-tool" aria-label={CLEAR_READING.label} onClick={onGather}>
-              <RefreshCw className="size-4" />
-              Gather
+            <button
+              type="button"
+              className="table-drawer-tool"
+              aria-expanded={themesOpen}
+              aria-haspopup="dialog"
+              aria-controls="table-theme-menu"
+              onClick={() => setThemesOpen(true)}
+            >
+              <Palette className="size-4" />
+              Themes
             </button>
           </div>
         </div>
@@ -214,6 +227,7 @@ export function TableDrawer({
           <span className="table-drawer-groove" aria-hidden />
         </button>
       </div>
+      <TableThemeMenu open={themesOpen} onOpenChange={setThemesOpen} />
     </div>
   );
 }
