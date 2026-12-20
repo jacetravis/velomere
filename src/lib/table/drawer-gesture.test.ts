@@ -60,6 +60,10 @@ test("table tools move into the drawer and the table lamp is left alone", () => 
   assert.match(css, /\.table-drawer--foot \{[^}]*bottom:\s*0/s);
   assert.match(css, /mask-image: linear-gradient\(to bottom, transparent 0, #000 1\.6rem\)/);
   assert.match(css, /\.table-drawer \{[^}]*clip-path:\s*inset\(0 -48px -48px -48px\)/s);
+  assert.match(css, /\.table-drawer\.is-soft \{[^}]*blur\(2\.4px\)/s);
+  assert.match(css, /\.table-drawer\.is-soft \.table-drawer-sheet \{[^}]*pointer-events:\s*none/s);
+  assert.match(table, /soft=\{Boolean\(drawn && lifted && !spreadLaid\)\}/);
+  assert.match(drawer, /inert=\{soft \|\| undefined\}/);
   assert.match(drawer, /rootRef/);
   assert.equal(drawer.includes('["--drawer-pull" as string]: "0px"'), true);
 });

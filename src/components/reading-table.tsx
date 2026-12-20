@@ -2083,6 +2083,7 @@ export function ReadingTable() {
               chooseSpread(id);
             }}
             onReason={() => setReasonOpen(true)}
+            soft={Boolean(drawn && lifted && !spreadLaid)}
           />
           <TableFootDrawer
             tableSrc={room.table}
@@ -2090,6 +2091,7 @@ export function ReadingTable() {
             overlayOn={spreadGuides}
             onOverlay={() => setSpreadGuides((on) => !on)}
             onGather={clearTable}
+            soft={Boolean(drawn && lifted && !spreadLaid)}
           />
           <p className="sr-only" role="status" aria-live="polite">{motionStatus}</p>
           <div

@@ -34,6 +34,7 @@ export function TableDrawer({
   spreads,
   onSpread,
   onReason,
+  soft = false,
 }: {
   tableSrc: string;
   journalLabel: string | null;
@@ -44,6 +45,7 @@ export function TableDrawer({
   spreads: { id: string; name: string }[];
   onSpread: (id: string) => void;
   onReason: () => void;
+  soft?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -177,7 +179,8 @@ export function TableDrawer({
   return (
     <div
       ref={rootRef}
-      className="table-drawer"
+      className={soft ? "table-drawer is-soft" : "table-drawer"}
+      inert={soft || undefined}
       data-dragging="off"
       style={{ ["--drawer-pull" as string]: "0px" }}
     >
@@ -249,12 +252,14 @@ export function TableFootDrawer({
   overlayOn,
   onOverlay,
   onGather,
+  soft = false,
 }: {
   tableSrc: string;
   showOverlay: boolean;
   overlayOn: boolean;
   onOverlay: () => void;
   onGather: () => void;
+  soft?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -384,7 +389,8 @@ export function TableFootDrawer({
   return (
     <div
       ref={rootRef}
-      className="table-drawer table-drawer--foot"
+      className={soft ? "table-drawer table-drawer--foot is-soft" : "table-drawer table-drawer--foot"}
+      inert={soft || undefined}
       data-dragging="off"
       style={{ ["--drawer-pull" as string]: "0px" }}
     >
