@@ -314,7 +314,7 @@ export function TableFootDrawer({
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [stack, showOverlay, overlayOn]);
+  }, [showOverlay, overlayOn]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
