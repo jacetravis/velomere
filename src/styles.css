@@ -361,19 +361,27 @@ html[data-theme="numen"] body {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 999px;
-  border: 1.5px solid color-mix(in oklab, var(--color-accent) 72%, var(--color-fg));
+  border: 1px solid color-mix(in oklab, var(--color-accent) 48%, var(--color-border));
   background:
     radial-gradient(circle at 50% 38%, color-mix(in oklab, var(--color-fg) 28%, transparent), transparent 62%),
     color-mix(in oklab, var(--color-accent) 34%, var(--color-surface));
   color: var(--color-fg);
   box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--color-fg) 42%, transparent),
-    inset 0 -6px 10px color-mix(in oklab, var(--color-bg) 35%, transparent),
-    0 0 0 4px color-mix(in oklab, var(--color-accent) 22%, transparent),
-    0 10px 24px color-mix(in oklab, var(--color-bg) 45%, transparent);
+    inset 0 1px 0 color-mix(in oklab, var(--color-fg) 36%, transparent),
+    inset 0 -8px 12px color-mix(in oklab, var(--color-bg) 42%, transparent),
+    0 8px 18px color-mix(in oklab, var(--color-bg) 40%, transparent);
   touch-action: none;
   user-select: none;
   transition: transform 280ms var(--ease-smooth-out);
+}
+
+.solace-launcher::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
 }
 
 .solace-launcher[data-dragging="true"] {
@@ -407,20 +415,25 @@ body:has(.solace-dock[data-card-seat="true"]) .solace-anchor-menu {
   animation: solace-listen-glow 1.45s ease-in-out infinite;
 }
 
+.solace-launcher[data-presence="considering"]::after {
+  opacity: 0.85;
+  background: conic-gradient(from var(--solace-turn), transparent 0 68%, color-mix(in oklab, var(--color-accent) 88%, white) 84%, transparent 96%);
+  -webkit-mask: radial-gradient(circle, transparent 64%, #000 68% 76%, transparent 80%);
+  mask: radial-gradient(circle, transparent 64%, #000 68% 76%, transparent 80%);
+  animation: solace-think-turn 3.4s linear infinite;
+}
+
 .solace-launcher[data-presence="considering"] .solace-launcher__mark {
-  animation: solace-think-mark 1.05s linear infinite;
+  animation: solace-think-ember 2.8s ease-in-out infinite;
 }
 
-.solace-launcher[data-presence="considering"] {
-  animation: solace-think-glow 0.7s steps(2, end) infinite;
-}
-
-.solace-launcher[data-presence="speaking"] {
-  animation: solace-speak-glow 0.42s ease-in-out infinite;
+.solace-launcher[data-presence="speaking"]::after {
+  background: radial-gradient(circle, transparent 42%, color-mix(in oklab, var(--color-accent) 50%, transparent) 64%, transparent 76%);
+  animation: solace-speak-breath 1.9s ease-out infinite;
 }
 
 .solace-launcher[data-presence="speaking"] .solace-launcher__mark {
-  animation: solace-speak-mark 0.42s ease-in-out infinite;
+  animation: solace-speak-ember 1.9s ease-in-out infinite;
 }
 
 .solace-launcher[data-presence="error"] {
@@ -434,8 +447,8 @@ body:has(.solace-dock[data-card-seat="true"]) .solace-anchor-menu {
   }
 
   .solace-launcher[data-presence="listening"],
-  .solace-launcher[data-presence="considering"],
-  .solace-launcher[data-presence="speaking"],
+  .solace-launcher[data-presence="considering"]::after,
+  .solace-launcher[data-presence="speaking"]::after,
   .solace-launcher[data-presence="considering"] .solace-launcher__mark,
   .solace-launcher[data-presence="speaking"] .solace-launcher__mark {
     animation: none;
@@ -445,12 +458,13 @@ body:has(.solace-dock[data-card-seat="true"]) .solace-anchor-menu {
     box-shadow: 0 0 0 4px var(--solace-live);
   }
 
-  .solace-launcher[data-presence="considering"] {
-    box-shadow: 0 0 0 3px var(--solace-live), inset 0 0 0 3px var(--solace-live);
+  .solace-launcher[data-presence="considering"]::after {
+    opacity: 0.7;
   }
 
-  .solace-launcher[data-presence="speaking"] {
-    box-shadow: 0 0 0 8px var(--solace-live), 0 0 18px var(--solace-live);
+  .solace-launcher[data-presence="speaking"]::after {
+    opacity: 0.45;
+    inset: -4px;
   }
 }
 
@@ -459,36 +473,41 @@ body:has(.solace-dock[data-card-seat="true"]) .solace-anchor-menu {
   50% { box-shadow: 0 0 0 var(--solace-listen-reach) color-mix(in srgb, var(--solace-live) 55%, transparent), 0 0 18px var(--solace-live); }
 }
 
-@keyframes solace-think-glow {
-  0%, 40% { box-shadow: 0 0 0 3px var(--solace-live), inset 0 0 0 2px var(--solace-live); }
-  100% { box-shadow: 0 0 0 0 transparent, inset 0 0 0 0 transparent; }
+@property --solace-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
 }
 
-@keyframes solace-think-mark {
-  to { transform: rotate(360deg); }
+@keyframes solace-think-turn {
+  to { --solace-turn: 360deg; }
 }
 
-@keyframes solace-speak-glow {
-  0%, 100% { box-shadow: 0 0 0 2px var(--solace-live), 0 0 6px var(--solace-live); }
-  50% { box-shadow: 0 0 0 var(--solace-speak-reach) color-mix(in srgb, var(--solace-live) 70%, transparent), 0 0 26px var(--solace-live); }
+@keyframes solace-think-ember {
+  0%, 100% { opacity: 0.45; transform: scale(0.86); }
+  50% { opacity: 1; transform: scale(1); }
 }
 
-@keyframes solace-speak-mark {
-  0%, 100% { transform: scale(0.72); }
-  50% { transform: scale(1.4); }
+@keyframes solace-speak-breath {
+  0% { transform: scale(0.7); opacity: 0.5; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+@keyframes solace-speak-ember {
+  0%, 100% { opacity: 0.72; transform: scale(0.9); }
+  28% { opacity: 1; transform: scale(1.04); }
+  60% { opacity: 0.8; transform: scale(0.96); }
 }
 
 .solace-launcher__mark {
-  width: 1.05rem;
-  height: 1.05rem;
+  position: relative;
+  z-index: 1;
+  width: 0.72rem;
+  height: 0.72rem;
   border-radius: 999px;
-  border: 2px solid var(--color-fg);
   background:
-    radial-gradient(circle at 50% 50%, var(--color-fg) 0 2px, transparent 2.5px),
-    color-mix(in oklab, var(--color-accent) 70%, var(--color-bg));
-  box-shadow:
-    inset 0 0 0 3px color-mix(in oklab, var(--color-accent) 80%, var(--color-fg)),
-    0 0 0 1px color-mix(in oklab, var(--color-accent) 55%, transparent);
+    radial-gradient(circle at 50% 42%, color-mix(in oklab, white 62%, var(--color-accent)) 0 22%, var(--color-accent) 23% 58%, transparent 74%);
+  box-shadow: 0 0 8px color-mix(in oklab, var(--color-accent) 55%, transparent);
 }
 
 .solace-launcher__stop {
