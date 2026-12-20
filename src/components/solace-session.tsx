@@ -24,7 +24,7 @@ import { atmospherePrefs, type AtmospherePrefs } from "@/lib/solace/atmosphere";
 import { commitReply, proposeEdit, proposeRegen, validReply } from "@/lib/solace/conversation";
 import { DEFAULT_ANCHOR, dragExceeded, fullWidthRest, nudgeAnchor, parseAnchor, placeAnchor, placeFromAnchor, placePanel, preferenceFromPoint, type AnchorPreference } from "@/lib/solace/anchor";
 import { BAR_STYLE_DEFAULT, borderTransparency, classifySendFailure, conversationReady, HISTORY_IDLE_TRANSPARENCY_DEFAULT, HISTORY_TRANSPARENCY_DEFAULT, historyOpacity, idlePopoutHeight, idlePopoutWidth, initialDockSpan, keyboardDockHeight, markInterrupted, POPOUT_EDGE_LEFT_DEFAULT, POPOUT_EDGE_RIGHT_DEFAULT, POPOUT_HEIGHT_DEFAULT, POPOUT_PREFS_EVENT, prepareOutgoing, readPopoutPrefs, recoverFailedDraft, resolvePopoutHeight, resolvePopoutWidth, runGuardedDispatch, safeReturnPath, sameDispatch, shouldFollowTranscript, type BarStyle, type DockSpan } from "@/lib/solace/continuity";
-import { resolveInstrument, visibleInstrumentChoice, type InstrumentId } from "@/lib/solace/instruments";
+import { resolveInstrument, type InstrumentId } from "@/lib/solace/instruments";
 import { EMPTY_SURFACE_THEMES, pairedSolaceChoice, resolveSurfaceTheme, subscribeSurfaceThemes, surfaceThemesSnapshot } from "@/lib/solace/surface-themes";
 import { ConversationRuntime } from "@/lib/solace/runtime";
 import { DEFAULT_THEME, subscribeTheme, themeId, type ThemeId } from "@/lib/themes";
@@ -1158,8 +1158,11 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     anchor: anchorSize,
   });
   const surfaces = useSyncExternalStore(subscribeSurfaceThemes, surfaceThemesSnapshot, () => EMPTY_SURFACE_THEMES);
-  const fallbackInstrument = resolveInstrument(visibleInstrumentChoice(barStyle, isDeveloperEmail(user?.primaryEmail)), roomTheme);
-  const solaceInstrument = resolveSurfaceTheme(pairedSolaceChoice(surfaces.bubble, surfaces.chat), fallbackInstrument, roomTheme);
+  const paired = pairedSolaceChoice(surfaces.bubble, surfaces.chat);
+  const fallbackInstrument = isDeveloperEmail(user?.primaryEmail)
+    ? resolveInstrument(barStyle, roomTheme)
+    : "obsidian";
+  const solaceInstrument = resolveSurfaceTheme(paired, fallbackInstrument, roomTheme);
   const keyboardDocked = typing && keyboardShown;
   const floatPlace = !keyboardDocked;
   const panelBottom = typing && keyboardDocked

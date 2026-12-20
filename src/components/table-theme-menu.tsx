@@ -46,16 +46,16 @@ export function TableThemeMenu({ open, onOpenChange }: { open: boolean; onOpenCh
     seeded.current = true;
     const savedTable = themeId();
     const paired = pairedSolaceChoice(surfaces.bubble, surfaces.chat);
-    const savedUnlocked = paired != null && paired !== "room";
+    const savedUnlocked = paired == null || paired !== "room";
     setDraftTable(savedTable);
     setUnlocked(savedUnlocked);
-    setManual(savedUnlocked && paired && paired !== "room" ? paired : resolveInstrument("room", savedTable));
+    setManual(paired && paired !== "room" ? paired : paired == null ? "obsidian" : resolveInstrument("room", savedTable));
     setBlocked(false);
   }, [open, surfaces.bubble, surfaces.chat]);
 
   const savedPaired = pairedSolaceChoice(surfaces.bubble, surfaces.chat);
-  const savedUnlocked = savedPaired != null && savedPaired !== "room";
-  const savedManual = savedUnlocked && savedPaired && savedPaired !== "room" ? savedPaired : resolveInstrument("room", room);
+  const savedUnlocked = savedPaired == null || savedPaired !== "room";
+  const savedManual = savedPaired && savedPaired !== "room" ? savedPaired : savedPaired == null ? "obsidian" : resolveInstrument("room", room);
   const dirty = draftTable !== room || unlocked !== savedUnlocked || (unlocked && manual !== savedManual);
   const preview = themeById(draftTable);
   const matched = resolveInstrument("room", draftTable);
@@ -100,7 +100,7 @@ export function TableThemeMenu({ open, onOpenChange }: { open: boolean; onOpenCh
         <div className="flex items-start justify-between gap-3">
           <DialogHeader className="min-w-0 flex-1 pr-0">
             <DialogTitle>Themes</DialogTitle>
-            <DialogDescription>The table sets the room. Solace follows it until you unlock one theme for the bubble and the chat window together. Save or discard before leaving.</DialogDescription>
+            <DialogDescription>The table starts as Moonwell. Solace starts as Obsidian. Lock Solace to follow the table, or choose one theme for the bubble and the chat window. Save or discard before leaving.</DialogDescription>
           </DialogHeader>
           <button type="button" aria-label="Close" onClick={close} className="grid size-11 shrink-0 place-items-center rounded-full text-muted">
             <X className="size-5" />
