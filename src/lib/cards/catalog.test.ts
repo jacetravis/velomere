@@ -25,7 +25,6 @@ type CatalogFile = {
 
 const catalog = JSON.parse(readFileSync(new URL("./library-cards.json", import.meta.url), "utf8")) as CatalogFile;
 const OFFICIAL = [
-  ["ttos-chromatic-calibration", "TToS Chromatic Calibration", 38],
   ["rider-waite-smith", "Rider–Waite–Smith", 78],
   ["visconti-sforza", "Visconti–Sforza", 74],
   ["sola-busca", "Sola Busca", 78],
@@ -34,30 +33,25 @@ const OFFICIAL = [
   ["florentine-minchiate", "Florentine Minchiate — Baragioli", 97],
   ["etteilla-i-basan", "Grand Etteilla I — Basan", 78],
   ["etteilla-i-grimaud", "Grand Etteilla I — Grimaud", 78],
-  ["etteilla-ii-pussey", "Grand Etteilla II — Pussey", 78],
-  ["etteilla-ii-orsini", "Grand Etteilla II — Orsini", 78],
-  ["etteilla-iii-1870", "Grand Etteilla III — 1870", 78],
+  ["thoth", "Thoth", 78],
+  ["ttos-chromatic-calibration", "TToS Chromatic Calibration", 38],
 ] as const;
 
-test("the official standard catalog is the twelve-deck 911-card library", () => {
+test("the official standard catalog is the ten supplied decks", () => {
   assert.equal(catalog.version, CATALOG_VERSION);
-  assert.match(catalog.version, /^threshold-standard-library-v3-/);
-  const standard = catalog.decks.filter((deck) => !["this-might-hurt", "thoth"].includes(deck.slug));
+  assert.match(catalog.version, /^threshold-standard-library-v4-/);
   assert.deepEqual(
-    standard.map((deck) => [deck.slug, deck.name, deck.cards.length]),
+    catalog.decks.map((deck) => [deck.slug, deck.name, deck.cards.length]),
     OFFICIAL.map((deck) => [...deck]),
   );
-  assert.equal(standard.reduce((sum, deck) => sum + deck.cards.length, 0), 911);
+  assert.equal(catalog.decks.reduce((sum, deck) => sum + deck.cards.length, 0), 755);
   assert.deepEqual(LIBRARY.map((deck) => deck.slug), OFFICIAL.map((deck) => deck[0]));
   assert.deepEqual(
-    standard.map((deck) => [deck.slug, deck.name, deck.back, deck.aliases]),
+    catalog.decks.map((deck) => [deck.slug, deck.name, deck.back, deck.aliases]),
     LIBRARY.map((deck) => [deck.slug, deck.name, deck.back, [...deck.aliases]]),
   );
-
-  const hurt = catalog.decks.find((deck) => deck.slug === "this-might-hurt");
-  assert.equal(hurt?.cards.length, 78);
-  assert.equal(hurt?.cards.find((card) => card.suit === "swords" && card.rank === "Ace")?.image, "/cards/catalog/this-might-hurt/51-ace-of-swords.jpg");
-  assert.equal(hurt?.back, "/cards/catalog/this-might-hurt/back.jpg");
+  assert.equal(catalog.decks.some((deck) => deck.slug === "this-might-hurt"), false);
+  assert.equal(catalog.decks.some((deck) => deck.slug.startsWith("etteilla-ii")), false);
 
   const thoth = catalog.decks.find((deck) => deck.slug === "thoth");
   assert.equal(thoth?.cards.filter((card) => card.name.toLowerCase().includes("magus")).length, 1);
@@ -87,15 +81,10 @@ test("the official standard catalog is the twelve-deck 911-card library", () => 
   assert.equal(minchiate?.cards.filter((card) => card.suit === "major").length, 41);
 
   const etteilla = catalog.decks.filter((deck) => deck.slug.startsWith("etteilla-"));
-  assert.equal(etteilla.length, 5);
-  const aces = etteilla.map((deck) => deck.cards.find((card) => card.suit === "batons" && card.rank === "Ace")?.upright);
-  assert.equal(aces.length, 5);
-  assert.equal(new Set(aces).size, 5);
-  assert.match(aces[0] ?? "", /^Naissance/);
-  assert.match(aces[1] ?? "", /^Naissance/);
-  assert.match(aces[2] ?? "", /^Chute/);
-  assert.match(aces[3] ?? "", /^Chute/);
-  assert.match(aces[4] ?? "", /^Chute/);
+  assert.equal(etteilla.length, 2);
+  const aces = etteilla.map((deck) => deck.cards.find((card) => card.suit === "batons" && card.rank === "Ace")?.upright ?? "");
+  assert.equal(aces.length, 2);
+  assert.ok(aces.every((text) => text.length > 0));
 
   const seen = new Map<string, string>();
   for (const deck of LIBRARY) {

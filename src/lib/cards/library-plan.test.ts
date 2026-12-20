@@ -29,11 +29,11 @@ test("marseille remains the Besançon catalog and Jean Dodal is a separate deck"
   assert.equal(libraryByName("Tarot de Marseille — Jean Dodal")?.slug, "marseille-dodal");
   assert.equal(libraryByName("Jean Dodal")?.slug, "marseille-dodal");
   assert.equal(libraryByName("Rider-Waite-Smith")?.slug, "rider-waite-smith");
-      assert.equal(LIBRARY[0]?.slug, DEFAULT_LIBRARY_SLUG);
-  assert.equal(libraryByName("Thoth"), undefined);
+  assert.equal(LIBRARY[0]?.slug, DEFAULT_LIBRARY_SLUG);
+  assert.equal(libraryByName("Thoth")?.slug, "thoth");
   assert.equal(libraryByName("My Thoth notes"), undefined);
   assert.equal(libraryByName("Florentine Minchiate — Baragioli")?.slug, "florentine-minchiate");
-  assert.equal(LIBRARY.length, 12);
+  assert.equal(LIBRARY.length, 10);
 });
 
 test("cards keep their identity when only the historical name changes", () => {

@@ -949,27 +949,7 @@ export const useJournal = create<JournalState>()(
   ),
 );
 
-/** Official sizes before every library deck was scaled to the This Might Hurt table size. */
-const PREVIOUS_LIBRARY_SIZE: Record<string, { cardWidth: number; cardLength: number }> = {
-  "rider-waite-smith": { cardWidth: 62, cardLength: 64 },
-  thoth: { cardWidth: 59, cardLength: 55 },
-  "visconti-sforza": { cardWidth: 67, cardLength: 81 },
-  "sola-busca": { cardWidth: 61, cardLength: 67 },
-  "marseille-dodal": { cardWidth: 62, cardLength: 73 },
-  marseille: { cardWidth: 62, cardLength: 73 },
-  "florentine-minchiate": { cardWidth: 62, cardLength: 73 },
-  "etteilla-i-basan": { cardWidth: 62, cardLength: 73 },
-  "etteilla-i-grimaud": { cardWidth: 62, cardLength: 73 },
-  "etteilla-ii-pussey": { cardWidth: 62, cardLength: 73 },
-  "etteilla-ii-orsini": { cardWidth: 62, cardLength: 73 },
-  "etteilla-iii-1870": { cardWidth: 62, cardLength: 73 },
-};
-
-function previousLibrarySize(slug: string, cardWidth: number, cardLength: number) {
-  const previous = PREVIOUS_LIBRARY_SIZE[slug];
-  return previous != null && previous.cardWidth === cardWidth && previous.cardLength === cardLength;
-}
-
+/** Give each locked library deck the official look while it still uses its catalog back. */
 export function applyStarterDecks(decks: { id: number; name: string; locked?: boolean; catalogSlug?: string | null }[]) {
   const state = useJournal.getState();
   const deckLooks = { ...state.deckLooks };
@@ -996,15 +976,8 @@ export function applyStarterDecks(decks: { id: number; name: string; locked?: bo
     const key = String(deck.id);
     const current = deckLooks[key];
     const next = completeLook({ ...spec.look, cardBack: spec.back });
-    // A saved look is the reader's choice. Only a deck with no look yet receives the official appearance.
-    if (!current) touchLook(deck.id, next);
-    else if (
-      current.cardTemplate === next.cardTemplate &&
-      previousLibrarySize(spec.slug, current.cardWidth, current.cardLength)
-    ) {
-      // Bring an untouched library deck up to the same on-screen scale, keeping its own proportions.
-      touchLook(deck.id, { ...completeLook(current), cardWidth: next.cardWidth, cardLength: next.cardLength });
-    }
+    const officialBack = !current?.cardBack || current.cardBack.startsWith(`/cards/catalog/${spec.slug}/`);
+    if (!current || officialBack) touchLook(deck.id, next);
     if (!suitOrders[key]) touchOrder(deck.id, spec.suits);
   }
   if (changed) useJournal.setState({ deckLooks, suitOrders });

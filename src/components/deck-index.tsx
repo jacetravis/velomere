@@ -10,6 +10,7 @@ import { DeckSections } from "@/components/deck-sections";
 import { DeckTabs } from "@/components/deck-tabs";
 import { ConsentChecks, requestUploadConsent } from "@/components/upload-consent";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { isDeveloperEmail } from "@/lib/auth/developer";
 import { isGuestEmail } from "@/lib/auth/guest";
 import { useAiEnabled } from "@/lib/ai/client";
 import { StudyInvite, studyOfferFor } from "@/components/study-solace";
@@ -135,8 +136,11 @@ export function DeckIndex() {
   const sectionChoices = useMemo(() => {
     const clean = cleanCollectionLayout(collectionSections, collectionSectionOrder);
     const names = new Map(clean.sections.map((section) => [section.id, section.name]));
-    return clean.order.map((id) => ({ id, name: BUILTIN_SECTION_TITLES[id] ?? names.get(id) ?? "Section" }));
-  }, [collectionSections, collectionSectionOrder]);
+    const developer = isDeveloperEmail(user?.primaryEmail);
+    return clean.order
+      .filter((id) => developer || id !== "velomere")
+      .map((id) => ({ id, name: BUILTIN_SECTION_TITLES[id] ?? names.get(id) ?? "Section" }));
+  }, [collectionSections, collectionSectionOrder, user?.primaryEmail]);
 
   const ordered = useMemo(() => {
     const list = [...(decks ?? [])];

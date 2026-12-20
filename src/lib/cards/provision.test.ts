@@ -206,10 +206,7 @@ test("a new account receives each official deck once", async () => {
   assert.deepEqual(
     rows.map((row) => [row.slug, row.name, row.locked, Number(row.cards)]),
     [
-      ["ttos-chromatic-calibration", "TToS Chromatic Calibration", true, 38],
-      ["this-might-hurt", "This Might Hurt Tarot", true, 78],
       ["rider-waite-smith", "Rider–Waite–Smith", true, 78],
-      ["thoth", "Thoth", true, 78],
       ["visconti-sforza", "Visconti–Sforza", true, 74],
       ["sola-busca", "Sola Busca", true, 78],
       ["marseille-dodal", "Tarot de Marseille — Jean Dodal", true, 78],
@@ -217,9 +214,8 @@ test("a new account receives each official deck once", async () => {
       ["florentine-minchiate", "Florentine Minchiate — Baragioli", true, 97],
       ["etteilla-i-basan", "Grand Etteilla I — Basan", true, 78],
       ["etteilla-i-grimaud", "Grand Etteilla I — Grimaud", true, 78],
-      ["etteilla-ii-pussey", "Grand Etteilla II — Pussey", true, 78],
-      ["etteilla-ii-orsini", "Grand Etteilla II — Orsini", true, 78],
-      ["etteilla-iii-1870", "Grand Etteilla III — 1870", true, 78],
+      ["thoth", "Thoth", true, 78],
+      ["ttos-chromatic-calibration", "TToS Chromatic Calibration", true, 38],
     ],
   );
   const magus = await sql.query<{ count: number }>(

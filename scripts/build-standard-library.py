@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the official fourteen-deck standard catalog from the assembled library.
+"""Build the official standard catalog from the decks supplied for this library.
 
-Images that already match a published catalog file keep that path so older
-journal snapshots still resolve. Changed artwork is written beside the old
-file. Previous files are never deleted.
+Artwork is written over the published catalog path for that deck. Files for
+decks that are no longer official are left in place so older notes can still
+open, but they are not part of the catalog.
 """
 
 from __future__ import annotations
@@ -26,149 +26,120 @@ PROVENANCE = ROOT / "data" / "standard-library" / "provenance.json"
 SOURCES = ROOT / "data" / "standard-library" / "sources"
 LOCAL_IMPORTS = ROOT / "data" / "standard-library" / "imports"
 
+ATTACHED = Path("/workspace/attachments")
+
 DECKS = [
-    {
-        "slug": "ttos-chromatic-calibration",
-        "name": "TToS Chromatic Calibration",
-        "aliases": ["Chromatic Calibration", "TToS Chromatic Calibration"],
-        "archive": "TToS_Chromatic_Calibration_38.zip",
-        "archive_root": LOCAL_IMPORTS,
-        "cards": 38,
-        "legacy_query": None,
-        "back_query": None,
-        "back_kind": "supplied-unverified",
-        "back_name": "back/reference.png",
-        "back_file": "back.png",
-    },
-    {
-        "slug": "this-might-hurt",
-        "name": "This Might Hurt Tarot",
-        "aliases": ["This Might Hurt"],
-        "archive": "This_Might_Hurt_Tarot_78.zip",
-        "cards": 78,
-        "legacy_query": None,
-        "back_query": None,
-        "back_kind": "supplied-unverified",
-    },
     {
         "slug": "rider-waite-smith",
         "name": "Rider–Waite–Smith",
         "aliases": ["Rider-Waite-Smith", "Rider–Waite–Smith"],
-        "archive": "Rider_Waite_Smith_Curated.zip",
+        "archive": "rider-waite-smith-2.zip",
+        "archive_root": ATTACHED,
         "cards": 78,
-        "legacy_query": "v=4",
-        "back_query": "v=6",
-        "back_kind": "supplied-unverified",
-    },
-    {
-        "slug": "thoth",
-        "name": "Thoth",
-        "aliases": ["Thoth"],
-        "archive": "Thoth_78_Curated.zip",
-        "cards": 78,
-        "legacy_query": None,
-        "back_query": None,
+        "legacy_query": "v=7",
+        "back_query": "v=7",
         "back_kind": "supplied-unverified",
     },
     {
         "slug": "visconti-sforza",
         "name": "Visconti–Sforza",
         "aliases": ["Visconti-Sforza", "Visconti Sforza"],
-        "archive": "Visconti_Sforza_Historical_74.zip",
+        "archive": "visconti-sforza-2.zip",
+        "archive_root": ATTACHED,
         "cards": 74,
-        "legacy_query": "v=4",
-        "back_query": "v=4",
+        "legacy_query": "v=7",
+        "back_query": "v=7",
         "back_kind": "supplied-unverified",
     },
     {
         "slug": "sola-busca",
         "name": "Sola Busca",
         "aliases": ["Sola Busca"],
-        "archive": "Sola_Busca_Historical_Names.zip",
+        "archive": "sola-busca-2.zip",
+        "archive_root": ATTACHED,
         "cards": 78,
-        "legacy_query": "v=4",
-        "back_query": "v=4",
+        "legacy_query": "v=7",
+        "back_query": "v=7",
         "back_kind": "supplied-unverified",
     },
     {
         "slug": "marseille-dodal",
         "name": "Tarot de Marseille — Jean Dodal",
         "aliases": ["Jean Dodal", "Marseille — Jean Dodal"],
-        "archive": "Tarot_de_Marseille_Jean_Dodal_78.zip",
+        "archive": "tarot-de-marseille-jean-dodal.zip",
+        "archive_root": ATTACHED,
         "cards": 78,
-        "legacy_query": None,
-        "back_query": None,
+        "legacy_query": "v=7",
+        "back_query": "v=7",
         "back_kind": "historical",
     },
     {
         "slug": "marseille",
         "name": "Tarot de Besançon — Lequart",
         "aliases": ["Marseille", "Tarot de Marseille", "Besançon", "Besancon"],
-        "archive": "Tarot_de_Besancon_Lequart_1890.zip",
+        "archive": "tarot-de-besan-on-lequart.zip",
+        "archive_root": ATTACHED,
         "cards": 78,
-        "legacy_query": "v=4",
-        "back_query": "v=4",
+        "legacy_query": "v=7",
+        "back_query": "v=7",
         "back_kind": "supplied-unverified",
     },
     {
         "slug": "florentine-minchiate",
         "name": "Florentine Minchiate — Baragioli",
         "aliases": ["Florentine Minchiate", "Minchiate"],
-        "archive": "Florentine_Minchiate_Baragioli_97.zip",
+        "archive": "florentine-minchiate-baragioli.zip",
+        "archive_root": ATTACHED,
         "cards": 97,
-        "legacy_query": None,
-        "back_query": None,
+        "legacy_query": "v=7",
+        "back_query": "v=7",
         "back_kind": "historical",
     },
     {
         "slug": "etteilla-i-basan",
         "name": "Grand Etteilla I — Basan",
         "aliases": ["Etteilla I — Basan"],
-        "archive": "Grand_Etteilla_I_Basan_78.zip",
+        "archive": "grand-etteilla-i-basan.zip",
+        "archive_root": ATTACHED,
         "cards": 78,
-        "legacy_query": None,
-        "back_query": None,
+        "legacy_query": "v=7",
+        "back_query": "v=7",
         "back_kind": "compatible-replacement",
     },
     {
         "slug": "etteilla-i-grimaud",
         "name": "Grand Etteilla I — Grimaud",
         "aliases": ["Etteilla I — Grimaud"],
-        "archive": "Grand_Etteilla_I_Grimaud_78.zip",
+        "archive": "grand-etteilla-i-grimaud.zip",
+        "archive_root": ATTACHED,
         "cards": 78,
-        "legacy_query": None,
-        "back_query": None,
+        "legacy_query": "v=7",
+        "back_query": "v=7",
         "back_kind": "historical",
     },
     {
-        "slug": "etteilla-ii-pussey",
-        "name": "Grand Etteilla II — Pussey",
-        "aliases": ["Etteilla II — Pussey"],
-        "archive": "Grand_Etteilla_II_Pussey_78.zip",
+        "slug": "thoth",
+        "name": "Thoth",
+        "aliases": ["Thoth"],
+        "archive": "thoth.zip",
+        "archive_root": ATTACHED,
         "cards": 78,
-        "legacy_query": None,
-        "back_query": None,
-        "back_kind": "compatible-replacement",
+        "legacy_query": "v=7",
+        "back_query": "v=7",
+        "back_kind": "supplied-unverified",
     },
     {
-        "slug": "etteilla-ii-orsini",
-        "name": "Grand Etteilla II — Orsini",
-        "aliases": ["Etteilla II — Orsini"],
-        "archive": "Grand_Etteilla_II_Orsini_78.zip",
-        "cards": 78,
-        "legacy_query": None,
-        "back_query": None,
-        "back_kind": "compatible-replacement",
-    },
-    {
-        "slug": "etteilla-iii-1870",
-        "name": "Grand Etteilla III — 1870",
-        "aliases": ["Etteilla III — 1870"],
-        "archive": "Grand_Etteilla_III_1870_78.zip",
-        "cards": 78,
-        "legacy_query": None,
-        "back_query": None,
-        "back_kind": "compatible-replacement",
+        "slug": "ttos-chromatic-calibration",
+        "name": "TToS Chromatic Calibration",
+        "aliases": ["Chromatic Calibration", "TToS Chromatic Calibration"],
+        "archive": "ttos-chromatic-calibration.zip",
+        "archive_root": ATTACHED,
+        "cards": 38,
+        "legacy_query": "v=7",
+        "back_query": "v=7",
+        "back_kind": "supplied-unverified",
+        "back_name": "back/card-back.png",
+        "back_file": "back.png",
     },
 ]
 
@@ -187,19 +158,11 @@ def place(slug: str, filename: str, data: bytes, query: str | None) -> str:
     sniff(data)
     folder = PUBLIC / slug
     folder.mkdir(parents=True, exist_ok=True)
-    legacy = folder / filename
-    if legacy.is_file() and legacy.read_bytes() == data:
-        suffix = f"?{query}" if query else ""
-        return f"/cards/catalog/{slug}/{filename}{suffix}"
-    if not legacy.exists():
-        legacy.write_bytes(data)
-        return f"/cards/catalog/{slug}/{filename}"
-    curated = folder / "curated"
-    curated.mkdir(parents=True, exist_ok=True)
-    target = curated / filename
+    target = folder / filename
     if not target.is_file() or target.read_bytes() != data:
         target.write_bytes(data)
-    return f"/cards/catalog/{slug}/curated/{filename}"
+    suffix = f"?{query}" if query else ""
+    return f"/cards/catalog/{slug}/{filename}{suffix}"
 
 
 def rows_of(archive: zipfile.ZipFile) -> list[dict[str, str]]:
@@ -228,7 +191,7 @@ def integer(value: str, fallback: int | None) -> int | None:
 
 
 def main() -> None:
-    if not IMPORTS.is_dir():
+    if not IMPORTS.is_dir() and any(spec.get("archive_root", IMPORTS) == IMPORTS for spec in DECKS):
         raise SystemExit(f"Missing assembled imports: {IMPORTS}")
     decks = []
     provenance = []
@@ -346,12 +309,14 @@ def main() -> None:
         )
         print(f"{spec['slug']}: {len(cards)} cards, back {back_url}, formats {dict(formats)}")
 
-    if len(decks) != 14 or sum(len(deck["cards"]) for deck in decks) != 1067:
-        raise SystemExit("The catalog is not 14 decks and 1067 cards")
+    card_total = sum(len(deck["cards"]) for deck in decks)
+    deck_total = len(decks)
+    if deck_total != len(DECKS) or card_total != sum(spec["cards"] for spec in DECKS):
+        raise SystemExit(f"The catalog is not {len(DECKS)} decks and {sum(spec['cards'] for spec in DECKS)} cards")
     payload = {"decks": decks}
     canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
-    version = f"threshold-standard-library-v3-1067-{digest}"
+    version = f"threshold-standard-library-v4-{card_total}-{digest}"
     payload["version"] = version
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     OUT_VERSION.write_text(
@@ -360,10 +325,10 @@ def main() -> None:
         encoding="utf-8",
     )
     record = {
-        "identifier": "threshold-standard-library-v3-1067",
+        "identifier": f"threshold-standard-library-v4-{card_total}",
         "version": version,
-        "decks": 14,
-        "cards": 1067,
+        "decks": deck_total,
+        "cards": card_total,
         "learningUrls": len(learn_urls),
         "redistribution": "Private testing only. Redistribution of individual artworks is unresolved.",
         "entries": provenance,

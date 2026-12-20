@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { deleteDeck, setActiveDeck, type DeckRecord } from "@/lib/cards/server";
+import { isDeveloperEmail } from "@/lib/auth/developer";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { DEFAULT_LIBRARY_SLUG, LIBRARY, libraryByName, libraryBySlug } from "@/lib/cards/library";
 import { createEncounterCollection, deleteEncounterCollection, listEncounterCollections, listPersonalVelomereDeck } from "@/lib/encounters/server";
 import { FRESH_DECK_BACK } from "@/lib/deck-backs";
@@ -80,6 +82,8 @@ export function DeckSections({
   const collections = useQuery({ queryKey: ["encounter-collections"], queryFn: () => listEncounterCollections() });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { user } = useCurrentUserState();
+  const showVelomere = isDeveloperEmail(user?.primaryEmail);
   const activeId = useJournal((s) => s.activeDeckId);
   const setActiveDeckId = useJournal((s) => s.setActiveDeckId);
   const [collectionName, setCollectionName] = useState("");
@@ -758,7 +762,7 @@ export function DeckSections({
           <button type="button" className="text-fg underline-offset-2 hover:underline" onClick={() => setMoving(null)}>Cancel</button>
         </p>
       ) : null}
-      {shownSections.map((id) => {
+      {shownSections.filter((id) => showVelomere || id !== "velomere").map((id) => {
         const custom = id === "velomere" || id === "reference" || id === "yours" || id === "oracle" ? null : [...savedSections, ...pendingSections].find((item) => item.id === id);
         if (!sections[id as SectionId] && !custom) return null;
         const members = custom ? membersOf(custom.id) : [];

@@ -1,63 +1,15 @@
 {
-  "identifier": "threshold-standard-library-v3-1067",
-  "version": "threshold-standard-library-v3-1067-9a688cf454e3",
-  "decks": 14,
-  "cards": 1067,
-  "learningUrls": 1067,
+  "identifier": "threshold-standard-library-v4-755",
+  "version": "threshold-standard-library-v4-755-2d78c94a553c",
+  "decks": 10,
+  "cards": 755,
+  "learningUrls": 755,
   "redistribution": "Private testing only. Redistribution of individual artworks is unresolved.",
   "entries": [
     {
-      "slug": "ttos-chromatic-calibration",
-      "name": "TToS Chromatic Calibration",
-      "archive": "TToS_Chromatic_Calibration_38.zip",
-      "cards": 38,
-      "edition": null,
-      "imageSource": null,
-      "back": "supplied-unverified",
-      "backNote": "Synthetic chart-inspired sRGB faces and a shared reference back. Not certified ColorChecker measurements.",
-      "notes": "Import without AI study. Card order follows the calibration sequence.",
-      "licensing": "Original synthetic artwork supplied for this app.",
-      "redistribution": "supplied",
-      "imageFormats": [
-        "png"
-      ]
-    },
-    {
-      "slug": "this-might-hurt",
-      "name": "This Might Hurt Tarot",
-      "archive": "This_Might_Hurt_Tarot_78.zip",
-      "cards": 78,
-      "edition": null,
-      "imageSource": null,
-      "back": "supplied-unverified",
-      "backNote": "No sources.json was supplied with this archive.",
-      "notes": null,
-      "licensing": "Unresolved. A historical date or a source URL is not proof that this scan may be redistributed.",
-      "redistribution": "review-required",
-      "imageFormats": [
-        "jpeg"
-      ]
-    },
-    {
       "slug": "rider-waite-smith",
       "name": "Rider–Waite–Smith",
-      "archive": "Rider_Waite_Smith_Curated.zip",
-      "cards": 78,
-      "edition": null,
-      "imageSource": null,
-      "back": "supplied-unverified",
-      "backNote": "No sources.json was supplied with this archive.",
-      "notes": null,
-      "licensing": "Unresolved. A historical date or a source URL is not proof that this scan may be redistributed.",
-      "redistribution": "review-required",
-      "imageFormats": [
-        "jpeg"
-      ]
-    },
-    {
-      "slug": "thoth",
-      "name": "Thoth",
-      "archive": "Thoth_78_Curated.zip",
+      "archive": "rider-waite-smith-2.zip",
       "cards": 78,
       "edition": null,
       "imageSource": null,
@@ -73,7 +25,7 @@
     {
       "slug": "visconti-sforza",
       "name": "Visconti–Sforza",
-      "archive": "Visconti_Sforza_Historical_74.zip",
+      "archive": "visconti-sforza-2.zip",
       "cards": 74,
       "edition": null,
       "imageSource": null,
@@ -90,7 +42,7 @@
     {
       "slug": "sola-busca",
       "name": "Sola Busca",
-      "archive": "Sola_Busca_Historical_Names.zip",
+      "archive": "sola-busca-2.zip",
       "cards": 78,
       "edition": null,
       "imageSource": null,
@@ -106,13 +58,13 @@
     {
       "slug": "marseille-dodal",
       "name": "Tarot de Marseille — Jean Dodal",
-      "archive": "Tarot_de_Marseille_Jean_Dodal_78.zip",
+      "archive": "tarot-de-marseille-jean-dodal.zip",
       "cards": 78,
-      "edition": "Tarot_de_Marseille_Jean_Dodal_78",
-      "imageSource": "https://commons.wikimedia.org/wiki/Category:Tarot_de_Marseille_-_Jean_Dodal",
+      "edition": null,
+      "imageSource": null,
       "back": "historical",
-      "backNote": "Patterned back from the supplied BnF Dodal collection scrape (filename btv1b10537343h_59.JPEG); exact view number not independently verified.",
-      "notes": "Personal-use import. Modern interpretive explanations are not historical quotations. Refer to source rights before distribution. Original scans retained where possible; high-resolution scans resized to 2400 px long edge for usability.",
+      "backNote": "No sources.json was supplied with this archive.",
+      "notes": null,
       "licensing": "Unresolved. A historical date or a source URL is not proof that this scan may be redistributed.",
       "redistribution": "review-required",
       "imageFormats": [
@@ -122,7 +74,7 @@
     {
       "slug": "marseille",
       "name": "Tarot de Besançon — Lequart",
-      "archive": "Tarot_de_Besancon_Lequart_1890.zip",
+      "archive": "tarot-de-besan-on-lequart.zip",
       "cards": 78,
       "edition": null,
       "imageSource": null,
@@ -138,13 +90,13 @@
     {
       "slug": "florentine-minchiate",
       "name": "Florentine Minchiate — Baragioli",
-      "archive": "Florentine_Minchiate_Baragioli_97.zip",
+      "archive": "florentine-minchiate-baragioli.zip",
       "cards": 97,
-      "edition": "Florentine_Minchiate_Baragioli_97",
-      "imageSource": "https://commons.wikimedia.org/wiki/Category:Minchiate_card_deck_-_Florence_-_1860-1890",
+      "edition": null,
+      "imageSource": null,
       "back": "historical",
-      "backNote": "Historical back from Baragioli image collection (330 x 556).",
-      "notes": "Personal-use import. Modern interpretive explanations are not historical quotations. Refer to source rights before distribution. Original scans retained where possible; high-resolution scans resized to 2400 px long edge for usability.",
+      "backNote": "No sources.json was supplied with this archive.",
+      "notes": null,
       "licensing": "Unresolved. A historical date or a source URL is not proof that this scan may be redistributed.",
       "redistribution": "review-required",
       "imageFormats": [
@@ -154,13 +106,13 @@
     {
       "slug": "etteilla-i-basan",
       "name": "Grand Etteilla I — Basan",
-      "archive": "Grand_Etteilla_I_Basan_78.zip",
+      "archive": "grand-etteilla-i-basan.zip",
       "cards": 78,
-      "edition": "Grand_Etteilla_I_Basan_78",
-      "imageSource": "https://benebellwen.com/etteilla/downloads/ — Basan, c. 1789; source archive etteilla-i.zip",
+      "edition": null,
+      "imageSource": null,
       "back": "compatible-replacement",
-      "backNote": "New neutral geometric back, not a historical reproduction; no historical back supplied in this source ZIP.",
-      "notes": "Personal-use import. Modern interpretive explanations are not historical quotations. Refer to source rights before distribution. Original scans retained where possible; high-resolution scans resized to 2400 px long edge for usability.",
+      "backNote": "No sources.json was supplied with this archive.",
+      "notes": null,
       "licensing": "Unresolved. A historical date or a source URL is not proof that this scan may be redistributed.",
       "redistribution": "review-required",
       "imageFormats": [
@@ -170,13 +122,13 @@
     {
       "slug": "etteilla-i-grimaud",
       "name": "Grand Etteilla I — Grimaud",
-      "archive": "Grand_Etteilla_I_Grimaud_78.zip",
+      "archive": "grand-etteilla-i-grimaud.zip",
       "cards": 78,
-      "edition": "Grand_Etteilla_I_Grimaud_78",
-      "imageSource": "https://benebellwen.com/etteilla/downloads/ — Lequart/Mignot, c. 1872–1890 (later Grimaud); source archive etteilla-i-grimaud-1890-1.zip",
+      "edition": null,
+      "imageSource": null,
       "back": "historical",
-      "backNote": "Original supplied card back.",
-      "notes": "Personal-use import. Modern interpretive explanations are not historical quotations. Refer to source rights before distribution. Original scans retained where possible; high-resolution scans resized to 2400 px long edge for usability.",
+      "backNote": "No sources.json was supplied with this archive.",
+      "notes": null,
       "licensing": "Unresolved. A historical date or a source URL is not proof that this scan may be redistributed.",
       "redistribution": "review-required",
       "imageFormats": [
@@ -184,15 +136,15 @@
       ]
     },
     {
-      "slug": "etteilla-ii-pussey",
-      "name": "Grand Etteilla II — Pussey",
-      "archive": "Grand_Etteilla_II_Pussey_78.zip",
+      "slug": "thoth",
+      "name": "Thoth",
+      "archive": "thoth.zip",
       "cards": 78,
-      "edition": "Grand_Etteilla_II_Pussey_78",
-      "imageSource": "https://benebellwen.com/etteilla/downloads/ — Bloquel/Lismon, Pussey printing, c. 1890; source archive etteilla-ii.zip",
-      "back": "compatible-replacement",
-      "backNote": "New neutral geometric back, not a historical reproduction; no historical back supplied in this source ZIP.",
-      "notes": "Personal-use import. Modern interpretive explanations are not historical quotations. Refer to source rights before distribution. Original scans retained where possible; high-resolution scans resized to at most 1800 px long edge for usability.",
+      "edition": null,
+      "imageSource": null,
+      "back": "supplied-unverified",
+      "backNote": "No sources.json was supplied with this archive.",
+      "notes": null,
       "licensing": "Unresolved. A historical date or a source URL is not proof that this scan may be redistributed.",
       "redistribution": "review-required",
       "imageFormats": [
@@ -200,35 +152,19 @@
       ]
     },
     {
-      "slug": "etteilla-ii-orsini",
-      "name": "Grand Etteilla II — Orsini",
-      "archive": "Grand_Etteilla_II_Orsini_78.zip",
-      "cards": 78,
-      "edition": "Grand_Etteilla_II_Orsini_78",
-      "imageSource": "https://benebellwen.com/etteilla/downloads/ — Orsini book illustration tradition (1838; supplied 1850-labeled archive); source archive etteilla-ii-orsini-1850.zip",
-      "back": "compatible-replacement",
-      "backNote": "New neutral geometric back, not a historical reproduction; no historical back supplied in this source ZIP.",
-      "notes": "Personal-use import. Modern interpretive explanations are not historical quotations. Refer to source rights before distribution. Original scans retained where possible; high-resolution scans resized to at most 1800 px long edge for usability.",
+      "slug": "ttos-chromatic-calibration",
+      "name": "TToS Chromatic Calibration",
+      "archive": "ttos-chromatic-calibration.zip",
+      "cards": 38,
+      "edition": null,
+      "imageSource": null,
+      "back": "supplied-unverified",
+      "backNote": "No sources.json was supplied with this archive.",
+      "notes": null,
       "licensing": "Unresolved. A historical date or a source URL is not proof that this scan may be redistributed.",
       "redistribution": "review-required",
       "imageFormats": [
-        "jpeg"
-      ]
-    },
-    {
-      "slug": "etteilla-iii-1870",
-      "name": "Grand Etteilla III — 1870",
-      "archive": "Grand_Etteilla_III_1870_78.zip",
-      "cards": 78,
-      "edition": "Grand_Etteilla_III_1870_78",
-      "imageSource": "https://benebellwen.com/etteilla/downloads/ — Jeu de l’Oracle des Dames, c. 1870; source archive etteilla-iii-jeu-de-1870.zip",
-      "back": "compatible-replacement",
-      "backNote": "New neutral geometric back, not a historical reproduction; no historical back supplied in this source ZIP.",
-      "notes": "Personal-use import. Modern interpretive explanations are not historical quotations. Refer to source rights before distribution. Original scans retained where possible; high-resolution scans resized to at most 1800 px long edge for usability.",
-      "licensing": "Unresolved. A historical date or a source URL is not proof that this scan may be redistributed.",
-      "redistribution": "review-required",
-      "imageFormats": [
-        "jpeg"
+        "png"
       ]
     }
   ]
