@@ -2,8 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { X } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { CardMeaningBlocks, SourceProvenanceNote } from "@/components/card-detail-text";
 import { cardImageSrc, placedArtStyle, TarotCardFace } from "@/components/tarot-card";
@@ -129,11 +128,38 @@ export function SolaceReferenceLayer() {
     if (!cardQuery.data?.some((card) => String(card.id) === shown.cardId)) clearReference();
   }, [shown, cardQuery.isSuccess, cardQuery.data]);
   const art = cardFor(shown);
+  const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const clearHold = () => {
+    if (!hold.current) return;
+    window.clearTimeout(hold.current.timer);
+    hold.current = null;
+  };
   const open = () => {
     if (!shown) return;
+    clearHold();
     setViewing(shown);
     openReferenceDetail();
   };
+  const beginHold = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    clearHold();
+    const point = { x: event.clientX, y: event.clientY };
+    hold.current = {
+      ...point,
+      timer: window.setTimeout(() => {
+        hold.current = null;
+        open();
+      }, 480),
+    };
+  };
+  const moveHold = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const press = hold.current;
+    if (!press) return;
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 12) clearHold();
+  };
+  useEffect(() => () => {
+    if (hold.current) window.clearTimeout(hold.current.timer);
+  }, []);
   const close = () => {
     setViewing(null);
     closeReferenceDetail();
@@ -144,42 +170,26 @@ export function SolaceReferenceLayer() {
           className="pointer-events-none fixed z-20 flex justify-end"
           style={{ top: "calc(env(safe-area-inset-top, 0px) + 6.5rem)", right: "max(0.75rem, env(safe-area-inset-right))" }}
         >
-          <div className="pointer-events-auto w-[8.25rem]">
-            <div className="overflow-hidden rounded-2xl border border-white/15 bg-bg/92 shadow-card backdrop-blur-md">
-              <div className="relative">
-                <button
-                  type="button"
-                  className="block w-full"
-                  aria-label={`Solace reference, ${shown.cardName}, deck ${shown.deckId} ${shown.deckName}, card ${shown.cardId}. Not drawn. Open the card.`}
-                  onClick={open}
-                >
-                  <span className="relative block aspect-[2/3] overflow-hidden bg-[#f7f3ea]">
-                    <InstalledFace card={art} />
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="absolute top-1 right-1 flex size-11 items-center justify-center"
-                  aria-label="Dismiss reference"
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setViewing(null);
-                    dismissReference();
-                  }}
-                >
-                  <span className="grid size-6 place-items-center rounded-full bg-bg/90 text-fg shadow-card">
-                    <X className="size-4" />
-                  </span>
-                </button>
-              </div>
-              <div className="border-t border-white/10 px-3 py-2 text-center">
-                <p className="font-display text-lg leading-none text-fg">{shown.cardName}</p>
-                <p className="mt-1 text-xs leading-snug text-muted">{shown.deckName}</p>
-                <p className="mt-2 text-[11px] leading-snug text-fg">Not drawn</p>
-                <p className="mt-0.5 text-[10px] leading-tight text-subtle">Deck {shown.deckId} · Card {shown.cardId}</p>
-              </div>
-            </div>
+          <div className="pointer-events-auto w-[4.25rem]">
+            <button
+              type="button"
+              className="block w-full select-none text-left opacity-90"
+              style={{ WebkitTouchCallout: "none" }}
+              aria-label={`Solace reference, ${shown.cardName}, deck ${shown.deckId} ${shown.deckName}, card ${shown.cardId}. Not drawn. Long press for details.`}
+              onPointerDown={beginHold}
+              onPointerMove={moveHold}
+              onPointerUp={clearHold}
+              onPointerCancel={clearHold}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                open();
+              }}
+            >
+              <span className="relative block aspect-[2/3] overflow-hidden rounded-md bg-[#f7f3ea]/70 shadow-sm ring-1 ring-white/20">
+                <InstalledFace card={art} />
+              </span>
+              <span className="mt-1 block truncate text-center text-[10px] leading-tight text-fg/75">{shown.cardName}</span>
+            </button>
             <p className="sr-only">Not drawn. This card is not on the table.</p>
           </div>
         </div>,

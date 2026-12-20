@@ -140,7 +140,7 @@ test("reference handlers do not import a draw, a consent write, or the physical 
   assert.equal(ui.includes("dismissReference()"), true);
   assert.equal(ui.includes("describeReferenceSource"), true);
   assert.equal(ui.includes('className="pointer-events-none fixed z-20'), true);
-  assert.equal(ui.includes('className="pointer-events-auto w-[7.5rem]"'), true);
+  assert.equal(ui.includes('className="pointer-events-auto w-[4.25rem]"'), true);
   assert.equal(ui.includes("physical-deck"), false);
   const self = readFileSync(new URL("./reference-reading.test.ts", import.meta.url), "utf8");
   assert.equal(/from ["']playwright["']/.test(self), false);
