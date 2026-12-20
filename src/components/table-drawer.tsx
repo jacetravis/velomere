@@ -31,12 +31,20 @@ export function TableDrawer({
   onJournal,
   showChat,
   onChat,
+  spreadId,
+  spreads,
+  onSpread,
+  onReason,
 }: {
   tableSrc: string;
   journalLabel: string | null;
   onJournal: () => void;
   showChat: boolean;
   onChat: () => void;
+  spreadId: string;
+  spreads: { id: string; name: string }[];
+  onSpread: (id: string) => void;
+  onReason: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -100,7 +108,7 @@ export function TableDrawer({
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     const target = event.target;
-    if (target instanceof Element && target.closest(".table-drawer-tool")) return;
+    if (target instanceof Element && target.closest(".table-drawer-tool, .table-drawer-controls")) return;
     dragRef.current = {
       id: event.pointerId,
       y: event.clientY,
@@ -158,7 +166,7 @@ export function TableDrawer({
     action();
     requestAnimationFrame(() => commitOpen(false));
   };
-  const holdTool = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const holdTool = (event: ReactPointerEvent<HTMLElement>) => {
     event.stopPropagation();
   };
 
@@ -192,6 +200,23 @@ export function TableDrawer({
           className="table-drawer-body"
           inert={open ? undefined : true}
         >
+          <div className="table-drawer-controls">
+            <label htmlFor="spread-choice" className="sr-only">Spread</label>
+            <select
+              id="spread-choice"
+              className="table-drawer-select"
+              value={spreadId}
+              onPointerDown={holdTool}
+              onChange={(event) => runTool(() => onSpread(event.target.value))}
+            >
+              {spreads.map((spread) => (
+                <option key={spread.id} value={spread.id}>{spread.name}</option>
+              ))}
+            </select>
+            <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onReason)}>
+              Reason for pull
+            </button>
+          </div>
           {journalLabel ? (
             <button type="button" className="table-drawer-tool table-drawer-tool--wide" onPointerDown={holdTool} onClick={() => runTool(onJournal)}>
               {journalLabel}
@@ -301,7 +326,7 @@ export function TableFootDrawer({
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     const target = event.target;
-    if (target instanceof Element && target.closest(".table-drawer-tool")) return;
+    if (target instanceof Element && target.closest(".table-drawer-tool, .table-drawer-controls")) return;
     dragRef.current = {
       id: event.pointerId,
       y: event.clientY,
@@ -359,7 +384,7 @@ export function TableFootDrawer({
     action();
     requestAnimationFrame(() => commitOpen(false));
   };
-  const holdTool = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const holdTool = (event: ReactPointerEvent<HTMLElement>) => {
     event.stopPropagation();
   };
 

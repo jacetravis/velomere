@@ -2767,6 +2767,25 @@ button.card-held-panel {
   padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
 }
 
+.table-drawer-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  touch-action: manipulation;
+}
+
+.table-drawer-select {
+  min-width: 0;
+  flex: 1;
+  height: 42px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, rgb(var(--lamp)) 28%, var(--color-border));
+  background: color-mix(in srgb, var(--color-bg) 82%, rgb(var(--lamp) / 0.08));
+  color: var(--color-fg);
+  padding: 0 14px;
+  font-size: 12.5px;
+}
+
 .table-drawer-tool--wide {
   width: 100%;
   justify-content: center;

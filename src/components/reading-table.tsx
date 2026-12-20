@@ -2048,38 +2048,7 @@ export function ReadingTable() {
 
   return (
     <AppShell>
-      <div className="table-fit fixed inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-3xl flex-col overflow-hidden px-4 pt-3">
-        <div className={cn("table-chrome order-1 mb-2 flex w-full items-center gap-2", lifted && drawn && !spreadLaid && "is-soft")}>
-          <label htmlFor="spread-choice" className="sr-only">Spread</label>
-          <select
-            id="spread-choice"
-            className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 text-sm"
-            value={spreadId}
-            onChange={(event) => {
-              const id = event.target.value;
-              const chosen = spreadChoices.find((item) => item.id === id);
-              if (chosen?.categoryId === "my-spreads" && id !== spreadId) {
-                setPreviewSpread(id);
-                return;
-              }
-              chooseSpread(id);
-            }}
-          >
-            {spreadChoices.map((spread) => (
-              <option key={spread.id} value={spread.id}>
-                {spread.name}
-              </option>
-            ))}
-          </select>
-          <Button
-            type="button"
-            variant="secondary"
-            className="h-11 shrink-0 px-3"
-            onClick={() => setReasonOpen(true)}
-          >
-            Reason for pull
-          </Button>
-        </div>
+      <div className="table-fit fixed inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-3xl flex-col overflow-hidden px-4 pt-2">
         <div
           ref={tableBand}
           role="group"
@@ -2105,6 +2074,17 @@ export function ReadingTable() {
             onJournal={readingActions?.onJournal ?? (() => {})}
             showChat={readingActions?.showChat ?? false}
             onChat={readingActions?.onChat ?? (() => {})}
+            spreadId={spreadId}
+            spreads={spreadChoices}
+            onSpread={(id) => {
+              const chosen = spreadChoices.find((item) => item.id === id);
+              if (chosen?.categoryId === "my-spreads" && id !== spreadId) {
+                setPreviewSpread(id);
+                return;
+              }
+              chooseSpread(id);
+            }}
+            onReason={() => setReasonOpen(true)}
           />
           <TableFootDrawer
             tableSrc={room.table}
@@ -2481,7 +2461,7 @@ export function ReadingTable() {
         </div>
 
         {!(spreadLaid && spreadLive) ? (
-          <div className={cn("table-chrome order-2 mb-2 flex w-full flex-col items-center gap-2", lifted && drawn && !spreadLaid && "is-soft")}>
+          <div className={cn("table-chrome order-1 mb-2 flex w-full flex-col items-center gap-2", lifted && drawn && !spreadLaid && "is-soft")}>
             {spreadSize > 1 ? (
               <p className="sr-only">
                 {spreadLive?.drawnCount ?? 0} of {spreadSize} cards drawn for {spreadLive?.spread.name ?? spreadChoices.find((item) => item.id === spreadId)?.name ?? "this spread"}
