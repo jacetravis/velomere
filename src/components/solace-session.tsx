@@ -1738,7 +1738,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
             bottom: "auto",
             right: "auto",
             ["--history-solid" as string]: `${Math.round(historyOpacity(typing ? historyTransparency : idleTransparency) * 100)}%`,
-            ["--bubble-solid" as string]: `${Math.round(Math.min(0.92, historyOpacity(typing ? historyTransparency : idleTransparency) + (typing ? 0 : 0.5)) * 100)}%`,
+            ["--bubble-solid" as string]: `${Math.round(Math.min(0.97, historyOpacity(typing ? historyTransparency : idleTransparency) + (typing ? 0.08 : 0.62)) * 100)}%`,
             ["--history-fade" as string]: `${Math.round(Math.max(0, historyOpacity(typing ? historyTransparency : idleTransparency) - (typing ? 0.5 : 0.8)) * 100)}%`,
             ["--history-border" as string]: `${Math.round(historyOpacity(borderTransparency(typing ? historyTransparency : idleTransparency)) * 100)}%`,
             ...deviceVars(),

@@ -702,6 +702,8 @@ body:has([role="dialog"][data-state="open"]) .solace-anchor-menu {
 
 .solace-dock.solace-dock--anchored .solace-dock__thread {
   border-radius: 1.6rem 1.6rem 0.7rem 0.7rem;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 1.6rem);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 1.6rem);
 }
 
 .solace-dock.solace-dock--anchored[data-dragging="true"] {

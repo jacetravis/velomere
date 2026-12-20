@@ -703,7 +703,7 @@ function BarPreview({ style, transparency, idleTransparency }: { style: BarStyle
             aria-hidden="true"
             style={{
               ["--history-solid" as string]: `${Math.round(historyOpacity(amount) * 100)}%`,
-              ["--bubble-solid" as string]: `${Math.round(Math.min(0.92, historyOpacity(amount) + (resting ? 0.5 : 0)) * 100)}%`,
+              ["--bubble-solid" as string]: `${Math.round(Math.min(0.97, historyOpacity(amount) + (resting ? 0.62 : 0.08)) * 100)}%`,
               ["--history-fade" as string]: `${Math.round(Math.max(0, historyOpacity(amount) - (resting ? 0.8 : 0.5)) * 100)}%`,
               ["--history-border" as string]: `${Math.round(historyOpacity(borderTransparency(amount)) * 100)}%`,
               ...deviceVars(),
@@ -766,7 +766,7 @@ function BarPreview({ style, transparency, idleTransparency }: { style: BarStyle
           aria-hidden="true"
           style={{
             ["--history-solid" as string]: `${Math.round(historyOpacity(amount) * 100)}%`,
-            ["--bubble-solid" as string]: `${Math.round(Math.min(0.92, historyOpacity(amount) + (resting ? 0.5 : 0)) * 100)}%`,
+            ["--bubble-solid" as string]: `${Math.round(Math.min(0.97, historyOpacity(amount) + (resting ? 0.62 : 0.08)) * 100)}%`,
             ["--history-fade" as string]: `${Math.round(Math.max(0, historyOpacity(amount) - (resting ? 0.8 : 0.5)) * 100)}%`,
             ["--history-border" as string]: `${Math.round(historyOpacity(borderTransparency(amount)) * 100)}%`,
           }}

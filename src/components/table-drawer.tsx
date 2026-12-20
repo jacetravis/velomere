@@ -150,6 +150,11 @@ export function TableDrawer({
     commitOpen(next);
   };
 
+  const choose = (action: () => void) => () => {
+    action();
+    commitOpen(false);
+  };
+
   const onPullClick = () => {
     if (pointerHandled.current) return;
     commitOpen(!openRef.current);
@@ -182,12 +187,12 @@ export function TableDrawer({
         >
           {stack ? (
             <div className="table-drawer-row">
-              <button type="button" className="table-drawer-tool" onClick={onResetStack}>Reset stack</button>
-              <button type="button" className="table-drawer-tool" onClick={onSaveStack}>Save stack here</button>
+              <button type="button" className="table-drawer-tool" onClick={choose(onResetStack)}>Reset stack</button>
+              <button type="button" className="table-drawer-tool" onClick={choose(onSaveStack)}>Save stack here</button>
             </div>
           ) : null}
           <div className="table-drawer-row">
-            <button type="button" className="table-drawer-tool" aria-label={CLEAR_READING.label} onClick={onGather}>
+            <button type="button" className="table-drawer-tool" aria-label={CLEAR_READING.label} onClick={choose(onGather)}>
               <RefreshCw className="size-4" />
               Gather
             </button>
@@ -197,7 +202,7 @@ export function TableDrawer({
                 className="table-drawer-tool"
                 aria-pressed={overlayOn}
                 aria-label={overlayOn ? "Hide the spread overlay" : "Show the spread overlay"}
-                onClick={onOverlay}
+                onClick={choose(onOverlay)}
               >
                 <Layers className="size-4" />
                 Overlay
@@ -209,7 +214,7 @@ export function TableDrawer({
               aria-expanded={themesOpen}
               aria-haspopup="dialog"
               aria-controls="table-theme-menu"
-              onClick={() => setThemesOpen(true)}
+              onClick={choose(() => setThemesOpen(true))}
             >
               <Palette className="size-4" />
               Themes
