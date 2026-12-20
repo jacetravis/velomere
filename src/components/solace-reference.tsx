@@ -144,40 +144,41 @@ export function SolaceReferenceLayer() {
           className="pointer-events-none fixed z-20 flex justify-end"
           style={{ top: "calc(env(safe-area-inset-top, 0px) + 6.5rem)", right: "max(0.75rem, env(safe-area-inset-right))" }}
         >
-          <div className="pointer-events-auto w-[9rem]">
-            <div className="relative ml-auto w-[5.25rem]">
-              <button
-                type="button"
-                className="block w-full overflow-hidden rounded-md shadow-card ring-1 ring-white/40"
-                aria-label={`Solace reference, ${shown.cardName}, deck ${shown.deckId} ${shown.deckName}, card ${shown.cardId}. Not drawn. Open the card.`}
-                onClick={open}
-              >
-                <span className="relative block aspect-[2/3] overflow-hidden bg-[#f7f3ea]">
-                  <InstalledFace card={art} />
-                </span>
-              </button>
-              <button
-                type="button"
-                className="absolute -top-2 -right-2 flex size-11 items-center justify-center"
-                aria-label="Dismiss reference"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setViewing(null);
-                  dismissReference();
-                }}
-              >
-                <span className="grid size-6 place-items-center rounded-full bg-bg/90 text-fg shadow-card">
-                  <X className="size-4" />
-                </span>
-              </button>
-            </div>
-            <div className="mt-2 rounded-2xl border border-white/15 bg-bg/92 px-3 py-2.5 text-center shadow-card backdrop-blur-md">
-              <p className="text-[10px] tracking-[0.18em] text-subtle uppercase">Solace reference</p>
-              <p className="mt-1 font-display text-lg leading-none text-fg">{shown.cardName}</p>
-              <p className="mt-1 text-xs leading-snug text-muted">{shown.deckName}</p>
-              <p className="mt-2 border-t border-white/10 pt-2 text-[11px] leading-snug text-fg">Not drawn</p>
-              <p className="mt-0.5 text-[10px] leading-tight text-subtle">Deck {shown.deckId} · Card {shown.cardId}</p>
+          <div className="pointer-events-auto w-[8.25rem]">
+            <div className="overflow-hidden rounded-2xl border border-white/15 bg-bg/92 shadow-card backdrop-blur-md">
+              <div className="relative">
+                <button
+                  type="button"
+                  className="block w-full"
+                  aria-label={`Solace reference, ${shown.cardName}, deck ${shown.deckId} ${shown.deckName}, card ${shown.cardId}. Not drawn. Open the card.`}
+                  onClick={open}
+                >
+                  <span className="relative block aspect-[2/3] overflow-hidden bg-[#f7f3ea]">
+                    <InstalledFace card={art} />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="absolute top-1 right-1 flex size-11 items-center justify-center"
+                  aria-label="Dismiss reference"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setViewing(null);
+                    dismissReference();
+                  }}
+                >
+                  <span className="grid size-6 place-items-center rounded-full bg-bg/90 text-fg shadow-card">
+                    <X className="size-4" />
+                  </span>
+                </button>
+              </div>
+              <div className="border-t border-white/10 px-3 py-2 text-center">
+                <p className="font-display text-lg leading-none text-fg">{shown.cardName}</p>
+                <p className="mt-1 text-xs leading-snug text-muted">{shown.deckName}</p>
+                <p className="mt-2 text-[11px] leading-snug text-fg">Not drawn</p>
+                <p className="mt-0.5 text-[10px] leading-tight text-subtle">Deck {shown.deckId} · Card {shown.cardId}</p>
+              </div>
             </div>
             <p className="sr-only">Not drawn. This card is not on the table.</p>
           </div>

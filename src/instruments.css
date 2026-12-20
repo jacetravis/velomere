@@ -170,6 +170,15 @@ body:has(.solace-dock[data-collection="room"]),
   border-color: #9c3a32;
 }
 
+.solace-launcher[data-housing="selene"] { --solace-live: #e7eef8; --solace-listen-reach: 9px; --solace-speak-reach: 13px; }
+.solace-launcher[data-housing="emberforge"] { --solace-live: #ff7a3c; --solace-listen-reach: 5px; --solace-speak-reach: 14px; }
+.solace-launcher[data-housing="folio"] { --solace-live: #c6a15a; --solace-listen-reach: 6px; --solace-speak-reach: 10px; }
+.solace-launcher[data-housing="meridian"] { --solace-live: #e2c56a; --solace-listen-reach: 8px; --solace-speak-reach: 11px; }
+.solace-launcher[data-housing="verdigris"] { --solace-live: #7dcea0; --solace-listen-reach: 7px; --solace-speak-reach: 12px; }
+.solace-launcher[data-housing="artisan"] { --solace-live: #e6b089; --solace-listen-reach: 6px; --solace-speak-reach: 12px; }
+.solace-launcher[data-housing="reverie"] { --solace-live: #f3e9ff; --solace-listen-reach: 10px; --solace-speak-reach: 13px; }
+.solace-launcher[data-housing="liminal"] { --solace-live: #f0c27a; --solace-listen-reach: 7px; --solace-speak-reach: 11px; }
+
 body:has(.solace-dock[data-live="true"][data-collection="room"]) .solace-launcher[data-lens="room"] {
   width: var(--instrument-lens);
   height: var(--instrument-lens);

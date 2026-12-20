@@ -349,6 +349,9 @@ html[data-theme="numen"] body {
 }
 
 .solace-launcher {
+  --solace-live: var(--color-accent);
+  --solace-listen-reach: 7px;
+  --solace-speak-reach: 11px;
   position: fixed;
   z-index: 38;
   left: 0;
@@ -400,29 +403,24 @@ body:has(.solace-dock[data-card-seat="true"]) .solace-anchor-menu {
   transition: transform 260ms var(--ease-keyboard-on);
 }
 
+.solace-launcher[data-presence="listening"] {
+  animation: solace-listen-glow 1.45s ease-in-out infinite;
+}
+
 .solace-launcher[data-presence="considering"] .solace-launcher__mark {
-  animation: solace-anchor-wait 1.8s ease-in-out infinite;
+  animation: solace-think-mark 1.05s linear infinite;
 }
 
-.solace-launcher[data-presence="listening"] .solace-launcher__mark,
-.solace-launcher[data-presence="speaking"] .solace-launcher__mark {
-  box-shadow:
-    inset 0 0 0 4px color-mix(in oklab, var(--color-accent) 28%, transparent),
-    0 0 0 3px color-mix(in oklab, var(--color-accent) 45%, transparent);
+.solace-launcher[data-presence="considering"] {
+  animation: solace-think-glow 0.7s steps(2, end) infinite;
 }
 
-.solace-launcher[data-presence="speaking"]::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  border: 2px solid color-mix(in oklab, var(--color-accent) 75%, transparent);
-  pointer-events: none;
-  animation: solace-anchor-speak 0.72s ease-in-out infinite;
+.solace-launcher[data-presence="speaking"] {
+  animation: solace-speak-glow 0.42s ease-in-out infinite;
 }
 
 .solace-launcher[data-presence="speaking"] .solace-launcher__mark {
-  animation: solace-anchor-speak 0.72s ease-in-out infinite;
+  animation: solace-speak-mark 0.42s ease-in-out infinite;
 }
 
 .solace-launcher[data-presence="error"] {
@@ -435,21 +433,49 @@ body:has(.solace-dock[data-card-seat="true"]) .solace-anchor-menu {
     transition: none;
   }
 
+  .solace-launcher[data-presence="listening"],
+  .solace-launcher[data-presence="considering"],
+  .solace-launcher[data-presence="speaking"],
   .solace-launcher[data-presence="considering"] .solace-launcher__mark,
-  .solace-launcher[data-presence="speaking"]::before,
   .solace-launcher[data-presence="speaking"] .solace-launcher__mark {
     animation: none;
-    opacity: 0.72;
+  }
+
+  .solace-launcher[data-presence="listening"] {
+    box-shadow: 0 0 0 4px var(--solace-live);
+  }
+
+  .solace-launcher[data-presence="considering"] {
+    box-shadow: 0 0 0 3px var(--solace-live), inset 0 0 0 3px var(--solace-live);
+  }
+
+  .solace-launcher[data-presence="speaking"] {
+    box-shadow: 0 0 0 8px var(--solace-live), 0 0 18px var(--solace-live);
   }
 }
 
-@keyframes solace-anchor-wait {
-  50% { opacity: 0.45; }
+@keyframes solace-listen-glow {
+  0%, 100% { box-shadow: 0 0 0 2px var(--solace-live), 0 0 0 0 color-mix(in srgb, var(--solace-live) 0%, transparent); }
+  50% { box-shadow: 0 0 0 var(--solace-listen-reach) color-mix(in srgb, var(--solace-live) 55%, transparent), 0 0 18px var(--solace-live); }
 }
 
-@keyframes solace-anchor-speak {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.22); }
+@keyframes solace-think-glow {
+  0%, 40% { box-shadow: 0 0 0 3px var(--solace-live), inset 0 0 0 2px var(--solace-live); }
+  100% { box-shadow: 0 0 0 0 transparent, inset 0 0 0 0 transparent; }
+}
+
+@keyframes solace-think-mark {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes solace-speak-glow {
+  0%, 100% { box-shadow: 0 0 0 2px var(--solace-live), 0 0 6px var(--solace-live); }
+  50% { box-shadow: 0 0 0 var(--solace-speak-reach) color-mix(in srgb, var(--solace-live) 70%, transparent), 0 0 26px var(--solace-live); }
+}
+
+@keyframes solace-speak-mark {
+  0%, 100% { transform: scale(0.72); }
+  50% { transform: scale(1.4); }
 }
 
 .solace-launcher__mark {
@@ -561,7 +587,7 @@ body:has([role="dialog"][data-state="open"]) .solace-anchor-menu {
     width: auto;
     height: min(32dvh, calc(100dvh - 4.5rem));
     max-height: min(65dvh, calc(100dvh - env(safe-area-inset-bottom) - 4.5rem));
-    border-radius: 1.15rem 1.15rem 0 0;
+    border-radius: 1.75rem 1.75rem 0 0;
   }
 
   .solace-dock[data-size="voice"] {
@@ -573,7 +599,7 @@ body:has([role="dialog"][data-state="open"]) .solace-anchor-menu {
     left: auto;
     right: auto;
     width: auto;
-    border-radius: 1.15rem 1.15rem 0 0;
+    border-radius: 1.75rem 1.75rem 0 0;
     max-height: none;
   }
 }
@@ -638,7 +664,7 @@ body:has([role="dialog"][data-state="open"]) .solace-anchor-menu {
 .solace-dock.solace-dock--anchored {
   max-height: none;
   overflow: visible;
-  border-radius: 1.15rem 1.15rem 0 0;
+  border-radius: 1.75rem 1.75rem 0.85rem 0.85rem;
   --window-solid: color-mix(in oklab, var(--color-bg) var(--history-solid, 85%), transparent);
   --window-top: color-mix(in oklab, var(--color-bg) var(--history-fade, 25%), transparent);
   background: linear-gradient(
@@ -672,6 +698,10 @@ body:has([role="dialog"][data-state="open"]) .solace-anchor-menu {
 .solace-dock.solace-dock--anchored .solace-dock__vow,
 .solace-dock.solace-dock--anchored .solace-dock__handle {
   background: transparent;
+}
+
+.solace-dock.solace-dock--anchored .solace-dock__thread {
+  border-radius: 1.6rem 1.6rem 0.7rem 0.7rem;
 }
 
 .solace-dock.solace-dock--anchored[data-dragging="true"] {
@@ -1044,6 +1074,9 @@ body:has(.solace-dock[data-bar="obsidian"]),
 }
 
 .solace-launcher[data-housing="obsidian"] {
+  --solace-live: #d5e2ea;
+  --solace-listen-reach: 6px;
+  --solace-speak-reach: 10px;
   border-color: #8ea0ae;
   background:
     radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.2), transparent 58%),
@@ -1275,6 +1308,7 @@ body .obsidian-preview[data-bar="obsidian"][data-edge="left"][data-pose] .solace
 .solace-dock__thread .solace-bubble {
   line-height: 1.45;
   overflow-wrap: anywhere;
+  border-radius: 1.15rem;
 }
 
 .solace-dock__thread .solace-bubble .grid {

@@ -1,7 +1,9 @@
 import type { SpreadDefinition, WaitingStack } from "@/lib/spreads/engine";
 
-/** The corner used when a spread has no saved stack. Same place the table used before per-spread defaults. */
-export const WAITING_STACK_DEFAULT: WaitingStack = { x: 0.86, y: 0.86 };
+/** Clear of the side lanes where the Solace bubble rests. A drag in a reading may still leave this band. */
+export const WAITING_STACK_DEFAULT: WaitingStack = { x: 0.5, y: 0.78 };
+const DEFAULT_STACK_X_MIN = 0.34;
+const DEFAULT_STACK_X_MAX = 0.66;
 /** A finger or pointer must travel this far, in screen pixels, before a press becomes a drag. */
 export const STACK_DRAG_PX = 12;
 
@@ -16,7 +18,11 @@ export function clampStack(x: number, y: number): WaitingStack {
 export function waitingStackOf(spread: { waitingStack?: WaitingStack | null } | null | undefined): WaitingStack {
   const stack = spread?.waitingStack;
   if (!stack || !Number.isFinite(stack.x) || !Number.isFinite(stack.y)) return { ...WAITING_STACK_DEFAULT };
-  return clampStack(stack.x, stack.y);
+  const placed = clampStack(stack.x, stack.y);
+  return {
+    x: Math.min(DEFAULT_STACK_X_MAX, Math.max(DEFAULT_STACK_X_MIN, placed.x)),
+    y: placed.y,
+  };
 }
 
 /** Tap stays a tap until the pointer has moved past the pixel threshold. */

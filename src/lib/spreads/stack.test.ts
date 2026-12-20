@@ -33,7 +33,10 @@ test("the waiting stack maps onto the table and back without leaving the canvas"
   assert.deepEqual(again, visual);
   assert.deepEqual(back, clampStack(back.x, back.y));
   assert.deepEqual(waitingStackOf(undefined), waitingStackOf({}));
-  assert.notDeepEqual(waitingStackOf({ waitingStack: { x: 0.2, y: 0.3 } }), waitingStackOf({ waitingStack: { x: 0.9, y: 0.5 } }));
+  assert.equal(waitingStackOf(undefined).x, 0.5);
+  assert.ok(waitingStackOf({ waitingStack: { x: 0.9, y: 0.5 } }).x <= 0.66);
+  assert.ok(waitingStackOf({ waitingStack: { x: 0.1, y: 0.5 } }).x >= 0.34);
+  assert.equal(clampStack(0.9, 0.5).x, 0.9);
 });
 
 test("labels stay short and a reading keeps its own stack", () => {
