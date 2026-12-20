@@ -27,22 +27,16 @@ type Drag = {
  */
 export function TableDrawer({
   tableSrc,
-  stack,
-  onResetStack,
-  onSaveStack,
-  showOverlay,
-  overlayOn,
-  onOverlay,
-  onGather,
+  journalLabel,
+  onJournal,
+  showChat,
+  onChat,
 }: {
   tableSrc: string;
-  stack: boolean;
-  onResetStack: () => void;
-  onSaveStack: () => void;
-  showOverlay: boolean;
-  overlayOn: boolean;
-  onOverlay: () => void;
-  onGather: () => void;
+  journalLabel: string | null;
+  onJournal: () => void;
+  showChat: boolean;
+  onChat: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -54,7 +48,6 @@ export function TableDrawer({
   const pointerHandled = useRef(false);
   const acted = useRef(0);
   const [open, setOpen] = useState(false);
-  const [themesOpen, setThemesOpen] = useState(false);
 
   const paint = (px: number, dragging: boolean) => {
     const root = rootRef.current;
@@ -96,7 +89,7 @@ export function TableDrawer({
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [stack, showOverlay, overlayOn]);
+  }, [journalLabel, showChat]);
 
   const commitOpen = (next: boolean) => {
     openRef.current = next;
@@ -199,73 +192,51 @@ export function TableDrawer({
           className="table-drawer-body"
           inert={open ? undefined : true}
         >
-          {stack ? (
-            <div className="table-drawer-row">
-              <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onResetStack)}>Reset stack</button>
-              <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onSaveStack)}>Save stack here</button>
-            </div>
+          {journalLabel ? (
+            <button type="button" className="table-drawer-tool table-drawer-tool--wide" onPointerDown={holdTool} onClick={() => runTool(onJournal)}>
+              {journalLabel}
+            </button>
           ) : null}
-          <div className="table-drawer-row">
-            <button type="button" className="table-drawer-tool" aria-label={CLEAR_READING.label} onPointerDown={holdTool} onClick={() => runTool(onGather)}>
-              <RefreshCw className="size-4" />
-              Gather
+          {showChat ? (
+            <button type="button" className="table-drawer-tool table-drawer-tool--wide" onPointerDown={holdTool} onClick={() => runTool(onChat)}>
+              Chat with Solace
             </button>
-            {showOverlay ? (
-              <button
-                type="button"
-                className="table-drawer-tool"
-                aria-pressed={overlayOn}
-                aria-label={overlayOn ? "Hide the spread overlay" : "Show the spread overlay"}
-                onPointerDown={holdTool}
-                onClick={() => runTool(onOverlay)}
-              >
-                <Layers className="size-4" />
-                Overlay
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="table-drawer-tool"
-              aria-expanded={themesOpen}
-              aria-haspopup="dialog"
-              aria-controls="table-theme-menu"
-              onPointerDown={holdTool}
-              onClick={() => runTool(() => setThemesOpen(true))}
-            >
-              <Palette className="size-4" />
-              Themes
-            </button>
-          </div>
+          ) : null}
         </div>
         <button
           type="button"
           className="table-drawer-pull"
           aria-expanded={open}
           aria-controls="table-drawer-tools"
-          aria-label={open ? "Close table tools" : "Open table tools"}
+          aria-label={open ? "Close reading actions" : "Open reading actions"}
           onClick={onPullClick}
         >
           <span className="table-drawer-groove" aria-hidden />
         </button>
       </div>
-      <TableThemeMenu open={themesOpen} onOpenChange={setThemesOpen} />
     </div>
   );
 }
 
-/** A lip on the bottom edge. Upward tap, drag, and flick open the reading actions. */
+/** A lip on the bottom edge. Upward tap, drag, and flick open the table tools. */
 export function TableFootDrawer({
   tableSrc,
-  journalLabel,
-  onJournal,
-  showChat,
-  onChat,
+  stack,
+  onResetStack,
+  onSaveStack,
+  showOverlay,
+  overlayOn,
+  onOverlay,
+  onGather,
 }: {
   tableSrc: string;
-  journalLabel: string;
-  onJournal: () => void;
-  showChat: boolean;
-  onChat: () => void;
+  stack: boolean;
+  onResetStack: () => void;
+  onSaveStack: () => void;
+  showOverlay: boolean;
+  overlayOn: boolean;
+  onOverlay: () => void;
+  onGather: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -277,6 +248,7 @@ export function TableFootDrawer({
   const pointerHandled = useRef(false);
   const acted = useRef(0);
   const [open, setOpen] = useState(false);
+  const [themesOpen, setThemesOpen] = useState(false);
 
   const paint = (px: number, dragging: boolean) => {
     const root = rootRef.current;
@@ -324,7 +296,7 @@ export function TableFootDrawer({
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [journalLabel, showChat]);
+  }, [stack, showOverlay, overlayOn]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -413,7 +385,7 @@ export function TableFootDrawer({
           className="table-drawer-pull"
           aria-expanded={open}
           aria-controls="table-foot-tools"
-          aria-label={open ? "Close reading actions" : "Open reading actions"}
+          aria-label={open ? "Close table tools" : "Open table tools"}
           onClick={() => {
             if (pointerHandled.current) return;
             commitOpen(!openRef.current);
@@ -427,16 +399,46 @@ export function TableFootDrawer({
           className="table-drawer-body"
           inert={open ? undefined : true}
         >
-          <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onJournal)}>
-            {journalLabel}
-          </button>
-          {showChat ? (
-            <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onChat)}>
-              Chat with Solace
-            </button>
+          {stack ? (
+            <div className="table-drawer-row">
+              <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onResetStack)}>Reset stack</button>
+              <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onSaveStack)}>Save stack here</button>
+            </div>
           ) : null}
+          <div className="table-drawer-row">
+            <button type="button" className="table-drawer-tool" aria-label={CLEAR_READING.label} onPointerDown={holdTool} onClick={() => runTool(onGather)}>
+              <RefreshCw className="size-4" />
+              Gather
+            </button>
+            {showOverlay ? (
+              <button
+                type="button"
+                className="table-drawer-tool"
+                aria-pressed={overlayOn}
+                aria-label={overlayOn ? "Hide the spread overlay" : "Show the spread overlay"}
+                onPointerDown={holdTool}
+                onClick={() => runTool(onOverlay)}
+              >
+                <Layers className="size-4" />
+                Overlay
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="table-drawer-tool"
+              aria-expanded={themesOpen}
+              aria-haspopup="dialog"
+              aria-controls="table-theme-menu"
+              onPointerDown={holdTool}
+              onClick={() => runTool(() => setThemesOpen(true))}
+            >
+              <Palette className="size-4" />
+              Themes
+            </button>
+          </div>
         </div>
       </div>
+      <TableThemeMenu open={themesOpen} onOpenChange={setThemesOpen} />
     </div>
   );
 }

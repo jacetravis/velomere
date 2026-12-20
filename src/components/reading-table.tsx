@@ -11,8 +11,8 @@ import { ArtZoom } from "@/components/art-zoom";
 import { ChatWithSolace, LinkFields } from "@/components/entry-links";
 import { toast } from "sonner";
 import { DendriteEncounter } from "@/components/dendrite-encounter";
-import { SpreadLay, SpreadReadingBar } from "@/components/spread-table";
-import { TableDrawer, type TableStackTools } from "@/components/table-drawer";
+import { SpreadLay, useSpreadReadingActions } from "@/components/spread-table";
+import { TableDrawer, TableFootDrawer, type TableStackTools } from "@/components/table-drawer";
 import { SpreadPreviewBody } from "@/components/spread-diagram";
 import { SourceProvenanceNote } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
@@ -1649,6 +1649,7 @@ export function ReadingTable() {
   const spreadLive = displayed.session;
   const spreadSize = displayed.spread?.positions.length ?? 1;
   const spreadLaid = tableLaysReading(displayed);
+  const readingActions = useSpreadReadingActions(spreadLaid && spreadLive ? spreadLive : null);
   useLayoutEffect(() => {
     if (!drawn || spreadLaid) {
       setLifted(false);
@@ -2100,6 +2101,13 @@ export function ReadingTable() {
           <div className="table-overhead pointer-events-none absolute inset-0 z-[1]" aria-hidden />
           <TableDrawer
             tableSrc={room.table}
+            journalLabel={readingActions?.journalLabel ?? null}
+            onJournal={readingActions?.onJournal ?? (() => {})}
+            showChat={readingActions?.showChat ?? false}
+            onChat={readingActions?.onChat ?? (() => {})}
+          />
+          <TableFootDrawer
+            tableSrc={room.table}
             stack={stackToolsOn}
             onResetStack={() => stackToolsRef.current?.reset()}
             onSaveStack={() => stackToolsRef.current?.save()}
@@ -2108,7 +2116,6 @@ export function ReadingTable() {
             onOverlay={() => setSpreadGuides((on) => !on)}
             onGather={clearTable}
           />
-          {spreadLaid && spreadLive ? <SpreadReadingBar session={spreadLive} tableSrc={room.table} /> : null}
           <p className="sr-only" role="status" aria-live="polite">{motionStatus}</p>
           <div
             className="table-vignette pointer-events-none absolute inset-0 z-10"

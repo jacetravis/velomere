@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ChatWithSolace, WhenAi } from "@/components/entry-links";
-import { TableFootDrawer } from "@/components/table-drawer";
 import { useAiEnabled } from "@/lib/ai/client";
 import { CardMeaningBlocks, SourceProvenanceNote, UserNoteField } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
@@ -1802,11 +1801,11 @@ export function SpreadLay({
   );
 }
 
-export function SpreadReadingBar({ session, tableSrc }: { session: Session; tableSrc: string }) {
-  const saved = useJournal((s) => s.readings.find((item) => item.spreadSessionId === session.id));
+export function useSpreadReadingActions(session: Session | null) {
+  const saved = useJournal((s) => (session ? s.readings.find((item) => item.spreadSessionId === session.id) : undefined));
   const navigate = useNavigate();
   const ai = useAiEnabled();
-  if (session.status !== "complete") return null;
+  if (!session || session.status !== "complete") return null;
   const journal = () => {
     void (async () => {
       const outcome = await commitSpreadToJournal(session, session.pullReason || session.spread.openingQuestion);
@@ -1827,13 +1826,15 @@ export function SpreadReadingBar({ session, tableSrc }: { session: Session; tabl
     openSpreadChat(session);
     void navigate({ to: "/solace" });
   };
-  return (
-    <TableFootDrawer
-      tableSrc={tableSrc}
-      journalLabel={spreadJournalLabel(session, saved)}
-      onJournal={journal}
-      showChat={ai}
-      onChat={talk}
-    />
-  );
+  return {
+    journalLabel: spreadJournalLabel(session, saved),
+    onJournal: journal,
+    showChat: ai,
+    onChat: talk,
+  };
+}
+
+export function SpreadReadingBar({ session }: { session: Session; tableSrc?: string }) {
+  useSpreadReadingActions(session);
+  return null;
 }

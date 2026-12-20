@@ -2717,15 +2717,16 @@ button.card-held-panel {
   z-index: 5;
   left: 50%;
   bottom: calc((var(--drawer-peek) - 5px) / 2);
-  width: 3.25rem;
-  height: 5px;
+  width: 2.35rem;
+  height: 3px;
   border-radius: 999px;
   transform: translateX(-50%);
   pointer-events: none;
-  background: color-mix(in srgb, var(--color-fg) 92%, white);
+  background: color-mix(in srgb, rgb(var(--lamp)) 70%, white);
   box-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.45),
-    0 1px 2px rgb(0 0 0 / 0.4);
+    0 1px 0 rgb(0 0 0 / 0.22),
+    0 0 10px rgb(var(--lamp) / 0.55);
+  opacity: 0.72;
 }
 
 .table-drawer-groove {
@@ -2766,7 +2767,7 @@ button.card-held-panel {
   padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
 }
 
-.table-drawer--foot .table-drawer-tool {
+.table-drawer-tool--wide {
   width: 100%;
   justify-content: center;
 }
