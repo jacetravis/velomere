@@ -16,6 +16,7 @@ type Drag = {
   y: number;
   origin: number;
   wander: number;
+  onHandle: boolean;
   samples: { y: number; t: number }[];
 };
 
@@ -112,6 +113,7 @@ export function TableDrawer({
       y: event.clientY,
       origin: pullRef.current,
       wander: 0,
+      onHandle: target instanceof Element && !!target.closest(".table-drawer-pull"),
       samples: [{ y: event.clientY, t: event.timeStamp }],
     };
     try {
@@ -141,10 +143,15 @@ export function TableDrawer({
     });
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     drag.samples.push({ y: event.clientY, t: event.timeStamp });
+    const wander = Math.max(drag.wander, Math.abs(event.clientY - drag.y));
+    if (drag.onHandle && wander < 22) {
+      commitOpen(!openRef.current);
+      return;
+    }
     const decision = settleDrawer({
       pull: pullRef.current,
       span: spanRef.current,
-      wander: Math.max(drag.wander, Math.abs(event.clientY - drag.y)),
+      wander,
       velocity: drawerVelocity(drag.samples),
     });
     const next = decision === "toggle" ? !openRef.current : decision === "open";
@@ -328,6 +335,7 @@ export function TableFootDrawer({
       y: event.clientY,
       origin: pullRef.current,
       wander: 0,
+      onHandle: target instanceof Element && !!target.closest(".table-drawer-pull"),
       samples: [{ y: -event.clientY, t: event.timeStamp }],
     };
     try {
@@ -357,10 +365,15 @@ export function TableFootDrawer({
     });
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     drag.samples.push({ y: -event.clientY, t: event.timeStamp });
+    const wander = Math.max(drag.wander, Math.abs(event.clientY - drag.y));
+    if (drag.onHandle && wander < 22) {
+      commitOpen(!openRef.current);
+      return;
+    }
     const decision = settleDrawer({
       pull: pullRef.current,
       span: spanRef.current,
-      wander: Math.max(drag.wander, Math.abs(event.clientY - drag.y)),
+      wander,
       velocity: drawerVelocity(drag.samples),
     });
     const next = decision === "toggle" ? !openRef.current : decision === "open";

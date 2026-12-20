@@ -5,7 +5,8 @@ import { clampDrawerPull, drawerVelocity, settleDrawer } from "./drawer-gesture.
 
 test("a tap toggles, and a flick finishes open or closed", () => {
   assert.equal(settleDrawer({ pull: 4, span: 120, wander: 3, velocity: 0.1 }), "toggle");
-  assert.equal(settleDrawer({ pull: 10, span: 120, wander: 6, velocity: 0.9 }), "open");
+  assert.equal(settleDrawer({ pull: 4, span: 120, wander: 6, velocity: 0.9 }), "toggle");
+  assert.equal(settleDrawer({ pull: 10, span: 120, wander: 12, velocity: 0.9 }), "open");
   assert.equal(settleDrawer({ pull: 110, span: 120, wander: 28, velocity: -0.8 }), "close");
   assert.equal(settleDrawer({ pull: 20, span: 120, wander: 24, velocity: 0.7 }), "open");
 });

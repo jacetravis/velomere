@@ -2577,7 +2577,8 @@ button.card-held-panel {
   pointer-events: auto;
   touch-action: none;
   user-select: none;
-  border-radius: 0 0 18px 18px;
+  border-radius: 0 0 22px 22px;
+  overflow: hidden;
   color: var(--color-fg);
   background-color: color-mix(in srgb, var(--color-surface) 68%, rgb(var(--lamp)) 32%);
   box-shadow:
@@ -2725,19 +2726,22 @@ button.card-held-panel {
 .table-drawer--foot {
   top: auto;
   bottom: 0;
-  clip-path: inset(-48px -48px 0 -48px);
+  height: calc(var(--drawer-peek) + var(--drawer-pull, 0px) + 18px);
+  clip-path: inset(-64px -56px max(0px, 18px - var(--drawer-pull, 0px)) -56px);
 }
 
 .table-drawer--foot .table-drawer-sheet {
   top: auto;
-  bottom: 0;
-  border-radius: 18px 18px 0 0;
+  bottom: 18px;
+  border-radius: 22px;
+  overflow: hidden;
   transform: translate3d(-50%, calc(100% - var(--drawer-peek) - var(--drawer-pull, 0px)), 0);
 }
 
 .table-drawer--foot .table-drawer-body {
-  border-radius: 0;
-  margin: 0 3px 3px;
+  border-radius: 0 0 18px 18px;
+  margin: 0;
+  padding-bottom: 16px;
 }
 
 .table-drawer--foot .table-drawer-tool {

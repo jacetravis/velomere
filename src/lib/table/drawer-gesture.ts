@@ -27,7 +27,7 @@ export function settleDrawer(input: {
   const wander = Number.isFinite(input.wander) ? Math.abs(input.wander) : DRAWER_TAP_SLOP;
   const velocity = Number.isFinite(input.velocity) ? input.velocity : 0;
   const pull = clampDrawerPull(input.pull, span);
-  if (wander < DRAWER_TAP_SLOP && Math.abs(velocity) < DRAWER_FLICK) return "toggle";
+  if (wander < DRAWER_TAP_SLOP) return "toggle";
   if (velocity >= DRAWER_FLICK) return "open";
   if (velocity <= -DRAWER_FLICK) return "close";
   if (span > 0 && pull >= span * 0.42) return "open";
