@@ -2640,6 +2640,7 @@ button.card-held-panel {
   color: var(--color-fg);
   font-size: 12.5px;
   line-height: 1;
+  touch-action: manipulation;
   box-shadow:
     0 2px 5px rgb(var(--lamp-cast) / 0.28),
     inset 0 1px 0 rgb(var(--lamp) / 0.45);

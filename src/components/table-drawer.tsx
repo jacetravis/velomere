@@ -51,6 +51,7 @@ export function TableDrawer({
   const openRef = useRef(false);
   const dragRef = useRef<Drag | null>(null);
   const pointerHandled = useRef(false);
+  const acted = useRef(0);
   const [open, setOpen] = useState(false);
   const [themesOpen, setThemesOpen] = useState(false);
 
@@ -150,9 +151,15 @@ export function TableDrawer({
     commitOpen(next);
   };
 
-  const choose = (action: () => void) => () => {
+  const runTool = (action: () => void) => {
+    const now = performance.now();
+    if (now - acted.current < 500) return;
+    acted.current = now;
     action();
-    commitOpen(false);
+    requestAnimationFrame(() => commitOpen(false));
+  };
+  const holdTool = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
   };
 
   const onPullClick = () => {
@@ -187,12 +194,12 @@ export function TableDrawer({
         >
           {stack ? (
             <div className="table-drawer-row">
-              <button type="button" className="table-drawer-tool" onClick={choose(onResetStack)}>Reset stack</button>
-              <button type="button" className="table-drawer-tool" onClick={choose(onSaveStack)}>Save stack here</button>
+              <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onResetStack)}>Reset stack</button>
+              <button type="button" className="table-drawer-tool" onPointerDown={holdTool} onClick={() => runTool(onSaveStack)}>Save stack here</button>
             </div>
           ) : null}
           <div className="table-drawer-row">
-            <button type="button" className="table-drawer-tool" aria-label={CLEAR_READING.label} onClick={choose(onGather)}>
+            <button type="button" className="table-drawer-tool" aria-label={CLEAR_READING.label} onPointerDown={holdTool} onClick={() => runTool(onGather)}>
               <RefreshCw className="size-4" />
               Gather
             </button>
@@ -202,7 +209,8 @@ export function TableDrawer({
                 className="table-drawer-tool"
                 aria-pressed={overlayOn}
                 aria-label={overlayOn ? "Hide the spread overlay" : "Show the spread overlay"}
-                onClick={choose(onOverlay)}
+                onPointerDown={holdTool}
+                onClick={() => runTool(onOverlay)}
               >
                 <Layers className="size-4" />
                 Overlay
@@ -214,7 +222,8 @@ export function TableDrawer({
               aria-expanded={themesOpen}
               aria-haspopup="dialog"
               aria-controls="table-theme-menu"
-              onClick={choose(() => setThemesOpen(true))}
+              onPointerDown={holdTool}
+              onClick={() => runTool(() => setThemesOpen(true))}
             >
               <Palette className="size-4" />
               Themes
