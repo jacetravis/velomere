@@ -2397,8 +2397,8 @@ export function ReadingTable() {
             <button
               type="button"
               ref={pileRef}
-              className="absolute right-3 bottom-3 z-30 disabled:pointer-events-none"
-              style={{ width: `calc(${frame.width} * 0.46)`, visibility: waitingShown > 0 ? "visible" : "hidden" }}
+              className={cn("absolute bottom-3 z-30 disabled:pointer-events-none", hand === "left" ? "left-3" : "right-3")}
+              style={{ width: `calc(${frame.width} * 0.4)`, visibility: waitingShown > 0 ? "visible" : "hidden" }}
               aria-label={waitingShown > 0 ? `${zoneCue("waiting-stack", waitingShown).name} Return the latest card to the deck.` : "Return the latest card to the deck"}
               disabled={waitingCount < 1 || phase === "shuffling" || phase === "cutting" || !!slip}
               onClick={returnWaiting}
@@ -2415,7 +2415,7 @@ export function ReadingTable() {
                     className="absolute inset-0 overflow-hidden shadow-card"
                     style={{
                       borderRadius: `${Math.max(1, (cardRadius ?? 5) * 0.46)}px`,
-                      transform: `translate(${sheet.offset * 1.2}px, ${sheet.offset * 1.6}px)`,
+                      transform: `translate(${sheet.offset * (hand === "left" ? -1.2 : 1.2)}px, ${sheet.offset * 1.6}px)`,
                       zIndex: sheet.zIndex,
                     }}
                   >
