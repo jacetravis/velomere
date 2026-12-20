@@ -1,7 +1,8 @@
 "use client";
 
-import { Layers, Palette, RefreshCw } from "lucide-react";
+import { Layers, Palette, RefreshCw, Shuffle } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { TableOptionsMenu } from "@/components/table-options-menu";
 import { TableThemeMenu } from "@/components/table-theme-menu";
 import { clampDrawerPull, drawerVelocity, settleDrawer } from "@/lib/table/drawer-gesture";
 
@@ -272,6 +273,7 @@ export function TableFootDrawer({
   const acted = useRef(0);
   const [open, setOpen] = useState(false);
   const [themesOpen, setThemesOpen] = useState(false);
+  const [tableOpen, setTableOpen] = useState(false);
 
   const paint = (px: number, dragging: boolean) => {
     const root = rootRef.current;
@@ -453,10 +455,23 @@ export function TableFootDrawer({
               <Palette className="size-4" />
               Themes
             </button>
+            <button
+              type="button"
+              className="table-drawer-tool"
+              aria-expanded={tableOpen}
+              aria-haspopup="dialog"
+              aria-controls="table-options-menu"
+              onPointerDown={holdTool}
+              onClick={() => runTool(() => setTableOpen(true))}
+            >
+              <Shuffle className="size-4" />
+              Table
+            </button>
           </div>
         </div>
       </div>
       <TableThemeMenu open={themesOpen} onOpenChange={setThemesOpen} />
+      <TableOptionsMenu open={tableOpen} onOpenChange={setTableOpen} />
     </div>
   );
 }

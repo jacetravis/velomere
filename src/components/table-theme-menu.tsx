@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { INSTRUMENTS, resolveInstrument, type InstrumentId } from "@/lib/solace/instruments";
@@ -83,7 +84,8 @@ export function TableThemeMenu({ open, onOpenChange }: { open: boolean; onOpenCh
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : requestClose())}>
       <DialogContent
         id="table-theme-menu"
-        className="max-h-[min(84vh,40rem)] overflow-y-auto"
+        hideClose
+        className="flex max-h-[min(84vh,40rem)] flex-col overflow-hidden"
         onPointerDownOutside={(event) => {
           if (!dirty) return;
           event.preventDefault();
@@ -95,10 +97,16 @@ export function TableThemeMenu({ open, onOpenChange }: { open: boolean; onOpenCh
           setBlocked(true);
         }}
       >
-        <DialogHeader>
-          <DialogTitle>Themes</DialogTitle>
-          <DialogDescription>The table sets the room. Solace follows it until you unlock one theme for the bubble and the chat window together. Save or discard before leaving.</DialogDescription>
-        </DialogHeader>
+        <div className="flex items-start justify-between gap-3">
+          <DialogHeader className="min-w-0 flex-1 pr-0">
+            <DialogTitle>Themes</DialogTitle>
+            <DialogDescription>The table sets the room. Solace follows it until you unlock one theme for the bubble and the chat window together. Save or discard before leaving.</DialogDescription>
+          </DialogHeader>
+          <button type="button" aria-label="Close" onClick={close} className="grid size-11 shrink-0 place-items-center rounded-full text-muted">
+            <X className="size-5" />
+          </button>
+        </div>
+        <div className="grid min-h-0 gap-4 overflow-y-auto">
         <section className="grid gap-2">
           <h3 className="text-sm text-fg">Table</h3>
           <img src={preview.table} alt="" className="h-24 w-full rounded-xl object-cover" />
@@ -182,6 +190,7 @@ export function TableThemeMenu({ open, onOpenChange }: { open: boolean; onOpenCh
           >
             Discard
           </button>
+        </div>
         </div>
       </DialogContent>
     </Dialog>

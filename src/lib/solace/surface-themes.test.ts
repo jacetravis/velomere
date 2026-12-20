@@ -41,8 +41,16 @@ test("the theme menu saves one Solace theme with the table and will not leave un
   const menuBlock = session.slice(session.indexOf('aria-label="Solace options"'), session.indexOf("solace-dock solace-dock--anchored"));
   assert.equal(menuBlock.includes(">Speak<"), false);
   assert.match(menuBlock, /Read aloud[\s\S]*Clear the thread[\s\S]*Full width[\s\S]*Lock position[\s\S]*Reset Solace position[\s\S]*\{earStatus\}/);
+  assert.match(menu, /aria-label="Close"/);
+  assert.match(menu, /onClick=\{close\}/);
+  const options = readFileSync(new URL("../../components/table-options-menu.tsx", import.meta.url), "utf8");
+  assert.match(options, /setReadingHand\(hand\)/);
+  assert.match(options, /setShuffleAnimation\(shuffle\)/);
+  assert.match(options, /setIncludeReversals\(reversals\)/);
+  assert.match(options, /aria-label="Close"/);
+  assert.match(options, /Save or discard before leaving/);
   const drawer = readFileSync(new URL("../../components/table-drawer.tsx", import.meta.url), "utf8");
-  assert.match(drawer, /Reset[\s\S]*Overlay[\s\S]*Themes/);
+  assert.match(drawer, /Reset[\s\S]*Overlay[\s\S]*Themes[\s\S]*Table/);
   assert.match(session, /pairedSolaceChoice/);
   assert.equal(session.includes("bubbleInstrument"), false);
   assert.equal(session.includes("chatInstrument"), false);
