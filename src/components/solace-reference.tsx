@@ -272,20 +272,25 @@ function ReferenceDetail({
     : null;
   return (
     <Dialog open={offer !== null} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{card?.name || offer?.cardName}</DialogTitle>
-          <DialogDescription>
-            {offer?.deckName ? `${offer.deckName}. ` : ""}
-            {offer ? `Deck ${offer.deckId}, card ${offer.cardId}. ` : ""}
-            Solace reference. Not drawn, and not a position in this reading.
-          </DialogDescription>
-        </DialogHeader>
-        {card ? (
-          <div className="relative mx-auto aspect-[2/3] w-full max-w-[16rem] overflow-hidden rounded-md bg-[#f7f3ea]">
-            <InstalledFace card={card} />
-          </div>
-        ) : pending ? (
+      <DialogContent className="flex max-h-[min(90dvh,40rem)] flex-col gap-4 overflow-y-auto">
+        <div className="flex items-start gap-3">
+          {card ? (
+            <div className="relative w-[4.75rem] shrink-0 overflow-hidden rounded-md bg-[#f7f3ea]">
+              <div className="relative aspect-[2/3]">
+                <InstalledFace card={card} />
+              </div>
+            </div>
+          ) : null}
+          <DialogHeader className="min-w-0 flex-1">
+            <DialogTitle>{card?.name || offer?.cardName}</DialogTitle>
+            <DialogDescription>
+              {offer?.deckName ? `${offer.deckName}. ` : ""}
+              {offer ? `Deck ${offer.deckId}, card ${offer.cardId}. ` : ""}
+              Solace reference. Not drawn, and not a position in this reading.
+            </DialogDescription>
+          </DialogHeader>
+        </div>
+        {card ? null : pending ? (
           <p className="text-sm text-subtle">Looking up that installed card.</p>
         ) : (
           <p className="text-sm text-subtle">That installed card is not available to show.</p>
