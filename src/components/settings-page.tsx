@@ -10,6 +10,7 @@ import { BuildIdentity } from "@/components/build-identity";
 import { InstrumentHousing } from "@/components/instrument-housing";
 import { ObsidianHousing } from "@/components/obsidian-housing";
 import { resolveInstrument } from "@/lib/solace/instruments";
+import { BUBBLE_THEME_KEY, CHAT_THEME_KEY, SURFACE_THEME_EVENT } from "@/lib/solace/surface-themes";
 import { deviceVars, socketFrame } from "@/lib/solace/projection";
 import { TutorialSettings } from "@/components/tutorials/tutorial-layer";
 import { ArchiveSettings } from "@/components/archive-settings";
@@ -869,6 +870,9 @@ function PopoutShape() {
       }
       if (next.barStyle != null) {
         window.localStorage.setItem(POPOUT_BAR_KEY, next.barStyle);
+        window.localStorage.setItem(BUBBLE_THEME_KEY, next.barStyle);
+        window.localStorage.setItem(CHAT_THEME_KEY, next.barStyle);
+        window.dispatchEvent(new Event(SURFACE_THEME_EVENT));
       }
     } catch {
       /* The open window keeps its current size if this write fails. */

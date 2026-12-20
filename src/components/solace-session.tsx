@@ -25,7 +25,7 @@ import { commitReply, proposeEdit, proposeRegen, validReply } from "@/lib/solace
 import { DEFAULT_ANCHOR, dragExceeded, fullWidthRest, nudgeAnchor, parseAnchor, placeAnchor, placeFromAnchor, placePanel, preferenceFromPoint, type AnchorPreference } from "@/lib/solace/anchor";
 import { BAR_STYLE_DEFAULT, borderTransparency, classifySendFailure, conversationReady, HISTORY_IDLE_TRANSPARENCY_DEFAULT, HISTORY_TRANSPARENCY_DEFAULT, historyOpacity, idlePopoutHeight, idlePopoutWidth, initialDockSpan, keyboardDockHeight, markInterrupted, POPOUT_EDGE_LEFT_DEFAULT, POPOUT_EDGE_RIGHT_DEFAULT, POPOUT_HEIGHT_DEFAULT, POPOUT_PREFS_EVENT, prepareOutgoing, readPopoutPrefs, recoverFailedDraft, resolvePopoutHeight, resolvePopoutWidth, runGuardedDispatch, safeReturnPath, sameDispatch, shouldFollowTranscript, type BarStyle, type DockSpan } from "@/lib/solace/continuity";
 import { resolveInstrument, visibleInstrumentChoice, type InstrumentId } from "@/lib/solace/instruments";
-import { EMPTY_SURFACE_THEMES, resolveSurfaceTheme, subscribeSurfaceThemes, surfaceThemesSnapshot } from "@/lib/solace/surface-themes";
+import { EMPTY_SURFACE_THEMES, pairedSolaceChoice, resolveSurfaceTheme, subscribeSurfaceThemes, surfaceThemesSnapshot } from "@/lib/solace/surface-themes";
 import { ConversationRuntime } from "@/lib/solace/runtime";
 import { DEFAULT_THEME, subscribeTheme, themeId, type ThemeId } from "@/lib/themes";
 import { explicitShareOnly } from "@/lib/solace/awareness";
@@ -1159,8 +1159,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
   });
   const surfaces = useSyncExternalStore(subscribeSurfaceThemes, surfaceThemesSnapshot, () => EMPTY_SURFACE_THEMES);
   const fallbackInstrument = resolveInstrument(visibleInstrumentChoice(barStyle, isDeveloperEmail(user?.primaryEmail)), roomTheme);
-  const bubbleInstrument = resolveSurfaceTheme(surfaces.bubble, fallbackInstrument, roomTheme);
-  const chatInstrument = resolveSurfaceTheme(surfaces.chat, fallbackInstrument, roomTheme);
+  const solaceInstrument = resolveSurfaceTheme(pairedSolaceChoice(surfaces.bubble, surfaces.chat), fallbackInstrument, roomTheme);
   const keyboardDocked = typing && keyboardShown;
   const floatPlace = !keyboardDocked;
   const panelBottom = typing && keyboardDocked
@@ -1493,7 +1492,7 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
     composerRef,
     boxRef,
     edge: liveEdge,
-    instrument: chatInstrument,
+    instrument: solaceInstrument,
   };
 
   return (
@@ -1508,8 +1507,8 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           data-dragging={dragging ? "true" : "false"}
           data-card-seat={!dockOpen && !dragPoint && cardSeat ? "true" : "false"}
           data-locked={typing ? (keyboardShown ? "true" : "ease") : "false"}
-          data-housing={bubbleInstrument}
-          data-lens={dockOpen && bubbleInstrument !== "obsidian" ? "room" : undefined}
+          data-housing={solaceInstrument}
+          data-lens={dockOpen && solaceInstrument !== "obsidian" ? "room" : undefined}
           aria-label={draft.trim() && panel && typing ? "Send" : panel ? "Collapse Solace" : runtime.unread ? "Open Solace. A reply is ready." : "Open Solace"}
           aria-expanded={panel}
           aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home F10"
@@ -1718,8 +1717,8 @@ export function SolaceSessionProvider({ children }: { children: ReactNode }) {
           data-size={dockSpan}
           data-placement={panelAt.placement}
           data-edge={liveEdge}
-          data-bar={chatInstrument}
-          data-collection={chatInstrument === "obsidian" ? undefined : "room"}
+          data-bar={solaceInstrument}
+          data-collection={solaceInstrument === "obsidian" ? undefined : "room"}
           data-focus={focusMode}
           data-typing={typing ? "true" : "false"}
           data-pose={typing ? "housed" : "float"}

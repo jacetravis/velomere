@@ -1,16 +1,17 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { INSTRUMENTS, type InstrumentId } from "@/lib/solace/instruments";
+import { INSTRUMENTS, resolveInstrument, type InstrumentId } from "@/lib/solace/instruments";
 import {
+  commitPairedThemes,
   EMPTY_SURFACE_THEMES,
-  rememberSurfaceTheme,
+  pairedSolaceChoice,
   subscribeSurfaceThemes,
   surfaceThemesSnapshot,
   type SurfaceThemeChoice,
 } from "@/lib/solace/surface-themes";
-import { DEFAULT_THEME, setThemeId, subscribeTheme, THEMES, themeId, type ThemeId } from "@/lib/themes";
+import { DEFAULT_THEME, subscribeTheme, themeById, themeId, THEMES, type ThemeId } from "@/lib/themes";
 
 function Choice({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: string }) {
   return (
@@ -25,59 +26,163 @@ function Choice({ pressed, onClick, children }: { pressed: boolean; onClick: () 
   );
 }
 
-function SurfaceChoices({
-  kind,
-  stored,
-}: {
-  kind: "bubble" | "chat";
-  stored: SurfaceThemeChoice | null;
-}) {
-  const follow = stored == null || stored === "room";
-  return (
-    <div className="flex flex-wrap gap-2">
-      <Choice pressed={follow} onClick={() => rememberSurfaceTheme(kind, "room")}>Follow table</Choice>
-      {INSTRUMENTS.map((item) => (
-        <Choice
-          key={item.id}
-          pressed={stored === item.id}
-          onClick={() => rememberSurfaceTheme(kind, item.id as InstrumentId)}
-        >
-          {item.roomLabel ? `${item.label} · ${item.roomLabel}` : item.label}
-        </Choice>
-      ))}
-    </div>
-  );
-}
-
-/** Table, Solace bubble, and chat window. Each choice applies immediately and stays on this device. */
+/** Table theme, with one Solace theme for the bubble and the chat window. Nothing is stored until Save. */
 export function TableThemeMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (next: boolean) => void }) {
   const room = useSyncExternalStore(subscribeTheme, themeId, () => DEFAULT_THEME);
   const surfaces = useSyncExternalStore(subscribeSurfaceThemes, surfaceThemesSnapshot, () => EMPTY_SURFACE_THEMES);
+  const [draftTable, setDraftTable] = useState<ThemeId>(DEFAULT_THEME);
+  const [unlocked, setUnlocked] = useState(false);
+  const [manual, setManual] = useState<InstrumentId>("obsidian");
+  const [blocked, setBlocked] = useState(false);
+  const seeded = useRef(false);
+
+  useEffect(() => {
+    if (!open) {
+      seeded.current = false;
+      return;
+    }
+    if (seeded.current) return;
+    seeded.current = true;
+    const savedTable = themeId();
+    const paired = pairedSolaceChoice(surfaces.bubble, surfaces.chat);
+    const savedUnlocked = paired != null && paired !== "room";
+    setDraftTable(savedTable);
+    setUnlocked(savedUnlocked);
+    setManual(savedUnlocked && paired && paired !== "room" ? paired : resolveInstrument("room", savedTable));
+    setBlocked(false);
+  }, [open, surfaces.bubble, surfaces.chat]);
+
+  const savedPaired = pairedSolaceChoice(surfaces.bubble, surfaces.chat);
+  const savedUnlocked = savedPaired != null && savedPaired !== "room";
+  const savedManual = savedUnlocked && savedPaired && savedPaired !== "room" ? savedPaired : resolveInstrument("room", room);
+  const dirty = draftTable !== room || unlocked !== savedUnlocked || (unlocked && manual !== savedManual);
+  const preview = themeById(draftTable);
+  const matched = resolveInstrument("room", draftTable);
+  const matchedLabel = INSTRUMENTS.find((item) => item.id === matched)?.label ?? "Obsidian";
+
+  const close = () => {
+    setBlocked(false);
+    onOpenChange(false);
+  };
+
+  const requestClose = () => {
+    if (dirty) {
+      setBlocked(true);
+      return;
+    }
+    close();
+  };
+
+  const save = () => {
+    const solace: SurfaceThemeChoice = unlocked ? manual : "room";
+    commitPairedThemes(draftTable, solace);
+    close();
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent id="table-theme-menu" className="max-h-[min(84vh,40rem)] overflow-y-auto">
+    <Dialog open={open} onOpenChange={(next) => (next ? undefined : requestClose())}>
+      <DialogContent
+        id="table-theme-menu"
+        className="max-h-[min(84vh,40rem)] overflow-y-auto"
+        onPointerDownOutside={(event) => {
+          if (!dirty) return;
+          event.preventDefault();
+          setBlocked(true);
+        }}
+        onEscapeKeyDown={(event) => {
+          if (!dirty) return;
+          event.preventDefault();
+          setBlocked(true);
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Themes</DialogTitle>
-          <DialogDescription>The table, the Solace bubble, and the chat window. Follow table keeps a surface with the room. A named look stays on that surface only.</DialogDescription>
+          <DialogDescription>The table sets the room. Solace follows it until you unlock one theme for the bubble and the chat window together. Save or discard before leaving.</DialogDescription>
         </DialogHeader>
         <section className="grid gap-2">
           <h3 className="text-sm text-fg">Table</h3>
+          <img src={preview.table} alt="" className="h-24 w-full rounded-xl object-cover" />
+          <p className="text-xs text-subtle">{preview.name}. {preview.note}</p>
           <div className="flex flex-wrap gap-2">
             {THEMES.map((theme) => (
-              <Choice key={theme.id} pressed={room === theme.id} onClick={() => setThemeId(theme.id as ThemeId)}>
+              <Choice
+                key={theme.id}
+                pressed={draftTable === theme.id}
+                onClick={() => {
+                  setDraftTable(theme.id);
+                  setBlocked(false);
+                }}
+              >
                 {theme.name}
               </Choice>
             ))}
           </div>
         </section>
         <section className="grid gap-2">
-          <h3 className="text-sm text-fg">Solace bubble</h3>
-          <SurfaceChoices kind="bubble" stored={surfaces.bubble} />
+          <h3 className="text-sm text-fg">Solace</h3>
+          {unlocked ? (
+            <>
+              <p className="text-xs text-subtle">Unlocked. The bubble and the chat window share this theme.</p>
+              <div className="flex flex-wrap gap-2">
+                {INSTRUMENTS.map((item) => (
+                  <Choice
+                    key={item.id}
+                    pressed={manual === item.id}
+                    onClick={() => {
+                      setManual(item.id);
+                      setBlocked(false);
+                    }}
+                  >
+                    {item.roomLabel ? `${item.label} · ${item.roomLabel}` : item.label}
+                  </Choice>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="justify-self-start text-sm text-fg/80 underline"
+                onClick={() => {
+                  setUnlocked(false);
+                  setBlocked(false);
+                }}
+              >
+                Lock to the table
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-xs text-subtle">Locked to the table. Solace uses {matchedLabel}.</p>
+              <button
+                type="button"
+                className="justify-self-start rounded-full border border-border px-3 py-1.5 text-sm text-fg/80"
+                onClick={() => {
+                  setManual(matched);
+                  setUnlocked(true);
+                  setBlocked(false);
+                }}
+              >
+                Unlock Solace theme
+              </button>
+            </>
+          )}
         </section>
-        <section className="grid gap-2">
-          <h3 className="text-sm text-fg">Chat window</h3>
-          <SurfaceChoices kind="chat" stored={surfaces.chat} />
-        </section>
+        {blocked ? <p className="text-sm text-fg">Save or discard before leaving.</p> : null}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={!dirty}
+            onClick={save}
+            className="rounded-full bg-accent px-4 py-2 text-sm text-accent-fg disabled:opacity-40"
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={close}
+            className="rounded-full border border-border px-4 py-2 text-sm text-fg/80"
+          >
+            Discard
+          </button>
+        </div>
       </DialogContent>
     </Dialog>
   );
