@@ -390,6 +390,7 @@ html[data-theme="numen"] body {
 
 .solace-launcher[data-card-seat="true"] {
   z-index: 80;
+  transition: transform 520ms cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
 /* An open chat sits above a lifted card and its caption. The bubble stays above that chat. */
@@ -3557,18 +3558,6 @@ html[data-theme="threshold"] .table-drawer-sheet::before {
   background:
     radial-gradient(ellipse 78% 48% at 50% 16%, rgb(var(--lamp) / 0.34), transparent 64%);
   mix-blend-mode: soft-light;
-}
-
-.deck-card::after,
-.table-lit .card-face-back::after,
-.card-launch::after,
-.trace-proxy-face::after,
-.trace-proxy-edge::after {
-  background-image:
-    radial-gradient(ellipse 78% 48% at 50% 16%, rgb(var(--lamp) / 0.34), transparent 64%),
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.45'/></svg>");
-  background-size: auto, auto, 36px 36px;
-  background-repeat: no-repeat, no-repeat, repeat;
 }
 
 /* The held card's resting sheen is a wide, quiet wash. Direction comes from the tilt light. */

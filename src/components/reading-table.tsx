@@ -2750,6 +2750,7 @@ export function ReadingTable() {
         }}
       >
         <SheetContent
+          data-meaning-sheet={panel === "meaning" ? "" : undefined}
           style={
             panel === "meaning" && sheetMotion
               ? {
@@ -2776,7 +2777,7 @@ export function ReadingTable() {
               {drawn.orientation === "reversed" ? "Reversed" : "Upright"} ·{" "}
               {suitLabel(drawn.card.suit)}
             </p>
-            <SheetTitle className="mt-1 max-w-full px-4 text-3xl break-words">
+            <SheetTitle data-meaning-title="" className="mt-1 max-w-full px-4 text-3xl break-words">
               {drawn.card.name}
             </SheetTitle>
             {storyNumber(drawn.card.name) > 0 ? (
@@ -3518,12 +3519,28 @@ function HeldCard({ children, caption, lifted, spin, behind, onLanded }: { child
     let frame = 0;
     const place = () => {
       const card = lift.current?.getBoundingClientRect();
-      if (card && card.width > 2 && card.height > 2) {
-        const size = 44;
-        const y = Math.min(window.innerHeight - size - 12, Math.max(8, card.bottom - size * 0.92));
-        const x = Math.min(window.innerWidth - size - 14, Math.max(8, card.right + 12));
-        window.dispatchEvent(new CustomEvent("solace-card-seat", { detail: { x, y } }));
-        window.dispatchEvent(new CustomEvent("solace-gather-seat", { detail: { x: Math.max(8, card.left - 12 - size), y } }));
+      const sheet = document.querySelector<HTMLElement>("[data-meaning-sheet]");
+      const sheetBox = sheet?.getBoundingClientRect();
+      const size = 44;
+      let x: number;
+      let y: number;
+      if (sheetBox && sheetBox.width > 2 && sheetBox.height > 2) {
+        const title = sheet?.querySelector<HTMLElement>("[data-meaning-title]")?.getBoundingClientRect();
+        y = title ? title.top + (title.height - size) / 2 : sheetBox.top + 88;
+        x = sheetBox.right - size - 16;
+        if (title && x < title.right + 8) y = title.bottom + 10;
+        y = Math.min(window.innerHeight - size - 12, Math.max(8, y));
+        x = Math.min(window.innerWidth - size - 12, Math.max(8, x));
+      } else if (card && card.width > 2 && card.height > 2) {
+        y = Math.min(window.innerHeight - size - 12, Math.max(8, card.bottom - size * 0.92));
+        x = Math.min(window.innerWidth - size - 14, Math.max(8, card.right + 12));
+      } else {
+        frame = requestAnimationFrame(place);
+        return;
+      }
+      window.dispatchEvent(new CustomEvent("solace-card-seat", { detail: { x, y } }));
+      if (card && card.width > 2) {
+        window.dispatchEvent(new CustomEvent("solace-gather-seat", { detail: { x: Math.max(8, card.left - 12 - size), y: Math.min(window.innerHeight - size - 12, Math.max(8, card.bottom - size * 0.92)) } }));
       }
       frame = requestAnimationFrame(place);
     };
