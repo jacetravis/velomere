@@ -975,8 +975,18 @@ export function applyStarterDecks(decks: { id: number; name: string; locked?: bo
     if (!spec) continue;
     const key = String(deck.id);
     const current = deckLooks[key];
-    const next = completeLook({ ...spec.look, cardBack: spec.back });
     const officialBack = !current?.cardBack || current.cardBack.startsWith(`/cards/catalog/${spec.slug}/`);
+    const reading = current
+      ? {
+          ...(current.readingHand ? { readingHand: current.readingHand } : {}),
+          ...(typeof current.deckIncludeReversals === "boolean" ? { deckIncludeReversals: current.deckIncludeReversals } : {}),
+          ...(current.shuffleStyle ? { shuffleStyle: current.shuffleStyle } : {}),
+          ...(current.cutStyleId ? { cutStyleId: current.cutStyleId } : {}),
+          ...(typeof current.deckHistory === "boolean" ? { deckHistory: current.deckHistory } : {}),
+          ...(current.defaultSpreadId ? { defaultSpreadId: current.defaultSpreadId } : {}),
+        }
+      : { defaultSpreadId: "std-one-card" };
+    const next = completeLook({ ...spec.look, cardBack: spec.back, ...reading });
     if (!current || officialBack) touchLook(deck.id, next);
     if (!suitOrders[key]) touchOrder(deck.id, spec.suits);
   }

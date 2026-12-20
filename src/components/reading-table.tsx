@@ -92,7 +92,7 @@ import { applyStarterDecks, completeLook, useJournal, type Orientation, type Rea
 import { applyTablePrefs, resolveTablePrefs, type TablePrefs } from "@/lib/table-prefs";
 import { useSpreads } from "@/lib/spreads/store";
 import { FRESH_DECK_BACK } from "@/lib/deck-backs";
-import { LIBRARY_LOOK_STAMP } from "@/lib/cards/library";
+import { LIBRARY_LOOK_STAMP, libraryBySlug } from "@/lib/cards/library";
 import { readingHand, subscribeHands } from "@/lib/table-hands";
 import { subscribeTheme, themeById, themeId, DEFAULT_THEME } from "@/lib/themes";
 import { Label } from "@/components/ui/label";
@@ -1849,6 +1849,12 @@ export function ReadingTable() {
     }
     useSpreads.getState().discard();
     useSpreads.getState().setActive(id);
+    const deckId = active?.id ?? activeDeckId;
+    const journal = useJournal.getState();
+    const prev = deckId != null ? journal.deckLooks[String(deckId)] : undefined;
+    if (deckId != null && prev && active?.catalogSlug && libraryBySlug(active.catalogSlug) && prev.defaultSpreadId !== id) {
+      journal.saveDeckLook(deckId, { ...prev, defaultSpreadId: id });
+    }
     setDrawn(null);
     setFlipped(false);
     setPanel(null);

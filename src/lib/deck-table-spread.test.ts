@@ -77,3 +77,26 @@ test("a deck's saved spread wins over an older table preference", async () => {
   });
   assert.equal(resolveTablePrefs(7, 100).spreadId, "std-one-card");
 });
+
+test("a new standard deck starts on One Card, and a chosen spread is kept", async () => {
+  const { useJournal, applyStarterDecks } = await import("./journal/store.ts");
+  useJournal.setState({ deckLooks: {} });
+  applyStarterDecks([{ id: 3, name: "Rider–Waite–Smith", locked: true, catalogSlug: "rider-waite-smith" }]);
+  assert.equal(useJournal.getState().deckLooks["3"]?.defaultSpreadId, "std-one-card");
+  const chosen = { ...useJournal.getState().deckLooks["3"], defaultSpreadId: "std-celtic-cross" };
+  useJournal.getState().saveDeckLook(3, chosen);
+  applyStarterDecks([{ id: 3, name: "Rider–Waite–Smith", locked: true, catalogSlug: "rider-waite-smith" }]);
+  assert.equal(useJournal.getState().deckLooks["3"]?.defaultSpreadId, "std-celtic-cross");
+});
+
+test("an existing standard deck without a saved spread is not assigned one", async () => {
+  const { useJournal, applyStarterDecks, completeLook } = await import("./journal/store.ts");
+  useJournal.setState({
+    deckLooks: {
+      "4": completeLook({ cardBack: "/cards/catalog/thoth/back.jpg?v=7" }),
+    },
+  });
+  applyStarterDecks([{ id: 4, name: "Thoth", locked: true, catalogSlug: "thoth" }]);
+  assert.equal(useJournal.getState().deckLooks["4"]?.defaultSpreadId, undefined);
+});
+
