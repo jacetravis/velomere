@@ -2,6 +2,7 @@ import { strToU8, unzip, zipSync } from "fflate";
 import type { CardTemplateId } from "./shape.ts";
 import { cleanTablePrefs, type TablePrefs } from "../table-prefs-data.ts";
 import { cleanLearnUrl } from "../links.ts";
+import { cleanDeckAbout, isAboutEmpty, type DeckAbout } from "./about.ts";
 import { normalizeSuit } from "./types.ts";
 
 const GUEST_ARCHIVE_KIND = "solace-guest-library";
@@ -367,6 +368,7 @@ type OpenedZip = {
   images: Map<string, ZipImage>;
   deckText: string | null;
   studyText: string | null;
+  aboutText: string | null;
   warnings: string[];
   /** Set for the import screen only. A full restore still reads whatever cards are here. */
   block: string | null;
@@ -430,11 +432,30 @@ function settingsWarning(deckText: string | null) {
   return null;
 }
 
+function aboutFrom(text: string | null): { about: DeckAbout | null; warning: string | null } {
+  if (!text) return { about: null, warning: null };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { about: null, warning: "about.json could not be read, so the creator note was left out. The cards can still be imported." };
+  }
+  const cleaned = cleanDeckAbout(parsed);
+  if (!cleaned.about) {
+    return { about: null, warning: "about.json did not match this deck format, so the creator note was left out. The cards can still be imported." };
+  }
+  const warning = cleaned.dropped
+    ? "A link in about.json was left out because it was not a safe web address."
+    : null;
+  return { about: isAboutEmpty(cleaned.about) ? null : cleaned.about, warning };
+}
+
 function packZip(
   drafts: ZipDraft[],
   images: Map<string, ZipImage>,
   deckText: string | null,
   studyText: string | null,
+  aboutText: string | null,
   warnings: string[],
   problem: string | null,
   foreign: string | null,
@@ -443,7 +464,9 @@ function packZip(
   const notes = block ? [] : [...warnings];
   const settings = block ? null : settingsWarning(deckText);
   if (settings) notes.push(settings);
-  return { drafts, images, deckText, studyText: block ? null : studyText, warnings: notes, block };
+  const about = block ? { about: null, warning: null } : aboutFrom(aboutText);
+  if (about.warning) notes.push(about.warning);
+  return { drafts, images, deckText, studyText: block ? null : studyText, aboutText: block ? null : aboutText, warnings: notes, block };
 }
 
 async function openZip(data: Uint8Array): Promise<OpenedZip> {
@@ -460,6 +483,7 @@ async function openZip(data: Uint8Array): Promise<OpenedZip> {
   let jsonText: string | null = null;
   let deckText: string | null = null;
   let studyText: string | null = null;
+  let aboutText: string | null = null;
 
   for (const [rawPath, bytes] of Object.entries(files)) {
     unpacked += bytes.byteLength;
@@ -484,6 +508,7 @@ async function openZip(data: Uint8Array): Promise<OpenedZip> {
     else if (lower === "cards.json" && csvText === null) jsonText = text;
     else if (lower === "deck.json") deckText = text;
     else if (lower === "study.json") studyText = text.slice(0, 200_000);
+    else if (lower === "about.json") aboutText = text.slice(0, 200_000);
   }
 
   const foreign = foreignArchiveMessage(files);
@@ -493,7 +518,7 @@ async function openZip(data: Uint8Array): Promise<OpenedZip> {
     const skipped: number[] = [];
     const drafts = draftsFromRows(records.map(toRow), images, skipped);
     if (drafts.length > MAX_CARDS) throw new DeckImportError(TOO_MANY);
-    return packZip(drafts, images, deckText, studyText, unnamedWarnings(skipped), sheetProblem(header, records.length, drafts.length, "cards.csv"), foreign);
+    return packZip(drafts, images, deckText, studyText, aboutText, unnamedWarnings(skipped), sheetProblem(header, records.length, drafts.length, "cards.csv"), foreign);
   }
 
   if (jsonText !== null) {
@@ -529,7 +554,7 @@ async function openZip(data: Uint8Array): Promise<OpenedZip> {
       : drafts.length === 0
         ? "cards.json has no named cards. Each entry needs a name, then try again."
         : null;
-    return packZip(drafts, images, deckText, studyText, unnamedWarnings(skipped), problem, foreign);
+    return packZip(drafts, images, deckText, studyText, aboutText, unnamedWarnings(skipped), problem, foreign);
   }
 
   const drafts: ZipDraft[] = [];
@@ -557,7 +582,7 @@ async function openZip(data: Uint8Array): Promise<OpenedZip> {
     });
   }
   if (drafts.length > MAX_CARDS) throw new DeckImportError(TOO_MANY);
-  return packZip(drafts, images, deckText, studyText, [], null, foreign);
+  return packZip(drafts, images, deckText, studyText, aboutText, [], null, foreign);
 }
 
 export async function readCardZip(data: Uint8Array): Promise<ZipDraft[]> {
@@ -689,23 +714,25 @@ function settingsFrom(text: string, images: Map<string, ZipImage>): ZipDeckSetti
 
 export async function readDeckArchive(
   data: Uint8Array,
-): Promise<{ cards: ZipDraft[]; settings: ZipDeckSettings | null }> {
+): Promise<{ cards: ZipDraft[]; settings: ZipDeckSettings | null; about: DeckAbout | null }> {
   const opened = await openZip(data);
   return {
     cards: opened.drafts,
     settings: opened.deckText ? settingsFrom(opened.deckText, opened.images) : null,
+    about: aboutFrom(opened.aboutText).about,
   };
 }
 
 /** Import screen only. A rejected file throws before the caller may write. Full restore keeps using readDeckArchive. */
 export async function importDeckFile(
   data: Uint8Array,
-): Promise<{ cards: ZipDraft[]; settings: ZipDeckSettings | null; warnings: string[]; studyText: string | null }> {
+): Promise<{ cards: ZipDraft[]; settings: ZipDeckSettings | null; about: DeckAbout | null; warnings: string[]; studyText: string | null }> {
   const opened = await openZip(data);
   if (opened.block) throw new DeckImportError(opened.block);
   return {
     cards: opened.drafts,
     settings: opened.deckText ? settingsFrom(opened.deckText, opened.images) : null,
+    about: aboutFrom(opened.aboutText).about,
     warnings: opened.warnings,
     studyText: opened.studyText,
   };
@@ -775,6 +802,7 @@ export function writeDeckZip(
   look: ZipLookFile,
   extras?: Record<string, Uint8Array>,
   preferExtras = false,
+  about?: DeckAbout | null,
 ): Uint8Array {
   const files: Record<string, Uint8Array> = {};
   const lines = ["name,suit,rank,keywords,upright,reversed,image,sort_order,image_scale,image_scale_x,image_x,image_y,image_radius,learn_url"];
@@ -834,6 +862,7 @@ export function writeDeckZip(
       stockBackPath: look.stockBackPath,
     }),
   );
+  if (about && !isAboutEmpty(about)) files["about.json"] = strToU8(JSON.stringify(about));
   if (look.cardBack && look.cardBackName) files[`back/${look.cardBackName}`] = look.cardBack;
   if (look.stockBack && look.stockBackName) files[`back/${look.stockBackName}`] = look.stockBack;
   if (look.tableImage && look.tableImageName) files[`table/${look.tableImageName}`] = look.tableImage;

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { strToU8, zipSync } from "fflate";
+import { EXAMPLE_DECK_ABOUT } from "./about.ts";
 import { importDeckFile, parseCsv, readCardZip, readDeckArchive, readSpreadsheet, shownImportError, writeDeckZip } from "./zip.ts";
 
 test("an svg saved with the wrong extension is still read as a picture", async () => {
@@ -148,6 +149,73 @@ test("an exported deck zip round-trips cards and settings", async () => {
   assert.equal(archive.settings?.tablePrefs?.shuffleStyle, "hindu");
   assert.equal(archive.settings?.tablePrefs?.includeReversals, false);
   assert.equal(archive.settings?.tableImage?.name, "table.jpg");
+  assert.equal(archive.about, null);
+});
+
+test("about.json survives export and a broken note does not block the cards", async () => {
+  const cards = "name,suit,rank,keywords,upright,reversed,image,sort_order\nThe Fool,major,0,,,,,\n";
+  const look = {
+    edge: 100,
+    edgeColor: 0,
+    edgeSat: 0,
+    edgeLight: 26,
+    cardThickness: 75,
+    cardRadius: 5,
+    cardWidth: 55,
+    cardLength: 55,
+    cardLocked: true,
+    cardTemplate: "tarot" as const,
+    backX: 0,
+    backY: 0,
+    backScale: 100,
+    backRotate: 0,
+    cardBackName: null,
+    cardBack: null,
+    stockBackName: null,
+    stockBack: null,
+    stockBackPath: null,
+    customSuits: [],
+    tableImageName: null,
+    tableImage: null,
+    tableX: 0,
+    tableY: 0,
+    tableScale: 100,
+    tableRotate: 0,
+    tableColor: 0,
+    tableSat: 100,
+    tableLight: 100,
+    tableContrast: 100,
+    tableVignette: 18,
+    deckScale: 100,
+  };
+  const zipped = writeDeckZip(
+    [{ name: "The Fool", suit: "major", rank: "0", keywords: "", upright: "", reversed: "", sortOrder: 0, imageScale: 100, imageX: 0, imageY: 0, imageRadius: 2, imageName: null, image: null }],
+    look,
+    undefined,
+    false,
+    EXAMPLE_DECK_ABOUT,
+  );
+  const round = await importDeckFile(zipped);
+  assert.equal(round.about?.creators[0]?.name, "Example Author");
+  assert.equal(round.about?.purchaseLinks[0]?.url, "https://example.com/shop");
+  assert.equal(round.cards[0]?.name, "The Fool");
+  const broken = zipSync({
+    "cards.csv": strToU8(cards),
+    "about.json": strToU8("{"),
+  });
+  const imported = await importDeckFile(broken);
+  assert.equal(imported.cards.length, 1);
+  assert.equal(imported.about, null);
+  assert.match(imported.warnings.join(" "), /about\.json/);
+  const old = zipSync({ "cards.csv": strToU8(cards) });
+  assert.equal((await importDeckFile(old)).about, null);
+  const hostile = zipSync({
+    "cards.csv": strToU8(cards),
+    "about.json": strToU8(JSON.stringify({ schema: "ttos-deck-about/1", links: [{ kind: "website", url: "javascript:alert(1)" }], purchaseLinks: [{ rank: 1, url: "https://shop.example/deck" }] })),
+  });
+  const safe = await importDeckFile(hostile);
+  assert.equal(safe.about?.links.length, 0);
+  assert.equal(safe.about?.purchaseLinks[0]?.url, "https://shop.example/deck");
 });
 
 test("deck settings without luminous fall back to the darker default, and an explicit value is kept", async () => {

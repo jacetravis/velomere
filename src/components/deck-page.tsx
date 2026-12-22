@@ -5,7 +5,7 @@ import { FRESH_DECK_BACK } from "@/lib/deck-backs";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useBlocker } from "@tanstack/react-router";
-import { ArrowDownUp, ChevronDown, ChevronLeft, ChevronRight, Download, Lock, LockOpen, Pencil, Plus, RotateCw, Upload } from "lucide-react";
+import { ArrowDownUp, ChevronDown, ChevronLeft, ChevronRight, Download, Info, Lock, LockOpen, Pencil, Plus, RotateCw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { ArtZoom } from "@/components/art-zoom";
@@ -38,7 +38,10 @@ import { StudyCardButton, StudyDeckControl } from "@/components/study-solace";
 import { StudyActivity } from "@/components/study-activity";
 import { ReferenceLibrary } from "@/components/reference-library";
 import { ScriptoriumEntry } from "@/components/scriptorium-entry";
+import { AboutDeck } from "@/components/about-deck";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { preferAbout } from "@/lib/cards/about";
+import { readDeckAbout } from "@/lib/cards/about-server";
 import { colorName, colorTrack, edgeLook, edgeTrack } from "@/lib/cards/edge";
 import { artMargins, cropPlace, paddedAspect } from "@/lib/cards/fit";
 import { fileToDataUrl, shrinkDataUrl, svgToPng } from "@/lib/cards/image";
@@ -236,6 +239,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
   const [transferOpen, setTransferOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportAsk, setExportAsk] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [backLocked, setBackLocked] = useState(true);
   const [fitOpen, setFitOpen] = useState(false);
   const [fitting, setFitting] = useState(false);
@@ -901,7 +905,10 @@ export function DeckPage({ deckId, focusCardId }: any) {
         tableVignette: look.tableVignette ?? 18,
         deckScale: look.deckScale ?? 100,
         tablePrefs: useJournal.getState().deckTablePrefs?.[String(deckId)] ?? null,
-      }, extras, Boolean(extras?.["manifest.json"]));
+      }, extras, Boolean(extras?.["manifest.json"]), preferAbout(
+        await readDeckAbout({ data: { deckId } }).catch(() => null),
+        useJournal.getState().deckAbouts?.[String(deckId)],
+      ));
       const blob = new Blob([new Uint8Array(zipped)], {
         type: "application/zip",
       });
@@ -1098,8 +1105,13 @@ export function DeckPage({ deckId, focusCardId }: any) {
             </p>
           ) : null}
         </div>
-        {locked ? null : (
         <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setAboutOpen(true)}>
+            <Info />
+            About Deck
+          </Button>
+          {locked ? null : (
+            <>
           <Button
             variant="secondary"
             disabled={exporting}
@@ -1115,9 +1127,17 @@ export function DeckPage({ deckId, focusCardId }: any) {
             <Plus />
             Add a card
           </Button>
+            </>
+          )}
         </div>
-        )}
       </div>
+      <AboutDeck
+        deckId={deckId}
+        deckName={deck?.name ?? "Deck"}
+        locked={locked}
+        open={aboutOpen}
+        onOpenChange={setAboutOpen}
+      />
       <label className="mt-8 flex items-center justify-between gap-4 rounded-xl bg-surface p-4 shadow-border">
         <span className="text-sm text-fg">Make Active Deck</span>
         <input

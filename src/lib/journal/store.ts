@@ -9,6 +9,7 @@ import type { UploadConsent } from "@/lib/consent";
 import { cleanOrigin, type ConversationOrigin } from "@/lib/solace/origin";
 import { presentSolaceReply, REPLY_CHAR_LIMIT } from "@/lib/solace/reply-envelope";
 import type { TablePrefs } from "@/lib/table-prefs-data";
+import { cleanAboutMap, isAboutEmpty, type DeckAbout } from "@/lib/cards/about";
 import { rememberWriteError } from "@/lib/storage-notice";
 
 export type CollectionSection = { id: string; name: string };
@@ -373,6 +374,7 @@ type JournalData = {
   deckConsents: Record<string, UploadConsent>;
   cardConsents: Record<string, UploadConsent>;
   deckLooks: Record<string, DeckLook>;
+  deckAbouts: Record<string, DeckAbout>;
   deckOrder: number[];
   tableGlobal: TablePrefs | null;
   deckTablePrefs: Record<string, TablePrefs>;
@@ -460,6 +462,7 @@ type JournalState = JournalData & {
   rememberSuit: (suit: string) => void;
   setSuitOrder: (deckId: number, order: string[]) => void;
   setDeckConsent: (deckId: number, consent: UploadConsent) => void;
+  rememberDeckAbout: (deckId: number, about: DeckAbout | null) => void;
   setCardConsent: (deckId: number, cardName: string, consent: UploadConsent) => void;
   saveTableDefaults: (input: { global?: TablePrefs | null; deckId?: number; deck?: TablePrefs | null }) => void;
   setCollectionLayout: (sections: CollectionSection[], order: string[]) => void;
@@ -479,6 +482,7 @@ function fresh(): JournalData {
     deckConsents: {},
     cardConsents: {},
     deckLooks: {},
+    deckAbouts: {},
     deckOrder: [],
     tableGlobal: null,
     deckTablePrefs: {},
@@ -828,6 +832,14 @@ export const useJournal = create<JournalState>()(
         })),
       setDeckConsent: (deckId, consent) =>
         set((state) => ({ deckConsents: { ...state.deckConsents, [String(deckId)]: consent } })),
+      rememberDeckAbout: (deckId, about) =>
+        set((state) => {
+          const key = String(deckId);
+          const next = { ...(state.deckAbouts ?? {}) };
+          if (!about || isAboutEmpty(about)) delete next[key];
+          else next[key] = about;
+          return { deckAbouts: next };
+        }),
       setCardConsent: (deckId, cardName, consent) =>
         set((state) => ({
           cardConsents: { ...state.cardConsents, [`${deckId}:${cardName}`]: consent },
@@ -870,7 +882,7 @@ export const useJournal = create<JournalState>()(
     }),
     {
       name: "lumen-journal",
-      version: 18,
+      version: 19,
       storage: quietJSONStorage(),
       partialize: (state) => ({
         readings: state.readings,
@@ -883,6 +895,7 @@ export const useJournal = create<JournalState>()(
         deckConsents: state.deckConsents,
         cardConsents: state.cardConsents,
         deckLooks: state.deckLooks,
+        deckAbouts: state.deckAbouts,
         deckOrder: state.deckOrder,
         tableGlobal: state.tableGlobal,
         deckTablePrefs: state.deckTablePrefs,
@@ -943,6 +956,7 @@ export const useJournal = create<JournalState>()(
             }
           }
         }
+        if (version < 19) state.deckAbouts = cleanAboutMap(state.deckAbouts);
         return state as JournalState;
       },
     },

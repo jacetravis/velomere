@@ -331,12 +331,12 @@ export function DeckIndex() {
             const batches = splitImportCards(rows);
             const single = batches.length === 1 && JSON.stringify(batches[0]).length <= IMPORT_REQUEST_BUDGET;
             if (single) {
-              return importNewDeck({ data: { decision: chosen, name: incoming.name, cards: rows } });
+              return importNewDeck({ data: { decision: chosen, name: incoming.name, cards: rows, about: archive.about } });
             }
             for (let seq = 0; seq < batches.length; seq += 1) {
               await stageDeckImport({ data: { attemptId, seq, cards: batches[seq] } });
             }
-            return importNewDeck({ data: { decision: chosen, name: incoming.name, attemptId, parts: batches.length } });
+            return importNewDeck({ data: { decision: chosen, name: incoming.name, attemptId, parts: batches.length, about: archive.about } });
           },
         },
       });
@@ -373,6 +373,7 @@ export function DeckIndex() {
       try {
       const journal = useJournal.getState();
       journal.setDeckConsent(importedId, consent);
+      if (archive.about && outcome.reason === "created") journal.rememberDeckAbout(importedId, archive.about);
       for (const suit of archive.settings?.customSuits ?? []) journal.rememberSuit(suit);
       for (const draft of archive.cards) {
         if (draft.suit && !isSuit(draft.suit)) journal.rememberSuit(draft.suit);

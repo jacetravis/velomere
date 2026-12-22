@@ -8,6 +8,7 @@ import { adoptDeviceOwner } from "@/lib/auth/guest-vault";
 import { createSyncGate } from "@/lib/solace/library-sync-gate";
 import { getLibrary, saveLibrary } from "@/lib/journal/server";
 import { shrinkDataUrl } from "@/lib/cards/image";
+import { cleanAboutMap, type DeckAbout } from "@/lib/cards/about";
 import { consentFrom, keptConsents } from "@/lib/consent";
 import { cleanWebsite, cleanYoutube } from "@/lib/links";
 import { conversationFromBackup } from "@/lib/journal/backup";
@@ -40,6 +41,7 @@ type LibraryData = {
   rituals?: Ritual[];
   conversations?: Conversation[];
   deckLooks: Record<string, DeckLook>;
+  deckAbouts?: Record<string, DeckAbout>;
   deckOrder: number[];
   tableGlobal?: TablePrefs | null;
   deckTablePrefs?: Record<string, TablePrefs>;
@@ -110,6 +112,7 @@ function blankLibrary(): LibraryData {
     rituals: [],
     conversations: [],
     deckLooks: {},
+    deckAbouts: {},
     deckOrder: [],
     tableGlobal: null,
     deckTablePrefs: {},
@@ -142,6 +145,7 @@ function snapshot(): LibraryData {
     rituals: state.rituals ?? [],
     conversations: state.conversations ?? [],
     deckLooks: state.deckLooks ?? {},
+    deckAbouts: state.deckAbouts ?? {},
     deckOrder: state.deckOrder ?? [],
     tableGlobal: state.tableGlobal ?? null,
     deckTablePrefs: state.deckTablePrefs ?? {},
@@ -415,6 +419,7 @@ function applyLibrary(data: Partial<LibraryData>) {
     ...(data.cardConsents !== undefined ? { cardConsents: keptConsents(data.cardConsents) } : {}),
     ...(typeof data.shuffleLocked === "boolean" ? { shuffleLocked: data.shuffleLocked } : {}),
     deckLooks: data.deckLooks && typeof data.deckLooks === "object" ? data.deckLooks : {},
+    deckAbouts: cleanAboutMap(data.deckAbouts),
     deckOrder: Array.isArray(data.deckOrder) ? data.deckOrder : [],
     tableGlobal: cleanTablePrefs(data.tableGlobal),
     deckTablePrefs: cleanedDeckPrefs(data.deckTablePrefs),

@@ -14,6 +14,7 @@ import type { CatalogDeck } from "./library-plan";
 import { normalizeSuit, defaultSort, type Card, type CardInput } from "./types";
 import { cleanLearnUrl } from "@/lib/links";
 import { isDeveloperEmail } from "@/lib/auth/developer";
+import { cleanDeckAbout, isAboutEmpty } from "@/lib/cards/about";
 import { commitImportedDeck, type ImportedCardRow } from "./deck-import-commit";
 import { artFromUrl, IMPORT_REQUEST_BUDGET, importFailureOf } from "./deck-import-guard";
 import { forgetCardStudy, reconcileOwnedStudy } from "@/lib/study/server";
@@ -1264,20 +1265,21 @@ async function cardsFromStage(
 export const importNewDeck = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: unknown) => {
-    const raw = (input ?? {}) as { decision?: unknown; name?: unknown; cards?: unknown; attemptId?: unknown; parts?: unknown };
-    const decision = raw.decision === "keep-both" ? "keep-both" : raw.decision === "import" ? "import" : null;
-    if (!decision) throw new Error("Nothing was imported.");
+    const raw = (input ?? {}) as { decision?: unknown; name?: unknown; cards?: unknown; attemptId?: unknown; parts?: unknown; about?: unknown };
+    if (raw.decision !== "keep-both" && raw.decision !== "import") throw new Error("Nothing was imported.");
+    const decision: "import" | "keep-both" = raw.decision === "keep-both" ? "keep-both" : "import";
     const name = String(raw.name ?? "").replaceAll("\u0000", "").trim();
     if (!name || name.length > 60) throw new Error("A deck needs a name.");
     if (name.toLowerCase() === "velomere") throw new Error("Velomere is your personal deck. It is already on the Decks page.");
+    const about = cleanDeckAbout(raw.about).about;
     const attemptId = typeof raw.attemptId === "string" && /^[0-9a-f-]{16,80}$/i.test(raw.attemptId) ? raw.attemptId : null;
     const parts = Number(raw.parts);
     if (attemptId) {
       if (!Number.isInteger(parts) || parts < 1 || parts > 80) throw new Error("Nothing to import.");
-      return { decision, name, cards: null as ImportedCardRow[] | null, attemptId, parts };
+      return { decision, name, cards: null as ImportedCardRow[] | null, attemptId, parts, about: about && !isAboutEmpty(about) ? about : null };
     }
     if (!Array.isArray(raw.cards) || raw.cards.length === 0 || raw.cards.length > 200) throw new Error("Nothing to import.");
-    return { decision, name, cards: raw.cards.map(parseCardInput) satisfies ImportedCardRow[], attemptId: null as string | null, parts: null as number | null };
+    return { decision, name, cards: raw.cards.map(parseCardInput) satisfies ImportedCardRow[], attemptId: null as string | null, parts: null as number | null, about: about && !isAboutEmpty(about) ? about : null };
   })
   .handler(async ({ data, context }) => {
     try {
@@ -1285,6 +1287,12 @@ export const importNewDeck = createServerFn({ method: "POST" })
         const cards = data.attemptId ? await cardsFromStage(sql, context.userId, data.attemptId, data.parts ?? 0) : data.cards;
         if (!cards || cards.length === 0) throw new Error("Nothing to import.");
         const result = await commitImportedDeck(sql, context.userId, { decision: data.decision, name: data.name, cards });
+        if (result.wrote && result.reason === "created" && result.deckId && data.about) {
+          await sql.query(
+            `update decks set about = $1::jsonb where id = $2 and user_id = $3 and locked = false`,
+            [JSON.stringify(data.about), result.deckId, context.userId],
+          );
+        }
         if (data.attemptId) {
           await sql.query(`delete from deck_import_stage where user_id = $1 and attempt_id = $2`, [context.userId, data.attemptId]);
         }

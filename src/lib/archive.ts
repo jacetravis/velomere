@@ -3,13 +3,15 @@ import { svgToPng } from "@/lib/cards/image";
 import { listCards, listDecks } from "@/lib/cards/server";
 import { writeDeckZip } from "@/lib/cards/zip";
 import { keptConsents } from "@/lib/consent";
-import { completeLook, useJournal } from "@/lib/journal/store";
+import { preferAbout } from "@/lib/cards/about";
+import { readDeckAbout } from "@/lib/cards/about-server";
 import { useSpreads } from "@/lib/spreads/store";
 import { captureTableLibrary } from "@/lib/table-backup";
 import { journalAccess } from "@/lib/solace/speech";
 import { isDeveloperEmail } from "@/lib/auth/developer";
 import { authClient, authEnabled } from "@/lib/auth/client";
 import { GUEST_LIBRARY_REJECT_MESSAGE } from "@/lib/table-restore-preview";
+import { completeLook, useJournal } from "@/lib/journal/store";
 
 const KIND = "solace-archive";
 
@@ -102,6 +104,7 @@ export async function buildArchive(): Promise<Uint8Array> {
   }
   const files: Record<string, Uint8Array> = {};
   const index: DeckIndex[] = [];
+  const abouts = { ...(state.deckAbouts ?? {}) };
   for (const deck of decks) {
     const cards = deck.locked && !includeLocked ? [] : await listCards({ data: { deckId: deck.id } });
     const look = completeLook(state.deckLooks[String(deck.id)] ?? (deck.active ? state : undefined));
@@ -130,6 +133,14 @@ export async function buildArchive(): Promise<Uint8Array> {
     const table = look.tableImage ? await loadArtwork(look.tableImage) : null;
     const stockPath = typeof look.stockBack === "string" && look.stockBack.startsWith("/") ? look.stockBack : null;
     const stock = !stockPath && look.stockBack ? await loadArtwork(look.stockBack) : null;
+    let stored = null;
+    try {
+      stored = await readDeckAbout({ data: { deckId: deck.id } });
+    } catch {
+      stored = null;
+    }
+    const about = preferAbout(stored, state.deckAbouts?.[String(deck.id)]);
+    if (about) abouts[String(deck.id)] = about;
     const zipped = writeDeckZip(packed, {
       edge: look.edge,
       edgeColor: look.edgeColor,
@@ -164,7 +175,7 @@ export async function buildArchive(): Promise<Uint8Array> {
       tableVignette: look.tableVignette,
       deckScale: look.deckScale,
       tablePrefs: state.deckTablePrefs?.[String(deck.id)] ?? null,
-    });
+    }, undefined, false, about);
     const file = `decks/${deck.id}.zip`;
     files[file] = zipped;
     index.push({ id: deck.id, name: deck.name, locked: deck.locked, active: deck.active, file });
@@ -187,6 +198,7 @@ export async function buildArchive(): Promise<Uint8Array> {
       collectionSectionOrder: state.collectionSectionOrder ?? [],
       collectionMembers: state.collectionMembers ?? {},
       deckOrder: state.deckOrder ?? [],
+      deckAbouts: abouts,
       pageOrder: state.pageOrder ?? {},
       hand: window.localStorage.getItem("lumen-hand"),
       readingHand: window.localStorage.getItem("lumen-hand"),
