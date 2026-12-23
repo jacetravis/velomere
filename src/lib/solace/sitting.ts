@@ -139,10 +139,30 @@ export function ritualSitting(input: {
   };
 }
 
+export function personalSitting(input: {
+  title?: string;
+  writtenOn?: string;
+  writtenTime?: string;
+  body?: string;
+  websiteUrl?: string;
+  videoUrl?: string;
+}): Sitting {
+  return {
+    title: input.title?.trim() || "A note",
+    detail: lines([
+      input.writtenOn ? `Written: ${input.writtenOn}${input.writtenTime ? ` ${input.writtenTime}` : ""}` : "",
+      input.body,
+      input.websiteUrl ? `Website: ${input.websiteUrl}` : "",
+      input.videoUrl ? `Video: ${input.videoUrl}` : "",
+    ]),
+  };
+}
+
 export function sittingFromOrigin(origin: ConversationOrigin | null | undefined): Sitting | null {
   if (!origin) return null;
   if (origin.kind === "dream") return { ...dreamSitting({ title: origin.title }), source: origin };
   if (origin.kind === "ritual") return { ...ritualSitting({ title: origin.title }), source: origin };
+  if (origin.kind === "personal") return { ...personalSitting({ title: origin.title }), source: origin };
   if (origin.kind !== "card") return null;
   return {
     ...cardSitting({

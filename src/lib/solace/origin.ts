@@ -17,7 +17,7 @@ export type CardOrigin = {
 };
 
 export type EntryOrigin = {
-  kind: "dream" | "ritual";
+  kind: "dream" | "ritual" | "personal";
   entryId: string;
   title: string;
 };
@@ -32,11 +32,12 @@ export function shortImage(url: string | null | undefined) {
 export function cleanOrigin(value: unknown): ConversationOrigin | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Record<string, unknown>;
-  if (raw.kind === "dream" || raw.kind === "ritual") {
+  if (raw.kind === "dream" || raw.kind === "ritual" || raw.kind === "personal") {
     const entryId = typeof raw.entryId === "string" ? raw.entryId.trim().slice(0, 80) : "";
     if (!entryId) return null;
     const title = typeof raw.title === "string" ? raw.title.trim().slice(0, 120) : "";
-    return { kind: raw.kind, entryId, title: title || (raw.kind === "dream" ? "A dream" : "A ritual") };
+    const fallback = raw.kind === "dream" ? "A dream" : raw.kind === "ritual" ? "A ritual" : "A note";
+    return { kind: raw.kind, entryId, title: title || fallback };
   }
   if (raw.kind !== "card") return null;
   const from = raw.from === "deck" || raw.from === "journal" || raw.from === "flip" ? raw.from : null;

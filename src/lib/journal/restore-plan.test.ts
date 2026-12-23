@@ -3,7 +3,7 @@ import test from "node:test";
 import { assertPreviewFresh, categories, contentRevision, planRestore, resolveMerge, scopeOf } from "./restore-plan.ts";
 
 const record = (id: string, body = "local") => ({ id, body, updatedAt: "2026-12-01T00:00:00Z" });
-const current = { readings: [record("r")], dreams: [record("d")], rituals: [record("t")], conversations: [record("c")] };
+const current = { readings: [record("r")], dreams: [record("d")], rituals: [record("t")], conversations: [record("c")], personal: [record("p")] };
 const manifest = { version: 2, journalScope: { readings: "included", dreams: "excluded", rituals: "excluded", conversations: "excluded" } as const };
 const plan = (incoming: object, options: Record<string, unknown> = {}) => planRestore({ current, incoming, manifest, ...options });
 

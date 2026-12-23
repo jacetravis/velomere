@@ -5,6 +5,7 @@ import {
   conversationFromBackup,
   dreamFromBackup,
   labelFromBackup,
+  personalFromBackup,
   readingFromBackup,
   ritualFromBackup,
 } from "@/lib/journal/backup";
@@ -39,6 +40,7 @@ export type TableRestoreCurrent = {
   dreams: number;
   rituals: number;
   conversations: number;
+  personal?: number;
   labels: number;
 };
 
@@ -293,24 +295,28 @@ export async function previewTableRestore(data: Uint8Array, current: TableRestor
   const dreams = countRows(library.dreams, dreamFromBackup);
   const rituals = countRows(library.rituals, ritualFromBackup);
   const conversations = countRows(library.conversations, conversationFromBackup);
+  const personal = countRows(library.personal, personalFromBackup);
   const labels = countRows(library.labels, labelFromBackup);
   const dropped: Array<[string, string, number]> = [
     ["reading", "readings", readings.dropped],
     ["dream", "dreams", dreams.dropped],
     ["ritual", "rituals", rituals.dropped],
     ["conversation", "conversations", conversations.dropped],
+    ...(personal.list ? [["personal entry", "personal entries", personal.dropped] as [string, string, number]] : []),
     ["label", "labels", labels.dropped],
   ];
   for (const [one, many, count] of dropped) {
     if (count > 0) blocking.push(`${count} ${count === 1 ? one : many} could not be read. That record is required for a full replacement.`);
   }
-  for (const [key, label] of [
+  const listed: Array<[string, string]> = [
     ["readings", "Readings"],
     ["dreams", "Dreams"],
     ["rituals", "Rituals"],
     ["conversations", "Conversations"],
     ["labels", "Labels"],
-  ] as const) {
+  ];
+  if (personal.list) listed.splice(4, 0, ["personal", "Personal journal"]);
+  for (const [key, label] of listed) {
     if (!Array.isArray(library[key]) && library[key] != null) {
       blocking.push(`${label} were not a list. That record is required for a full replacement.`);
     }
@@ -328,6 +334,7 @@ export async function previewTableRestore(data: Uint8Array, current: TableRestor
     journalConflict("Dreams", countOf(current.dreams), dreams.kept),
     journalConflict("Rituals", countOf(current.rituals), rituals.kept),
     journalConflict("Conversations", countOf(current.conversations), conversations.kept),
+    ...(personal.list ? [journalConflict("Personal journal", countOf(current.personal ?? 0), personal.kept)] : []),
     journalConflict("Labels", countOf(current.labels), labels.kept),
   ];
   for (const line of journalLines) if (line) conflicts.push(line);
@@ -337,6 +344,7 @@ export async function previewTableRestore(data: Uint8Array, current: TableRestor
     { key: "dreams", label: "Dreams", count: dreams.kept },
     { key: "rituals", label: "Rituals", count: rituals.kept },
     { key: "conversations", label: "Conversations", count: conversations.kept },
+    ...(personal.list ? [{ key: "personal", label: "Personal journal", count: personal.kept }] : []),
     { key: "labels", label: "Labels", count: labels.kept },
     { key: "customDecks", label: "Custom decks", count: added.length },
     { key: "customCards", label: "Cards in custom decks", count: customCards },

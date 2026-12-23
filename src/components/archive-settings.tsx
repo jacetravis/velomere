@@ -140,6 +140,9 @@ export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
       readings: state.readings,
       dreams: state.dreams,
       rituals: state.rituals,
+      personal: state.personal ?? [],
+      personalTitle: state.personalTitle,
+      personalNamed: state.personalNamed === true,
       labels: state.labels,
       conversations: includeConversations ? state.conversations : [],
     };
@@ -250,11 +253,20 @@ export function ArchiveSettings({ embedded = false }: { embedded?: boolean }) {
     try {
       const result = await importVelomereArchiveFile({ data: { base64: fileText, mode, applyPreferences, applyDrafts } });
       if (applyJournals && result.journals) {
-        const journal = result.journals as { readings?: never[]; dreams?: never[]; rituals?: never[]; conversations?: never[] };
+        const journal = result.journals as {
+          readings?: never[];
+          dreams?: never[];
+          rituals?: never[];
+          personal?: never[];
+          personalTitle?: string;
+          conversations?: never[];
+        };
         const store = useJournal.getState();
         if (journal.readings?.length) store.importReadings(journal.readings);
         if (journal.dreams?.length) store.importDreams(journal.dreams);
         if (journal.rituals?.length) store.importRituals(journal.rituals);
+        if (journal.personal?.length) store.importPersonal(journal.personal);
+        if (typeof journal.personalTitle === "string" && journal.personalTitle.trim()) store.namePersonal(journal.personalTitle);
         if (journal.conversations?.length) store.importConversations(journal.conversations);
       }
       if (applyPreferences && result.localPreferences) {

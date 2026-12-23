@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { ArrowDownUp, ChevronDown, Download, Flame, MessageCircle, Moon, RectangleVertical, ScrollText, Trash2, Upload } from "lucide-react";
+import { ArrowDownUp, BookOpen, ChevronDown, Download, Flame, MessageCircle, Moon, RectangleVertical, ScrollText, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, createContext, useCallback, useContext, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
@@ -39,14 +39,16 @@ import {
   dreamFromBackup,
   dreamToBackup,
   labelFromBackup,
+  personalFromBackup,
+  personalToBackup,
   readingFromBackup,
   readingToBackup,
   ritualFromBackup,
   ritualToBackup,
 } from "@/lib/journal/backup";
-import { useJournal, type Conversation, type Dream, type JournalLabel, type Reading, type Ritual } from "@/lib/journal/store";
+import { useJournal, cleanPersonalTitle, type Conversation, type Dream, type JournalLabel, type PersonalEntry, type Reading, type Ritual } from "@/lib/journal/store";
 import { parseSpreadNotes, type SpreadNote } from "@/lib/journal/spread-text";
-import { cardSitting, dreamSitting, ritualSitting, sittingFromOrigin } from "@/lib/solace/sitting";
+import { cardSitting, dreamSitting, personalSitting, ritualSitting, sittingFromOrigin } from "@/lib/solace/sitting";
 import { saveCurrentThread, threadNeedsSave } from "@/lib/solace/thread";
 import { useSolace } from "@/lib/solace/store";
 import type { CardOrigin } from "@/lib/solace/origin";
@@ -120,7 +122,7 @@ function useLeaveGuard(id: string, dirty: boolean, save: () => boolean, discard:
   return (action: () => void) => (leave ? leave.protect(action) : action());
 }
 
-type JournalTab = "draw" | "dream" | "ritual" | "solace";
+type JournalTab = "draw" | "dream" | "ritual" | "personal" | "solace";
 
 const JOURNAL_PAGES = {
   draw: {
@@ -159,6 +161,7 @@ export function JournalPage({
   cardId,
   dreamId,
   ritualId,
+  personalId,
   readingId,
   chatId,
 }: {
@@ -166,15 +169,20 @@ export function JournalPage({
   cardId?: number;
   dreamId?: string;
   ritualId?: string;
+  personalId?: string;
   readingId?: string;
   chatId?: string;
 }) {
   const readings = useJournal((s) => s.readings);
   const dreams = useJournal((s) => s.dreams);
   const rituals = useJournal((s) => s.rituals);
+  const personal = useJournal((s) => s.personal);
+  const personalTitle = useJournal((s) => cleanPersonalTitle(s.personalTitle));
+  const namePersonal = useJournal((s) => s.namePersonal);
   const conversations = useJournal((s) => s.conversations);
   const navigate = useNavigate();
   const [tab, setTab] = useState<JournalTab>("draw");
+  const [naming, setNaming] = useState<"intro" | "rename" | null>(null);
   const guards = useRef(new Map<string, LeaveGuard>());
   const [pending, setPending] = useState<(() => void) | null>(null);
   const register = useCallback((id: string, guard: LeaveGuard | null) => {
@@ -200,12 +208,18 @@ export function JournalPage({
 
   useEffect(() => {
     if (chatId) setTab("solace");
+    else if (personalId) {
+      setTab("personal");
+      if (!useJournal.getState().personalNamed) setNaming("intro");
+    }
     else if (dreamId) setTab("dream");
     else if (ritualId) setTab("ritual");
     else if (deckId && cardId) setTab("draw");
-  }, [deckId, cardId, dreamId, ritualId, chatId]);
+  }, [deckId, cardId, dreamId, ritualId, personalId, chatId]);
 
-  const page = JOURNAL_PAGES[tab];
+  const page = tab === "personal"
+    ? { title: personalTitle, blurb: "A private daily journal. Use it for anything you want to keep." }
+    : JOURNAL_PAGES[tab];
   const stay = () => {
     setPending(null);
     if (blocker.status === "blocked") blocker.reset?.();
@@ -233,23 +247,33 @@ export function JournalPage({
     <AppShell>
       <h1 className="font-display text-4xl font-medium tracking-tight">{page.title}</h1>
       <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted">{page.blurb}</p>
-      <div className="mt-6 grid grid-cols-4 gap-2">
+      {tab === "personal" ? (
+        <button type="button" className="mt-3 text-sm text-muted underline-offset-2 hover:underline" onClick={() => setNaming("rename")}>
+          Rename
+        </button>
+      ) : null}
+      <div className="mt-6 grid grid-cols-5 gap-1">
         {(
           [
             ["draw", "Card", RectangleVertical],
             ["dream", "Dream", Moon],
             ["ritual", "Ritual", Flame],
+            ["personal", personalTitle, BookOpen],
             ["solace", "Solace", ScrollText],
           ] as const
         ).map(([id, label, Icon]) => (
           <button
             key={id}
             type="button"
-            className={cn("flex h-11 items-center justify-center gap-1.5 rounded-md px-1 text-sm", tab === id ? "bg-fg text-bg" : "bg-surface text-muted")}
-            onClick={() => protect(() => setTab(id))}
+            title={label}
+            className={cn("flex h-11 min-w-0 items-center justify-center gap-1 rounded-md px-1 text-xs", tab === id ? "bg-fg text-bg" : "bg-surface text-muted")}
+            onClick={() => protect(() => {
+              setTab(id);
+              if (id === "personal" && !useJournal.getState().personalNamed) setNaming("intro");
+            })}
           >
             <Icon className="size-3.5 shrink-0" aria-hidden />
-            {label}
+            <span className="truncate">{label}</span>
           </button>
         ))}
       </div>
@@ -267,6 +291,8 @@ export function JournalPage({
         <DreamJournal dreams={dreams ?? []} focusId={dreamId} />
       ) : tab === "ritual" ? (
         <RitualJournal rituals={rituals ?? []} focusId={ritualId} />
+      ) : tab === "personal" ? (
+        <PersonalJournal entries={personal ?? []} focusId={personalId} journalName={personalTitle} />
       ) : (
         <SolaceJournal conversations={conversations ?? []} focusId={chatId} />
       )}
@@ -288,6 +314,16 @@ export function JournalPage({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    <NameJournalDialog
+      open={naming != null}
+      intro={naming === "intro"}
+      current={personalTitle}
+      onClose={() => setNaming(null)}
+      onSave={(name) => {
+        namePersonal(name);
+        setNaming(null);
+      }}
+    />
     </JournalLeave.Provider>
   );
 }
@@ -1108,6 +1144,359 @@ function AppDrawForm({
   );
 }
 
+function NameJournalDialog({
+  open,
+  intro,
+  current,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  intro: boolean;
+  current: string;
+  onClose: () => void;
+  onSave: (name: string) => void;
+}) {
+  const [name, setName] = useState(current);
+  const [seen, setSeen] = useState(false);
+  if (open && !seen) {
+    setSeen(true);
+    setName(current);
+  }
+  if (!open && seen) setSeen(false);
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{intro ? "This journal is yours" : "Name this journal"}</DialogTitle>
+          <DialogDescription>
+            {intro
+              ? "This is your personal journal. Use it for anything you like. The name you choose is what appears with the other journals."
+              : "This name is what appears with the other journals."}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="personal-journal-name">Journal name</Label>
+          <Input
+            id="personal-journal-name"
+            value={name}
+            maxLength={32}
+            autoFocus
+            onChange={(event) => setName(event.target.value)}
+          />
+        </div>
+        <DialogFooter>
+          {intro ? null : (
+            <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+          )}
+          <Button type="button" onClick={() => onSave(name)}>
+            {intro ? "Keep this name" : "Save name"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PersonalJournal({ entries, focusId, journalName }: { entries: PersonalEntry[]; focusId?: string; journalName: string }) {
+  const addPersonal = useJournal((s) => s.addPersonal);
+  const updatePersonal = useJournal((s) => s.updatePersonal);
+  const deletePersonal = useJournal((s) => s.deletePersonal);
+  const importPersonal = useJournal((s) => s.importPersonal);
+  const namePersonal = useJournal((s) => s.namePersonal);
+  const labels = useJournal((s) => s.labels);
+  const setPersonalLabels = useJournal((s) => s.setPersonalLabels);
+  const [openId, setOpenId] = useState<string | null>(focusId ?? null);
+  const [labelId, setLabelId] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const startOn = useRef(todayKey());
+  const startTime = useRef(nowTime());
+  const [writtenOn, setWrittenOn] = useState(startOn.current);
+  const [writtenTime, setWrittenTime] = useState(startTime.current);
+  const [website, setWebsite] = useState("");
+  const [video, setVideo] = useState("");
+  const [composing, setComposing] = useState(false);
+  const leave = useJournalLeave();
+  const filtered = useMemo(
+    () => entries.filter((entry) => (labelId ? (entry.labelIds ?? []).includes(labelId) : true) && inRange(entry.writtenOn, from, to)),
+    [entries, labelId, from, to],
+  );
+  const listed = useMemo(() => {
+    if (!focusId || filtered.some((entry) => entry.id === focusId)) return filtered;
+    const focused = entries.find((entry) => entry.id === focusId);
+    return focused ? [focused, ...filtered] : filtered;
+  }, [filtered, entries, focusId]);
+  const missing = Boolean(focusId) && !entries.some((entry) => entry.id === focusId);
+  const filtering = labelId !== "" || from !== "" || to !== "";
+  useEffect(() => {
+    if (focusId) setOpenId(focusId);
+  }, [focusId]);
+  const resetCompose = () => {
+    const day = todayKey();
+    const time = nowTime();
+    startOn.current = day;
+    startTime.current = time;
+    setTitle("");
+    setBody("");
+    setWebsite("");
+    setVideo("");
+    setWrittenOn(day);
+    setWrittenTime(time);
+  };
+  const save = () => {
+    if (!body.trim() || !writtenOn) {
+      toast("Write something before saving.");
+      return false;
+    }
+    const links = readLinks(website, video);
+    if (!links.ok) {
+      toast(links.message);
+      return false;
+    }
+    const entry = addPersonal({ title, body, writtenOn, writtenTime, websiteUrl: links.websiteUrl, videoUrl: links.videoUrl });
+    resetCompose();
+    setOpenId(entry.id);
+    setComposing(false);
+    toast("Journal entry kept");
+    return true;
+  };
+  const composeDirty =
+    composing &&
+    (title.trim() !== "" || body.trim() !== "" || website.trim() !== "" || video.trim() !== "" || writtenOn !== startOn.current || writtenTime !== startTime.current);
+  const protectCompose = useLeaveGuard("personal-compose", composeDirty, save, resetCompose);
+  const fileName = `${journalName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "personal"}-journal.json`;
+  return (
+    <>
+      <div className="mt-8 grid grid-cols-2 gap-2">
+        <Button type="button" className="w-full" onClick={() => (composing ? protectCompose(() => setComposing(false)) : setComposing(true))}>
+          {composing ? "Close" : "New Journal Entry"}
+        </Button>
+        <BackupButtons
+          className="w-full"
+          onExport={() =>
+            download(fileName, {
+              kind: "solace-personal-journal",
+              personalTitle: journalName,
+              labels: catalogForBackup(labels),
+              personal: entries.map(personalToBackup),
+            })
+          }
+          onImport={(file) => void importPersonalFile(file, importPersonal, namePersonal)}
+        />
+      </div>
+      {composing ? (
+        <form
+          className="mt-4 flex flex-col gap-3 rounded-xl bg-surface p-4 shadow-border"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save();
+          }}
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="personal-date">Date</Label>
+              <Input id="personal-date" type="date" value={writtenOn} onChange={(event) => setWrittenOn(event.target.value)} required />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="personal-time">Time</Label>
+              <Input id="personal-time" type="time" value={writtenTime} onChange={(event) => setWrittenTime(event.target.value)} />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="personal-title">Title</Label>
+            <Input id="personal-title" value={title} maxLength={80} placeholder="Optional" onChange={(event) => setTitle(event.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="personal-body">Entry</Label>
+            <Textarea id="personal-body" value={body} placeholder="Write whatever you want to keep." onChange={(event) => setBody(event.target.value)} />
+          </div>
+          <LinkFields id="personal-new" website={website} video={video} onWebsite={setWebsite} onVideo={setVideo} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={!body.trim() || !writtenOn}>Keep this entry</Button>
+            {composeDirty ? <Button type="button" variant="ghost" onClick={resetCompose}>Discard changes</Button> : null}
+            <Button type="button" variant="ghost" onClick={() => protectCompose(() => setComposing(false))}>Close</Button>
+          </div>
+        </form>
+      ) : null}
+      <FilterDrawer active={filtering}>
+        <LabelManager />
+        <LabelFilter id="personal-label" value={labelId} onChange={setLabelId} />
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="personal-from">From</Label>
+            <Input id="personal-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="personal-to">To</Label>
+            <Input id="personal-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+          </div>
+        </div>
+        <Button variant="secondary" disabled={!filtering} onClick={() => { setLabelId(""); setFrom(""); setTo(""); }}>Show all</Button>
+      </FilterDrawer>
+      {entries.length === 0 ? (
+        <p className="mt-10 text-sm text-muted">{missing ? "That entry is no longer in the journal." : "Nothing written yet."}</p>
+      ) : listed.length === 0 ? (
+        <p className="mt-10 text-sm text-muted">Nothing in that range.</p>
+      ) : (
+        <ul className="mt-8 flex flex-col gap-2">
+          {missing ? <li className="text-sm text-muted">That entry is no longer in the journal.</li> : null}
+          {listed.map((entry) => (
+            <li key={entry.id}>
+              <PersonalRow
+                entry={entry}
+                open={openId === entry.id}
+                onToggle={() => {
+                  const next = () => setOpenId((id) => (id === entry.id ? null : entry.id));
+                  if (leave) leave.protect(next);
+                  else next();
+                }}
+                onSave={(patch) => updatePersonal(entry.id, patch)}
+                onLabels={(ids) => setPersonalLabels(entry.id, ids)}
+                onDelete={() => deletePersonal(entry.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+async function importPersonalFile(
+  file: File,
+  accept: (items: PersonalEntry[]) => void,
+  namePersonal: (name: string) => void,
+) {
+  try {
+    const parsed = JSON.parse(await file.text()) as { kind?: string; personal?: unknown; labels?: unknown; personalTitle?: unknown };
+    if (parsed?.kind !== "solace-personal-journal") throw new Error("That file is not a backup of this journal.");
+    if (!Array.isArray(parsed.personal)) throw new Error("That backup has no entries.");
+    const items = parsed.personal.map(personalFromBackup).filter((item): item is PersonalEntry => item != null);
+    if (items.length === 0) throw new Error("That backup has no entries.");
+    const consent = await requestUploadConsent();
+    if (!consent) return;
+    accept(items.map((item) => ({ ...item, consent })));
+    if (Array.isArray(parsed.labels)) {
+      useJournal.getState().importLabels(parsed.labels.map(labelFromBackup).filter((item): item is JournalLabel => item != null));
+    }
+    if (typeof parsed.personalTitle === "string" && parsed.personalTitle.trim()) namePersonal(parsed.personalTitle);
+    toast(`Restored ${items.length} ${items.length === 1 ? "entry" : "entries"}`);
+  } catch (err) {
+    toast(err instanceof Error ? err.message : "Could not import that file.");
+  }
+}
+
+function PersonalRow({
+  entry,
+  open,
+  onToggle,
+  onSave,
+  onLabels,
+  onDelete,
+}: {
+  entry: PersonalEntry;
+  open: boolean;
+  onToggle: () => void;
+  onSave: (patch: { title: string; body: string; writtenOn: string; writtenTime: string; websiteUrl?: string; videoUrl?: string }) => void;
+  onLabels: (ids: string[]) => void;
+  onDelete: () => void;
+}) {
+  const [title, setTitle] = useState(entry.title);
+  const [body, setBody] = useState(entry.body);
+  const [writtenOn, setWrittenOn] = useState(entry.writtenOn);
+  const [writtenTime, setWrittenTime] = useState(entry.writtenTime ?? "");
+  const [website, setWebsite] = useState(entry.websiteUrl ?? "");
+  const [video, setVideo] = useState(entry.videoUrl ?? "");
+  const [labelIds, setLabelIds] = useState(entry.labelIds ?? []);
+  const [seen, setSeen] = useState(entry.id);
+  if (entry.id !== seen) {
+    setSeen(entry.id);
+    setTitle(entry.title);
+    setBody(entry.body);
+    setWrittenOn(entry.writtenOn);
+    setWrittenTime(entry.writtenTime ?? "");
+    setWebsite(entry.websiteUrl ?? "");
+    setVideo(entry.videoUrl ?? "");
+    setLabelIds(entry.labelIds ?? []);
+  }
+  const site = cleanWebsite(website) ?? undefined;
+  const clip = cleanYoutube(video) ?? undefined;
+  const dirty =
+    title !== entry.title ||
+    body !== entry.body ||
+    writtenOn !== entry.writtenOn ||
+    writtenTime !== (entry.writtenTime ?? "") ||
+    website !== (entry.websiteUrl ?? "") ||
+    video !== (entry.videoUrl ?? "") ||
+    !sameList(labelIds, entry.labelIds);
+  const discard = () => {
+    setTitle(entry.title);
+    setBody(entry.body);
+    setWrittenOn(entry.writtenOn);
+    setWrittenTime(entry.writtenTime ?? "");
+    setWebsite(entry.websiteUrl ?? "");
+    setVideo(entry.videoUrl ?? "");
+    setLabelIds(entry.labelIds ?? []);
+  };
+  const save = () => {
+    if (!body.trim() || !writtenOn) {
+      toast("Write something before saving.");
+      return false;
+    }
+    const links = readLinks(website, video);
+    if (!links.ok) {
+      toast(links.message);
+      return false;
+    }
+    onSave({ title, body, writtenOn, writtenTime, websiteUrl: links.websiteUrl, videoUrl: links.videoUrl });
+    onLabels(labelIds);
+    toast("Journal entry updated");
+    return true;
+  };
+  const protect = useLeaveGuard(entry.id, dirty, save, discard);
+  return (
+    <article className="rounded-xl bg-surface p-3 shadow-border sm:p-4">
+      <button type="button" onClick={onToggle} className="w-full text-left">
+        <p className="font-display text-xl tracking-tight">{entry.title.trim() || "Untitled"}</p>
+        <p className="mt-0.5 text-xs text-muted tabular-nums">{whenLabel(entry.writtenOn, entry.writtenTime)}</p>
+        <LabelDots ids={entry.labelIds} />
+        {!open && entry.body ? <p className="mt-2 line-clamp-2 text-sm text-muted">{entry.body}</p> : null}
+      </button>
+      {open ? (
+        <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Input type="date" aria-label="Date" value={writtenOn} onChange={(event) => setWrittenOn(event.target.value)} />
+            <Input type="time" aria-label="Time" value={writtenTime} onChange={(event) => setWrittenTime(event.target.value)} />
+          </div>
+          <Input value={title} maxLength={80} placeholder="Title" onChange={(event) => setTitle(event.target.value)} />
+          <Textarea value={body} onChange={(event) => setBody(event.target.value)} />
+          <LinkFields id={`personal-${entry.id}`} website={website} video={video} onWebsite={setWebsite} onVideo={setVideo} />
+          <LabelPicker ids={labelIds} onChange={setLabelIds} />
+          <ChatWithSolace
+            sitting={personalSitting({ title, writtenOn, writtenTime, body, websiteUrl: site, videoUrl: clip })}
+            source={{ kind: "personal", entryId: entry.id, title: title.trim() || "A note" }}
+            beforeOpen={(next) => protect(next)}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={onDelete}><Trash2 />Remove</Button>
+            {dirty ? (
+              <>
+                <Button type="button" variant="ghost" size="sm" onClick={discard}>Discard changes</Button>
+                <Button type="button" size="sm" disabled={!body.trim() || !writtenOn} onClick={save}>Update</Button>
+              </>
+            ) : null}
+          </div>
+          <EntryMedia websiteUrl={site} videoUrl={clip} />
+          <ConsentLine consent={entry.consent} />
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
 function DreamJournal({ dreams, focusId }: { dreams: Dream[]; focusId?: string }) {
   const addDream = useJournal((s) => s.addDream);
   const updateDream = useJournal((s) => s.updateDream);
@@ -1805,6 +2194,11 @@ function ConversationRow({
       {origin?.kind === "ritual" ? (
         <Link to="/journal" search={{ ritual: origin.entryId }} className="mt-2 inline-block text-xs text-fg underline-offset-2 hover:underline">
           Ritual · {origin.title}
+        </Link>
+      ) : null}
+      {origin?.kind === "personal" ? (
+        <Link to="/journal" search={{ personal: origin.entryId }} className="mt-2 inline-block text-xs text-fg underline-offset-2 hover:underline">
+          {origin.title}
         </Link>
       ) : null}
       <Button type="button" variant="secondary" className="mt-3 w-full" onClick={openContinue}>

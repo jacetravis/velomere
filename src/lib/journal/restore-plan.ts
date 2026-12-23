@@ -1,4 +1,4 @@
-export const categories = ["readings", "dreams", "rituals", "conversations"] as const;
+export const categories = ["readings", "dreams", "rituals", "conversations", "personal"] as const;
 export type JournalCategory = (typeof categories)[number];
 export type ScopeValue = "included" | "excluded" | "legacy-unknown";
 export type JournalScope = Record<JournalCategory, ScopeValue>;
@@ -50,18 +50,38 @@ function indexed(records: unknown) {
   return map;
 }
 
+const LEGACY_SCOPE = ["readings", "dreams", "rituals", "conversations"] as const;
+
 export function scopeOf(manifest: { version?: number; journalScope?: Partial<Record<JournalCategory, string>> | null } | null | undefined, library: object): JournalScope {
   const scope = manifest?.journalScope;
   if (scope == null) {
     return Object.fromEntries(categories.map((key) => [key, has(library, key) ? "legacy-unknown" : "excluded"])) as JournalScope;
   }
-  if (manifest?.version !== 2) throw new Error("Unsupported scope version");
-  for (const key of categories) {
+  const version = manifest?.version;
+  if (version !== 2 && version !== 3) throw new Error("Unsupported scope version");
+  const required = version === 3 ? categories : LEGACY_SCOPE;
+  for (const key of required) {
     if (scope[key] !== "included" && scope[key] !== "excluded") throw new Error("Invalid journal scope");
     if ((scope[key] === "included") !== has(library, key)) throw new Error("Scope/payload mismatch");
     if (scope[key] === "included") indexed((library as Record<string, unknown>)[key]);
   }
-  return { ...scope } as JournalScope;
+  let personal: ScopeValue = "excluded";
+  if (version === 3) {
+    personal = scope.personal as ScopeValue;
+  } else if (scope.personal === "included" || scope.personal === "excluded") {
+    if ((scope.personal === "included") !== has(library, "personal")) throw new Error("Scope/payload mismatch");
+    if (scope.personal === "included") indexed((library as Record<string, unknown>).personal);
+    personal = scope.personal;
+  } else if (has(library, "personal")) {
+    throw new Error("Scope/payload mismatch");
+  }
+  return {
+    readings: scope.readings as ScopeValue,
+    dreams: scope.dreams as ScopeValue,
+    rituals: scope.rituals as ScopeValue,
+    conversations: scope.conversations as ScopeValue,
+    personal,
+  };
 }
 
 export function planRestore({

@@ -199,6 +199,27 @@ export type Ritual = {
   consent?: UploadConsent;
 };
 
+export type PersonalEntry = {
+  id: string;
+  title: string;
+  body: string;
+  writtenOn: string;
+  writtenTime?: string;
+  createdAt: string;
+  updatedAt: string;
+  labelIds: string[];
+  websiteUrl?: string;
+  videoUrl?: string;
+  consent?: UploadConsent;
+};
+
+export const PERSONAL_TITLE = "Personal";
+
+export function cleanPersonalTitle(value: unknown) {
+  const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 32) : "";
+  return text || PERSONAL_TITLE;
+}
+
 export type JournalLabel = {
   id: string;
   name: string;
@@ -368,6 +389,9 @@ type JournalData = {
   dreams: Dream[];
   rituals: Ritual[];
   conversations: Conversation[];
+  personal: PersonalEntry[];
+  personalTitle: string;
+  personalNamed: boolean;
   labels: JournalLabel[];
   customSuits: string[];
   suitOrders: Record<string, string[]>;
@@ -444,6 +468,23 @@ type JournalState = JournalData & {
   deleteRitual: (id: string) => void;
   importRituals: (items: Ritual[]) => void;
   setRitualLabels: (id: string, labelIds: string[]) => void;
+  addPersonal: (draft: {
+    title: string;
+    body: string;
+    writtenOn: string;
+    writtenTime?: string;
+    websiteUrl?: string;
+    videoUrl?: string;
+    consent?: UploadConsent;
+  }) => PersonalEntry;
+  updatePersonal: (
+    id: string,
+    patch: { title: string; body: string; writtenOn: string; writtenTime: string; websiteUrl?: string; videoUrl?: string },
+  ) => void;
+  deletePersonal: (id: string) => void;
+  importPersonal: (items: PersonalEntry[]) => void;
+  setPersonalLabels: (id: string, labelIds: string[]) => void;
+  namePersonal: (name: string) => void;
   addLabel: (name: string, color: string) => JournalLabel | null;
   deleteLabel: (id: string) => void;
   importLabels: (items: JournalLabel[]) => void;
@@ -476,6 +517,9 @@ function fresh(): JournalData {
     dreams: [],
     rituals: [],
     conversations: [],
+    personal: [],
+    personalTitle: PERSONAL_TITLE,
+    personalNamed: false,
     labels: [],
     customSuits: [],
     suitOrders: {},
@@ -723,6 +767,51 @@ export const useJournal = create<JournalState>()(
             ritual.id === id ? { ...ritual, labelIds: ids(labelIds), updatedAt: nowIso() } : ritual,
           ),
         })),
+      addPersonal: (draft) => {
+        const createdAt = nowIso();
+        const writtenTime = clockTime(draft.writtenTime);
+        const entry: PersonalEntry = {
+          id: crypto.randomUUID(),
+          title: draft.title.trim().slice(0, 80),
+          body: draft.body,
+          writtenOn: draft.writtenOn,
+          ...(writtenTime ? { writtenTime } : {}),
+          createdAt,
+          updatedAt: createdAt,
+          labelIds: [],
+          ...(draft.websiteUrl ? { websiteUrl: draft.websiteUrl } : {}),
+          ...(draft.videoUrl ? { videoUrl: draft.videoUrl } : {}),
+          ...(draft.consent ? { consent: draft.consent } : {}),
+        };
+        set((state) => ({ personal: [entry, ...(state.personal ?? [])] }));
+        return entry;
+      },
+      updatePersonal: (id, patch) =>
+        set((state) => ({
+          personal: (state.personal ?? []).map((entry) => {
+            if (entry.id !== id) return entry;
+            const writtenTime = clockTime(patch.writtenTime);
+            return {
+              ...entry,
+              title: patch.title.trim().slice(0, 80),
+              body: patch.body,
+              writtenOn: patch.writtenOn,
+              writtenTime: writtenTime || undefined,
+              websiteUrl: patch.websiteUrl,
+              videoUrl: patch.videoUrl,
+              updatedAt: nowIso(),
+            };
+          }),
+        })),
+      deletePersonal: (id) => set((state) => ({ personal: (state.personal ?? []).filter((entry) => entry.id !== id) })),
+      importPersonal: (items) => set((state) => ({ personal: upsert(state.personal ?? [], items) })),
+      setPersonalLabels: (id, labelIds) =>
+        set((state) => ({
+          personal: (state.personal ?? []).map((entry) =>
+            entry.id === id ? { ...entry, labelIds: ids(labelIds), updatedAt: nowIso() } : entry,
+          ),
+        })),
+      namePersonal: (name) => set({ personalTitle: cleanPersonalTitle(name), personalNamed: true }),
       addLabel: (name, color) => {
         const kept = name.trim().slice(0, 32);
         if (!kept || !/^#[0-9a-fA-F]{6}$/.test(color)) return null;
@@ -736,6 +825,7 @@ export const useJournal = create<JournalState>()(
           readings: state.readings.map((reading) => ({ ...reading, labelIds: reading.labelIds.filter((item) => item !== id) })),
           dreams: state.dreams.map((dream) => ({ ...dream, labelIds: dream.labelIds.filter((item) => item !== id) })),
           rituals: state.rituals.map((ritual) => ({ ...ritual, labelIds: ritual.labelIds.filter((item) => item !== id) })),
+          personal: (state.personal ?? []).map((entry) => ({ ...entry, labelIds: entry.labelIds.filter((item) => item !== id) })),
         })),
       importLabels: (items) =>
         set((state) => {
@@ -882,13 +972,16 @@ export const useJournal = create<JournalState>()(
     }),
     {
       name: "lumen-journal",
-      version: 19,
+      version: 20,
       storage: quietJSONStorage(),
       partialize: (state) => ({
         readings: state.readings,
         dreams: state.dreams,
         rituals: state.rituals,
         conversations: state.conversations,
+        personal: state.personal ?? [],
+        personalTitle: cleanPersonalTitle(state.personalTitle),
+        personalNamed: state.personalNamed === true,
         labels: state.labels,
         customSuits: state.customSuits,
         suitOrders: state.suitOrders,
@@ -957,6 +1050,11 @@ export const useJournal = create<JournalState>()(
           }
         }
         if (version < 19) state.deckAbouts = cleanAboutMap(state.deckAbouts);
+        if (version < 20) {
+          state.personal = Array.isArray(state.personal) ? state.personal : [];
+          state.personalTitle = cleanPersonalTitle(state.personalTitle);
+          state.personalNamed = state.personalNamed === true;
+        }
         return state as JournalState;
       },
     },

@@ -20,7 +20,7 @@ import { useSolace } from "@/lib/solace/store";
 import { cn } from "@/lib/utils";
 
 type WayBack =
-  | { kind: "journal"; label: string; search: { deck?: number; card?: number; dream?: string; ritual?: string; reading?: string; chat?: string } }
+  | { kind: "journal"; label: string; search: { deck?: number; card?: number; dream?: string; ritual?: string; personal?: string; reading?: string; chat?: string } }
   | { kind: "deck"; label: string; deckId: number; cardId: number }
   | { kind: "table"; label: string };
 
@@ -29,6 +29,7 @@ function wayBack(source: ConversationOrigin | null, journalId: string | null, re
   if (!source) return null;
   if (source.kind === "dream") return { kind: "journal", label: "Back to this dream", search: { dream: source.entryId } };
   if (source.kind === "ritual") return { kind: "journal", label: "Back to this ritual", search: { ritual: source.entryId } };
+  if (source.kind === "personal") return { kind: "journal", label: "Back to this journal", search: { personal: source.entryId } };
   if (source.kind !== "card") return null;
   const deckId = source.deckId != null && source.deckId > 0 ? source.deckId : null;
   const cardId = source.cardId > 0 ? source.cardId : null;

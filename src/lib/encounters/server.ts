@@ -1,5 +1,6 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createMiddleware, createServerFn } from "@tanstack/react-start";
 import { requireAiEnabled } from "@/lib/ai/api";
+import { isDeveloperEmail } from "@/lib/auth/developer";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql, withTransaction } from "@/lib/db";
 import {
@@ -63,8 +64,14 @@ function rejectRecipeOverrides(raw: object) {
   }
 }
 
+const velomereTableOnly = createMiddleware({ type: "function" }).server(async ({ next, context }) => {
+  const email = (context as { email?: string | null }).email;
+  if (!isDeveloperEmail(email)) throw new Error("The Velomere Table stays closed for this account.");
+  return next();
+});
+
 export const startEncounterSession = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const raw = (input ?? {}) as { timeZone?: unknown };
     rejectRecipeOverrides(raw);
@@ -86,7 +93,7 @@ function orderOf(value: unknown, min: number) {
 }
 
 export const acceptEncounterCut = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const raw = (input ?? {}) as { sessionId?: unknown; key?: unknown; timeZone?: unknown; order?: unknown; hand?: unknown; shuffleCount?: unknown };
     rejectRecipeOverrides(raw);
@@ -120,7 +127,7 @@ export const acceptEncounterCut = createServerFn({ method: "POST" })
   });
 
 export const retryEncounterCut = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const sessionId = String((input as { sessionId?: unknown })?.sessionId ?? "");
     if (!/^[a-f0-9]{32}$/.test(sessionId)) throw new Error("That session is missing.");
@@ -132,7 +139,7 @@ export const retryEncounterCut = createServerFn({ method: "POST" })
   });
 
 export const revealEncounterPair = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const sessionId = String((input as { sessionId?: unknown })?.sessionId ?? "");
     if (!/^[a-f0-9]{32}$/.test(sessionId)) throw new Error("That session is missing.");
@@ -144,7 +151,7 @@ export const revealEncounterPair = createServerFn({ method: "POST" })
   });
 
 export const acceptNextEncounterCut = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const raw = (input ?? {}) as { sessionId?: unknown; key?: unknown; timeZone?: unknown; order?: unknown; hand?: unknown };
     rejectRecipeOverrides(raw);
@@ -177,7 +184,7 @@ export const acceptNextEncounterCut = createServerFn({ method: "POST" })
   });
 
 export const readEncounterSession = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const sessionId = String((input as { sessionId?: unknown })?.sessionId ?? "");
     if (!/^[a-f0-9]{32}$/.test(sessionId)) throw new Error("That session is missing.");
@@ -189,7 +196,7 @@ export const readEncounterSession = createServerFn({ method: "POST" })
   });
 
 export const pullEncounterPair = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const raw = (input ?? {}) as { sessionId?: unknown; version?: unknown; key?: unknown; timeZone?: unknown };
     rejectRecipeOverrides(raw);
@@ -204,7 +211,7 @@ export const pullEncounterPair = createServerFn({ method: "POST" })
   });
 
 export const pullEncounterNext = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const raw = (input ?? {}) as { sessionId?: unknown; version?: unknown; key?: unknown; timeZone?: unknown };
     rejectRecipeOverrides(raw);
@@ -219,7 +226,7 @@ export const pullEncounterNext = createServerFn({ method: "POST" })
   });
 
 export const commitEncounter = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const raw = (input ?? {}) as { sessionId?: unknown; version?: unknown; key?: unknown; timeZone?: unknown };
     rejectRecipeOverrides(raw);
@@ -234,7 +241,7 @@ export const commitEncounter = createServerFn({ method: "POST" })
   });
 
 export const reshuffleEncounterPool = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const raw = (input ?? {}) as { sessionId?: unknown; version?: unknown };
     const sessionId = String(raw.sessionId ?? "");
@@ -247,7 +254,7 @@ export const reshuffleEncounterPool = createServerFn({ method: "POST" })
   });
 
 export const beginEncounterAdoption = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const cardId = String((input as { cardId?: unknown })?.cardId ?? "");
     if (!/^[a-f0-9]{32}$/.test(cardId)) throw new Error("Choose a card on the table.");
@@ -259,7 +266,7 @@ export const beginEncounterAdoption = createServerFn({ method: "POST" })
   });
 
 export const approveEncounterAdoption = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const raw = (input ?? {}) as { draftId?: unknown; destinationId?: unknown; explicitApproval?: unknown; reviewed?: unknown; personal?: { name?: unknown; core?: unknown; upright?: unknown; shadow?: unknown; keywords?: unknown } };
     const draftId = String(raw.draftId ?? "");
@@ -302,7 +309,7 @@ export const listPersonalVelomereDeck = createServerFn({ method: "GET" })
   });
 
 export const keepRevealedVelomere = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const sessionId = String((input as { sessionId?: unknown })?.sessionId ?? "");
     if (!/^[a-f0-9]{32}$/.test(sessionId)) throw new Error("That session is missing.");
@@ -362,7 +369,7 @@ export const saveArtPreferences = createServerFn({ method: "POST" })
   });
 
 export const readEncounterAdoption = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const raw = (input ?? {}) as { draftId?: unknown; cardId?: unknown };
     const draftId = String(raw.draftId ?? "");
@@ -376,7 +383,7 @@ export const readEncounterAdoption = createServerFn({ method: "POST" })
   });
 
 export const prepareEncounterDraft = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([authMiddleware, velomereTableOnly])
   .validator((input: unknown) => {
     const raw = (input ?? {}) as { draftId?: unknown; cardId?: unknown; messages?: unknown };
     const draftId = String(raw.draftId ?? "");
@@ -568,12 +575,25 @@ export const cancelEncounterStyle = createServerFn({ method: "POST" })
 
 function archiveJournal(value: unknown, includeConversations: boolean) {
   if (!value || typeof value !== "object") return null;
-  const raw = value as { readings?: unknown; dreams?: unknown; rituals?: unknown; labels?: unknown; conversations?: unknown };
+  const raw = value as {
+    readings?: unknown;
+    dreams?: unknown;
+    rituals?: unknown;
+    personal?: unknown;
+    personalTitle?: unknown;
+    personalNamed?: unknown;
+    labels?: unknown;
+    conversations?: unknown;
+  };
   const take = (items: unknown, limit: number) => (Array.isArray(items) ? items.slice(0, limit) : []);
+  const title = typeof raw.personalTitle === "string" ? raw.personalTitle.trim().slice(0, 32) : "";
   const journal = {
     readings: take(raw.readings, 400),
     dreams: take(raw.dreams, 400),
     rituals: take(raw.rituals, 400),
+    personal: take(raw.personal, 400),
+    ...(title ? { personalTitle: title } : {}),
+    ...(raw.personalNamed === true ? { personalNamed: true } : {}),
     labels: take(raw.labels, 80),
     conversations: includeConversations ? take(raw.conversations, 80) : [],
   };
@@ -673,6 +693,7 @@ export const previewVelomereArchive = createServerFn({ method: "POST" })
             readings: inspected.journals.readings?.length || 0,
             dreams: inspected.journals.dreams?.length || 0,
             rituals: inspected.journals.rituals?.length || 0,
+            personal: inspected.journals.personal?.length || 0,
             conversations: inspected.journals.conversations?.length || 0,
           }
         : null,

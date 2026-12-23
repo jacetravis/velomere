@@ -594,7 +594,10 @@ export function SettingsRestorePanel({ onRestored }: { onRestored?: () => void }
     void commitWhenFresh(job, () => readBackupPayload(bytes), journalRevision, (payload) => {
       const selected = categories.filter((key) => Array.isArray(payload.library[key]));
       const plans = planJournalRestore({ library: payload.library, manifest: payload.manifest, selected, replace: [] });
-      commitJournalPlan(plans, {}, payload.library.labels);
+      commitJournalPlan(plans, {}, payload.library.labels, {
+        personalTitle: payload.library.personalTitle,
+        personalNamed: payload.library.personalNamed,
+      });
     })
       .then(() => {
         clearHeld();

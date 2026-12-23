@@ -316,6 +316,7 @@ function LibraryBackup() {
         dreams: (state.dreams ?? []).length,
         rituals: (state.rituals ?? []).length,
         conversations: (state.conversations ?? []).length,
+        personal: (state.personal ?? []).length,
         labels: (state.labels ?? []).length,
       });
       if (generation !== inspectGen.current) return;

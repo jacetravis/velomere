@@ -12,7 +12,7 @@ import { cleanAboutMap, type DeckAbout } from "@/lib/cards/about";
 import { consentFrom, keptConsents } from "@/lib/consent";
 import { cleanWebsite, cleanYoutube } from "@/lib/links";
 import { conversationFromBackup } from "@/lib/journal/backup";
-import { DEFAULT_LOOK, useJournal, cleanCollectionLayout, cleanCollectionMembers, cleanPageOrder, type Conversation, type DeckLook, type Dream, type JournalLabel, type Reading, type Ritual } from "@/lib/journal/store";
+import { DEFAULT_LOOK, useJournal, cleanCollectionLayout, cleanCollectionMembers, cleanPageOrder, cleanPersonalTitle, type Conversation, type DeckLook, type Dream, type JournalLabel, type PersonalEntry, type Reading, type Ritual } from "@/lib/journal/store";
 import { cleanTablePrefs, type TablePrefs } from "@/lib/table-prefs-data";
 import type { CollectionSection } from "@/lib/journal/store";
 import { readingHand, setReadingHand, setVelomereHand, velomereHand, type TableHand } from "@/lib/table-hands";
@@ -40,6 +40,9 @@ type LibraryData = {
   dreams: Dream[];
   rituals?: Ritual[];
   conversations?: Conversation[];
+  personal?: PersonalEntry[];
+  personalTitle?: string;
+  personalNamed?: boolean;
   deckLooks: Record<string, DeckLook>;
   deckAbouts?: Record<string, DeckAbout>;
   deckOrder: number[];
@@ -111,6 +114,9 @@ function blankLibrary(): LibraryData {
     dreams: [],
     rituals: [],
     conversations: [],
+    personal: [],
+    personalTitle: "Personal",
+    personalNamed: false,
     deckLooks: {},
     deckAbouts: {},
     deckOrder: [],
@@ -144,6 +150,9 @@ function snapshot(): LibraryData {
     dreams: state.dreams ?? [],
     rituals: state.rituals ?? [],
     conversations: state.conversations ?? [],
+    personal: state.personal ?? [],
+    personalTitle: cleanPersonalTitle(state.personalTitle),
+    personalNamed: state.personalNamed === true,
     deckLooks: state.deckLooks ?? {},
     deckAbouts: state.deckAbouts ?? {},
     deckOrder: state.deckOrder ?? [],
@@ -405,6 +414,31 @@ function applyLibrary(data: Partial<LibraryData>) {
             .filter((item): item is Conversation => item != null),
         }
       : {}),
+    ...(Array.isArray(data.personal)
+      ? {
+          personal: data.personal.flatMap((entry) => {
+            if (!entry || typeof entry !== "object" || typeof entry.id !== "string" || typeof entry.body !== "string" || !entry.body.trim()) return [];
+            const createdAt = typeof entry.createdAt === "string" ? entry.createdAt : new Date().toISOString();
+            const writtenOn = typeof entry.writtenOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(entry.writtenOn) ? entry.writtenOn : createdAt.slice(0, 10);
+            const writtenTime = clockTime(entry.writtenTime);
+            return [{
+              id: entry.id,
+              title: typeof entry.title === "string" ? entry.title : "",
+              body: entry.body,
+              writtenOn,
+              ...(writtenTime ? { writtenTime } : {}),
+              createdAt,
+              updatedAt: typeof entry.updatedAt === "string" ? entry.updatedAt : createdAt,
+              labelIds: keptIds(entry.labelIds),
+              websiteUrl: cleanWebsite(typeof entry.websiteUrl === "string" ? entry.websiteUrl : "") || undefined,
+              videoUrl: cleanYoutube(typeof entry.videoUrl === "string" ? entry.videoUrl : "") || undefined,
+              consent: consentFrom(entry.consent) || undefined,
+            }];
+          }),
+        }
+      : {}),
+    ...(typeof data.personalTitle === "string" && data.personalTitle.trim() ? { personalTitle: cleanPersonalTitle(data.personalTitle) } : {}),
+    ...(data.personalNamed === true ? { personalNamed: true } : {}),
     ...(Array.isArray(data.labels) ? { labels: keptLabels(data.labels) } : null),
     ...(Array.isArray(data.customSuits)
       ? {

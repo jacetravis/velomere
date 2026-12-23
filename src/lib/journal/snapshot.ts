@@ -6,6 +6,8 @@ import {
   dreamFromBackup,
   dreamToBackup,
   labelFromBackup,
+  personalFromBackup,
+  personalToBackup,
   readingFromBackup,
   readingToBackup,
   ritualFromBackup,
@@ -23,7 +25,7 @@ import {
   type JournalRecord,
   type RestorePlans,
 } from "@/lib/journal/restore-plan";
-import { useJournal, type Conversation, type Dream, type JournalLabel, type Reading, type Ritual } from "@/lib/journal/store";
+import { useJournal, cleanPersonalTitle, type Conversation, type Dream, type JournalLabel, type PersonalEntry, type Reading, type Ritual } from "@/lib/journal/store";
 import type { JournalToggleKey } from "@/lib/backup/prefs";
 
 const MAX_COMPRESSED = 48_000_000;
@@ -38,6 +40,7 @@ export function scopeFromToggles(journals: Record<JournalToggleKey, boolean>): J
     dreams: journals.dream ? "included" : "excluded",
     rituals: journals.ritual ? "included" : "excluded",
     conversations: journals.solace ? "included" : "excluded",
+    personal: journals.personal ? "included" : "excluded",
   };
 }
 
@@ -46,6 +49,9 @@ type LibrarySlice = {
   dreams?: ReturnType<typeof dreamToBackup>[];
   rituals?: ReturnType<typeof ritualToBackup>[];
   conversations?: ReturnType<typeof conversationToBackup>[];
+  personal?: ReturnType<typeof personalToBackup>[];
+  personalTitle?: string;
+  personalNamed?: boolean;
   labels?: JournalLabel[];
 };
 
@@ -60,6 +66,10 @@ function stripOrigin(scope: JournalScope, conversation: ReturnType<typeof conver
     return rest;
   }
   if (origin.kind === "ritual" && scope.rituals === "excluded") {
+    const { origin: _drop, ...rest } = conversation;
+    return rest;
+  }
+  if (origin.kind === "personal" && scope.personal === "excluded") {
     const { origin: _drop, ...rest } = conversation;
     return rest;
   }
@@ -97,6 +107,14 @@ export function captureJournalLibrary(scope: JournalScope, accountId?: string): 
       return stripOrigin(scope, conversationToBackup(conversation));
     });
   }
+  if (scope.personal === "included") {
+    library.personal = (state.personal ?? []).map((entry) => {
+      for (const id of entry.labelIds ?? []) labelIds.add(id);
+      return personalToBackup(entry);
+    });
+    library.personalTitle = cleanPersonalTitle(state.personalTitle);
+    library.personalNamed = state.personalNamed === true;
+  }
   library.labels = (state.labels ?? []).filter((label) => labelIds.has(label.id));
   return library;
 }
@@ -108,7 +126,7 @@ export function journalRevision() {
 
 export type SnapshotManifest = {
   kind: "solace-archive";
-  version: 2;
+  version: 3;
   purpose: "journal";
   createdAt: string;
   id: string;
@@ -132,6 +150,9 @@ export function packJournalSnapshot({
     dreams?: unknown[];
     rituals?: unknown[];
     conversations?: unknown[];
+    personal?: unknown[];
+    personalTitle?: string;
+    personalNamed?: boolean;
     labels?: JournalLabel[];
   };
 }) {
@@ -140,10 +161,15 @@ export function packJournalSnapshot({
   if (scope.dreams === "included") payload.dreams = library.dreams ?? [];
   if (scope.rituals === "included") payload.rituals = library.rituals ?? [];
   if (scope.conversations === "included") payload.conversations = library.conversations ?? [];
+  if (scope.personal === "included") {
+    payload.personal = library.personal ?? [];
+    payload.personalTitle = cleanPersonalTitle(library.personalTitle);
+    payload.personalNamed = library.personalNamed === true;
+  }
   if (library.labels) payload.labels = library.labels;
   const manifest: SnapshotManifest = {
     kind: "solace-archive",
-    version: 2,
+    version: 3,
     purpose: "journal",
     createdAt,
     id,
@@ -160,7 +186,7 @@ export function packJournalSnapshot({
 
 export function backupContentDigest(
   scope: JournalScope,
-  library: { readings?: unknown; dreams?: unknown; rituals?: unknown; conversations?: unknown },
+  library: { readings?: unknown; dreams?: unknown; rituals?: unknown; conversations?: unknown; personal?: unknown },
   protect = false,
 ) {
   const parts = categories.map((key) => {
@@ -245,7 +271,7 @@ export async function readBackupPayload(data: Uint8Array) {
   if (manifest.kind !== "solace-archive") throw new Error("That file is not a backup of this table.");
   const library = JSON.parse(libraryText) as Record<string, unknown>;
   scopeOf(manifest, library);
-  return { manifest, library, legacy: manifest.version !== 2 };
+  return { manifest, library, legacy: manifest.version !== 2 && manifest.version !== 3 };
 }
 
 function asRecords(value: unknown, parse: (item: unknown) => JournalRecord | null, label: string) {
@@ -277,6 +303,9 @@ export function incomingJournals(library: Record<string, unknown>) {
       "conversation",
     );
   }
+  if (Object.prototype.hasOwnProperty.call(library, "personal")) {
+    incoming.personal = asRecords(library.personal, (item) => personalFromBackup(item) as JournalRecord | null, "personal");
+  }
   return incoming;
 }
 
@@ -287,6 +316,7 @@ export function currentJournals(): Record<JournalCategory, JournalRecord[]> {
     dreams: (state.dreams ?? []) as JournalRecord[],
     rituals: (state.rituals ?? []) as JournalRecord[],
     conversations: (state.conversations ?? []) as JournalRecord[],
+    personal: (state.personal ?? []) as JournalRecord[],
   };
 }
 
@@ -310,7 +340,12 @@ export function planJournalRestore({
   });
 }
 
-export function commitJournalPlan(plans: RestorePlans, choices: Partial<Record<JournalCategory, Record<string, ConflictChoice>>>, labels: unknown) {
+export function commitJournalPlan(
+  plans: RestorePlans,
+  choices: Partial<Record<JournalCategory, Record<string, ConflictChoice>>>,
+  labels: unknown,
+  meta?: { personalTitle?: unknown; personalNamed?: unknown },
+) {
   const patch: Partial<Record<JournalCategory, JournalRecord[]>> = {};
   for (const key of categories) {
     const plan = plans[key];
@@ -322,11 +357,15 @@ export function commitJournalPlan(plans: RestorePlans, choices: Partial<Record<J
   const seen = new Set((state.labels ?? []).map((label) => label.id));
   const mergedLabels = [...(state.labels ?? [])];
   for (const label of nextLabels) if (!seen.has(label.id)) mergedLabels.push(label);
+  const title = plans.personal?.mode !== "preserve" && typeof meta?.personalTitle === "string" ? meta.personalTitle.trim() : "";
   useJournal.setState({
     ...(patch.readings ? { readings: patch.readings as Reading[] } : {}),
     ...(patch.dreams ? { dreams: patch.dreams as Dream[] } : {}),
     ...(patch.rituals ? { rituals: patch.rituals as Ritual[] } : {}),
     ...(patch.conversations ? { conversations: patch.conversations as Conversation[] } : {}),
+    ...(patch.personal ? { personal: patch.personal as PersonalEntry[] } : {}),
+    ...(title ? { personalTitle: cleanPersonalTitle(title), personalNamed: true } : {}),
+    ...(plans.personal?.mode !== "preserve" && meta?.personalNamed === true ? { personalNamed: true } : {}),
     labels: mergedLabels,
   });
 }

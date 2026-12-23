@@ -6,12 +6,14 @@ import {
   dreamFromBackup,
   dreamToBackup,
   labelFromBackup,
+  personalFromBackup,
+  personalToBackup,
   readingFromBackup,
   readingToBackup,
   ritualFromBackup,
   ritualToBackup,
 } from "./backup.ts";
-import type { Conversation, Dream, Reading, Ritual } from "./store.ts";
+import type { Conversation, Dream, PersonalEntry, Reading, Ritual } from "./store.ts";
 
 test("a draw backup keeps the question and the deck", () => {
   const reading: Reading = {
@@ -247,4 +249,19 @@ test("a journal backup keeps a website, a youtube link, and the upload acknowled
   assert.equal(dropped?.websiteUrl, undefined);
   assert.equal(dropped?.videoUrl, undefined);
   assert.equal(dropped?.consent, undefined);
+});
+
+test("a personal journal backup keeps the entry and drops an empty one", () => {
+  const entry: PersonalEntry = {
+    id: "note-1",
+    title: "Morning",
+    body: "The light was already on the table.",
+    writtenOn: "2026-12-23",
+    writtenTime: "07:40",
+    createdAt: "2026-12-23T17:40:00.000Z",
+    updatedAt: "2026-12-23T17:41:00.000Z",
+    labelIds: ["quiet"],
+  };
+  assert.deepEqual(personalFromBackup(personalToBackup(entry)), entry);
+  assert.equal(personalFromBackup({ id: "empty", body: "   " }), null);
 });

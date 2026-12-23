@@ -538,6 +538,11 @@ export async function exportVelomereArchive(sql, ownerId, options = {}) {
         readings: Array.isArray(options.journal.readings) ? options.journal.readings : [],
         dreams: Array.isArray(options.journal.dreams) ? options.journal.dreams : [],
         rituals: Array.isArray(options.journal.rituals) ? options.journal.rituals : [],
+        personal: Array.isArray(options.journal.personal) ? options.journal.personal : [],
+        ...(typeof options.journal.personalTitle === "string" && options.journal.personalTitle.trim()
+          ? { personalTitle: options.journal.personalTitle.trim().slice(0, 32) }
+          : {}),
+        ...(options.journal.personalNamed === true ? { personalNamed: true } : {}),
         labels: Array.isArray(options.journal.labels) ? options.journal.labels : [],
         conversations: options.includeConversations === true && Array.isArray(options.journal.conversations) ? options.journal.conversations : [],
       }

@@ -222,7 +222,7 @@ test("a disabled backup keeps setup metadata even when AI is already off, and an
 });
 
 test("backup digests follow the archived bytes, not a later journal, and verification is not implied", () => {
-  const scope = { readings: "included", dreams: "excluded", rituals: "excluded", conversations: "excluded" } as const;
+  const scope = { readings: "included", dreams: "excluded", rituals: "excluded", conversations: "excluded", personal: "excluded" } as const;
   const first = backupContentDigest(scope, { readings: [{ id: "1" }] }, false);
   const later = backupContentDigest(scope, { readings: [{ id: "1" }, { id: "2" }] }, false);
   const locked = backupContentDigest(scope, { readings: [{ id: "1" }] }, true);

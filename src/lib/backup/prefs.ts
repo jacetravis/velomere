@@ -1,4 +1,4 @@
-export type JournalToggleKey = "card" | "dream" | "ritual" | "solace";
+export type JournalToggleKey = "card" | "dream" | "ritual" | "solace" | "personal";
 
 export type BackupDestination = "download" | "folder" | "drive";
 
@@ -27,13 +27,14 @@ export const JOURNAL_BACKUP_LABELS: Record<JournalToggleKey, string> = {
   dream: "Dream journal",
   ritual: "Ritual journal",
   solace: "Solace journal",
+  personal: "Personal journal",
 };
 
 function emptyPrefs(): BackupPrefs {
   return {
     auto: false,
     destination: "download",
-    journals: { card: true, dream: true, ritual: true, solace: true },
+    journals: { card: true, dream: true, ritual: true, solace: true, personal: true },
     protect: false,
     cadenceMinutes: 60,
     onlyWhenChanged: true,
@@ -70,6 +71,7 @@ export function backupPrefs(accountId: string): BackupPrefs {
         dream: parsed.journals?.dream !== false,
         ritual: parsed.journals?.ritual !== false,
         solace: parsed.journals?.solace !== false,
+        personal: parsed.journals?.personal !== false,
       },
       protect: parsed.protect === true,
       cadenceMinutes: cadence,

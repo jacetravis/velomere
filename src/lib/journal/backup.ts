@@ -2,7 +2,7 @@ import { consentFrom } from "../consent.ts";
 import { cleanWebsite, cleanYoutube } from "../links.ts";
 import { cleanOrigin } from "../solace/origin.ts";
 import { presentSolaceReply, REPLY_CHAR_LIMIT } from "../solace/reply-envelope.ts";
-import type { Conversation, Dream, JournalLabel, Reading, Ritual } from "./store";
+import type { Conversation, Dream, JournalLabel, PersonalEntry, Reading, Ritual } from "./store";
 
 function keptVow(value: unknown) {
   if (typeof value !== "string") return "";
@@ -208,6 +208,43 @@ export function ritualFromBackup(value: unknown): Ritual | null {
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : createdAt,
     labelIds: labelIds(raw.labelIds),
     image: keptImage(raw.image),
+    ...linkFields(raw),
+  };
+}
+
+export function personalToBackup(entry: PersonalEntry) {
+  return {
+    id: entry.id,
+    title: entry.title ?? "",
+    body: entry.body,
+    writtenOn: entry.writtenOn,
+    ...(entry.writtenTime ? { writtenTime: entry.writtenTime } : {}),
+    createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt,
+    labelIds: labelIds(entry.labelIds),
+    ...linkFields(entry),
+  };
+}
+
+export function personalFromBackup(value: unknown): PersonalEntry | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Partial<PersonalEntry>;
+  if (typeof raw.id !== "string" || typeof raw.body !== "string" || !raw.body.trim()) return null;
+  const createdAt = typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString();
+  const writtenOn =
+    typeof raw.writtenOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.writtenOn)
+      ? raw.writtenOn
+      : createdAt.slice(0, 10);
+  const writtenTime = clockTime(raw.writtenTime);
+  return {
+    id: raw.id,
+    title: typeof raw.title === "string" ? raw.title : "",
+    body: raw.body,
+    writtenOn,
+    ...(writtenTime ? { writtenTime } : {}),
+    createdAt,
+    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : createdAt,
+    labelIds: labelIds(raw.labelIds),
     ...linkFields(raw),
   };
 }

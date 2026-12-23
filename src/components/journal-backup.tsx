@@ -23,6 +23,7 @@ const CATEGORY_LABEL: Record<JournalCategory, string> = {
   dreams: "Dream journal",
   rituals: "Ritual journal",
   conversations: "Solace journal",
+  personal: "Personal journal",
 };
 
 function selectionDigest(selected: JournalCategory[], replace: JournalCategory[], choices: Partial<Record<JournalCategory, Record<string, ConflictChoice>>>) {
@@ -71,7 +72,7 @@ export function JournalBackup() {
   const accountId = user?.id ?? "";
   const [revision, setRevision] = useState(0);
   const stored = backupPrefs(accountId);
-  const savedSlice = useMemo(() => settingSlice(stored), [accountId, revision, stored.auto, stored.destination, stored.protect, stored.cadenceMinutes, stored.onlyWhenChanged, stored.journals.card, stored.journals.dream, stored.journals.ritual, stored.journals.solace]);
+  const savedSlice = useMemo(() => settingSlice(stored), [accountId, revision, stored.auto, stored.destination, stored.protect, stored.cadenceMinutes, stored.onlyWhenChanged, stored.journals.card, stored.journals.dream, stored.journals.ritual, stored.journals.solace, stored.journals.personal]);
   const [slice, setSlice] = useDraftValue(
     `backup-settings:${accountId || "signed-out"}`,
     savedSlice,
@@ -87,14 +88,16 @@ export function JournalBackup() {
       left.journals.card === right.journals.card &&
       left.journals.dream === right.journals.dream &&
       left.journals.ritual === right.journals.ritual &&
-      left.journals.solace === right.journals.solace,
+      left.journals.solace === right.journals.solace &&
+      left.journals.personal === right.journals.personal,
   );
   const prefs = { ...stored, ...slice };
   const journalDrift =
     stored.journals.card !== slice.journals.card ||
     stored.journals.dream !== slice.journals.dream ||
     stored.journals.ritual !== slice.journals.ritual ||
-    stored.journals.solace !== slice.journals.solace;
+    stored.journals.solace !== slice.journals.solace ||
+    stored.journals.personal !== slice.journals.personal;
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -174,7 +177,8 @@ export function JournalBackup() {
       saved.journals.card !== slice.journals.card ||
       saved.journals.dream !== slice.journals.dream ||
       saved.journals.ritual !== slice.journals.ritual ||
-      saved.journals.solace !== slice.journals.solace;
+      saved.journals.solace !== slice.journals.solace ||
+      saved.journals.personal !== slice.journals.personal;
     if (drift) {
       toast("Commit backup settings first. A backup uses the saved protection, journals, and destination.");
       return null;
@@ -324,7 +328,10 @@ export function JournalBackup() {
       assertPreviewFresh(binding, live);
       if (replace.length && !replaceArmed) throw new Error("Confirm the entries that replacement would remove.");
       setBusy(true);
-      commitJournalPlan(plans, choices, libraryLabels);
+      commitJournalPlan(plans, choices, libraryLabels, {
+        personalTitle: library?.personalTitle,
+        personalNamed: library?.personalNamed,
+      });
       toast("Journals merged from the backup");
       setShowRestore(false);
       setPlans(null);

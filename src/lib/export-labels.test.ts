@@ -55,14 +55,14 @@ test("download labels name contents and whether that file can be restored", () =
   assert.match(ARCHIVE_DECK_RESTORE_COPY, /cannot restore private journals/);
   assert.match(ARCHIVE_COMPLETE_RESTORE_COPY, /only when a journal box above is checked/);
   const defaults = backupPrefs("synthetic-account-21");
-  assert.deepEqual(defaults.journals, { card: true, dream: true, ritual: true, solace: true });
+  assert.deepEqual(defaults.journals, { card: true, dream: true, ritual: true, solace: true, personal: true });
   const all = journalDownloadCopy(defaults.journals);
-  assert.match(all, /private journal entries that are switched on: Card journal, Dream journal, Ritual journal, Solace journal/);
+  assert.match(all, /private journal entries that are switched on: Card journal, Dream journal, Ritual journal, Solace journal, Personal journal/);
   assert.match(all, /merged from Restore from file/);
   assert.match(all, /not a guest library file/);
-  const cardOnly = journalDownloadCopy({ card: true, dream: false, ritual: false, solace: false });
+  const cardOnly = journalDownloadCopy({ card: true, dream: false, ritual: false, solace: false, personal: false });
   assert.match(cardOnly, /Card journal/);
-  assert.doesNotMatch(cardOnly, /Dream journal|Ritual journal|Solace journal/);
+  assert.doesNotMatch(cardOnly, /Dream journal|Ritual journal|Solace journal|Personal journal/);
   assert.deepEqual(backupPrefs("synthetic-account-21").journals, defaults.journals);
 });
 
@@ -92,7 +92,7 @@ test("a journal snapshot and a settings file keep their own scopes and no sessio
   const bytes = packJournalSnapshot({
     createdAt: "2026-12-06T00:00:00.000Z",
     id: "journal-21",
-    scope: { readings: "included", dreams: "excluded", rituals: "excluded", conversations: "excluded" },
+    scope: { readings: "included", dreams: "excluded", rituals: "excluded", conversations: "excluded", personal: "excluded" },
     library: { readings: [backed], dreams: [{ id: "d-21", body: "private-dream-left-out" }] },
   });
   const opened = await readBackupPayload(bytes);
@@ -147,6 +147,7 @@ test("the existing download controls show those labels and the table builder doe
   assert.match(builder, /dreams: state\.dreams/);
   assert.match(builder, /rituals: state\.rituals/);
   assert.match(builder, /conversations: state\.conversations/);
+  assert.match(builder, /personal: state\.personal/);
   assert.doesNotMatch(builder, SECRET);
   assert.doesNotMatch(builder, /applyDraw|applyFlip|applyDeliver/);
 });
