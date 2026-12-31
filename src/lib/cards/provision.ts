@@ -1,6 +1,8 @@
 import { cleanLearnUrl } from "@/lib/links";
+import { isDeveloperEmail } from "@/lib/auth/developer";
 import { applyPhysicalCommit, type Queryable } from "@/lib/physical-deck/commit";
 import { catalogMembership, membershipQuiescent, verify, type PhysicalState } from "@/lib/physical-deck/state";
+import { DEVELOPER_ONLY_LIBRARY_SLUGS, libraryBySlug } from "./library";
 import { normalizeSuit } from "./types";
 import { cardKey, nextDrawOrder, planStandardCards, type CatalogCard, type CatalogDeck } from "./library-plan";
 
@@ -238,4 +240,65 @@ export async function upgradeStandardDeck(
     [row.id, pack.name, pack.slug, version, userId],
   );
   return "upgraded";
+}
+
+/**
+ * Remove one official deck this account is not allowed to keep.
+ * A private unlocked deck of the same name is left alone.
+ * The caller must run this inside a transaction when other library work shares it.
+ */
+export async function removeWithheldLibraryDeck(
+  sql: Queryable,
+  userId: string,
+  slug: string,
+  names: string[],
+): Promise<void> {
+  const lowered = [...new Set(names.map((name) => name.trim().toLowerCase()).filter(Boolean))];
+  const decks = await sql.query<{ id: number }>(
+    `select id from decks
+      where user_id = $1
+        and (
+          catalog_slug = $2
+          or (
+            locked is true
+            and catalog_slug is null
+            and lower(name) = any($3::text[])
+            and exists (select 1 from cards c where c.deck_id = decks.id and c.is_seed is true)
+          )
+        )`,
+    [userId, slug, lowered.length ? lowered : [""]],
+  );
+  const ids = decks.map((row) => Number(row.id)).filter((id) => Number.isInteger(id) && id > 0);
+  if (!ids.length) return;
+  const sessions = await sql.query<{ session_id: string }>(
+    `select session_id from physical_deck_sessions where user_id = $1 and deck_id = any($2::int[])`,
+    [userId, ids],
+  );
+  const sessionIds = sessions.map((row) => row.session_id).filter((id) => typeof id === "string" && id.length > 0);
+  if (sessionIds.length) {
+    await sql.query(
+      `delete from physical_deck_operations where user_id = $1 and session_id = any($2::text[])`,
+      [userId, sessionIds],
+    );
+    await sql.query(
+      `delete from physical_deck_sessions where user_id = $1 and session_id = any($2::text[])`,
+      [userId, sessionIds],
+    );
+  }
+  await sql.query(`delete from cards where deck_id = any($1::int[])`, [ids]);
+  await sql.query(`delete from decks where user_id = $1 and id = any($2::int[])`, [userId, ids]);
+}
+
+/** Drop developer-only standard decks for every other account. */
+export async function withholdDeveloperDecks(
+  sql: Queryable,
+  userId: string,
+  email: string | null | undefined,
+): Promise<void> {
+  if (isDeveloperEmail(email)) return;
+  for (const slug of DEVELOPER_ONLY_LIBRARY_SLUGS) {
+    const spec = libraryBySlug(slug);
+    if (!spec) continue;
+    await removeWithheldLibraryDeck(sql, userId, spec.slug, [spec.name, ...spec.aliases]);
+  }
 }

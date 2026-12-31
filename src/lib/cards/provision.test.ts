@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { drawSingle, newState } from "@/lib/physical-deck/state.ts";
-import { upgradeStandardDeck } from "./provision.ts";
+import { upgradeStandardDeck, withholdDeveloperDecks } from "./provision.ts";
 import type { CatalogDeck } from "./library-plan.ts";
 
 function adapter(pg: PGlite) {
@@ -259,5 +259,70 @@ test("Jean Dodal does not take over a Besançon deck that is still named Marseil
   assert.equal(rows[1]?.slug, "marseille-dodal");
   assert.equal(rows[1]?.name, "Tarot de Marseille — Jean Dodal");
   assert.equal(Number(rows[1]?.cards), 1);
+});
+
+test("Thoth is removed for every account except the developer", async () => {
+  const { sql } = await database();
+  const official = await sql.query<{ id: number }>(
+    `insert into decks (name, locked, active, user_id, catalog_slug) values ('Thoth', true, true, 'reader', 'thoth') returning id`,
+  );
+  const officialId = Number(official[0]?.id);
+  const legacy = await sql.query<{ id: number }>(
+    `insert into decks (name, locked, active, user_id) values ('Thoth', true, false, 'reader') returning id`,
+  );
+  const legacyId = Number(legacy[0]?.id);
+  const personal = await sql.query<{ id: number }>(
+    `insert into decks (name, locked, active, user_id) values ('Thoth', false, false, 'reader') returning id`,
+  );
+  const personalId = Number(personal[0]?.id);
+  const other = await sql.query<{ id: number }>(
+    `insert into decks (name, locked, active, user_id, catalog_slug) values ('Rider–Waite–Smith', true, false, 'reader', 'rider-waite-smith') returning id`,
+  );
+  await sql.query(
+    `insert into cards (name, suit, rank, keywords, upright, reversed, is_seed, sort_order, deck_id)
+     values ('The Magus', 'major', 'I', '', 'official', '', true, 0, $1)`,
+    [officialId],
+  );
+  await sql.query(
+    `insert into cards (name, suit, rank, keywords, upright, reversed, is_seed, sort_order, deck_id)
+     values ('The Magus', 'major', 'I', '', 'legacy', '', true, 0, $1)`,
+    [legacyId],
+  );
+  await sql.query(
+    `insert into cards (name, suit, rank, keywords, upright, reversed, is_seed, sort_order, deck_id)
+     values ('Private note', 'major', 'I', '', 'mine', '', false, 0, $1)`,
+    [personalId],
+  );
+  await sql.query(
+    `insert into physical_deck_sessions
+       (user_id, deck_id, session_id, revision, deck_fingerprint, snapshot_json, active)
+     values ('reader', $1, 'thoth-open', 1, 'fp', '{"revision":1}'::jsonb, true)`,
+    [officialId],
+  );
+  await sql.query(
+    `insert into physical_deck_operations
+       (user_id, session_id, operation_id, from_revision, to_revision, before_hash, after_hash, kind, operation_json)
+     values ('reader', 'thoth-open', 'op-1', 0, 1, 'a', 'b', 'draw', '{}'::jsonb)`,
+  );
+  await withholdDeveloperDecks(sql, "reader", "someone@example.com");
+  const left = await sql.query<{ id: number; slug: string | null }>(
+    `select id, catalog_slug as slug from decks where user_id = 'reader' order by id`,
+  );
+  assert.deepEqual(left.map((row) => [Number(row.id), row.slug]), [
+    [personalId, null],
+    [Number(other[0]?.id), "rider-waite-smith"],
+  ]);
+  const cards = await sql.query<{ upright: string }>(`select upright from cards order by id`);
+  assert.deepEqual(cards.map((row) => row.upright), ["mine"]);
+  const sessions = await sql.query<{ session_id: string }>(
+    `select session_id from physical_deck_sessions where user_id = 'reader'`,
+  );
+  assert.equal(sessions.length, 0);
+  await sql.query(
+    `insert into decks (name, locked, active, user_id, catalog_slug) values ('Thoth', true, false, 'keeper', 'thoth')`,
+  );
+  await withholdDeveloperDecks(sql, "keeper", "info@jacetravis.com");
+  const kept = await sql.query<{ slug: string | null }>(`select catalog_slug as slug from decks where user_id = 'keeper'`);
+  assert.deepEqual(kept.map((row) => row.slug), ["thoth"]);
 });
 

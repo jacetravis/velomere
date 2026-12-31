@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
+import { withholdDeveloperDecks } from "@/lib/cards/provision";
 import { adoptionPacket } from "@/lib/encounters/store.mjs";
 import { claimsSolace, NAME_LIMIT, NOTE_LIMIT, spokenName, THREAD_LIMIT, VOICE_LIMIT } from "@/lib/solace/voice";
 import { rejectForeignAccount } from "@/lib/solace/continuity";
@@ -317,6 +318,7 @@ export const askSolace = createServerFn({ method: "POST" })
     const startedQuota = clock();
     await chargeGuestAiUse(context.userId, context.email);
     spans.quota = Math.round(clock() - startedQuota);
+    await withholdDeveloperDecks(await getSql(), context.userId, context.email);
     const apiKey = process.env.XAI_API_KEY;
     if (!apiKey) throw new Error("Solace can’t be reached from here yet.");
     let cardData = "";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_LIBRARY_SLUG, LIBRARY, libraryByName } from "./library.ts";
+import { DEFAULT_LIBRARY_SLUG, LIBRARY, libraryByName, librarySlugsForAccount } from "./library.ts";
 import { cardKey, nextDrawOrder, planStandardCards, type CatalogCard } from "./library-plan.ts";
 
 function card(name: string, suit: string, rank: string, sortOrder = 0): CatalogCard {
@@ -32,6 +32,11 @@ test("marseille remains the Besançon catalog and Jean Dodal is a separate deck"
   assert.equal(LIBRARY[0]?.slug, DEFAULT_LIBRARY_SLUG);
   assert.equal(libraryByName("Thoth")?.slug, "thoth");
   assert.equal(libraryByName("My Thoth notes"), undefined);
+  assert.equal(librarySlugsForAccount("info@jacetravis.com").includes("thoth"), true);
+  assert.equal(librarySlugsForAccount(" Info@JaceTravis.com ").includes("thoth"), true);
+  assert.equal(librarySlugsForAccount("reader@example.com").includes("thoth"), false);
+  assert.equal(librarySlugsForAccount(null).includes("thoth"), false);
+  assert.equal(librarySlugsForAccount("reader@example.com").includes("rider-waite-smith"), true);
   assert.equal(libraryByName("Florentine Minchiate — Baragioli")?.slug, "florentine-minchiate");
   assert.equal(LIBRARY.length, 10);
 });

@@ -8,8 +8,8 @@ import { SEED_CARDS } from "./seed";
 import { publicGenerateError, velomereScriptPath } from "./script-path.mjs";
 import libraryPacks from "./library-cards.json";
 import { CATALOG_VERSION } from "./catalog-version";
-import { DEFAULT_LIBRARY_SLUG, LIBRARY, REPLACED_DEFAULT_SLUG, RETIRED_LIBRARY_SLUGS } from "./library";
-import { upgradeStandardDeck } from "./provision";
+import { DEFAULT_LIBRARY_SLUG, REPLACED_DEFAULT_SLUG, RETIRED_LIBRARY_SLUGS, librarySlugsForAccount } from "./library";
+import { upgradeStandardDeck, withholdDeveloperDecks } from "./provision";
 import type { CatalogDeck } from "./library-plan";
 import { normalizeSuit, defaultSort, type Card, type CardInput } from "./types";
 import { cleanLearnUrl } from "@/lib/links";
@@ -226,10 +226,10 @@ async function seedDeck(deckId: number): Promise<void> {
   }
 }
 
-async function ensureLibraryDecks(userId: string): Promise<void> {
+async function ensureLibraryDecks(userId: string, email: string | null | undefined): Promise<void> {
   const packs = libraryPacks as { version?: string; decks: CatalogDeck[] };
   if (packs.version !== CATALOG_VERSION) throw new Error("The standard library catalog is inconsistent.");
-  const standard = new Set<string>(LIBRARY.map((deck) => deck.slug));
+  const standard = new Set(librarySlugsForAccount(email));
   for (const pack of packs.decks) {
     if (!standard.has(pack.slug) || (RETIRED_LIBRARY_SLUGS as readonly string[]).includes(pack.slug)) continue;
     await withTransaction((sql) => upgradeStandardDeck(sql, userId, pack, CATALOG_VERSION));
@@ -238,7 +238,7 @@ async function ensureLibraryDecks(userId: string): Promise<void> {
 
 const deckReady = new Map<string, Promise<void>>();
 
-async function ensureUserDecks(userId: string): Promise<void> {
+async function ensureUserDecks(userId: string, email: string | null | undefined): Promise<void> {
   const existing = deckReady.get(userId);
   if (existing) return existing;
   let settle!: (value: void | PromiseLike<void>) => void;
@@ -248,7 +248,7 @@ async function ensureUserDecks(userId: string): Promise<void> {
     fail = reject;
   });
   deckReady.set(userId, run);
-  void ensureUserDecksNow(userId).then(settle, (error) => {
+  void ensureUserDecksNow(userId, email).then(settle, (error) => {
     deckReady.delete(userId);
     fail(error);
   });
@@ -267,7 +267,7 @@ async function activateLibraryDeck(sql: Awaited<ReturnType<typeof getSql>>, user
   );
 }
 
-async function ensureUserDecksNow(userId: string): Promise<void> {
+async function ensureUserDecksNow(userId: string, email: string | null | undefined): Promise<void> {
   const sql = await getSql();
   const mine = await sql.query<{ id: number }>(
     `select id from decks where user_id = $1 limit 1`,
@@ -296,8 +296,9 @@ async function ensureUserDecksNow(userId: string): Promise<void> {
     [userId, DEFAULT_LIBRARY_SLUG],
   );
   const introducingDefault = !installedDefault[0];
-  await ensureLibraryDecks(userId);
-  const official = LIBRARY.map((deck) => deck.slug);
+  await ensureLibraryDecks(userId, email);
+  await withholdDeveloperDecks(sql, userId, email);
+  const official = librarySlugsForAccount(email);
   await sql.query(
     `delete from cards where deck_id in (
        select id from decks
@@ -404,7 +405,7 @@ async function ensureDefaultArt(defaultId: number): Promise<void> {
 export const listDecks = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
-  await ensureUserDecks(context.userId);
+  await ensureUserDecks(context.userId, context.email);
   const sql = await getSql();
   const rows = await sql.query<{ id: number; name: string; locked: boolean; active: boolean; card_count: number; catalog_slug: string | null }>(
     `select id, name, locked, active, catalog_slug,
@@ -434,7 +435,7 @@ export const createDeck = createServerFn({ method: "POST" })
     return { name };
   })
   .handler(async ({ data, context }) => {
-    await ensureUserDecks(context.userId);
+    await ensureUserDecks(context.userId, context.email);
     const sql = await getSql();
     await assertFreshName(sql, context.userId, data.name);
     const created = await sql.query<{ id: number }>(
@@ -945,7 +946,7 @@ export const listCards = createServerFn({ method: "GET" })
     return { deckId: Number.isFinite(id) && id > 0 ? id : null, compare: raw.compare === true };
   })
   .handler(async ({ data, context }) => {
-    await ensureUserDecks(context.userId);
+    await ensureUserDecks(context.userId, context.email);
     const sql = await getSql();
     let rows: CardRow[];
     if (data.deckId) {

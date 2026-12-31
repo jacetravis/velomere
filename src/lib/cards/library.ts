@@ -1,9 +1,13 @@
+import { isDeveloperEmail } from "@/lib/auth/developer";
+
 /** Built-in library decks. Faces live in public/cards/catalog. They stay locked. */
 export const DEFAULT_LIBRARY_SLUG = "rider-waite-smith";
 /** The automatic table deck this one replaced. */
 export const REPLACED_DEFAULT_SLUG = "ttos-chromatic-calibration";
 /** Decks no longer part of the default standard library. */
 export const RETIRED_LIBRARY_SLUGS = ["this-might-hurt", "etteilla-ii-pussey", "etteilla-ii-orsini", "etteilla-iii-1870"] as const;
+/** Standard decks installed only for the developer account. */
+export const DEVELOPER_ONLY_LIBRARY_SLUGS = ["thoth"] as const;
 
 export const LIBRARY = [
   {
@@ -249,6 +253,13 @@ export function libraryByName(name: string): LibraryDeck | undefined {
 
 export function libraryBySlug(slug: string): LibraryDeck | undefined {
   return LIBRARY.find((deck) => deck.slug === slug);
+}
+
+/** Official slugs this account may keep. Thoth stays with the developer account only. */
+export function librarySlugsForAccount(email: string | null | undefined): string[] {
+  const reserved = new Set<string>(DEVELOPER_ONLY_LIBRARY_SLUGS);
+  const keepReserved = isDeveloperEmail(email);
+  return LIBRARY.map((deck) => deck.slug).filter((slug) => keepReserved || !reserved.has(slug));
 }
 
 export function isLibraryName(name: string): boolean {
