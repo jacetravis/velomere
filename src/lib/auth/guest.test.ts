@@ -172,6 +172,8 @@ test("guest source stays off the dev user, the anonymous plugin, and trusted pro
   const screen = source("../../components/sign-in-screen.tsx");
   assert.match(screen, /As Guest/);
   assert.match(screen, /Continue with/);
+  assert.match(screen, /role="progressbar"/);
+  assert.match(screen, /beginSignInFlight/);
 
   const setup = source("../../components/setup-flow.tsx");
   assert.match(setup, /backupChoice: "skipped"/);

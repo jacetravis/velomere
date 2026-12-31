@@ -1,8 +1,9 @@
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Navigate } from "@tanstack/react-router";
 import { GROK_PROVIDERS, authEnabled, signIn, signOut } from "./client";
 import { hasGateSessionMarker } from "./gate-session-marker";
-import { resolveSignInGateState } from "./sign-in-gate";
+import { signInSurface } from "./sign-in-gate";
+import { beginSignInFlight, endSignInFlight, useSignInDeparting } from "./sign-in-flight";
 import { useCurrentUser, useCurrentUserState } from "./use-current-user";
 
 const subscribeToNothing = () => () => {};
@@ -59,9 +60,13 @@ export function SignInGate({
   pending?: ReactNode;
 }) {
   const { user, isPending } = useCurrentUserState();
-  const state = resolveSignInGateState({ isPending, hasUser: user !== null });
-  if (state === "pending") return <>{pending ?? null}</>;
-  if (state === "signed_in") return <>{children}</>;
+  const departing = useSignInDeparting();
+  useEffect(() => {
+    if (user) endSignInFlight();
+  }, [user]);
+  const surface = signInSurface({ isPending, hasUser: user !== null, departing });
+  if (surface === "hold") return <>{pending ?? null}</>;
+  if (surface === "app") return <>{children}</>;
   return <>{fallback ?? <SignInButtons />}</>;
 }
 
@@ -72,7 +77,10 @@ export function SignInButtons() {
         <button
           key={p.providerId}
           type="button"
-          onClick={() => signIn(p.providerId, { callbackURL: "/" })}
+          onClick={() => {
+            beginSignInFlight();
+            void signIn(p.providerId, { callbackURL: "/" }).catch(() => endSignInFlight());
+          }}
           className="w-full cursor-pointer rounded-md border border-neutral-300 px-4 py-2 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
         >
           Continue with {p.label}

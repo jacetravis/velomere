@@ -3381,6 +3381,28 @@ html[data-theme="threshold"] .table-drawer-sheet::before {
   }
 }
 
+.sign-in-progress {
+  width: 36%;
+  animation: sign-in-progress 1.15s ease-in-out infinite;
+}
+
+@keyframes sign-in-progress {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign-in-progress {
+    width: 100%;
+    animation: none;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .deck-pile.is-working::after,
   .edge-pulse,
