@@ -2,6 +2,7 @@ import { sha256 } from "./hash";
 import type { PhysicalShuffleTrace } from "./motion/events";
 import { replayPhysicalShuffle } from "./motion/replay";
 import { validateStyleGrammar } from "./visual/validate";
+import { FAVORITES_DECK_ID } from "../collections/favorites.ts";
 
 /** One physical card. Identity is the deck's Card.id, never its name or position. */
 export type CardId = number;
@@ -104,7 +105,7 @@ export function verify(state: PhysicalState) {
 }
 
 export function newState(deckId: number, sessionId: string, preparedOrder: CardId[]): PhysicalState {
-  requireThat(deckId > 0 && sessionId.trim().length > 0, "Invalid session");
+  requireThat((deckId > 0 || deckId === FAVORITES_DECK_ID) && sessionId.trim().length > 0, "Invalid session");
   requireThat(preparedOrder.length > 0 && unique(preparedOrder), "Invalid physical inventory");
   const state: PhysicalState = {
     deckId,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
+import { FAVORITES_DECK_ID } from "../collections/favorites.ts";
 import { sha256 } from "./hash.ts";
 import { cutCards } from "../cards/order.ts";
 import { catalogPileOrder, deckHistoryOn } from "./catalog-order.ts";
@@ -189,4 +190,11 @@ test("clearing into catalog order puts the first configured card on top and does
   assert.equal(verify(replayed), true);
   assert.throws(() => restoreCatalogOrder(drawSingle(next, "draw"), "open", ordered));
   assert.throws(() => catalogPileOrder([{ id: 10, sortOrder: 0 }], [10, 20]));
+});
+
+test("a favorites reading can keep a local deck id without becoming a database deck", () => {
+  const state = newState(FAVORITES_DECK_ID, "favorites", [4, 8]);
+  assert.equal(state.deckId, FAVORITES_DECK_ID);
+  assert.equal(verify(state), true);
+  assert.throws(() => newState(0, "nope", [1]), /Invalid session/);
 });

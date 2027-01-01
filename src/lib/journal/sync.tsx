@@ -13,6 +13,7 @@ import { consentFrom, keptConsents } from "@/lib/consent";
 import { cleanWebsite, cleanYoutube } from "@/lib/links";
 import { conversationFromBackup } from "@/lib/journal/backup";
 import { DEFAULT_LOOK, useJournal, cleanCollectionLayout, cleanCollectionMembers, cleanPageOrder, cleanPersonalTitle, type Conversation, type DeckLook, type Dream, type JournalLabel, type PersonalEntry, type Reading, type Ritual } from "@/lib/journal/store";
+import { cleanCurated, emptyCurated, type CuratedLibrary } from "@/lib/collections/favorites";
 import { cleanTablePrefs, type TablePrefs } from "@/lib/table-prefs-data";
 import type { CollectionSection } from "@/lib/journal/store";
 import { readingHand, setReadingHand, setVelomereHand, velomereHand, type TableHand } from "@/lib/table-hands";
@@ -61,6 +62,7 @@ type LibraryData = {
   shuffleVersion?: number;
   includeReversals: boolean;
   activeDeckId: number | null;
+  curated?: CuratedLibrary;
   edge: number;
   edgeColor: number;
   edgeSat: number;
@@ -134,6 +136,7 @@ function blankLibrary(): LibraryData {
     shuffleLocked: true,
     includeReversals: true,
     activeDeckId: null,
+    curated: emptyCurated(),
     ...DEFAULT_LOOK,
     lookVersion: 1,
     readingHand: "right",
@@ -171,6 +174,7 @@ function snapshot(): LibraryData {
     shuffleVersion: 1,
     includeReversals: state.includeReversals,
     activeDeckId: state.activeDeckId,
+    curated: cleanCurated(state.curated),
     edge: state.edge,
     edgeColor: state.edgeColor,
     edgeSat: state.edgeSat,
@@ -463,6 +467,7 @@ function applyLibrary(data: Partial<LibraryData>) {
     pageOrder: cleanPageOrder(data.pageOrder),
     includeReversals: data.includeReversals === true,
     activeDeckId: typeof data.activeDeckId === "number" ? data.activeDeckId : null,
+    curated: cleanCurated(data.curated),
     ...(typeof data.edge === "number" ? { edge: data.edge } : null),
     ...(typeof data.edgeColor === "number" ? { edgeColor: data.edgeColor } : null),
     ...(typeof data.edgeSat === "number" ? { edgeSat: data.edgeSat } : null),

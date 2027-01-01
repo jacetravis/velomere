@@ -21,6 +21,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { DEFAULT_LIBRARY_SLUG, LIBRARY, libraryByName, libraryBySlug } from "@/lib/cards/library";
 import { createEncounterCollection, deleteEncounterCollection, listEncounterCollections, listPersonalVelomereDeck } from "@/lib/encounters/server";
 import { FRESH_DECK_BACK } from "@/lib/deck-backs";
+import { FAVORITES_BACK, FAVORITES_CAPACITY, FAVORITES_DECK_ID, FAVORITES_NAME, favoritesOf, sourceDeckCount } from "@/lib/collections/favorites";
 import { BUILTIN_SECTION_TITLES, useJournal, type CollectionSection } from "@/lib/journal/store";
 import { cn } from "@/lib/utils";
 
@@ -85,6 +86,7 @@ export function DeckSections({
   const { user } = useCurrentUserState();
   const showVelomere = isDeveloperEmail(user?.primaryEmail);
   const activeId = useJournal((s) => s.activeDeckId);
+  const curated = useJournal((s) => s.curated);
   const setActiveDeckId = useJournal((s) => s.setActiveDeckId);
   const [collectionName, setCollectionName] = useState("");
   const savedSections = useJournal((s) => s.collectionSections ?? []);
@@ -591,7 +593,7 @@ export function DeckSections({
     reference: (
       <Section
         title={SECTION_TITLES.reference}
-        count={library.length + membersOf("reference").length}
+        count={library.length + membersOf("reference").length + 1}
         expanded={moving ? false : Boolean(open.reference)}
         onToggle={() => onToggle("reference")}
         choosing={moving != null}
@@ -605,6 +607,21 @@ export function DeckSections({
         onEdit={() => requestEdit("reference")}
       >
         <div className="grid grid-cols-3 gap-2">
+          <Tile
+            name={FAVORITES_NAME}
+            count={favoritesOf(curated).length}
+            countLabel={`${favoritesOf(curated).length} of ${FAVORITES_CAPACITY}`}
+            note={sourceDeckCount(curated) ? `${sourceDeckCount(curated)} ${sourceDeckCount(curated) === 1 ? "deck" : "decks"}` : "Star a card to begin"}
+            back={FAVORITES_BACK}
+            onView={() => void navigate({ to: "/deck/favorites" })}
+            useLabel="Reading table"
+            onUse={() => {
+              setActiveDeckId(FAVORITES_DECK_ID);
+              void navigate({ to: "/" });
+            }}
+            active={activeId === FAVORITES_DECK_ID}
+            onActivate={() => setActiveDeckId(FAVORITES_DECK_ID)}
+          />
           {displayIds("reference").map((id, index, list) => {
             const deck = library.find((item) => String(item.id) === id);
             if (!deck) return null;
@@ -1014,6 +1031,8 @@ function Tile({
   name,
   dragId,
   count,
+  countLabel,
+  note,
   back,
   place,
   onView,
@@ -1033,6 +1052,8 @@ function Tile({
   name: string;
   dragId?: string;
   count: number;
+  countLabel?: string;
+  note?: string;
   back: string;
   place?: { backX?: number; backY?: number; backScale?: number; backRotate?: number };
   onView: () => void;
@@ -1140,7 +1161,7 @@ function Tile({
         {locked ? <Lock className="size-3.5 shrink-0 text-muted" /> : null}
       </span>
       <div className="mt-1 flex items-center justify-between gap-2">
-        <span className="text-[11px] text-subtle">{count} {count === 1 ? "card" : "cards"}</span>
+        <span className="text-[11px] text-subtle">{countLabel ?? `${count} ${count === 1 ? "card" : "cards"}`}</span>
         {onActivate ? (
           <label className="flex items-center gap-1.5 text-[11px] text-muted">
             <input
@@ -1156,6 +1177,7 @@ function Tile({
           </label>
         ) : null}
       </div>
+      {note ? <p className="mt-1 text-[11px] leading-snug text-subtle">{note}</p> : null}
       {editing && (onDelete || onMove) ? (
         <div className="mt-2 flex items-center justify-between">
           {onDelete ? (

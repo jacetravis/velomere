@@ -4,6 +4,7 @@ import type { PhysicalCommit } from "./commit";
 import { planPhysicalShuffle, type ShufflePlan } from "./motion/mechanics";
 import type { ShuffleStyle } from "./motion/events";
 import { decideAccount, type SyncMark } from "./reconcile";
+import { FAVORITES_DECK_ID } from "../collections/favorites.ts";
 import type { SpreadSnapshot } from "./spread-record";
 import {
   acceptSlip,
@@ -235,8 +236,8 @@ function key(owner: string, deckId: number) {
   return `solace-physical-v1:${owner}:${deckId}`;
 }
 
-function shouldReconcile() {
-  return typeof window !== "undefined" || remoteLoader != null || lookupOverride != null;
+function localFavorites(deckId: number) {
+  return deckId === FAVORITES_DECK_ID;
 }
 
 function commitOf(scope: Scope, item: OutboxItem): PhysicalCommit {
@@ -258,7 +259,7 @@ if (typeof window !== "undefined") {
   });
   window.addEventListener("online", () => {
     const scope = active;
-    if (!scope) return;
+    if (!scope || localFavorites(scope.deckId)) return;
     void queueReconcile(scope, scope.state?.inventory ?? [], false);
   });
 }
@@ -468,7 +469,12 @@ async function defaultTransport(input: PhysicalCommit) {
   return commitPhysicalDeck({ data: input });
 }
 
+function shouldReconcile() {
+  return typeof window !== "undefined" || remoteLoader != null || lookupOverride != null;
+}
+
 function flushScope(scope: Scope): Promise<void> {
+  if (localFavorites(scope.deckId)) return Promise.resolve();
   if (scope.paused || scope.sync !== "ready") return Promise.resolve();
   if (typeof window === "undefined" && !transportOverride) return Promise.resolve();
   const generation = scope.generation;
@@ -718,10 +724,10 @@ export function bootPhysical(owner: string, deckId: number, cardIds: readonly Ca
       return saved.snapshot;
     }
     applySaved(scope, saved);
-    if (shouldReconcile()) scope.reconcileTask = queueReconcile(scope, cardIds, false);
+    if (!localFavorites(deckId) && shouldReconcile()) scope.reconcileTask = queueReconcile(scope, cardIds, false);
     return saved.snapshot;
   }
-  if (!shouldReconcile()) return createFresh(scope, cardIds, "ready");
+  if (localFavorites(deckId) || !shouldReconcile()) return createFresh(scope, cardIds, localFavorites(deckId) ? "offline" : "ready");
   scope.state = null;
   scope.outbox = [];
   scope.loading = true;
@@ -765,6 +771,7 @@ async function loadAccount(deckId: number): Promise<AccountLookup> {
 }
 
 async function reconcileScope(scope: Scope, cardIds: readonly CardId[], allowCreate: boolean) {
+  if (localFavorites(scope.deckId)) return;
   const generation = scope.generation;
   const seen = epoch;
   const account = await loadAccount(scope.deckId);
@@ -878,7 +885,7 @@ export function startFreshPhysical(cardIds: readonly CardId[], deckId = active?.
   scope.outbox = [];
   scope.reading = null;
   scope.spread = null;
-  scope.sync = "ready";
+  scope.sync = localFavorites(deckId) ? "offline" : "ready";
   scope.supersede = true;
   scope.reconcileTask = null;
   if (typeof localStorage !== "undefined") scope.diskStamp = localStorage.getItem(key(owner, deckId));

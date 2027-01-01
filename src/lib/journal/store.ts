@@ -10,6 +10,16 @@ import { cleanOrigin, type ConversationOrigin } from "@/lib/solace/origin";
 import { presentSolaceReply, REPLY_CHAR_LIMIT } from "@/lib/solace/reply-envelope";
 import type { TablePrefs } from "@/lib/table-prefs-data";
 import { cleanAboutMap, isAboutEmpty, type DeckAbout } from "@/lib/cards/about";
+import {
+  FAVORITES_BACK,
+  FAVORITES_DECK_ID,
+  cleanCurated,
+  emptyCurated,
+  removeFavorite as dropFavorite,
+  toggleFavorite as toggleFavoriteMembership,
+  type CuratedLibrary,
+  type FavoriteRef,
+} from "@/lib/collections/favorites";
 import { rememberWriteError } from "@/lib/storage-notice";
 
 export type CollectionSection = { id: string; name: string };
@@ -409,6 +419,7 @@ type JournalData = {
   shuffleLocked: boolean;
   includeReversals: boolean;
   activeDeckId: number | null;
+  curated: CuratedLibrary;
 } & DeckLook;
 
 type JournalState = JournalData & {
@@ -496,6 +507,9 @@ type JournalState = JournalData & {
   setShuffleLocked: (value: boolean) => void;
   touchAccess: () => void;
   setActiveDeckId: (id: number) => void;
+  toggleFavorite: (ref: FavoriteRef) => "added" | "removed" | "full" | "present";
+  removeFavorite: (deckId: number, cardId: number) => void;
+  replaceFavorites: (library: unknown) => void;
   setDeckOrder: (order: number[]) => void;
   ensureActiveLook: (id: number) => void;
   saveDeckLook: (id: number, look: Partial<DeckLook>) => void;
@@ -537,6 +551,7 @@ function fresh(): JournalData {
     shuffleLocked: true,
     includeReversals: true,
     activeDeckId: null,
+    curated: emptyCurated(),
     ...DEFAULT_LOOK,
   };
 }
@@ -878,13 +893,48 @@ export const useJournal = create<JournalState>()(
       touchAccess: () => set((state) => ({ accessTick: (state.accessTick ?? 0) + 1 })),
       setActiveDeckId: (id) =>
         set((state) => {
+          if (id === FAVORITES_DECK_ID) {
+            const key = String(id);
+            const look = completeLook({
+              ...(state.deckLooks[key] ?? {}),
+              cardTemplate: "long-tarot",
+              cardWidth: 100,
+              cardLength: 100,
+              cardBack: FAVORITES_BACK,
+              stockBack: FAVORITES_BACK,
+            });
+            return { activeDeckId: id, deckLooks: { ...state.deckLooks, [key]: look }, ...look };
+          }
           const look = state.deckLooks[String(id)] ?? lookFrom(state);
           return { activeDeckId: id, ...look };
         }),
+      toggleFavorite: (ref) => {
+        const result = toggleFavoriteMembership(get().curated, ref);
+        if (result.status !== "full" && result.status !== "present") set({ curated: result.curated });
+        return result.status;
+      },
+      removeFavorite: (deckId, cardId) => set({ curated: dropFavorite(get().curated, deckId, cardId) }),
+      replaceFavorites: (library) => set({ curated: cleanCurated(library) }),
       setDeckOrder: (order) => set({ deckOrder: order.filter((id) => Number.isFinite(id)) }),
       ensureActiveLook: (id) =>
         set((state) => {
+          if (state.activeDeckId === FAVORITES_DECK_ID && id !== FAVORITES_DECK_ID) return {};
           const key = String(id);
+          if (id === FAVORITES_DECK_ID) {
+            const look = completeLook({
+              ...(state.deckLooks[key] ?? {}),
+              cardTemplate: "long-tarot",
+              cardWidth: 100,
+              cardLength: 100,
+              cardBack: FAVORITES_BACK,
+              stockBack: FAVORITES_BACK,
+            });
+            return {
+              activeDeckId: id,
+              deckLooks: { ...state.deckLooks, [key]: look },
+              ...look,
+            };
+          }
           const look = state.deckLooks[key] ?? lookFrom(state);
           const has = !!state.deckLooks[key];
           if (has && state.activeDeckId === id && looksEqual(lookFrom(state), look)) return {};
@@ -972,7 +1022,7 @@ export const useJournal = create<JournalState>()(
     }),
     {
       name: "lumen-journal",
-      version: 20,
+      version: 21,
       storage: quietJSONStorage(),
       partialize: (state) => ({
         readings: state.readings,
@@ -999,6 +1049,7 @@ export const useJournal = create<JournalState>()(
         shuffleLocked: state.shuffleLocked,
         includeReversals: state.includeReversals,
         activeDeckId: state.activeDeckId,
+        curated: cleanCurated(state.curated),
         ...lookFrom(state),
       }),
       migrate: (persisted, version) => {
@@ -1055,6 +1106,7 @@ export const useJournal = create<JournalState>()(
           state.personalTitle = cleanPersonalTitle(state.personalTitle);
           state.personalNamed = state.personalNamed === true;
         }
+        if (version < 21) state.curated = cleanCurated(state.curated);
         return state as JournalState;
       },
     },

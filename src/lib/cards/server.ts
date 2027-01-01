@@ -11,6 +11,7 @@ import { CATALOG_VERSION } from "./catalog-version";
 import { DEFAULT_LIBRARY_SLUG, REPLACED_DEFAULT_SLUG, RETIRED_LIBRARY_SLUGS, librarySlugsForAccount } from "./library";
 import { upgradeStandardDeck, withholdDeveloperDecks } from "./provision";
 import type { CatalogDeck } from "./library-plan";
+import { cardKey } from "./library-plan";
 import { normalizeSuit, defaultSort, type Card, type CardInput } from "./types";
 import { cleanLearnUrl } from "@/lib/links";
 import { isDeveloperEmail } from "@/lib/auth/developer";
@@ -975,6 +976,96 @@ export const listCards = createServerFn({ method: "GET" })
       }
       return { ...card, imageMark };
     });
+  });
+
+type ResolvedRow = CardRow & { deck_id: number; deck_name: string; catalog_slug: string | null };
+
+export const listResolvedCards = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    const raw = (input ?? {}) as { refs?: unknown };
+    const refs: { deckId: number; cardId: number; catalogSlug: string | null; cardKey: string; name: string }[] = [];
+    if (!Array.isArray(raw.refs)) return { refs };
+    for (const item of raw.refs) {
+      if (!item || typeof item !== "object") continue;
+      const source = item as { deckId?: unknown; cardId?: unknown; catalogSlug?: unknown; cardKey?: unknown; name?: unknown };
+      const deckId = Number(source.deckId);
+      const cardId = Number(source.cardId);
+      if (!Number.isInteger(deckId) || deckId <= 0 || !Number.isInteger(cardId) || cardId <= 0) continue;
+      const slug = typeof source.catalogSlug === "string" ? source.catalogSlug.trim().slice(0, 80) : "";
+      refs.push({
+        deckId,
+        cardId,
+        catalogSlug: slug || null,
+        cardKey: typeof source.cardKey === "string" ? source.cardKey.trim().toLowerCase().slice(0, 80) : "",
+        name: typeof source.name === "string" ? source.name.slice(0, 120) : "",
+      });
+      if (refs.length >= 89) break;
+    }
+    return { refs };
+  })
+  .handler(async ({ data, context }) => {
+    if (!data.refs.length) return { cards: [], missing: [], moved: [] };
+    const sql = await getSql();
+    const ids = [...new Set(data.refs.map((ref) => ref.cardId))];
+    const byId = await sql.query<ResolvedRow>(
+      `select c.id, c.name, c.suit, c.rank, c.keywords, c.upright, c.reversed, c.image_url,
+              c.is_seed, c.sort_order, c.image_scale, c.image_scale_x, c.image_x, c.image_y, c.image_radius,
+              c.learn_url, c.created_at::text as created_at, c.deck_id, d.name as deck_name, d.catalog_slug
+         from cards c
+         join decks d on d.id = c.deck_id
+        where d.user_id = $1 and c.id = any($2::int[])`,
+      [context.userId, ids],
+    );
+    const slugs = [...new Set(data.refs.flatMap((ref) => (ref.catalogSlug ? [ref.catalogSlug] : [])))];
+    const bySlug = slugs.length
+      ? await sql.query<ResolvedRow>(
+          `select c.id, c.name, c.suit, c.rank, c.keywords, c.upright, c.reversed, c.image_url,
+                  c.is_seed, c.sort_order, c.image_scale, c.image_scale_x, c.image_x, c.image_y, c.image_radius,
+                  c.learn_url, c.created_at::text as created_at, c.deck_id, d.name as deck_name, d.catalog_slug
+             from cards c
+             join decks d on d.id = c.deck_id
+            where d.user_id = $1 and d.catalog_slug = any($2::text[])`,
+          [context.userId, slugs],
+        )
+      : [];
+    const idMatch = new Map(byId.map((row) => [row.id, row]));
+    const slugMatch = new Map(bySlug.map((row) => [`${row.catalog_slug ?? ""}:${cardKey(row.suit, row.rank)}`, row]));
+    const cards = [];
+    const missing: { deckId: number; cardId: number }[] = [];
+    const moved: { fromDeckId: number; fromCardId: number; ref: { deckId: number; cardId: number; catalogSlug: string | null; cardKey: string; name: string } }[] = [];
+    const seen = new Set<number>();
+    for (const ref of data.refs) {
+      const direct = idMatch.get(ref.cardId);
+      const portable = ref.catalogSlug && ref.cardKey ? slugMatch.get(`${ref.catalogSlug}:${ref.cardKey}`) : undefined;
+      const row = direct ?? portable;
+      if (!row || seen.has(row.id)) {
+        if (!row) missing.push({ deckId: ref.deckId, cardId: ref.cardId });
+        continue;
+      }
+      seen.add(row.id);
+      const card = forClient(toCard(row));
+      cards.push({
+        ...card,
+        sourceDeckId: row.deck_id,
+        sourceDeckName: row.deck_name,
+        catalogSlug: row.catalog_slug,
+      });
+      if (row.id !== ref.cardId || row.deck_id !== ref.deckId) {
+        moved.push({
+          fromDeckId: ref.deckId,
+          fromCardId: ref.cardId,
+          ref: {
+            deckId: row.deck_id,
+            cardId: row.id,
+            catalogSlug: row.catalog_slug,
+            cardKey: cardKey(row.suit, row.rank),
+            name: row.name,
+          },
+        });
+      }
+    }
+    return { cards, missing, moved };
   });
 
 export const createCard = createServerFn({ method: "POST" })

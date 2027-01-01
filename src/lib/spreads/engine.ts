@@ -51,6 +51,8 @@ export type SpreadDefinition = {
 export type DrawnCard = {
   deckId: number;
   deckName: string;
+  sourceDeckId?: number;
+  sourceDeckName?: string;
   cardId: number;
   cardName: string;
   upright: string;
@@ -67,6 +69,8 @@ export type Assignment = {
   drawIndex: number;
   deckId: number;
   deckName: string;
+  sourceDeckId?: number;
+  sourceDeckName?: string;
   cardId: number;
   cardName: string;
   upright: string;
@@ -134,6 +138,7 @@ export function drawNext(session: Session, requestId: string, card: DrawnCard): 
     drawIndex: order,
     deckId: card.deckId,
     deckName: card.deckName,
+    ...(card.sourceDeckId ? { sourceDeckId: card.sourceDeckId, sourceDeckName: card.sourceDeckName || card.deckName } : {}),
     cardId: card.cardId,
     cardName: card.cardName,
     upright: card.upright,
@@ -297,8 +302,8 @@ export function project(session: Session | null, required: number) {
           revealed: {
             cardId: card.cardId,
             cardName: card.cardName,
-            deckId: card.deckId,
-            deckName: card.deckName,
+            deckId: card.sourceDeckId ?? card.deckId,
+            deckName: card.sourceDeckName || card.deckName,
             imageUrl: card.imageUrl,
             upright: card.upright,
             reversed: card.reversed,

@@ -108,6 +108,7 @@ export type SettingsDocument = {
       members: Record<string, string[]>;
       pageOrder: Record<string, string[]>;
       deckOrder: string[];
+      curated?: unknown;
     } | null;
   };
 };
@@ -362,6 +363,7 @@ export function readSettingsArchive(bytes: Uint8Array): SettingsDocument {
             members: collectionRaw.members && typeof collectionRaw.members === "object" ? stringListMap(collectionRaw.members) : {},
             pageOrder: collectionRaw.pageOrder && typeof collectionRaw.pageOrder === "object" ? stringListMap(collectionRaw.pageOrder) : {},
             deckOrder: Array.isArray(collectionRaw.deckOrder) ? collectionRaw.deckOrder.filter((item): item is string => typeof item === "string" && deckKeyOk(item)) : [],
+            ...(collectionRaw.curated ? { curated: collectionRaw.curated } : {}),
           }
         : null,
     },

@@ -2481,6 +2481,18 @@ html[data-neutral-light="on"] .pile-return {
     --lay-spin 840ms cubic-bezier(0.22, 0.68, 0.24, 1);
 }
 
+.favorites-morph {
+  transition:
+    width 840ms cubic-bezier(0.22, 0.68, 0.24, 1),
+    aspect-ratio 840ms cubic-bezier(0.22, 0.68, 0.24, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .favorites-morph {
+    transition: none;
+  }
+}
+
 .card-held-lift.is-seated.is-up {
   --held-pose: 1;
   pointer-events: auto;

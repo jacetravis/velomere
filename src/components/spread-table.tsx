@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ChatWithSolace, WhenAi } from "@/components/entry-links";
+import { FavoriteStar } from "@/components/favorite-star";
 import { useAiEnabled } from "@/lib/ai/client";
 import { CardMeaningBlocks, SourceProvenanceNote, UserNoteField } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
@@ -17,6 +18,7 @@ import { placeLoadedImage } from "@/lib/cards/fit";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { listCards, listDecks } from "@/lib/cards/server";
 import { suitLabel } from "@/lib/cards/types";
+import { cardKey } from "@/lib/cards/library-plan";
 import { project, SpreadCommandError, type Assignment, type Session, type SpreadPosition } from "@/lib/spreads/engine";
 import { classifyDetailMove, detailPlace, detailSwipeStep, positionGroupLine, revealedPullOrder, stepRevealedOrder, type DetailAxis } from "@/lib/spreads/detail-nav";
 import { expandedPositions, fittedSpread, projectFrame, unprojectFrame } from "@/lib/spreads/fit";
@@ -31,7 +33,7 @@ import { displayedTableReading, resumeTableReading } from "@/lib/physical-deck/t
 import { useJournal } from "@/lib/journal/store";
 import { requestNoteConflict } from "@/lib/journal/note-prompt";
 import { noteMap, readNoteBase, reconcileSpreadNotes, writeNoteBase, type NoteMap } from "@/lib/journal/spread-notes";
-import { cardSitting } from "@/lib/solace/sitting";
+import { cardSitting, creatorCredit } from "@/lib/solace/sitting";
 import { prepareSpreadContext } from "@/lib/solace/spread-context";
 import { useSolace } from "@/lib/solace/store";
 
@@ -952,6 +954,14 @@ export function SpreadDetailDialog({
           event.stopPropagation();
         }}
       >
+        {card ? (
+          <FavoriteStar
+            deckId={card.sourceDeckId && card.sourceDeckId > 0 ? card.sourceDeckId : card.deckId}
+            cardId={card.cardId}
+            cardKey={cardKey(card.suit, card.rank)}
+            name={card.cardName}
+          />
+        ) : null}
         <DialogHeader className="sr-only">
           <DialogTitle>{card ? `${card.cardName}, ${place.place} of ${place.total}` : "Card"}</DialogTitle>
         </DialogHeader>
@@ -989,9 +999,18 @@ function CardOverview({
   const navigate = useNavigate();
   const reversed = card.physicalAngle === 180;
   const orientation = reversed ? "reversed" : "upright";
+  const homeId = card.sourceDeckId && card.sourceDeckId > 0 ? card.sourceDeckId : card.deckId;
+  const homeName = card.sourceDeckName || card.deckName;
+  const credit = creatorCredit(useJournal((state) => state.deckAbouts)?.[String(homeId)]?.creators);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <FavoriteStar
+          deckId={homeId}
+          cardId={card.cardId}
+          cardKey={cardKey(card.suit, card.rank)}
+          name={card.cardName}
+        />
         <DialogHeader className="sr-only">
           <DialogTitle>{card.cardName}</DialogTitle>
         </DialogHeader>
@@ -1002,7 +1021,7 @@ function CardOverview({
             void navigate({
               to: "/journal",
               search: {
-                ...(card.deckId ? { deck: card.deckId } : {}),
+                ...(homeId > 0 ? { deck: homeId } : {}),
                 ...(card.cardId > 0 ? { card: card.cardId } : {}),
               },
             })
@@ -1013,7 +1032,11 @@ function CardOverview({
         <ChatWithSolace
           sitting={cardSitting({
             name: card.cardName,
-            deckName: card.deckName,
+            deckName: homeName,
+            collection: card.sourceDeckId ? "Favorites" : undefined,
+            author: credit.author,
+            artist: credit.artist,
+            creators: credit.creators,
             orientation,
             suit: suitLabel(card.suit),
             rank: card.rank,
@@ -1027,8 +1050,8 @@ function CardOverview({
             from: "flip",
             cardName: card.cardName,
             cardId: card.cardId,
-            deckId: card.deckId,
-            deckName: card.deckName,
+            deckId: homeId,
+            deckName: homeName,
             suit: card.suit,
             rank: card.rank,
             orientation,
@@ -1053,7 +1076,7 @@ export function SpreadTable() {
   const { data: cards } = useQuery({
     queryKey: ["cards", "spread-table", activeDeckId],
     queryFn: () => listCards({ data: { deckId: activeDeckId ?? 0 } }),
-    enabled: user !== null && activeDeckId != null,
+    enabled: user !== null && activeDeckId != null && activeDeckId > 0,
   });
   const selectedSpread = useSpreads((s) => s.effective(s.activeSpreadId));
   const selectedId = useSpreads((s) => s.activeSpreadId);
@@ -1280,6 +1303,7 @@ export function SpreadLay({
   backSrc,
   backStyle,
   shape,
+  mixed = null,
   guides = true,
   artFor,
   onStackTools,
@@ -1288,6 +1312,12 @@ export function SpreadLay({
   backSrc: string;
   backStyle?: CSSProperties;
   shape: { width: string; aspect: number; radius: number; px?: number };
+  mixed?: {
+    slotAspect: number;
+    slotPx: number;
+    pile: { aspect: number; widthRatio: number };
+    boxFor: (cardId: number) => { aspect: number; widthRatio: number };
+  } | null;
   guides?: boolean;
   artFor?: (cardId: number) => { scale: number; scaleX?: number | null; x: number; y: number } | null;
   onStackTools?: (tools: { reset: () => void; save: () => void } | null) => void;
@@ -1320,14 +1350,14 @@ export function SpreadLay({
     ? fittedSpread({
         width: canvasBox.w,
         height: canvasBox.h,
-        aspect: shape.aspect,
+        aspect: mixed?.slotAspect ?? shape.aspect,
         positions: session.spread.positions,
         margin: 44,
       })
     : null;
   const placed = layout?.positions ?? placedPreview;
   const maxFit = layout?.cardWidth ?? 0;
-  const deckPx = shape.px && shape.px > 0 ? shape.px : 0;
+  const deckPx = (mixed?.slotPx ?? shape.px) && (mixed?.slotPx ?? shape.px)! > 0 ? (mixed?.slotPx ?? shape.px)! : 0;
   const fitted = maxFit > 0 && deckPx > 0 ? Math.min(maxFit, deckPx) : maxFit;
   const frame = layout?.frame ?? null;
   const templateStack = useMemo(() => {
@@ -1353,21 +1383,22 @@ export function SpreadLay({
   }, []);
   const cardStyle: CSSProperties = {
     width: fitted ? `${fitted}px` : "30%",
-    aspectRatio: String(shape.aspect),
-    ["--card-aspect" as string]: String(shape.aspect),
+    aspectRatio: String(mixed?.slotAspect ?? shape.aspect),
+    ["--card-aspect" as string]: String(mixed?.slotAspect ?? shape.aspect),
     ["--card-width" as string]: fitted ? `${fitted}px` : "30%",
     ["--radius-lg" as string]: `${shape.radius}px`,
     borderRadius: shape.radius,
   };
-  const pilePx = fitted > 0 ? fitted * 0.72 : 72;
+  const pileRatio = mixed ? mixed.pile.widthRatio * 0.72 : 0.72;
+  const pilePx = fitted > 0 ? fitted * pileRatio : 72;
   const pileStyle: CSSProperties = {
     width: pilePx,
-    aspectRatio: String(shape.aspect),
+    aspectRatio: String(mixed?.pile.aspect ?? shape.aspect),
     borderRadius: `${Math.max(1, shape.radius * 0.28)}px`,
   };
   const containPile = (x: number, y: number) => {
     const ix = canvasBox.w > 40 ? Math.min(0.46, (pilePx / 2 + 8) / canvasBox.w) : 0.1;
-    const iy = canvasBox.h > 40 ? Math.min(0.46, (pilePx / Math.max(0.35, shape.aspect) / 2 + 8) / canvasBox.h) : 0.1;
+    const iy = canvasBox.h > 40 ? Math.min(0.46, (pilePx / Math.max(0.35, mixed?.pile.aspect ?? shape.aspect) / 2 + 8) / canvasBox.h) : 0.1;
     return {
       x: Math.min(1 - ix, Math.max(ix, x)),
       y: Math.min(1 - iy, Math.max(iy, y)),
@@ -1408,7 +1439,7 @@ export function SpreadLay({
     const px = clientX - rect.left;
     const py = clientY - rect.top;
     const cardW = fitted;
-    const cardH = fitted / Math.max(0.35, shape.aspect);
+    const cardH = fitted / Math.max(0.35, mixed?.slotAspect ?? shape.aspect);
     const found = placed.flatMap((spot) => {
       const assignment = session.assignments.find((item) => item.positionId === spot.id && item.face === "up" && item.location === "table");
       if (!assignment) return [];
@@ -1560,19 +1591,26 @@ export function SpreadLay({
         const role = positionRole(slot.position.name, session.spread.groups?.find((group) => group.cards.includes(slot.position.order))?.meaning);
         const chip = displayPositionLabel(slot.position.order, role, fitted || 96, facing);
         const turned = spot.rotationDeg === 90 || spot.rotationDeg === 270;
-        const span = fitted || 72;
+        const faceBox = slot.visual === "revealed_face_up" && slot.revealed
+          ? mixed?.boxFor(slot.revealed.cardId) ?? null
+          : slot.visual === "first_face_down"
+            ? mixed?.pile ?? null
+            : null;
+        const span = faceBox ? (fitted || 72) * faceBox.widthRatio : fitted || 72;
         const labelTop = turned ? `calc(50% + ${span / 2}px)` : "100%";
         const turnTop = turned ? `calc(50% - ${span / 2}px)` : "6%";
         return (
         <div key={slot.position.id} className="absolute" style={{ left: `${spot.x * 100}%`, top: `${spot.y * 100}%`, zIndex: liftIndex >= 0 ? 70 + liftIndex : slot.position.zIndex, pointerEvents: slot.visual === "ghost" ? "none" : "auto", transform: `translate(-50%, -50%)${shift}`, transition: "transform 280ms var(--ease-smooth-out)", visibility: travel?.order === slot.position.order || (arriving && slot.position.order === 1) ? "hidden" : "visible" }}>
-          <div className="relative" style={{ ...cardStyle, rotate: `${spot.rotationDeg}deg` }}>
+          <div className="relative flex items-center justify-center" style={{ ...cardStyle, rotate: `${spot.rotationDeg}deg` }}>
           {slot.visual === "first_face_down" || slot.visual === "revealed_face_up" ? (
             <button
               type="button"
               data-spread-order={slot.position.order}
               aria-label={slot.visual === "first_face_down" ? "Flip first card" : `${slot.revealed?.cardName}, ${facing}`}
-              className="spread-key relative z-10 block w-full leading-none"
-              style={{ borderRadius: shape.radius }}
+              className={`spread-key relative z-10 block leading-none ${mixed ? "favorites-morph" : ""}`}
+              style={faceBox
+                ? { width: `${faceBox.widthRatio * 100}%`, aspectRatio: String(faceBox.aspect), borderRadius: shape.radius }
+                : { width: "100%", borderRadius: shape.radius }}
               onClick={(event) => {
                 if (skipClick.current) {
                   skipClick.current = false;
@@ -1628,17 +1666,17 @@ export function SpreadLay({
                   radius: shape.radius,
                   ...(slot.revealed ? artFor?.(slot.revealed.cardId) ?? {} : {}),
                 }}
-                fitAspect={shape.aspect}
-                style={{ ...cardStyle, width: "100%" }}
+                fitAspect={faceBox?.aspect ?? shape.aspect}
+                style={{ ...cardStyle, width: "100%", aspectRatio: String(faceBox?.aspect ?? cardStyle.aspectRatio) }}
               />
             </button>
           ) : guides ? (
             <div
               className={`relative z-10 flex h-full w-full items-center justify-center border border-dashed border-fg/30 bg-fg/5 ${view.nextPosition?.order === slot.position.order && view.nextAction === "reveal_next_from_stack" ? "ring-1 ring-fg/40" : ""}`}
-              style={{ aspectRatio: String(shape.aspect), borderRadius: shape.radius }}
+              style={{ aspectRatio: String(mixed?.slotAspect ?? shape.aspect), borderRadius: shape.radius }}
             />
           ) : (
-            <div className="h-full w-full" style={{ aspectRatio: String(shape.aspect) }} />
+            <div className="h-full w-full" style={{ aspectRatio: String(mixed?.slotAspect ?? shape.aspect) }} />
           )}
           </div>
           {guides && chip.turn ? (

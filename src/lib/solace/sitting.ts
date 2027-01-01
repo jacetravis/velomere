@@ -3,6 +3,22 @@ import { shortImage, type CardOrigin, type ConversationOrigin } from "@/lib/sola
 
 export type Sitting = { title: string; detail: string; source?: ConversationOrigin | null };
 
+export function creatorCredit(creators: { name?: string; role?: string }[] | null | undefined) {
+  const list = creators ?? [];
+  const named = (role: RegExp) =>
+    list
+      .filter((item) => item.name && role.test(item.role ?? ""))
+      .map((item) => item.name!.trim())
+      .filter(Boolean);
+  const author = named(/writ|author|text|book/i);
+  const artist = named(/art|illustrat|paint|design/i);
+  const used = new Set([...author, ...artist]);
+  const other = list
+    .filter((item) => item.name && !used.has(item.name.trim()))
+    .map((item) => (item.role ? `${item.name!.trim()} (${item.role})` : item.name!.trim()));
+  return { author: author.join(", "), artist: artist.join(", "), creators: other.join(", ") };
+}
+
 export const SOLACE_CONTEXT_LIMIT = 32000;
 
 function lines(parts: Array<string | undefined | null>) {
@@ -16,6 +32,10 @@ function lines(parts: Array<string | undefined | null>) {
 export function cardSitting(input: {
   name: string;
   deckName?: string;
+  collection?: string;
+  author?: string;
+  artist?: string;
+  creators?: string;
   orientation?: string;
   suit?: string;
   rank?: string;
@@ -36,6 +56,10 @@ export function cardSitting(input: {
       input.name ? `Card: ${input.name}` : "",
       input.pulledAt ? `Drawn: ${input.pulledAt}` : "",
       input.deckName ? `Deck: ${input.deckName}` : "",
+      input.collection ? `Collection: ${input.collection}` : "",
+      input.author ? `Author: ${input.author}` : "",
+      input.artist ? `Artist: ${input.artist}` : "",
+      input.creators ? `Creators: ${input.creators}` : "",
       input.orientation ? `Orientation: ${input.orientation}` : "",
       input.suit ? `Suit: ${input.suit}` : "",
       input.rank ? `Rank: ${input.rank}` : "",
@@ -56,6 +80,10 @@ export function flipShare(input: {
   cardId: number;
   deckId: number | null;
   deckName?: string;
+  collection?: string;
+  author?: string;
+  artist?: string;
+  creators?: string;
   orientation: "upright" | "reversed";
   suit: string;
   rank: string;
@@ -70,6 +98,10 @@ export function flipShare(input: {
   const sitting = cardSitting({
     name: input.name,
     deckName: input.deckName,
+    collection: input.collection,
+    author: input.author,
+    artist: input.artist,
+    creators: input.creators,
     orientation: input.orientation,
     suit: suitLabel(input.suit),
     rank: input.rank,

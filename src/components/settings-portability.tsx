@@ -131,6 +131,7 @@ function currentDocument(accountId: string, ai: SettingsDocument["settings"]["ai
         members,
         pageOrder: journal.pageOrder ?? {},
         deckOrder: (journal.deckOrder ?? []).map((id) => portableDeckKey(id, slugOf.get(id))),
+        curated: journal.curated,
       },
     },
   };

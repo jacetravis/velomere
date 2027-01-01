@@ -35,6 +35,7 @@ import { DeckImportChoice } from "@/components/deck-import-choice";
 import { artFromUrl, classifyDeckImport, contentCard, createDeckImportGate, IMPORT_REQUEST_BUDGET, importFailureMessage, splitImportCards, type DeckContentCard, type DeckImportVerdict, type ExistingDeck } from "@/lib/cards/deck-import-guard";
 import { isSuit } from "@/lib/cards/types";
 import { DEFAULT_LIBRARY_SLUG, LIBRARY, LIBRARY_LOOK_STAMP, libraryByName, libraryBySlug } from "@/lib/cards/library";
+import { FAVORITES_DECK_ID } from "@/lib/collections/favorites";
 import type { UploadConsent } from "@/lib/consent";
 import { DEFAULT_LOOK, applyStarterDecks, completeLook, useJournal, BUILTIN_SECTION_TITLES, cleanCollectionLayout } from "@/lib/journal/store";
 import { DECK_BACKS, FRESH_DECK_BACK } from "@/lib/deck-backs";
@@ -499,7 +500,7 @@ export function DeckIndex() {
       liveRef.current = null;
       setLiveIds(null);
       setPendingDelete(null);
-      if (deck.active) {
+      if (deck.active && useJournal.getState().activeDeckId !== FAVORITES_DECK_ID) {
         const fallback =
           decks?.find((item) => item.catalogSlug === DEFAULT_LIBRARY_SLUG && item.id !== deck.id) ??
           decks?.find((item) => item.locked && item.id !== deck.id);

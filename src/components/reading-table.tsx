@@ -17,6 +17,8 @@ import { SpreadPreviewBody } from "@/components/spread-diagram";
 import { SourceProvenanceNote } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
 import { PhysicalCard, savedArtFrame, cardImageSrc } from "@/components/tarot-card";
+import { FavoriteStar } from "@/components/favorite-star";
+import { useFavoritesQuery } from "@/components/use-favorites";
 import { CardInspection, useCardInspection } from "@/components/card-inspection";
 import { captionRevealDelay, laySpinForBack } from "@/lib/cards/inspection";
 import { applyDeckTablePrefs, deckHistoryKey } from "@/components/reading-table-settings";
@@ -24,7 +26,18 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { classifyCardText } from "@/lib/cards/detail-provenance";
 import { cardFacePx, cardFrame } from "@/lib/cards/shape";
+import { cardKey } from "@/lib/cards/library-plan";
 import { listCards, listDecks, updateCardMeaning } from "@/lib/cards/server";
+import {
+  FAVORITES_DECK_ID,
+  FAVORITES_NAME,
+  assembleReadingDeck,
+  favoriteSpreadPlan,
+  readingInventory,
+  type PhysicalBox,
+  type ResolvedCard,
+} from "@/lib/collections/favorites";
+import { creatorCredit } from "@/lib/solace/sitting";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { readingContextEnabled } from "@/lib/solace/capabilities";
 import { clearFaceUpReading, publishFaceUpReading } from "@/lib/solace/reading-surface";
@@ -132,7 +145,9 @@ function healOpenSpread(next: PhysicalState, cards: readonly Card[], deckName: s
   const plan = resumeTableReading({
     physical: next,
     session: store.session,
-    cards: cards.map((card) => ({
+    cards: cards.map((card) => {
+      const sourced = card as ResolvedCard;
+      return {
       id: card.id,
       name: card.name,
       upright: card.upright,
@@ -141,7 +156,9 @@ function healOpenSpread(next: PhysicalState, cards: readonly Card[], deckName: s
       keywords: card.keywords,
       suit: card.suit,
       rank: card.rank,
-    })),
+      ...(sourced.sourceDeckId ? { sourceDeckId: sourced.sourceDeckId, sourceDeckName: sourced.sourceDeckName } : {}),
+    };
+    }),
     recorded: physicalSpread(),
     deckId: next.deckId,
     deckName,
@@ -239,13 +256,17 @@ function PacketGlyph({ groups, active }: { groups: readonly number[]; active: bo
 
 function liftedShare(
   card: { card: Card; orientation: Orientation; pulledAt: string; question: string; reading: { id: string } | null },
-  deck: { id: number | null; name?: string },
+  deck: { id: number | null; name?: string; collection?: string; author?: string; artist?: string; creators?: string },
 ) {
   return flipShare({
     name: card.card.name,
     cardId: card.card.id,
     deckId: deck.id,
     deckName: deck.name,
+    collection: deck.collection,
+    author: deck.author,
+    artist: deck.artist,
+    creators: deck.creators,
     orientation: card.orientation,
     suit: card.card.suit,
     rank: card.card.rank,
@@ -294,17 +315,24 @@ export function ReadingTable() {
   useEffect(() => {
     if (!decks) return;
     applyStarterDecks(decks);
+    if (useJournal.getState().activeDeckId === FAVORITES_DECK_ID) return;
     const active = decks.find((item) => item.active);
     if (active) ensureActiveLook(active.id);
   }, [decks, ensureActiveLook, LIBRARY_LOOK_STAMP]);
-  const active =
-    decks?.find((item) => item.active) ?? decks?.find((item) => item.id === activeDeckId);
-  const { data: cards, isLoading, isError, refetch } = useQuery({
+  const favoritesOn = activeDeckId === FAVORITES_DECK_ID;
+  const favoriteQuery = useFavoritesQuery(user !== null && favoritesOn);
+  const active = favoritesOn
+    ? { id: FAVORITES_DECK_ID, name: FAVORITES_NAME, catalogSlug: null as string | null }
+    : decks?.find((item) => item.active) ?? decks?.find((item) => item.id === activeDeckId);
+  const { data: cards, isLoading: cardsLoading, isError: cardsError, refetch: refetchCards } = useQuery({
     queryKey: ["cards", "table", activeDeckId],
     queryFn: () => listCards({ data: { deckId: activeDeckId } }),
     refetchOnMount: "always",
-    enabled: user !== null,
+    enabled: user !== null && !favoritesOn,
   });
+  const isLoading = favoritesOn ? favoriteQuery.isLoading : cardsLoading;
+  const isError = favoritesOn ? favoriteQuery.isError : cardsError;
+  const refetch = favoritesOn ? favoriteQuery.refetch : refetchCards;
   const includeReversals = useJournal((s) => s.includeReversals);
   const savedLook = useJournal((s) => {
     const id = s.activeDeckId;
@@ -376,7 +404,39 @@ export function ReadingTable() {
   const labels = useJournal((s) => s.labels) ?? [];
   questionRef.current = question;
 
-  const deck = useMemo(() => cards ?? [], [cards]);
+  const deckLooks = useJournal((s) => s.deckLooks);
+  const deckAbouts = useJournal((s) => s.deckAbouts);
+  const rememberedFavorites = useRef(new Map<number, ResolvedCard>());
+  const favoriteKey = favoriteQuery.refs.map((ref) => `${ref.deckId}:${ref.cardId}`).join(",");
+  const deck = useMemo(() => {
+    if (!favoritesOn) return cards ?? [];
+    const live = favoriteQuery.data?.cards ?? [];
+    for (const card of live) rememberedFavorites.current.set(card.id, card);
+    const saved = peekPhysical(user?.id ?? "local", FAVORITES_DECK_ID);
+    const inventory = saved ? readingInventory(saved.inventory, live.map((card) => card.id)) : null;
+    return assembleReadingDeck({
+      live,
+      inventory,
+      remembered: rememberedFavorites.current,
+      refs: favoriteQuery.refs,
+    });
+  }, [favoritesOn, cards, favoriteQuery.data, favoriteKey, user?.id]);
+  const homeOf = (card: Card | null | undefined) => {
+    const sourced = card as ResolvedCard | null | undefined;
+    if (favoritesOn && sourced && sourced.sourceDeckId > 0) {
+      return { id: sourced.sourceDeckId, name: sourced.sourceDeckName || "Deck" };
+    }
+    return { id: active?.id ?? activeDeckId ?? null, name: active?.name ?? "Deck" };
+  };
+  const shareDeck = (card: Card | null | undefined) => {
+    const home = homeOf(card);
+    const credit = creatorCredit(deckAbouts?.[String(home.id ?? "")]?.creators);
+    return {
+      ...home,
+      ...credit,
+      ...(favoritesOn ? { collection: FAVORITES_NAME } : {}),
+    };
+  };
 
   const [phase, setPhase] = useState<Phase>("still");
   const [order, setOrder] = useState<Card[]>([]);
@@ -429,7 +489,6 @@ export function ReadingTable() {
   const returnAt = useRef(0);
   const [meetWith, setMeetWith] = useState<{ number: number; name: string } | null>(null);
   const hand = useSyncExternalStore(subscribeHands, readingHand, () => "right" as const);
-  const deckLooks = useJournal((s) => s.deckLooks);
   const deckSpreadId = deckLooks[String(active?.id ?? activeDeckId ?? "")]?.defaultSpreadId ?? "";
   useEffect(() => {
     const id = active?.id ?? activeDeckId;
@@ -721,7 +780,16 @@ export function ReadingTable() {
         setFlipped(true);
       }
     }
-    if (bootKey.current === identity) return;
+    if (bootKey.current === identity) {
+      if (favoritesOn) {
+        const fresh = cardsIn(orderIds(), deck);
+        if (fresh.length === orderRef.current.length && fresh.some((card, index) => card !== orderRef.current[index])) {
+          orderRef.current = fresh;
+          setOrder(fresh);
+        }
+      }
+      return;
+    }
     bootKey.current = identity;
     motionGen.current += 1;
     passRef.current = null;
@@ -932,10 +1000,16 @@ export function ReadingTable() {
 
   const beginFresh = () => {
     if (activeDeckId == null) return;
+    const source = favoritesOn ? (favoriteQuery.data?.cards ?? deckRef.current) : deckRef.current;
+    if (!source.length) {
+      toast(favoritesOn ? "Favorites needs a card before it can be drawn." : "The deck could not be prepared.");
+      return;
+    }
     try {
-      const next = startFreshPhysical(deckRef.current.map((card) => card.id), activeDeckId);
+      const next = startFreshPhysical(source.map((card) => card.id), activeDeckId);
       useSpreads.getState().discard();
-      const cards = cardsIn(next.drawPile, deckRef.current);
+      deckRef.current = source;
+      const cards = cardsIn(next.drawPile, source);
       orderRef.current = cards;
       setOrder(cards);
       setDrawn(null);
@@ -953,7 +1027,7 @@ export function ReadingTable() {
       countPlan.current = null;
       shuffleRun.current += 1;
       setPhase(cards.length ? "ready" : "still");
-      bootKey.current = `${user?.id ?? "local"}:${activeDeckId}:${deckRef.current.map((card) => card.id).join(",")}`;
+      bootKey.current = `${user?.id ?? "local"}:${activeDeckId}:${source.map((card) => card.id).join(",")}`;
     } catch (err) {
       notePhysical(err);
     }
@@ -1428,9 +1502,12 @@ export function ReadingTable() {
       else if (physical?.drawPile[0] === card.id && physical.slippedCard == null) applyDrawWaiting();
       else throw new Error("That is not the top card.");
       moved = true;
+      const home = homeOf(card);
       useSpreads.getState().draw(`draw-${current.id}-v${current.version + 1}`, {
-        deckId: active?.id ?? activeDeckId ?? 0,
-        deckName: active?.name ?? "Deck",
+        deckId: activeDeckId ?? 0,
+        deckName: home.name ?? "Deck",
+        sourceDeckId: favoritesOn ? home.id ?? undefined : undefined,
+        sourceDeckName: favoritesOn ? home.name : undefined,
         cardId: card.id,
         cardName: card.name,
         upright: card.upright,
@@ -1613,6 +1690,29 @@ export function ReadingTable() {
     aspectRatio: frame.aspect,
   };
   const drawnStyle = faceStyle;
+  const revealedPose = favoritesOn && flipped && lifted && !!drawn;
+  const sourceBox: PhysicalBox | null = revealedPose && drawn
+    ? (() => {
+        const home = homeOf(drawn.card);
+        const look = home.id != null ? deckLooks[String(home.id)] : undefined;
+        return {
+          template: look?.cardTemplate ?? "tarot",
+          width: look?.cardWidth ?? 100,
+          length: look?.cardLength ?? 100,
+        };
+      })()
+    : null;
+  const sourceFrame = sourceBox ? cardFrame(sourceBox.template, sourceBox.width, sourceBox.length) : null;
+  const shownStyle = sourceFrame
+    ? {
+        ...faceStyle,
+        width: `calc(${sourceFrame.width} - 1.8rem)`,
+        ["--card-width" as string]: `calc(${sourceFrame.width} - 1.8rem)`,
+        ["--card-aspect" as string]: String(sourceFrame.aspect),
+        aspectRatio: sourceFrame.aspect,
+      }
+    : drawnStyle;
+  const shownAspect = sourceFrame?.aspect ?? frame.aspect;
 
   useLayoutEffect(() => {
     const node = flyRef.current;
@@ -1704,7 +1804,7 @@ export function ReadingTable() {
   useEffect(() => {
     const shareLifted = () => {
       if (!drawn || !flipped) return;
-      const share = liftedShare(drawn, { id: active?.id ?? activeDeckId ?? null, name: active?.name });
+      const share = liftedShare(drawn, shareDeck(drawn.card));
       if (flipCardMoved(useSolace.getState().shared?.source, share.source)) {
         useSolace.getState().followShared(share);
       }
@@ -1742,7 +1842,7 @@ export function ReadingTable() {
     }
     const shown = liftedSingleFace({
       positionName: displayed.spread?.positions[0]?.name || "The card",
-      deckKey: String(active?.id ?? activeDeckId ?? ""),
+      deckKey: String(homeOf(drawn?.card ?? null).id ?? active?.id ?? activeDeckId ?? ""),
       card: drawn
         ? {
             id: drawn.card.id,
@@ -2206,6 +2306,7 @@ export function ReadingTable() {
               backSrc={backSrc}
               backStyle={backStyle}
               shape={{ width: frame.width, aspect: frame.aspect, radius: cardRadius ?? 5, px: facePx }}
+              mixed={favoritesOn ? favoriteSpreadPlan(deck, deckLooks, deckScale, faceBox.w, faceBox.root) : null}
               artFor={(cardId) => savedArtFrame(deck.find((card) => card.id === cardId))}
               guides={spreadGuides}
             />
@@ -2220,12 +2321,16 @@ export function ReadingTable() {
             </div>
           ) : !isLoading && deck.length === 0 ? (
             <div className="max-w-sm text-center">
-              <p className="font-display text-2xl">An empty table</p>
+              <p className="font-display text-2xl">{favoritesOn ? "Favorites is empty" : "An empty table"}</p>
               <p className="mt-2 text-sm leading-relaxed text-muted">
-                Add the cards of your deck, then come back to draw.
+                {favoritesOn
+                  ? favoriteQuery.refs.length
+                    ? "Some saved cards are still listed, but none can be drawn until their decks are available again."
+                    : "Open a card and tap the star beside Close. Nothing is drawn from an empty Favorites deck."
+                  : "Add the cards of your deck, then come back to draw."}
               </p>
               <Button asChild className="mt-5">
-                <Link to="/deck">Open decks</Link>
+                <Link to={favoritesOn ? "/deck/favorites" : "/deck"}>{favoritesOn ? "Open Favorites" : "Open decks"}</Link>
               </Button>
             </div>
           ) : physicalNote && order.length === 0 && !drawn ? (
@@ -2310,7 +2415,7 @@ export function ReadingTable() {
                           void navigate({
                             to: "/journal",
                             search: {
-                              ...(active?.id || activeDeckId ? { deck: (active?.id ?? activeDeckId) as number } : {}),
+                              ...(homeOf(drawn.card).id && (homeOf(drawn.card).id as number) > 0 ? { deck: homeOf(drawn.card).id as number } : {}),
                               ...(drawn.card.id > 0 ? { card: drawn.card.id } : {}),
                             },
                           })
@@ -2349,16 +2454,16 @@ export function ReadingTable() {
                     >
                       <PhysicalCard
                         art
-                        className="table-lit"
+                        className={cn("table-lit", favoritesOn && "favorites-morph")}
                         flipped={flipped}
                         card={drawn.card}
                         orientation={drawn.orientation}
-                        style={drawnStyle}
+                        style={shownStyle}
                         frame={{
                           ...savedArtFrame(drawn.card),
                           radius: cardRadius ?? 5,
                         }}
-                        fitAspect={frame.aspect}
+                        fitAspect={shownAspect}
                         backSrc={backSrc}
                         backStyle={backStyle}
                       />
@@ -2777,6 +2882,16 @@ export function ReadingTable() {
           }}
         >
           {drawn && panel === "meaning" ? (
+            <FavoriteStar
+              className="top-2 right-14"
+              deckId={homeOf(drawn.card).id ?? 0}
+              cardId={drawn.card.id}
+              catalogSlug={(drawn.card as ResolvedCard).catalogSlug ?? active?.catalogSlug ?? null}
+              cardKey={cardKey(drawn.card.suit, drawn.card.rank)}
+              name={drawn.card.name}
+            />
+          ) : null}
+          {drawn && panel === "meaning" ? (
           <div className="stagger-in mt-2 flex min-h-0 w-full max-w-md flex-1 flex-col items-center text-center">
             <div className="w-full shrink-0 touch-none">
             <p className="text-xs tracking-[0.18em] text-muted uppercase">
@@ -2897,7 +3012,7 @@ export function ReadingTable() {
                               ownerId={user?.id ?? null}
                               linkLabel="Learn more"
                               recorded={{
-                                deckId: active?.id ?? activeDeckId,
+                                deckId: homeOf(drawn.card).id,
                                 cardId: drawn.card.id,
                                 role: drawn.orientation,
                                 text: drawn.orientation === "reversed" ? drawn.card.reversed : drawn.card.upright,
@@ -2935,7 +3050,7 @@ export function ReadingTable() {
                   void navigate({
                     to: "/journal",
                     search: {
-                      ...(active?.id || activeDeckId ? { deck: (active?.id ?? activeDeckId) as number } : {}),
+                      ...(homeOf(drawn.card).id && (homeOf(drawn.card).id as number) > 0 ? { deck: homeOf(drawn.card).id as number } : {}),
                       ...(drawn.card.id > 0 ? { card: drawn.card.id } : {}),
                     },
                   })
@@ -2944,7 +3059,7 @@ export function ReadingTable() {
                 Past entries
               </Button>
             </div>
-            <ChatWithSolace className="mt-2" sitting={liftedShare(drawn, { id: active?.id ?? activeDeckId ?? null, name: active?.name })} />
+            <ChatWithSolace className="mt-2" sitting={liftedShare(drawn, shareDeck(drawn.card))} />
             {storyNumber(drawn.card.name) > 0 && meetWith && meetWith.number !== storyNumber(drawn.card.name) ? (
               <DendriteEncounter embedded initialFirst={meetWith.number} initialSecond={storyNumber(drawn.card.name)} />
             ) : null}
@@ -2971,8 +3086,8 @@ export function ReadingTable() {
               question={question}
               labelIds={pullLabels}
               reading={drawn.reading}
-              deckId={active?.id ?? activeDeckId}
-              deckName={active?.name ?? "Deck"}
+              deckId={homeOf(drawn.card).id}
+              deckName={homeOf(drawn.card).name ?? "Deck"}
               onKept={(reading) => setDrawn({ ...drawn, reading })}
             />
           ) : null}

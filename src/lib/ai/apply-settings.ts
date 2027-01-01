@@ -1,5 +1,6 @@
 import type { SettingsDocument } from "@/lib/ai/consent";
 import { useJournal } from "@/lib/journal/store";
+import { cleanCurated } from "@/lib/collections/favorites";
 import { rememberAtmosphere } from "@/lib/solace/atmosphere";
 import { applyAccessWithoutIncrease, rememberEnterSend, rememberHandsFree, rememberListenSeconds, rememberRate, rememberSilenceSeconds, rememberSpeak } from "@/lib/solace/speech";
 import { useSpreads } from "@/lib/spreads/store";
@@ -80,6 +81,7 @@ export function applyNonAiSettings(
       return [deckId];
     });
     if (order.length) useJournal.getState().setDeckOrder(order);
+    if (collection.curated) useJournal.getState().replaceFavorites(cleanCurated(collection.curated));
     for (const [section, keys] of Object.entries(collection.pageOrder)) {
       const mapped = keys.map((key) => {
         if (!/^\d+$/.test(key) && !knownDeckIds.has(key)) return key;

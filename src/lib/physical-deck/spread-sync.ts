@@ -10,6 +10,8 @@ export type RepairCard = {
   keywords: string;
   suit: string;
   rank: string;
+  sourceDeckId?: number;
+  sourceDeckName?: string;
 };
 
 export type SpreadRepair =
@@ -94,7 +96,9 @@ export function repairSpreadSession(
       positionOrder: position.order,
       drawIndex: index + 1,
       deckId,
-      deckName: sourceDeckName(prior?.deckName, deckName),
+      deckName: card?.sourceDeckName || sourceDeckName(prior?.sourceDeckName || prior?.deckName, deckName),
+      sourceDeckId: card?.sourceDeckId ?? prior?.sourceDeckId,
+      sourceDeckName: card?.sourceDeckName ?? prior?.sourceDeckName,
       cardId,
       cardName: prior?.cardName || card?.name || "Card",
       upright: prior?.upright || card?.upright || "",

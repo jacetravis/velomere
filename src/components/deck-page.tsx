@@ -39,8 +39,10 @@ import { StudyActivity } from "@/components/study-activity";
 import { ReferenceLibrary } from "@/components/reference-library";
 import { ScriptoriumEntry } from "@/components/scriptorium-entry";
 import { AboutDeck } from "@/components/about-deck";
+import { FavoriteStar } from "@/components/favorite-star";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { preferAbout } from "@/lib/cards/about";
+import { cardKey } from "@/lib/cards/library-plan";
 import { readDeckAbout } from "@/lib/cards/about-server";
 import { colorName, colorTrack, edgeLook, edgeTrack } from "@/lib/cards/edge";
 import { artMargins, cropPlace, paddedAspect } from "@/lib/cards/fit";
@@ -1501,6 +1503,15 @@ export function DeckPage({ deckId, focusCardId }: any) {
             setCardZoom(false);
           }}
         >
+          {previewCard && deckId > 0 ? (
+            <FavoriteStar
+              deckId={deckId}
+              cardId={previewCard.id}
+              catalogSlug={deck?.catalogSlug ?? null}
+              cardKey={cardKey(previewCard.suit, previewCard.rank)}
+              name={previewCard.name}
+            />
+          ) : null}
           <DialogHeader>
             <DialogTitle>{previewCard?.name ?? "Card"}</DialogTitle>
             <DialogDescription>
