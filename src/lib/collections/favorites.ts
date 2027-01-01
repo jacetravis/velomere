@@ -5,7 +5,7 @@ import type { Card } from "../cards/types.ts";
 export const FAVORITES_DECK_ID = -1;
 export const FAVORITES_CAPACITY = 89;
 export const FAVORITES_FULL_MESSAGE = "Your Favorites deck is full. Remove a card to make room.";
-export const FAVORITES_BACK = "/backs/threshold.jpg";
+export const FAVORITES_BACK = "/backs/gathering-star.jpg";
 export const FAVORITES_NAME = "Favorites";
 
 export type FavoriteRef = {
@@ -32,7 +32,12 @@ export type PhysicalBox = {
   length: number;
 };
 
-export const FAVORITES_PILE: PhysicalBox = { template: "long-tarot", width: 100, length: 100 };
+/**
+ * Face-down Favorites is Long Tarot stock, 3.5 × 5.75.
+ * Scale 100 made the pile about a third too large on a phone.
+ * 75 keeps that proportion and is the face-down size only.
+ */
+export const FAVORITES_PILE: PhysicalBox = { template: "long-tarot", width: 75, length: 75 };
 
 export type ResolvedCard = Card & {
   sourceDeckId: number;
@@ -240,6 +245,19 @@ export function favoriteSpreadPlan(
 export function readingInventory(savedIds: readonly number[] | null, liveIds: readonly number[]) {
   if (savedIds) return [...savedIds];
   return [...liveIds];
+}
+
+/** A missing Favorites picture is filled from the source deck. A picture already resolved is left alone. */
+export function withSourcePictures<T extends { id: number; imageUrl: string | null }>(
+  cards: readonly T[],
+  pictures: ReadonlyMap<number, string | null | undefined>,
+): T[] {
+  return cards.map((card) => {
+    if (card.imageUrl) return card;
+    const picture = pictures.get(card.id);
+    if (!picture) return card;
+    return { ...card, imageUrl: picture };
+  });
 }
 
 export function unavailableCard(id: number, ref?: FavoriteRef | null): ResolvedCard {

@@ -127,7 +127,8 @@ export function repairSpreadSession(
         && item.location === next.location
         && item.face === next.face
         && item.positionOrder === next.positionOrder
-        && item.deckName === next.deckName;
+        && item.deckName === next.deckName
+        && !(!item.imageUrl && next.imageUrl);
     });
   if (same) return { action: "keep" };
   return {

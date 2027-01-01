@@ -13,6 +13,7 @@ import { cleanAboutMap, isAboutEmpty, type DeckAbout } from "@/lib/cards/about";
 import {
   FAVORITES_BACK,
   FAVORITES_DECK_ID,
+  FAVORITES_PILE,
   cleanCurated,
   emptyCurated,
   removeFavorite as dropFavorite,
@@ -897,9 +898,9 @@ export const useJournal = create<JournalState>()(
             const key = String(id);
             const look = completeLook({
               ...(state.deckLooks[key] ?? {}),
-              cardTemplate: "long-tarot",
-              cardWidth: 100,
-              cardLength: 100,
+              cardTemplate: FAVORITES_PILE.template,
+              cardWidth: FAVORITES_PILE.width,
+              cardLength: FAVORITES_PILE.length,
               cardBack: FAVORITES_BACK,
               stockBack: FAVORITES_BACK,
             });
@@ -923,12 +924,14 @@ export const useJournal = create<JournalState>()(
           if (id === FAVORITES_DECK_ID) {
             const look = completeLook({
               ...(state.deckLooks[key] ?? {}),
-              cardTemplate: "long-tarot",
-              cardWidth: 100,
-              cardLength: 100,
+              cardTemplate: FAVORITES_PILE.template,
+              cardWidth: FAVORITES_PILE.width,
+              cardLength: FAVORITES_PILE.length,
               cardBack: FAVORITES_BACK,
               stockBack: FAVORITES_BACK,
             });
+            const stored = state.deckLooks[key];
+            if (state.activeDeckId === id && stored && looksEqual(stored, look) && looksEqual(lookFrom(state), look)) return {};
             return {
               activeDeckId: id,
               deckLooks: { ...state.deckLooks, [key]: look },

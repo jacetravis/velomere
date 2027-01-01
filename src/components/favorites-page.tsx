@@ -1,24 +1,33 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
+import { CardMeaningBlocks, SourceProvenanceNote } from "@/components/card-detail-text";
 import { FavoriteStar } from "@/components/favorite-star";
 import { useFavoritesQuery } from "@/components/use-favorites";
+import { cardImageSrc, placedArtStyle, VelomereBorder } from "@/components/tarot-card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { preferAbout } from "@/lib/cards/about";
+import { readDeckAbout } from "@/lib/cards/about-server";
 import { cardKey } from "@/lib/cards/library-plan";
 import { suitLabel, type Card } from "@/lib/cards/types";
-import { FAVORITES_CAPACITY, FAVORITES_DECK_ID, FAVORITES_NAME, sourceDeckCount, type FavoriteRef } from "@/lib/collections/favorites";
+import { FAVORITES_CAPACITY, FAVORITES_DECK_ID, FAVORITES_NAME, sourceDeckCount, type FavoriteRef, type ResolvedCard } from "@/lib/collections/favorites";
 import { useJournal } from "@/lib/journal/store";
+import { creatorCredit } from "@/lib/solace/sitting";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 
 export function FavoritesPage() {
   const navigate = useNavigate();
+  const { user } = useCurrentUserState();
   const setActiveDeckId = useJournal((state) => state.setActiveDeckId);
   const activeDeckId = useJournal((state) => state.activeDeckId);
   const curated = useJournal((state) => state.curated);
+  const deckAbouts = useJournal((state) => state.deckAbouts);
   const { refs, data, isLoading, isError, refetch } = useFavoritesQuery(true);
-  const [open, setOpen] = useState<Card & { sourceDeckId: number; sourceDeckName: string; catalogSlug: string | null } | null>(null);
+  const [open, setOpen] = useState<ResolvedCard | null>(null);
+  const [facing, setFacing] = useState<"upright" | "reversed">("upright");
   const cards = data?.cards ?? [];
   const unresolved = useMemo(() => {
     const found = new Set(cards.map((card) => card.id));
@@ -26,8 +35,29 @@ export function FavoritesPage() {
       .map((item) => refs.find((ref) => ref.deckId === item.deckId && ref.cardId === item.cardId))
       .filter((ref): ref is FavoriteRef => !!ref && !found.has(ref.cardId));
   }, [cards, data?.missing, refs]);
+  const sourceIds = useMemo(() => [...new Set(cards.map((card) => card.sourceDeckId).filter((id) => id > 0))].join(","), [cards]);
+  useEffect(() => {
+    const ids = sourceIds ? sourceIds.split(",").map(Number) : [];
+    let cancel = false;
+    for (const deckId of ids) {
+      void readDeckAbout({ data: { deckId } })
+        .then((server) => {
+          if (cancel) return;
+          const about = preferAbout(server, useJournal.getState().deckAbouts?.[String(deckId)]);
+          if (about) useJournal.getState().rememberDeckAbout(deckId, about);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancel = true;
+    };
+  }, [sourceIds]);
   const decks = sourceDeckCount(curated);
   const active = activeDeckId === FAVORITES_DECK_ID;
+  const show = (card: ResolvedCard) => {
+    setFacing("upright");
+    setOpen(card);
+  };
   return (
     <AppShell>
       <div className="mx-auto grid w-full max-w-3xl gap-4 px-4 py-6">
@@ -68,10 +98,20 @@ export function FavoritesPage() {
               key={card.id}
               type="button"
               className="rounded-2xl bg-surface p-2 text-left"
-              onClick={() => setOpen(card)}
+              onClick={() => show(card)}
             >
               <span className="relative block aspect-[2/3] overflow-hidden rounded-md bg-[#2c2926]">
-                {card.imageUrl ? <img src={card.imageUrl} alt="" className="h-full w-full object-cover" /> : null}
+                {card.imageUrl ? (
+                  <>
+                    <img
+                      src={cardImageSrc(card.imageUrl)}
+                      alt=""
+                      className="absolute inset-0 h-full w-full object-contain"
+                      style={placedArtStyle(card.imageScale ?? 100, card.imageX ?? 0, card.imageY ?? 0, card.imageScaleX)}
+                    />
+                    <VelomereBorder src={card.imageUrl} suit={card.suit} />
+                  </>
+                ) : null}
               </span>
               <span className="mt-2 block text-sm leading-snug text-fg">{card.name}</span>
               <span className="mt-0.5 block text-[11px] text-subtle">{card.sourceDeckName}</span>
@@ -93,38 +133,108 @@ export function FavoritesPage() {
           </div>
         ) : null}
       </div>
-      <Dialog open={open !== null} onOpenChange={(next) => !next && setOpen(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          {open ? (
-            <FavoriteStar
-              deckId={open.sourceDeckId}
-              cardId={open.id}
-              catalogSlug={open.catalogSlug}
-              cardKey={cardKey(open.suit, open.rank)}
-              name={open.name}
+      <FavoriteCardDialog
+        card={open}
+        facing={facing}
+        ownerId={user?.id ?? null}
+        about={open ? deckAbouts?.[String(open.sourceDeckId)] : undefined}
+        onFacing={setFacing}
+        onClose={() => setOpen(null)}
+      />
+    </AppShell>
+  );
+}
+
+function FavoriteCardDialog({
+  card,
+  facing,
+  ownerId,
+  about,
+  onFacing,
+  onClose,
+}: {
+  card: (Card & { sourceDeckId: number; sourceDeckName: string; catalogSlug: string | null }) | null;
+  facing: "upright" | "reversed";
+  ownerId: string | null;
+  about: ReturnType<typeof useJournal.getState>["deckAbouts"][string] | undefined;
+  onFacing: (facing: "upright" | "reversed") => void;
+  onClose: () => void;
+}) {
+  const credit = creatorCredit(about?.creators);
+  const number = [suitLabel(card?.suit ?? ""), card?.rank].filter(Boolean).join(" · ");
+  return (
+    <Dialog open={card !== null} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        {card ? (
+          <FavoriteStar
+            deckId={card.sourceDeckId}
+            cardId={card.id}
+            catalogSlug={card.catalogSlug}
+            cardKey={cardKey(card.suit, card.rank)}
+            name={card.name}
+          />
+        ) : null}
+        <DialogHeader>
+          <DialogTitle>{card?.name}</DialogTitle>
+          <DialogDescription>
+            {card ? `${card.sourceDeckName}${number ? `. ${number}` : ""}` : ""}
+          </DialogDescription>
+        </DialogHeader>
+        {card?.imageUrl ? (
+          <div
+            className="relative mx-auto w-fit transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{ transform: facing === "reversed" ? "rotate(180deg)" : "rotate(0deg)" }}
+          >
+            <img
+              src={cardImageSrc(card.imageUrl)}
+              alt={card.name}
+              draggable={false}
+              className="mx-auto max-h-[40dvh] w-auto max-w-full rounded-md object-contain"
+              style={placedArtStyle(card.imageScale ?? 100, card.imageX ?? 0, card.imageY ?? 0, card.imageScaleX)}
             />
-          ) : null}
-          <DialogHeader>
-            <DialogTitle>{open?.name}</DialogTitle>
-            <DialogDescription>
-              {open ? `${open.sourceDeckName}. ${[suitLabel(open.suit), open.rank].filter(Boolean).join(" · ")}` : ""}
-            </DialogDescription>
-          </DialogHeader>
-          {open?.keywords ? <p className="text-sm text-muted">{open.keywords}</p> : null}
-          {open?.upright ? (
+            <VelomereBorder src={card.imageUrl} suit={card.suit} className="rounded-md" />
+          </div>
+        ) : null}
+        {card ? (
+          <button
+            type="button"
+            className="mx-auto flex items-center gap-1.5 text-xs tracking-wide text-subtle"
+            aria-pressed={facing === "reversed"}
+            onClick={() => onFacing(facing === "reversed" ? "upright" : "reversed")}
+          >
+            {facing === "reversed" ? "Reversed" : "Upright"}
+          </button>
+        ) : null}
+        {credit.author ? <p className="text-sm text-fg">Author. {credit.author}</p> : null}
+        {credit.artist ? <p className="text-sm text-fg">Artist. {credit.artist}</p> : null}
+        {credit.creators ? <p className="text-sm text-fg">{credit.creators}</p> : null}
+        {about?.deck.guidebook ? <p className="text-sm text-fg">Guidebook. {about.deck.guidebook}</p> : null}
+        {card?.keywords ? <p className="text-sm text-muted">{card.keywords}</p> : null}
+        {card ? (
+          <>
             <div>
               <p className="text-xs tracking-[0.16em] text-subtle uppercase">Upright</p>
-              <p className="mt-1 text-sm leading-relaxed text-fg">{open.upright}</p>
+              <CardMeaningBlocks text={card.upright} empty="No upright meaning yet." />
             </div>
-          ) : null}
-          {open?.reversed ? (
             <div>
               <p className="text-xs tracking-[0.16em] text-subtle uppercase">Reversed</p>
-              <p className="mt-1 text-sm leading-relaxed text-fg">{open.reversed}</p>
+              <CardMeaningBlocks text={card.reversed} empty="No reversed meaning yet." />
             </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
-    </AppShell>
+            <SourceProvenanceNote
+              face={facing === "reversed" ? "down" : "up"}
+              ownerId={ownerId}
+              linkLabel="Learn more"
+              recorded={{
+                deckId: card.sourceDeckId,
+                cardId: card.id,
+                role: facing,
+                text: facing === "reversed" ? card.reversed : card.upright,
+                url: card.learnUrl,
+              }}
+            />
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }

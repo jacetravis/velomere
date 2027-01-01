@@ -169,3 +169,19 @@ test("a recovered reading keeps a real deck name and replaces the Deck placehold
   assert.equal(kept.action, "keep");
   assert.equal(named.session.assignments[0]?.deckName, "Rider–Waite–Smith");
 });
+
+test("a recovered favorites card takes its source picture once that picture is known", () => {
+  let physical = newState(4, "spread-session", [11, 22]);
+  physical = drawWaiting(physical, "d1");
+  const hidden = repairSpreadSession(physical, null, cards, spread, 4, "Favorites");
+  assert.equal(hidden.action, "replace");
+  if (hidden.action !== "replace") return;
+  assert.equal(hidden.session.assignments[0]?.imageUrl, null);
+  const pictured = cards.map((card) => (card.id === 11 ? { ...card, imageUrl: "/cards/catalog/rider-waite-smith/14-death.jpg?v=7" } : card));
+  const shown = repairSpreadSession(physical, hidden.session, pictured, spread, 4, "Favorites");
+  assert.equal(shown.action, "replace");
+  if (shown.action !== "replace") return;
+  assert.equal(shown.session.assignments[0]?.imageUrl, "/cards/catalog/rider-waite-smith/14-death.jpg?v=7");
+  const again = repairSpreadSession(physical, shown.session, pictured, spread, 4, "Favorites");
+  assert.equal(again.action, "keep");
+});

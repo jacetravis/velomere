@@ -315,7 +315,10 @@ export function ReadingTable() {
   useEffect(() => {
     if (!decks) return;
     applyStarterDecks(decks);
-    if (useJournal.getState().activeDeckId === FAVORITES_DECK_ID) return;
+    if (useJournal.getState().activeDeckId === FAVORITES_DECK_ID) {
+      ensureActiveLook(FAVORITES_DECK_ID);
+      return;
+    }
     const active = decks.find((item) => item.active);
     if (active) ensureActiveLook(active.id);
   }, [decks, ensureActiveLook, LIBRARY_LOOK_STAMP]);
@@ -732,11 +735,13 @@ export function ReadingTable() {
   }, [slip]);
   orderRef.current = order;
   useEffect(() => {
-    const top = order[0];
-    if (!top?.imageUrl) return;
-    const preload = new Image();
-    preload.src = cardImageSrc(top.imageUrl);
-  }, [order]);
+    const faces = favoritesOn ? deck : order.slice(0, 1);
+    for (const card of faces) {
+      if (!card?.imageUrl) continue;
+      const preload = new Image();
+      preload.src = cardImageSrc(card.imageUrl);
+    }
+  }, [favoritesOn, deck, order]);
   deckRef.current = deck;
   phaseRef.current = phase;
 
@@ -787,6 +792,15 @@ export function ReadingTable() {
           orderRef.current = fresh;
           setOrder(fresh);
         }
+        const gained = deck.some((card) => card.imageUrl && orderRef.current.find((item) => item.id === card.id)?.imageUrl !== card.imageUrl);
+        const physical = gained ? physicalState() : null;
+        if (physical && !physicalPause()) healOpenSpread(physical, deck, FAVORITES_NAME);
+        setDrawn((current) => {
+          if (!current) return current;
+          const next = deck.find((card) => card.id === current.card.id);
+          if (!next || next.imageUrl === current.card.imageUrl) return current;
+          return { ...current, card: next };
+        });
       }
       return;
     }

@@ -16,6 +16,7 @@ import {
   sourceDeckCount,
   spreadSlot,
   toggleFavorite,
+  withSourcePictures,
   type FavoriteRef,
   type ResolvedCard,
 } from "./favorites.ts";
@@ -139,8 +140,9 @@ test("an open reading ignores membership changes until the next fresh deal", () 
 
 test("face-down favorites share one long tarot box and face-up cards keep their source box", () => {
   const pile = physicalInches(FAVORITES_PILE);
-  assert.equal(pile.w, 3.5);
-  assert.equal(pile.h, 5.75);
+  assert.ok(Math.abs(pile.w - 3.5 * 0.75) < 1e-9);
+  assert.ok(Math.abs(pile.h - 5.75 * 0.75) < 1e-9);
+  assert.ok(Math.abs(pile.aspect - 3.5 / 5.75) < 1e-9);
   const square = { template: "oracle" as const, width: 160, length: 100 };
   const narrow = { template: "tarot" as const, width: 55, length: 140 };
   const wide = { template: "oracle" as const, width: 150, length: 70 };
@@ -154,4 +156,21 @@ test("face-down favorites share one long tarot box and face-up cards keep their 
   }
   assert.notEqual(physicalInches(square).aspect, pile.aspect);
   assert.notEqual(physicalInches(narrow).aspect, physicalInches(wide).aspect);
+});
+
+test("a favorites face uses the source picture and does not replace one that already resolved", () => {
+  const kept = withSourcePictures(
+    [
+      { id: 1, imageUrl: "/cards/catalog/rider-waite-smith/14-death.jpg?v=7" },
+      { id: 2, imageUrl: null },
+      { id: 3, imageUrl: null },
+    ],
+    new Map<number, string | null>([
+      [1, "data:image/jpeg;base64,should-not-replace"],
+      [2, "data:image/jpeg;base64,source"],
+    ]),
+  );
+  assert.equal(kept[0]?.imageUrl, "/cards/catalog/rider-waite-smith/14-death.jpg?v=7");
+  assert.equal(kept[1]?.imageUrl, "data:image/jpeg;base64,source");
+  assert.equal(kept[2]?.imageUrl, null);
 });

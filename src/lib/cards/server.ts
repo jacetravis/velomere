@@ -1044,6 +1044,7 @@ export const listResolvedCards = createServerFn({ method: "POST" })
         continue;
       }
       seen.add(row.id);
+      // Large inline pictures stay on the source deck read. Paths are returned here.
       const card = forClient(toCard(row));
       cards.push({
         ...card,
