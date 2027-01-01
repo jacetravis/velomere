@@ -8,6 +8,7 @@ import { FAVORITES_DECK_ID } from "../collections/favorites.ts";
 import type { SpreadSnapshot } from "./spread-record";
 import {
   acceptSlip,
+  catalogMembership,
   checkpoint,
   cut,
   cutIndex,
@@ -19,6 +20,7 @@ import {
   flipFirst,
   gatherAll,
   legacyShuffleEndpoint,
+  membershipQuiescent,
   motionShuffle,
   newState,
   putBackSingle,
@@ -694,6 +696,19 @@ function applySaved(scope: Scope, saved: Journal) {
   scope.supersede = saved.supersede === true;
 }
 
+function adoptFavoriteMembership(state: PhysicalState, cardIds: readonly CardId[]): PhysicalState | null {
+  const keep = new Set(cardIds);
+  const survivors = state.drawPile.filter((id) => keep.has(id));
+  const added = cardIds.filter((id) => !state.inventory.includes(id));
+  const desired = [...survivors, ...added];
+  if (!desired.length || desired.length !== cardIds.length) return null;
+  try {
+    return catalogMembership(state, `favorites-membership-${state.revision + 1}-${desired.length}`, desired);
+  } catch {
+    return null;
+  }
+}
+
 export function bootPhysical(owner: string, deckId: number, cardIds: readonly CardId[]): PhysicalState | null {
   const scope = ensure(owner || "local", deckId);
   scope.generation += 1;
@@ -719,6 +734,19 @@ export function bootPhysical(owner: string, deckId: number, cardIds: readonly Ca
   }
   if (saved) {
     if (fingerprint(saved.snapshot.inventory) !== fingerprint(cardIds)) {
+      if (localFavorites(deckId) && membershipQuiescent(saved.snapshot)) {
+        const adopted = adoptFavoriteMembership(saved.snapshot, cardIds);
+        if (adopted) {
+          applySaved(scope, saved);
+          scope.paused = null;
+          try {
+            return commit(scope, adopted);
+          } catch {
+            scope.paused = "This deck's cards changed. The saved order is paused.";
+            return saved.snapshot;
+          }
+        }
+      }
       scope.paused = "This deck's cards changed. The saved order is paused.";
       applySaved(scope, saved);
       return saved.snapshot;

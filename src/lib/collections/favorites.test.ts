@@ -9,10 +9,12 @@ import {
   emptyCurated,
   favoritesOf,
   isFavorited,
+  mergeCurated,
   physicalInches,
   placedInSlot,
   readingInventory,
   removeFavorite,
+  retargetFavorites,
   sourceDeckCount,
   spreadSlot,
   toggleFavorite,
@@ -156,6 +158,37 @@ test("face-down favorites share one long tarot box and face-up cards keep their 
   }
   assert.notEqual(physicalInches(square).aspect, pile.aspect);
   assert.notEqual(physicalInches(narrow).aspect, physicalInches(wide).aspect);
+});
+
+test("a stale or empty library does not drop cards already kept", () => {
+  let local = emptyCurated();
+  local = addFavorite(local, ref(1, 10, "The Fool")).curated;
+  local = addFavorite(local, ref(2, 20, "The Magician")).curated;
+  const remote = emptyCurated();
+  const kept = mergeCurated(local, remote);
+  assert.deepEqual(favoritesOf(kept).map((item) => item.cardId), [10, 20]);
+  const newerRemoval = { ...removeFavorite(local, 1, 10), revision: 2 };
+  const olderServer = { ...local, revision: 1 };
+  assert.equal(isFavorited(mergeCurated(newerRemoval, olderServer), 1, 10), false);
+  assert.equal(isFavorited(mergeCurated(olderServer, newerRemoval), 1, 10), false);
+  const otherDevice = addFavorite({ ...emptyCurated(), revision: 4 }, ref(3, 30, "The Star")).curated;
+  otherDevice.revision = 4;
+  assert.deepEqual(favoritesOf(mergeCurated(local, otherDevice)).map((item) => item.cardId), [30]);
+  const joined = mergeCurated(local, addFavorite(emptyCurated(), ref(4, 40, "The Moon")).curated);
+  assert.deepEqual(favoritesOf(joined).map((item) => item.cardId), [10, 20, 40]);
+});
+
+test("retarget does not collapse two cards onto one seat", () => {
+  let curated = addFavorite(emptyCurated(), ref(1, 10, "The Fool")).curated;
+  curated = addFavorite(curated, ref(1, 11, "The Magician")).curated;
+  const collided = retargetFavorites(curated, [
+    { fromDeckId: 1, fromCardId: 10, ref: ref(1, 11, "The Magician") },
+  ]);
+  assert.deepEqual(favoritesOf(collided).map((item) => item.cardId), [10, 11]);
+  const moved = retargetFavorites(curated, [
+    { fromDeckId: 1, fromCardId: 10, ref: ref(4, 40, "The Fool") },
+  ]);
+  assert.deepEqual(favoritesOf(moved).map((item) => item.cardId), [40, 11]);
 });
 
 test("a favorites face uses the source picture and does not replace one that already resolved", () => {

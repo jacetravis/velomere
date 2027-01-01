@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 import { cutCards, shuffleByStyle } from "../cards/order.ts";
+import { FAVORITES_DECK_ID } from "../collections/favorites.ts";
 import { cut, drawWaiting, legacyShuffleEndpoint, newState, verify, type PhysicalState } from "./state.ts";
 import {
   applyCut,
@@ -732,3 +733,18 @@ test("a cut whose saved fingerprint disagrees is resent when the cards still mat
   assert.deepEqual(physicalState()?.drawPile, kept.drawPile);
 });
 });
+
+test("a quiet favorites pile keeps every saved card when membership grew", () => {
+  resetPhysicalForTests();
+  memory.delete(`solace-physical-v1:reader-favorites:${FAVORITES_DECK_ID}`);
+  const opened = bootPhysical("reader-favorites", FAVORITES_DECK_ID, [1, 2, 3]);
+  assert.ok(opened);
+  assert.equal(physicalPause(), null);
+  const grown = bootPhysical("reader-favorites", FAVORITES_DECK_ID, [1, 2, 3, 4, 5]);
+  assert.equal(physicalPause(), null);
+  assert.deepEqual([...(grown?.inventory ?? [])].sort((a, b) => a - b), [1, 2, 3, 4, 5]);
+  const shrunk = bootPhysical("reader-favorites", FAVORITES_DECK_ID, [2, 4]);
+  assert.equal(physicalPause(), null);
+  assert.deepEqual([...(shrunk?.inventory ?? [])].sort((a, b) => a - b), [2, 4]);
+});
+

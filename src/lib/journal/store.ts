@@ -17,6 +17,7 @@ import {
   cleanCurated,
   emptyCurated,
   removeFavorite as dropFavorite,
+  sameFavoriteRefs,
   toggleFavorite as toggleFavoriteMembership,
   type CuratedLibrary,
   type FavoriteRef,
@@ -910,12 +911,25 @@ export const useJournal = create<JournalState>()(
           return { activeDeckId: id, ...look };
         }),
       toggleFavorite: (ref) => {
-        const result = toggleFavoriteMembership(get().curated, ref);
-        if (result.status !== "full" && result.status !== "present") set({ curated: result.curated });
+        const current = get().curated;
+        const result = toggleFavoriteMembership(current, ref);
+        if (result.status === "added" || result.status === "removed") {
+          set({ curated: { ...result.curated, revision: (current.revision ?? 0) + 1 } });
+        }
         return result.status;
       },
-      removeFavorite: (deckId, cardId) => set({ curated: dropFavorite(get().curated, deckId, cardId) }),
-      replaceFavorites: (library) => set({ curated: cleanCurated(library) }),
+      removeFavorite: (deckId, cardId) =>
+        set((state) => {
+          const next = dropFavorite(state.curated, deckId, cardId);
+          if (sameFavoriteRefs(state.curated, next)) return {};
+          return { curated: { ...next, revision: (state.curated.revision ?? 0) + 1 } };
+        }),
+      replaceFavorites: (library) =>
+        set((state) => {
+          const next = cleanCurated(library);
+          if (sameFavoriteRefs(state.curated, next)) return {};
+          return { curated: { ...next, revision: Math.max(next.revision ?? 0, (state.curated.revision ?? 0) + 1) } };
+        }),
       setDeckOrder: (order) => set({ deckOrder: order.filter((id) => Number.isFinite(id)) }),
       ensureActiveLook: (id) =>
         set((state) => {

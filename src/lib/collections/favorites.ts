@@ -24,6 +24,8 @@ export type CuratedCollection = {
 
 export type CuratedLibrary = {
   collections: CuratedCollection[];
+  /** Newer wins. Equal revisions are joined so a stale library cannot drop cards. */
+  revision?: number;
 };
 
 export type PhysicalBox = {
@@ -54,7 +56,14 @@ export type FavoriteMove = {
 const KNOWN = new Set(["favorites"]);
 
 export function emptyCurated(): CuratedLibrary {
-  return { collections: [{ id: "favorites", refs: [] }] };
+  return { collections: [{ id: "favorites", refs: [] }], revision: 0 };
+}
+
+function revisionOf(value: unknown) {
+  if (!value || typeof value !== "object") return 0;
+  const revision = (value as { revision?: unknown }).revision;
+  if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 0) return 0;
+  return Math.min(revision, 1_000_000_000);
 }
 
 function pairKey(deckId: number, cardId: number) {
@@ -106,7 +115,7 @@ export function cleanCurated(value: unknown): CuratedLibrary {
   if (!collections.some((collection) => collection.id === "favorites")) {
     collections.unshift({ id: "favorites", refs: [] });
   }
-  return { collections };
+  return { collections, revision: revisionOf(value) };
 }
 
 export function favoritesOf(library: unknown): FavoriteRef[] {
@@ -128,7 +137,36 @@ function writeFavorites(library: CuratedLibrary, refs: FavoriteRef[]): CuratedLi
   if (!collections.some((collection) => collection.id === "favorites")) {
     collections.unshift({ id: "favorites", refs });
   }
-  return { collections };
+  return { collections, revision: library.revision ?? 0 };
+}
+
+export function sameFavoriteRefs(a: unknown, b: unknown) {
+  const left = favoritesOf(a);
+  const right = favoritesOf(b);
+  return left.length === right.length && left.every((ref, index) => ref.deckId === right[index]?.deckId && ref.cardId === right[index]?.cardId);
+}
+
+/**
+ * Keep whichever list is newer.
+ * When neither side has a newer revision, keep every card from both.
+ * An older or empty account copy must not erase cards the reader just saved.
+ */
+export function mergeCurated(local: unknown, remote: unknown): CuratedLibrary {
+  const left = cleanCurated(local);
+  const right = cleanCurated(remote);
+  const leftRev = left.revision ?? 0;
+  const rightRev = right.revision ?? 0;
+  if (leftRev !== rightRev) return leftRev > rightRev ? left : right;
+  const seen = new Set<string>();
+  const refs: FavoriteRef[] = [];
+  for (const ref of [...favoritesOf(left), ...favoritesOf(right)]) {
+    const key = pairKey(ref.deckId, ref.cardId);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    refs.push(ref);
+    if (refs.length >= FAVORITES_CAPACITY) break;
+  }
+  return writeFavorites(left, refs);
 }
 
 export type FavoriteStatus = "added" | "removed" | "full" | "present";
@@ -169,7 +207,9 @@ export function retargetFavorites(library: unknown, moves: readonly FavoriteMove
   if (!moves.length) return curated;
   const next = favoritesOf(curated).map((ref) => {
     const move = moves.find((item) => item.fromDeckId === ref.deckId && item.fromCardId === ref.cardId);
-    return move ? { ...ref, ...cleanRef(move.ref) } as FavoriteRef : ref;
+    if (!move) return ref;
+    const moved = cleanRef(move.ref);
+    return moved ?? ref;
   });
   const seen = new Set<string>();
   const refs: FavoriteRef[] = [];
@@ -181,6 +221,7 @@ export function retargetFavorites(library: unknown, moves: readonly FavoriteMove
     seen.add(key);
     refs.push(clean);
   }
+  if (refs.length < favoritesOf(curated).length) return curated;
   return writeFavorites(curated, refs.slice(0, FAVORITES_CAPACITY));
 }
 

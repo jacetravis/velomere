@@ -13,7 +13,7 @@ import { consentFrom, keptConsents } from "@/lib/consent";
 import { cleanWebsite, cleanYoutube } from "@/lib/links";
 import { conversationFromBackup } from "@/lib/journal/backup";
 import { DEFAULT_LOOK, useJournal, cleanCollectionLayout, cleanCollectionMembers, cleanPageOrder, cleanPersonalTitle, type Conversation, type DeckLook, type Dream, type JournalLabel, type PersonalEntry, type Reading, type Ritual } from "@/lib/journal/store";
-import { cleanCurated, emptyCurated, type CuratedLibrary } from "@/lib/collections/favorites";
+import { cleanCurated, emptyCurated, mergeCurated, type CuratedLibrary } from "@/lib/collections/favorites";
 import { cleanTablePrefs, type TablePrefs } from "@/lib/table-prefs-data";
 import type { CollectionSection } from "@/lib/journal/store";
 import { readingHand, setReadingHand, setVelomereHand, velomereHand, type TableHand } from "@/lib/table-hands";
@@ -640,7 +640,8 @@ export function LibrarySync() {
         if (saved) {
           const next = currentDarkLooks(saved);
           const upgraded = saved.shuffleVersion === 1 ? next : { ...next, shuffleLocked: true };
-          applyLibrary(upgraded);
+          const kept = { ...upgraded, curated: mergeCurated(useJournal.getState().curated, upgraded.curated) };
+          applyLibrary(kept);
           if (saved.lookVersion !== 1 || saved.shuffleVersion !== 1) await keep(snapshot());
         } else if (!claim) {
           try {
