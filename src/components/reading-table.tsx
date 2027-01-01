@@ -17,7 +17,6 @@ import { SpreadPreviewBody } from "@/components/spread-diagram";
 import { SourceProvenanceNote } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
 import { PhysicalCard, savedArtFrame, cardImageSrc } from "@/components/tarot-card";
-import { FavoriteStar } from "@/components/favorite-star";
 import { useFavoritesQuery } from "@/components/use-favorites";
 import { CardInspection, useCardInspection } from "@/components/card-inspection";
 import { captionRevealDelay, laySpinForBack } from "@/lib/cards/inspection";
@@ -26,7 +25,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { classifyCardText } from "@/lib/cards/detail-provenance";
 import { cardFacePx, cardFrame } from "@/lib/cards/shape";
-import { cardKey } from "@/lib/cards/library-plan";
 import { listCards, listDecks, updateCardMeaning } from "@/lib/cards/server";
 import {
   FAVORITES_DECK_ID,
@@ -2895,16 +2893,6 @@ export function ReadingTable() {
             sheetSuppress.current = false;
           }}
         >
-          {drawn && panel === "meaning" ? (
-            <FavoriteStar
-              className="top-2 right-14"
-              deckId={homeOf(drawn.card).id ?? 0}
-              cardId={drawn.card.id}
-              catalogSlug={(drawn.card as ResolvedCard).catalogSlug ?? active?.catalogSlug ?? null}
-              cardKey={cardKey(drawn.card.suit, drawn.card.rank)}
-              name={drawn.card.name}
-            />
-          ) : null}
           {drawn && panel === "meaning" ? (
           <div className="stagger-in mt-2 flex min-h-0 w-full max-w-md flex-1 flex-col items-center text-center">
             <div className="w-full shrink-0 touch-none">

@@ -1,27 +1,17 @@
 "use client";
 
 import { Star } from "lucide-react";
-import { toast } from "sonner";
-import {
-  FAVORITES_FULL_MESSAGE,
-  isFavorited,
-  type FavoriteRef,
-} from "@/lib/collections/favorites";
-import { useJournal } from "@/lib/journal/store";
 import { cn } from "@/lib/utils";
 
 export function FavoriteStar({
-  deckId,
-  cardId,
-  catalogSlug = null,
-  cardKey,
-  name,
+  on,
+  onToggle,
   className,
-}: Omit<FavoriteRef, "catalogSlug"> & { catalogSlug?: string | null; className?: string }) {
-  const curated = useJournal((state) => state.curated);
-  const toggleFavorite = useJournal((state) => state.toggleFavorite);
-  if (!Number.isInteger(deckId) || deckId <= 0 || !Number.isInteger(cardId) || cardId <= 0) return null;
-  const on = isFavorited(curated, deckId, cardId);
+}: {
+  on: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
   return (
     <button
       type="button"
@@ -35,8 +25,7 @@ export function FavoriteStar({
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        const status = toggleFavorite({ deckId, cardId, catalogSlug, cardKey, name });
-        if (status === "full") toast(FAVORITES_FULL_MESSAGE);
+        onToggle();
       }}
     >
       <Star className="size-5" fill={on ? "currentColor" : "none"} strokeWidth={1.6} />

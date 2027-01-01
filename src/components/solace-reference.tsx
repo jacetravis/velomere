@@ -8,11 +8,9 @@ import { CardMeaningBlocks, SourceProvenanceNote } from "@/components/card-detai
 import { cardImageSrc, placedArtStyle, TarotCardFace } from "@/components/tarot-card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FavoriteStar } from "@/components/favorite-star";
 import { useAiEnabled } from "@/lib/ai/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { listCards } from "@/lib/cards/server";
-import { cardKey } from "@/lib/cards/library-plan";
 import { useJournal } from "@/lib/journal/store";
 import { referenceCardsEnabled, resonanceLookupEnabled } from "@/lib/solace/capabilities";
 import { describeJournalCitation, describeReferenceSource, type PublicJournalSource } from "@/lib/solace/reference-card";
@@ -275,14 +273,6 @@ function ReferenceDetail({
   return (
     <Dialog open={offer !== null} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="flex max-h-[min(90dvh,40rem)] flex-col gap-4 overflow-y-auto">
-        {offer && Number(offer.deckId) > 0 && Number(offer.cardId) > 0 ? (
-          <FavoriteStar
-            deckId={Number(offer.deckId)}
-            cardId={Number(offer.cardId)}
-            cardKey={card ? cardKey(card.suit, card.rank) : ""}
-            name={card?.name || offer.cardName}
-          />
-        ) : null}
         <div className="flex items-start gap-3">
           {card ? (
             <div className="relative w-[4.75rem] shrink-0 overflow-hidden rounded-md bg-[#f7f3ea]">

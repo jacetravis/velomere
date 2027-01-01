@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ChatWithSolace, WhenAi } from "@/components/entry-links";
-import { FavoriteStar } from "@/components/favorite-star";
 import { useAiEnabled } from "@/lib/ai/client";
 import { CardMeaningBlocks, SourceProvenanceNote, UserNoteField } from "@/components/card-detail-text";
 import { MeaningText } from "@/components/meaning-text";
@@ -18,7 +17,6 @@ import { placeLoadedImage } from "@/lib/cards/fit";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { listCards, listDecks } from "@/lib/cards/server";
 import { suitLabel } from "@/lib/cards/types";
-import { cardKey } from "@/lib/cards/library-plan";
 import { project, SpreadCommandError, type Assignment, type Session, type SpreadPosition } from "@/lib/spreads/engine";
 import { classifyDetailMove, detailPlace, detailSwipeStep, positionGroupLine, revealedPullOrder, stepRevealedOrder, type DetailAxis } from "@/lib/spreads/detail-nav";
 import { expandedPositions, fittedSpread, projectFrame, unprojectFrame } from "@/lib/spreads/fit";
@@ -954,14 +952,6 @@ export function SpreadDetailDialog({
           event.stopPropagation();
         }}
       >
-        {card ? (
-          <FavoriteStar
-            deckId={card.sourceDeckId && card.sourceDeckId > 0 ? card.sourceDeckId : card.deckId}
-            cardId={card.cardId}
-            cardKey={cardKey(card.suit, card.rank)}
-            name={card.cardName}
-          />
-        ) : null}
         <DialogHeader className="sr-only">
           <DialogTitle>{card ? `${card.cardName}, ${place.place} of ${place.total}` : "Card"}</DialogTitle>
         </DialogHeader>
@@ -1005,12 +995,6 @@ function CardOverview({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto">
-        <FavoriteStar
-          deckId={homeId}
-          cardId={card.cardId}
-          cardKey={cardKey(card.suit, card.rank)}
-          name={card.cardName}
-        />
         <DialogHeader className="sr-only">
           <DialogTitle>{card.cardName}</DialogTitle>
         </DialogHeader>

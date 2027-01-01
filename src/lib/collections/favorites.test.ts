@@ -140,8 +140,8 @@ test("an open reading ignores membership changes until the next fresh deal", () 
 
 test("face-down favorites share one long tarot box and face-up cards keep their source box", () => {
   const pile = physicalInches(FAVORITES_PILE);
-  assert.ok(Math.abs(pile.w - 3.5 * 0.75) < 1e-9);
-  assert.ok(Math.abs(pile.h - 5.75 * 0.75) < 1e-9);
+  assert.ok(Math.abs(pile.w - 3.5 * 0.6) < 1e-9);
+  assert.ok(Math.abs(pile.h - 5.75 * 0.6) < 1e-9);
   assert.ok(Math.abs(pile.aspect - 3.5 / 5.75) < 1e-9);
   const square = { template: "oracle" as const, width: 160, length: 100 };
   const narrow = { template: "tarot" as const, width: 55, length: 140 };

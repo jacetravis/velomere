@@ -34,10 +34,10 @@ export type PhysicalBox = {
 
 /**
  * Face-down Favorites is Long Tarot stock, 3.5 × 5.75.
- * Scale 100 made the pile about a third too large on a phone.
- * 75 keeps that proportion and is the face-down size only.
+ * 60 is about 20% smaller than the previous table pile (75).
+ * Revealed cards still use their source deck's size.
  */
-export const FAVORITES_PILE: PhysicalBox = { template: "long-tarot", width: 75, length: 75 };
+export const FAVORITES_PILE: PhysicalBox = { template: "long-tarot", width: 60, length: 60 };
 
 export type ResolvedCard = Card & {
   sourceDeckId: number;

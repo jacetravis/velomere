@@ -1,17 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
 import { CardMeaningBlocks, SourceProvenanceNote } from "@/components/card-detail-text";
-import { FavoriteStar } from "@/components/favorite-star";
 import { useFavoritesQuery } from "@/components/use-favorites";
 import { cardImageSrc, placedArtStyle, VelomereBorder } from "@/components/tarot-card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { preferAbout } from "@/lib/cards/about";
 import { readDeckAbout } from "@/lib/cards/about-server";
-import { cardKey } from "@/lib/cards/library-plan";
 import { suitLabel, type Card } from "@/lib/cards/types";
 import { FAVORITES_CAPACITY, FAVORITES_DECK_ID, FAVORITES_NAME, sourceDeckCount, type FavoriteRef, type ResolvedCard } from "@/lib/collections/favorites";
 import { useJournal } from "@/lib/journal/store";
@@ -19,7 +16,6 @@ import { creatorCredit } from "@/lib/solace/sitting";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 
 export function FavoritesPage() {
-  const navigate = useNavigate();
   const { user } = useCurrentUserState();
   const setActiveDeckId = useJournal((state) => state.setActiveDeckId);
   const activeDeckId = useJournal((state) => state.activeDeckId);
@@ -61,28 +57,29 @@ export function FavoritesPage() {
   return (
     <AppShell>
       <div className="mx-auto grid w-full max-w-3xl gap-4 px-4 py-6">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="font-display text-3xl text-fg">{FAVORITES_NAME}</h1>
-            <p className="mt-1 text-sm text-muted">
-              {refs.length} of {FAVORITES_CAPACITY}
-              {decks ? ` · ${decks} ${decks === 1 ? "deck" : "decks"}` : ""}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant={active ? "secondary" : "default"}
-            onClick={() => {
-              setActiveDeckId(FAVORITES_DECK_ID);
-              void navigate({ to: "/" });
-            }}
-          >
-            {active ? "Open table" : "Use on the table"}
-          </Button>
+        <div>
+          <h1 className="font-display text-3xl text-fg">{FAVORITES_NAME}</h1>
+          <p className="mt-1 text-sm text-muted">
+            {refs.length} of {FAVORITES_CAPACITY}
+            {decks ? ` · ${decks} ${decks === 1 ? "deck" : "decks"}` : ""}
+          </p>
         </div>
+        <label className="flex items-center justify-between gap-4 rounded-xl bg-surface p-4 shadow-border">
+          <span className="text-sm text-fg">Make Active Deck</span>
+          <input
+            type="checkbox"
+            className="size-4 accent-fg"
+            checked={active}
+            disabled={active}
+            aria-label={active ? "Favorites is the active deck" : "Make Favorites the active deck"}
+            onChange={() => {
+              if (!active) setActiveDeckId(FAVORITES_DECK_ID);
+            }}
+          />
+        </label>
         {refs.length === 0 ? (
           <p className="max-w-md text-sm leading-relaxed text-muted">
-            Favorites is empty. Open any card and tap the star beside Close. Nothing can be drawn until a card is here.
+            Favorites is empty. Open a deck, star a card, and save the deck. Nothing can be drawn until a card is here.
           </p>
         ) : null}
         {isError ? (
@@ -165,15 +162,6 @@ function FavoriteCardDialog({
   return (
     <Dialog open={card !== null} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
-        {card ? (
-          <FavoriteStar
-            deckId={card.sourceDeckId}
-            cardId={card.id}
-            catalogSlug={card.catalogSlug}
-            cardKey={cardKey(card.suit, card.rank)}
-            name={card.name}
-          />
-        ) : null}
         <DialogHeader>
           <DialogTitle>{card?.name}</DialogTitle>
           <DialogDescription>

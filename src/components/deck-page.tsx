@@ -2,7 +2,7 @@
 
 import { FRESH_DECK_BACK } from "@/lib/deck-backs";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useBlocker } from "@tanstack/react-router";
 import { ArrowDownUp, ChevronDown, ChevronLeft, ChevronRight, Download, Info, Lock, LockOpen, Pencil, Plus, RotateCw, Upload } from "lucide-react";
@@ -43,6 +43,7 @@ import { FavoriteStar } from "@/components/favorite-star";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { preferAbout } from "@/lib/cards/about";
 import { cardKey } from "@/lib/cards/library-plan";
+import { FAVORITES_CAPACITY, FAVORITES_FULL_MESSAGE, favoritesOf, type FavoriteRef } from "@/lib/collections/favorites";
 import { readDeckAbout } from "@/lib/cards/about-server";
 import { colorName, colorTrack, edgeLook, edgeTrack } from "@/lib/cards/edge";
 import { artMargins, cropPlace, paddedAspect } from "@/lib/cards/fit";
@@ -162,6 +163,11 @@ async function pictureForSave(next: unknown, prev?: unknown) {
   }
   return image;
 }
+function sameFavoriteSet(a: FavoriteRef[], b: FavoriteRef[]) {
+  if (a.length !== b.length) return false;
+  const ids = new Set(a.map((ref) => ref.cardId));
+  return b.every((ref) => ids.has(ref.cardId));
+}
 function fromInput(input: any, id: any, sortOrder: any) {
   return {
     id,
@@ -190,6 +196,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
   const ensureActiveLook = useJournal((s: any) => s.ensureActiveLook);
   const commitDeckLook = useJournal((s: any) => s.commitDeckLook);
   const setActiveDeckId = useJournal((s: any) => s.setActiveDeckId);
+  const curated = useJournal((s: any) => s.curated);
   const rememberSuit = useJournal((s: any) => s.rememberSuit);
   const customSuits = useJournal((s: any) => s.customSuits) ?? EMPTY_LIST;
   const suitOrder = useJournal((s: any) => s.suitOrders?.[String(deckId)]) ?? EMPTY_LIST;
@@ -229,6 +236,9 @@ export function DeckPage({ deckId, focusCardId }: any) {
   const [editing, setEditing] = useState<any>(null);
   const [pendingDelete, setPendingDelete] = useState<any>(null);
   const [previewCard, setPreviewCard] = useState<any>(null);
+  const [favoriteDraft, setFavoriteDraft] = useState<FavoriteRef[] | null>(null);
+  const favoriteDraftRef = useRef<FavoriteRef[] | null>(null);
+  favoriteDraftRef.current = favoriteDraft;
   const [previewFacing, setPreviewFacing] = useState<"upright" | "reversed">("upright");
   const [cardZoom, setCardZoom] = useState(false);
   const [journalCard, setJournalCard] = useState<any>(null);
@@ -362,10 +372,42 @@ export function DeckPage({ deckId, focusCardId }: any) {
       });
     });
   }, [cards, focusCardId]);
+  const savedFavorites = useMemo(
+    () => favoritesOf(curated).filter((ref) => ref.deckId === deckId),
+    [curated, deckId],
+  );
+  const favoriteRefs = favoriteDraft ?? savedFavorites;
+  const favoritesDirty = favoriteDraft != null && !sameFavoriteSet(favoriteDraft, savedFavorites);
+  useEffect(() => {
+    setFavoriteDraft(null);
+  }, [deckId]);
+  const stageFavorite = (card: { id: number; suit: string; rank: string; name: string }) => {
+    const current = favoriteDraftRef.current ?? favoritesOf(useJournal.getState().curated).filter((ref) => ref.deckId === deckId);
+    if (current.some((ref) => ref.cardId === card.id)) {
+      setFavoriteDraft(current.filter((ref) => ref.cardId !== card.id));
+      return;
+    }
+    const others = favoritesOf(useJournal.getState().curated).filter((ref) => ref.deckId !== deckId).length;
+    if (others + current.length >= FAVORITES_CAPACITY) {
+      toast(FAVORITES_FULL_MESSAGE);
+      return;
+    }
+    setFavoriteDraft([
+      ...current,
+      {
+        deckId,
+        cardId: card.id,
+        catalogSlug: deck?.catalogSlug ?? null,
+        cardKey: cardKey(card.suit, card.rank),
+        name: card.name,
+      },
+    ]);
+  };
   const dirty =
-    !!ready &&
-    !locked &&
-    (!sameLook(ready.look, ready.baseLook) || !sameCards(ready.cards, ready.baseCards));
+    (!!ready &&
+      !locked &&
+      (!sameLook(ready.look, ready.baseLook) || !sameCards(ready.cards, ready.baseCards))) ||
+    favoritesDirty;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const patchLook = (patch: any) => {
@@ -615,6 +657,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
       current && current.id === deckId ? { ...current, look: current.baseLook } : current,
     );
   const discard = () => {
+    setFavoriteDraft(null);
     setSession((current: any) =>
       current && current.id === deckId
         ? {
@@ -628,7 +671,46 @@ export function DeckPage({ deckId, focusCardId }: any) {
   };
   const persist = async () => {
     const current = sessionRef.current;
-    if (!current || current.id !== deckId || locked) return;
+    if (!current || current.id !== deckId || saving) return;
+    const draftFavorites = favoriteDraftRef.current;
+    const commitFavorites = (keptIds: Set<number> | null) => {
+      if (!draftFavorites) return true;
+      const journal = useJournal.getState();
+      const saved = favoritesOf(journal.curated).filter((ref) => ref.deckId === deckId);
+      const next = keptIds ? draftFavorites.filter((ref) => keptIds.has(ref.cardId)) : draftFavorites.slice();
+      if (sameFavoriteSet(saved, next)) {
+        favoriteDraftRef.current = null;
+        setFavoriteDraft(null);
+        return true;
+      }
+      const savedIds = new Set(saved.map((ref) => ref.cardId));
+      const nextIds = new Set(next.map((ref) => ref.cardId));
+      let blocked = false;
+      for (const ref of saved) {
+        if (!nextIds.has(ref.cardId)) journal.removeFavorite(ref.deckId, ref.cardId);
+      }
+      for (const ref of next) {
+        if (savedIds.has(ref.cardId)) continue;
+        const status = journal.toggleFavorite(ref);
+        if (status === "full") blocked = true;
+      }
+      if (blocked) {
+        toast(FAVORITES_FULL_MESSAGE);
+        return false;
+      }
+      favoriteDraftRef.current = null;
+      setFavoriteDraft(null);
+      return true;
+    };
+    if (locked) {
+      setSaving(true);
+      try {
+        if (commitFavorites(null)) toast("Deck saved");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     setSaving(true);
     let base = current.baseCards;
     let draft = current.cards.slice();
@@ -714,7 +796,8 @@ export function DeckPage({ deckId, focusCardId }: any) {
       queryClient.invalidateQueries({
         queryKey: ["cards", "table"],
       });
-      toast("Deck saved");
+      const keptIds = new Set<number>(draft.filter((card: { id: number }) => card.id > 0).map((card: { id: number }) => card.id));
+      if (commitFavorites(keptIds)) toast("Deck saved");
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
       toast(
@@ -999,7 +1082,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
     shouldBlockFn,
     withResolver: true,
     enableBeforeUnload: blockUnload,
-    disabled: locked || !dirty,
+    disabled: !dirty,
   });
   const makeDefault = useMutation({
     mutationFn: () =>
@@ -1113,23 +1196,25 @@ export function DeckPage({ deckId, focusCardId }: any) {
             About Deck
           </Button>
           {locked ? null : (
-            <>
-          <Button
-            variant="secondary"
-            disabled={exporting}
-            onClick={() => setTransferOpen(true)}
-          >
-            <ArrowDownUp />
-            {exporting ? "Exporting…" : "Export / Import"}
-          </Button>
-          <SaveButton dirty={dirty} pending={saving} onClick={() => void persist()}>
-            {saving ? "Saving…" : "Save"}
-          </SaveButton>
-          <Button onClick={() => setEditing("new")}>
-            <Plus />
-            Add a card
-          </Button>
-            </>
+            <Button
+              variant="secondary"
+              disabled={exporting}
+              onClick={() => setTransferOpen(true)}
+            >
+              <ArrowDownUp />
+              {exporting ? "Exporting…" : "Export / Import"}
+            </Button>
+          )}
+          {locked && !favoritesDirty ? null : (
+            <SaveButton dirty={dirty} pending={saving} onClick={() => void persist()}>
+              {saving ? "Saving…" : "Save"}
+            </SaveButton>
+          )}
+          {locked ? null : (
+            <Button onClick={() => setEditing("new")}>
+              <Plus />
+              Add a card
+            </Button>
           )}
         </div>
       </div>
@@ -1378,7 +1463,7 @@ export function DeckPage({ deckId, focusCardId }: any) {
           <ConsentLine consent={deckConsent} />
         </div>
       ) : null}
-      {deck && !locked ? (
+      {deck && (!locked || favoritesDirty) ? (
         <div className="sticky bottom-4 z-20 mt-10 flex gap-2 rounded-xl bg-bg/90 p-2 backdrop-blur-sm">
           <Button
             type="button"
@@ -1503,13 +1588,10 @@ export function DeckPage({ deckId, focusCardId }: any) {
             setCardZoom(false);
           }}
         >
-          {previewCard && deckId > 0 ? (
+          {previewCard && deckId > 0 && previewCard.id > 0 ? (
             <FavoriteStar
-              deckId={deckId}
-              cardId={previewCard.id}
-              catalogSlug={deck?.catalogSlug ?? null}
-              cardKey={cardKey(previewCard.suit, previewCard.rank)}
-              name={previewCard.name}
+              on={favoriteRefs.some((ref) => ref.cardId === previewCard.id)}
+              onToggle={() => stageFavorite(previewCard)}
             />
           ) : null}
           <DialogHeader>
